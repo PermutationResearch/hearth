@@ -1,21 +1,17 @@
 use crate::*;
 use crate::{notify, rootfs, systemd};
 use ed25519_dalek::VerifyingKey;
-use std::{
-    os::unix::fs::{FileTypeExt, MetadataExt},
-    path::PathBuf,
-    process::Stdio,
-    sync::Arc,
-    time::Duration,
-};
-use tokio::{
-    io::AsyncWriteExt,
-    net::TcpListener,
-    process::{Child, Command},
-    sync::{Semaphore, watch},
-    task::JoinSet,
-    time::timeout,
-};
+use std::os::unix::fs::{FileTypeExt, MetadataExt};
+use std::path::PathBuf;
+use std::process::Stdio;
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::io::AsyncWriteExt;
+use tokio::net::TcpListener;
+use tokio::process::{Child, Command};
+use tokio::sync::{Semaphore, watch};
+use tokio::task::JoinSet;
+use tokio::time::timeout;
 
 pub(crate) fn key(config: &RootConfig) -> LaunchResult<VerifyingKey> {
     let bytes: [u8; 32] = config

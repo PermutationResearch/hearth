@@ -1,16 +1,15 @@
-use std::{
-    collections::BTreeMap,
-    future::Future,
-    pin::Pin,
-    sync::Arc,
-    task::{Context, Poll},
-    time::{Duration, Instant},
-};
+use std::collections::BTreeMap;
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
+use std::task::{Context, Poll};
+use std::time::{Duration, Instant};
 
 use hearth_agent_core::AgentEventKind;
+use hearth_agent_transport::tower::Service;
 use hearth_agent_transport::{
-    tower::Service, CacheRequestIdentity, ChatResponse, OutputStop, ProviderAttempt,
-    ProviderToolCall, ProviderUsage, ReasoningItem, TokenUsage, TransportError,
+    CacheRequestIdentity, ChatResponse, OutputStop, ProviderAttempt, ProviderToolCall,
+    ProviderUsage, ReasoningItem, TokenUsage, TransportError,
 };
 use serde_json::Value;
 use sha2::{Digest, Sha256};

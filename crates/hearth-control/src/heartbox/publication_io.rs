@@ -1,6 +1,7 @@
 //! Person-bound canonical execution and fixed, receipt-bound proposal staging.
 use super::publication_types::Publication;
-use crate::{Result, sshexec::Output};
+use crate::Result;
+use crate::sshexec::Output;
 use std::time::Duration;
 use tokio::sync::watch;
 use uuid::Uuid;

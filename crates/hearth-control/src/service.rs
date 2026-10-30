@@ -601,7 +601,8 @@ impl<R: HostRpc> Control<R> {
             )
             .await;
         if let Err(err) = inserted {
-            drop(tx);
+            tx.rollback().await?;
+            drop(client);
             let err = conflict_as(Error::from(err), format!("team {slug} already exists"));
             self.audit(
                 who,
@@ -656,8 +657,10 @@ impl<R: HostRpc> Control<R> {
         self.require(who, Action::ManageMembers, target).await?;
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        if role == TeamRole::Owner {
-            self.require_owner_rights(&tx, who, team.id, target).await?;
+        if role == TeamRole::Owner && !self.owner_allowed(&tx, who, team.id).await? {
+            drop(tx);
+            drop(client);
+            return self.deny_owner(who, target).await;
         }
         let inserted = tx
             .execute(
@@ -770,8 +773,12 @@ impl<R: HostRpc> Control<R> {
             .find(|(id, _)| *id == user)
             .map(|(_, role)| registry::parse_team_role(role))
             .ok_or_else(|| Error::NotFound("not a member of this team".into()))?;
-        if current == TeamRole::Owner || new_role == Some(TeamRole::Owner) {
-            self.require_owner_rights(&tx, who, team.id, target).await?;
+        if (current == TeamRole::Owner || new_role == Some(TeamRole::Owner))
+            && !self.owner_allowed(&tx, who, team.id).await?
+        {
+            drop(tx);
+            drop(client);
+            return self.deny_owner(who, target).await;
         }
         let owners = roles.iter().filter(|(_, r)| r == "owner").count();
         if current == TeamRole::Owner && new_role != Some(TeamRole::Owner) && owners <= 1 {
@@ -812,13 +819,12 @@ impl<R: HostRpc> Control<R> {
     }
 
     /// Only an owner (or the local admin) may make or unmake owners.
-    async fn require_owner_rights(
+    async fn owner_allowed(
         &self,
         client: &impl GenericClient,
         who: &Principal,
         team: Uuid,
-        target: Target,
-    ) -> Result<()> {
+    ) -> Result<bool> {
         let allowed = match who {
             Principal::LocalAdmin => true,
             Principal::User { id, .. } => {
@@ -826,9 +832,10 @@ impl<R: HostRpc> Control<R> {
             }
             Principal::System => false,
         };
-        if allowed {
-            return Ok(());
-        }
+        Ok(allowed)
+    }
+
+    async fn deny_owner(&self, who: &Principal, target: Target) -> Result<()> {
         self.audit(
             who,
             Action::ManageMembers,
@@ -1047,22 +1054,41 @@ impl<R: HostRpc> Control<R> {
             .ok_or_else(|| Error::NotFound(format!("no host {name}")))?;
         let images = self.rpc.call(&host, &json!({"op": "images"})).await?;
         // Only public images are placed by name; private ones are templates'.
-        let names: Vec<String> = images
+        let list = images
             .as_array()
-            .map(|list| {
-                list.iter()
-                    .filter(|i| i["artifact"].is_null())
-                    .filter_map(|i| i["name"].as_str().map(str::to_string))
-                    .collect()
-            })
-            .unwrap_or_default();
+            .ok_or_else(|| Error::Host("host image inventory is not an array".into()))?;
+        let mut names = Vec::new();
+        for image in list {
+            let name = image
+                .get("name")
+                .and_then(Value::as_str)
+                .filter(|name| !name.is_empty())
+                .ok_or_else(|| Error::Host("host image inventory has an invalid name".into()))?;
+            validate_label("image", name)
+                .map_err(|_| Error::Host("host image inventory has an invalid name".into()))?;
+            match image.get("artifact") {
+                None | Some(Value::Null) => names.push(name.to_owned()),
+                Some(Value::String(id))
+                    if id.len() == 32
+                        && id
+                            .bytes()
+                            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) => {}
+                _ => {
+                    return Err(Error::Host(
+                        "host image inventory has an invalid artifact".into(),
+                    ));
+                }
+            }
+        }
         client
             .execute(
                 "UPDATE hosts SET last_checked_at = clock_timestamp(), images = $2 WHERE id = $1",
                 &[&host.id, &names],
             )
             .await?;
+        drop(client);
         let dropped = self.drop_gone_receipts(who, &host, &images).await?;
+        let client = self.pool.get().await?;
         let capacity = match self.rpc.call(&host, &json!({"op": "info"})).await {
             Ok(info) => {
                 placement::record_reported(&*client, &self.placement, host.id, &info).await?
@@ -2929,16 +2955,24 @@ impl<R: HostRpc> Control<R> {
         let user = who
             .user_id()
             .ok_or_else(|| Error::Denied("only people resolve papercuts".into()))?;
-        let client = self.pool.get().await?;
-        crate::papercuts::resolve(&*client, team.id, id, user, note).await?;
-        self.record_ok(
+        let mut client = self.pool.get().await?;
+        let tx = client.transaction().await?;
+        crate::papercuts::resolve(&tx, team.id, id, user, note).await?;
+        self.audit_in(
+            &tx,
             who,
             Action::ResolvePapercut,
-            Some(team.id),
-            None,
+            Outcome::Ok,
+            Target {
+                team: Some(team.id),
+                machine: None,
+                host: None,
+            },
             json!({"papercut": id}),
         )
-        .await
+        .await?;
+        tx.commit().await?;
+        Ok(())
     }
 
     /// A machine's task graph (T-D11): open tasks, or all.
@@ -2986,15 +3020,21 @@ impl<R: HostRpc> Control<R> {
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
         crate::tasks::release(&tx, scope, id, user).await?;
-        tx.commit().await?;
-        self.record_ok(
+        self.audit_in(
+            &tx,
             who,
             Action::ReleaseTask,
-            Some(scope.team),
-            Some(scope.machine),
+            Outcome::Ok,
+            Target {
+                team: Some(scope.team),
+                machine: Some(scope.machine),
+                host: None,
+            },
             json!({"task": id}),
         )
-        .await
+        .await?;
+        tx.commit().await?;
+        Ok(())
     }
 
     /// A person adds a task to a machine's graph (docs/plans/tasks-surface.md
@@ -3013,16 +3053,22 @@ impl<R: HostRpc> Control<R> {
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
         let id = crate::tasks::add(&tx, scope, crate::tasks::Actor::Person(user), new).await?;
-        tx.commit().await?;
-        self.record_ok(
+        let task = crate::tasks::show(&tx, scope, id).await?;
+        self.audit_in(
+            &tx,
             who,
             Action::AddTask,
-            Some(scope.team),
-            Some(scope.machine),
+            Outcome::Ok,
+            Target {
+                team: Some(scope.team),
+                machine: Some(scope.machine),
+                host: None,
+            },
             json!({"task": id}),
         )
         .await?;
-        crate::tasks::show(&*client, scope, id).await
+        tx.commit().await?;
+        Ok(task)
     }
 
     /// A person closes a task as done or dropped, with a note (TS-D1). A task
@@ -3053,15 +3099,21 @@ impl<R: HostRpc> Control<R> {
             note,
         )
         .await?;
-        tx.commit().await?;
-        self.record_ok(
+        self.audit_in(
+            &tx,
             who,
             Action::CloseTask,
-            Some(scope.team),
-            Some(scope.machine),
+            Outcome::Ok,
+            Target {
+                team: Some(scope.team),
+                machine: Some(scope.machine),
+                host: None,
+            },
             json!({"task": id, "outcome": outcome}),
         )
-        .await
+        .await?;
+        tx.commit().await?;
+        Ok(())
     }
 
     /// Tasks across a team's machines (TS-D6): open ones and those closed in

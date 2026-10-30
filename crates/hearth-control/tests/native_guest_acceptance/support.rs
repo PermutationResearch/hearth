@@ -1,16 +1,14 @@
 //! Opt-in configuration and the narrowly scoped real `hearth-host rpc` adapter.
-use hearth_control::{
-    Error, Result,
-    hostrpc::{HostRpc, parse_reply},
-    registry::Host,
-};
+use hearth_control::hostrpc::{HostRpc, parse_reply};
+use hearth_control::registry::Host;
+use hearth_control::{Error, Result};
 use serde::Deserialize;
 use serde_json::Value;
-use std::{path::PathBuf, process::Stdio, time::Duration};
-use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
-    process::Command,
-};
+use std::path::PathBuf;
+use std::process::Stdio;
+use std::time::Duration;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::process::Command;
 use uuid::Uuid;
 
 const MAX_RPC_BYTES: usize = 1024 * 1024;
@@ -284,6 +282,21 @@ pub(super) struct GatewayServer {
     task: Option<tokio::task::JoinHandle<std::io::Result<()>>>,
 }
 
+/// Join a server after shutdown, aborting and joining it before reporting a timeout.
+pub(super) async fn join_server(
+    mut task: tokio::task::JoinHandle<std::io::Result<()>>,
+    wait: Duration,
+) {
+    match tokio::time::timeout(wait, &mut task).await {
+        Ok(result) => result.unwrap().unwrap(),
+        Err(_) => {
+            task.abort();
+            let _ = task.await;
+            panic!("server did not stop within {wait:?}");
+        }
+    }
+}
+
 impl GatewayServer {
     pub async fn start(
         address: std::net::SocketAddr,
@@ -313,11 +326,7 @@ impl GatewayServer {
             let _ = stop.send(());
         }
         if let Some(task) = self.task.take() {
-            tokio::time::timeout(Duration::from_secs(10), task)
-                .await
-                .unwrap()
-                .unwrap()
-                .unwrap();
+            join_server(task, Duration::from_secs(10)).await;
         }
     }
 }
@@ -346,12 +355,10 @@ impl Drop for ReadinessFiles {
 
 impl ApprovalUpstream {
     pub async fn start() -> Self {
-        use axum::{
-            Router,
-            body::{Body, Bytes, to_bytes},
-            extract::State,
-            http::{Request, Response},
-        };
+        use axum::Router;
+        use axum::body::{Body, Bytes, to_bytes};
+        use axum::extract::State;
+        use axum::http::{Request, Response};
         use tokio::net::TcpListener;
         let state = UpstreamState {
             requests: std::sync::Arc::new(tokio::sync::Mutex::new(Vec::new())),
@@ -474,11 +481,7 @@ impl ApprovalUpstream {
             let _ = stop.send(());
         }
         if let Some(task) = self.task.take() {
-            tokio::time::timeout(Duration::from_secs(10), task)
-                .await
-                .unwrap()
-                .unwrap()
-                .unwrap();
+            join_server(task, Duration::from_secs(10)).await;
         }
     }
 }

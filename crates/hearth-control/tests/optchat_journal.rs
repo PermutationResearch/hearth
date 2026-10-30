@@ -889,6 +889,19 @@ async fn lost_memory_comes_back_from_the_journal_and_tampering_is_reported() {
         refused.is_err(),
         "only the local admin may restore memory, not the thread's own starter"
     );
+    owner.batch_execute("CREATE FUNCTION reject_memory_repair_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit unavailable'; END $$; CREATE TRIGGER reject_memory_repair_audit BEFORE INSERT ON audit_events FOR EACH ROW WHEN (NEW.action = 'thread.memory_repair' AND NEW.outcome = 'ok') EXECUTE FUNCTION reject_memory_repair_audit()").await.unwrap();
+    let failed =
+        w.h.app
+            .threads
+            .restore_memory(&w.h.app.control, &Principal::LocalAdmin, id)
+            .await;
+    assert!(failed.is_err(), "audit failure must be returned");
+    assert_eq!(
+        w.log(id).await.len(),
+        1,
+        "audit failure must roll back restored memory"
+    );
+    owner.batch_execute("DROP TRIGGER reject_memory_repair_audit ON audit_events; DROP FUNCTION reject_memory_repair_audit()").await.unwrap();
     let restored =
         w.h.app
             .threads

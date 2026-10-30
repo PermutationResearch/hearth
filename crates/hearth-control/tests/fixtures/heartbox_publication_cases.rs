@@ -1,7 +1,8 @@
 //! Public selected-file feature cases sharing one owned integration fixture.
 use super::fixture::{settled, with_fixture};
 use super::support::{commit, git, git_text};
-use base64::{Engine, engine::general_purpose::STANDARD};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use hearth_control::sshexec::Output;
 use sha2::{Digest, Sha256};
 use std::time::Duration;

@@ -206,3 +206,73 @@ async fn a_waiting_question_obeys_a_later_deny_rule() {
         "{result}"
     );
 }
+
+#[tokio::test]
+async fn failed_answer_audit_keeps_question_pending() {
+    let w = world(
+        vec![Reply::tool("q1", "ask", sudo())],
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("question", json!({})).await;
+    assert_eq!(w.settled(&id).await["state"], "waiting_approval");
+    let before = w.kinds(&id).await;
+    let owner = w.h.db.connect().await;
+    owner.batch_execute("CREATE FUNCTION reject_decision_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit unavailable'; END $$; CREATE TRIGGER reject_decision_audit BEFORE INSERT ON audit_events FOR EACH ROW WHEN (NEW.action = 'tool.approve' AND NEW.outcome = 'ok') EXECUTE FUNCTION reject_decision_audit()").await.unwrap();
+    let path = format!("/api/v1/threads/{id}/tool-calls/q1/answer");
+    let (status, _) = w
+        .call(
+            &w.alice,
+            "POST",
+            &path,
+            Some(json!({"answers":[{"id":"sudo","choices":["Remove guest sudo"]}]})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(w.call_state(&id, "q1").await, "pending_approval");
+    assert_eq!(w.thread(&id).await["state"], "waiting_approval");
+    assert_eq!(w.kinds(&id).await, before);
+}
+
+#[tokio::test]
+async fn failed_denial_audit_keeps_question_pending() {
+    let w = world(
+        vec![Reply::tool("q1", "ask", sudo())],
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("question", json!({})).await;
+    assert_eq!(w.settled(&id).await["state"], "waiting_approval");
+    let before = w.kinds(&id).await;
+    let owner = w.h.db.connect().await;
+    owner.batch_execute("CREATE FUNCTION reject_decision_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit unavailable'; END $$; CREATE TRIGGER reject_decision_audit BEFORE INSERT ON audit_events FOR EACH ROW WHEN (NEW.action = 'tool.deny' AND NEW.outcome = 'ok') EXECUTE FUNCTION reject_decision_audit()").await.unwrap();
+    assert_eq!(
+        w.decide(&w.alice, &id, "q1", "deny").await,
+        StatusCode::INTERNAL_SERVER_ERROR
+    );
+    assert_eq!(w.call_state(&id, "q1").await, "pending_approval");
+    assert_eq!(w.thread(&id).await["state"], "waiting_approval");
+    assert_eq!(w.kinds(&id).await, before);
+}
+
+#[tokio::test]
+async fn failed_approval_audit_keeps_tool_pending() {
+    let w = world(
+        vec![Reply::tool("d1", "deploy", json!({"env":"staging"}))],
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("deploy", json!({"mode":"ask"})).await;
+    assert_eq!(w.settled(&id).await["state"], "waiting_approval");
+    let before = w.kinds(&id).await;
+    let owner = w.h.db.connect().await;
+    owner.batch_execute("CREATE FUNCTION reject_decision_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit unavailable'; END $$; CREATE TRIGGER reject_decision_audit BEFORE INSERT ON audit_events FOR EACH ROW WHEN (NEW.action = 'tool.approve' AND NEW.outcome = 'ok') EXECUTE FUNCTION reject_decision_audit()").await.unwrap();
+    assert_eq!(
+        w.decide(&w.alice, &id, "d1", "approve").await,
+        StatusCode::INTERNAL_SERVER_ERROR
+    );
+    assert_eq!(w.call_state(&id, "d1").await, "pending_approval");
+    assert_eq!(w.thread(&id).await["state"], "waiting_approval");
+    assert_eq!(w.kinds(&id).await, before);
+    assert_eq!(w.deploys.load(std::sync::atomic::Ordering::SeqCst), 0);
+}

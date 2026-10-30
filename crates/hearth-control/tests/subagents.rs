@@ -8,8 +8,9 @@ mod common;
 use std::process::Command;
 use std::time::Duration;
 
-use common::agent::{World, world};
-use hearth_testmodel::Reply;
+use common::agent::{World, model, service, world};
+use common::harness::Harness;
+use hearth_testmodel::{Reply, ScriptedModel};
 use serde_json::{Value, json};
 
 async fn children(w: &World, parent: &str) -> Vec<Value> {
@@ -38,6 +39,80 @@ fn output(results: &[Value], call: &str) -> String {
         .as_str()
         .unwrap()
         .to_owned()
+}
+
+#[tokio::test]
+async fn stopping_a_subagent_cancels_a_remote_runner() {
+    let w = world(
+        vec![
+            Reply::tool(
+                "spawn",
+                "spawn_agent",
+                json!({"task": "first task", "title": "worker", "wait": true}),
+            ),
+            Reply::text("first done"),
+            Reply::text("ready"),
+            Reply::tool("stop", "stop_agent", json!({"id": "worker"})),
+            Reply::text("stopping"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let parent = w.start("start a child", json!({})).await;
+    assert_eq!(w.settled(&parent).await["state"], "idle");
+    let child = children(&w, &parent).await[0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let remote_model = ScriptedModel::start(vec![Reply::text("too late").slow(10_000)])
+        .await
+        .unwrap();
+    let configs = vec![model("chat", &remote_model), model("small", &w.compressor)];
+    let remote = Harness::attach(&w.h.db.url, |pool| {
+        service(pool, &configs, w.lease, &w.key, &w.sshd, &w.deploys)
+    })
+    .await;
+    let (status, body, _) = remote
+        .call(
+            "POST",
+            &format!("/api/v1/threads/{child}/messages"),
+            Some(&w.alice),
+            Some(json!({"text":"remote work"})),
+        )
+        .await;
+    assert!(status.is_success(), "{body}");
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while remote_model.requests().is_empty() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("remote runner must reach the model");
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            &format!("/api/v1/threads/{parent}/messages"),
+            Some(json!({"text":"stop the worker"})),
+        )
+        .await;
+    assert!(status.is_success(), "{body}");
+    assert_eq!(w.settled(&parent).await["state"], "idle");
+    let results = w.results(&parent).await;
+    assert!(
+        output(&results, "stop").contains("Stopping subagent"),
+        "{results:?}"
+    );
+    tokio::time::timeout(Duration::from_secs(5), remote.app.threads.idle_for_tests())
+        .await
+        .expect("remote runner did not stop");
+    assert!(
+        w.events(&child)
+            .await
+            .iter()
+            .any(|(kind, _)| kind == "turn.cancelled")
+    );
+    remote_model.shutdown().await;
 }
 
 #[tokio::test]
@@ -513,4 +588,33 @@ async fn a_child_waiting_on_its_ancestor_does_not_hold_the_child_row() {
             .iter()
             .any(|kind| kind == "turn.failed")
     );
+}
+
+#[tokio::test]
+async fn failed_child_creation_audit_leaves_no_child() {
+    let w = world(
+        vec![
+            Reply::tool(
+                "s1",
+                "spawn_agent",
+                json!({"task":"inspect", "title":"child"}),
+            ),
+            Reply::text("could not start child"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let owner = w.h.db.connect().await;
+    owner.batch_execute("CREATE FUNCTION reject_child_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit unavailable'; END $$; CREATE TRIGGER reject_child_audit BEFORE INSERT ON audit_events FOR EACH ROW WHEN (NEW.action = 'thread.create' AND NEW.outcome = 'ok' AND NEW.detail ? 'parent') EXECUTE FUNCTION reject_child_audit()").await.unwrap();
+    let parent = w.start("delegate", json!({})).await;
+    w.settled(&parent).await;
+    let count: i64 = owner
+        .query_one(
+            "SELECT count(*) FROM threads WHERE parent_thread_id = $1::text::uuid",
+            &[&parent],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(count, 0, "failed audit must roll back the child");
 }

@@ -3,7 +3,8 @@ use super::*;
 use serde::de::{self, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 use serde_json::{Map, Value};
-use std::{fmt, io::Read};
+use std::fmt;
+use std::io::Read;
 
 pub(super) fn inspect(
     headers: &HeaderMap,
@@ -11,8 +12,15 @@ pub(super) fn inspect(
     limits: &GatewayLimits,
 ) -> std::result::Result<Vec<u8>, StatusCode> {
     let encodings: Vec<_> = headers.get_all("content-encoding").iter().collect();
+    let identity = || {
+        if bytes.len() > limits.decoded_body_bytes {
+            Err(StatusCode::PAYLOAD_TOO_LARGE)
+        } else {
+            Ok(bytes.to_vec())
+        }
+    };
     if encodings.is_empty() {
-        return Ok(bytes.to_vec());
+        return identity();
     }
     if encodings.len() != 1 {
         return Err(StatusCode::UNSUPPORTED_MEDIA_TYPE);
@@ -22,7 +30,7 @@ pub(super) fn inspect(
         .map_err(|_| StatusCode::UNSUPPORTED_MEDIA_TYPE)?
         .trim();
     if encoding.eq_ignore_ascii_case("identity") {
-        return Ok(bytes.to_vec());
+        return identity();
     }
     if !encoding.eq_ignore_ascii_case("zstd") {
         return Err(StatusCode::UNSUPPORTED_MEDIA_TYPE);

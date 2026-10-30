@@ -2,18 +2,15 @@
 mod common;
 
 use common::agent::{World, model, service, world};
-use hearth_control::{
-    fleet::{
-        integration::{ArtifactReceipt, Proposal, manifest_digest},
-        store::{Attempt, FleetStore, NewFleet},
-    },
-    principal::Principal,
-    tasks::{self, Actor, NewTask, Scope},
-    threads::{MachineAccess, Threads},
-};
+use hearth_control::fleet::integration::{ArtifactReceipt, Proposal, manifest_digest};
+use hearth_control::fleet::store::{Attempt, FleetStore, NewFleet};
+use hearth_control::principal::Principal;
+use hearth_control::tasks::{self, Actor, NewTask, Scope};
+use hearth_control::threads::{MachineAccess, Threads};
 use hearth_testmodel::Reply;
 use serde_json::{Value, json};
-use std::{sync::Arc, time::Duration};
+use std::sync::Arc;
+use std::time::Duration;
 use uuid::Uuid;
 
 struct Fixture {
@@ -379,7 +376,8 @@ async fn uncertain_outcomes_are_reported_without_claiming_success_or_replaying_w
 
 #[test]
 fn autonomous_turn_is_projected_with_system_origin_and_its_response() {
-    use hearth_control::{ahp_host::project::Projector, threads::StoredEvent};
+    use hearth_control::ahp_host::project::Projector;
+    use hearth_control::threads::StoredEvent;
     let mut projection = Projector::empty(Uuid::new_v4(), "Fleet", 1, "/project").unwrap();
     let events = [
         ("fleet.ready", json!({"text":"Fleet settled."})),

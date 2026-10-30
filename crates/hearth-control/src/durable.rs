@@ -270,7 +270,10 @@ if [ -L "$p" ] && [ ! -e "$p" ]; then echo missing; exit 0; fi
 if [ -d "$p" ]; then echo directory; exit 0; fi
 if [ -f "$p" ]; then
   size=$(stat -L -c %s -- "$p") || exit 3
-  if [ "$size" -le {HASH_LIMIT_BYTES} ]; then sum=$(sha256sum -- "$p" | cut -d' ' -f1) || exit 3; fi
+  if [ "$size" -le {HASH_LIMIT_BYTES} ]; then
+    sum=$(sha256sum < "$p") || exit 3
+    sum=${{sum%% *}}
+  fi
   echo "file $size $sum"; exit 0
 fi
 if [ -e "$p" ]; then echo other; exit 0; fi
@@ -295,8 +298,20 @@ echo missing"#
     let stdout = String::from_utf8_lossy(&output.stdout);
     let words: Vec<&str> = stdout.split_whitespace().collect();
     let (observed, size, sha): (&str, Option<i64>, Option<String>) = match words.as_slice() {
-        ["file", size] => ("file", size.parse().ok(), None),
-        ["file", size, sum] if sum.len() == 64 && sum.chars().all(|c| c.is_ascii_hexdigit()) => {
+        ["file", size]
+            if size
+                .parse::<u64>()
+                .is_ok_and(|n| n > HASH_LIMIT_BYTES && i64::try_from(n).is_ok()) =>
+        {
+            ("file", size.parse().ok(), None)
+        }
+        ["file", size, sum]
+            if size
+                .parse::<i64>()
+                .is_ok_and(|n| (0..=HASH_LIMIT_BYTES as i64).contains(&n))
+                && sum.len() == 64
+                && sum.chars().all(|c| c.is_ascii_hexdigit()) =>
+        {
             ("file", size.parse().ok(), Some(sum.to_ascii_lowercase()))
         }
         [kind @ ("directory" | "other" | "missing")] => (*kind, None, None),

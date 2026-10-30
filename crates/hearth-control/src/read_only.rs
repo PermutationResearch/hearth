@@ -148,12 +148,14 @@ pub(crate) fn program(argv: &[String]) -> bool {
         }
         // `-C` writes a compiled magic file; `-m` and `-f` read files they name.
         "file" => !args.iter().any(|a| {
-            a == "-C"
-                || a == "--compile"
-                || a == "-m"
-                || a.starts_with("--magic-file")
-                || a == "-f"
-                || a.starts_with("--files-from")
+            let option = a.split('=').next().unwrap_or(a);
+            let unsafe_long = ["--compile", "--magic-file", "--files-from"]
+                .iter()
+                .any(|bad| option != "--" && (bad.starts_with(option) || option.starts_with(bad)));
+            unsafe_long
+                || (a.starts_with('-')
+                    && !a.starts_with("--")
+                    && a[1..].chars().any(|flag| matches!(flag, 'C' | 'm' | 'f')))
         }),
         // `uniq IN OUT` writes OUT.
         "uniq" => args.iter().filter(|a| !a.starts_with('-')).count() <= 1,

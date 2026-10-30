@@ -191,14 +191,30 @@ fn sort_waits_when_it_writes_or_runs() {
 fn file_waits_when_it_writes_or_reads_named_lists() {
     for command in [
         "file -C",
+        "file -bC magic",
+        "file -Cb magic",
+        "file -e -- -bC magic",
         "file --compile",
+        "file --comp",
         "file -m magic x",
+        "file -bm magic x",
+        "file -mmagic x",
         "file --magic-file=magic x",
+        "file --magic magic x",
         "file -f list",
+        "file -bf list",
+        "file -flist",
         "file --files-from=list",
+        "file --files-f list",
     ] {
         waits(command);
     }
+}
+
+#[test]
+fn file_accepts_safe_flags() {
+    reads("file -b notes.txt");
+    reads("file -- -b");
 }
 
 #[test]

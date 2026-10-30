@@ -278,6 +278,54 @@ fn form(call: &Call) -> HashMap<String, String> {
         .collect()
 }
 
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn message_audit_failure_reports_that_the_provider_was_reached() {
+    let h = enabled().await;
+    let p = Provider::new().await;
+    let admin = h.login("root-admin").await;
+    let alice = h.login("alice").await;
+    let brand = register(&h, &p, &admin).await;
+    let client = h.db.connect().await;
+    client.batch_execute(r#"
+        CREATE FUNCTION reject_pact_message_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            IF NEW.action = 'pact.message.send' THEN RAISE EXCEPTION 'injected audit failure'; END IF;
+            RETURN NEW;
+        END $$;
+        CREATE TRIGGER reject_pact_message_audit BEFORE INSERT ON audit_events
+            FOR EACH ROW EXECUTE FUNCTION reject_pact_message_audit();
+    "#).await.unwrap();
+    let (status, body, _) = h
+        .call(
+            "POST",
+            &format!("/api/v1/pact/brands/{brand}/message:send"),
+            Some(&alice),
+            Some(message(None)),
+        )
+        .await;
+    assert_eq!(
+        p.calls("/a2a/brand/message:send").len(),
+        1,
+        "the provider received the message"
+    );
+    assert_eq!(status, StatusCode::BAD_GATEWAY, "{body}");
+    let error = body["error"].as_str().unwrap();
+    assert!(
+        error.contains("provider responded")
+            && error.contains("may have taken effect")
+            && error.contains("reconcile"),
+        "{error}"
+    );
+    assert!(
+        !error.contains("injected audit failure"),
+        "database diagnostics stay private"
+    );
+    drop(client);
+    p.finish().await;
+    h.db.drop_db().await;
+}
+
 #[tokio::test]
 async fn public_keys_and_admin_registration_do_not_expose_credentials_or_open_user_egress() {
     let h = enabled().await;

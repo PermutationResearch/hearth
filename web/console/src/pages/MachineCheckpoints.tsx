@@ -35,7 +35,7 @@ export function MachineCheckpoints({ team, m }: { team: string; m: Machine }) {
             Restored.{" "}
             {done.outside_effects.length === 0
               ? `Nothing after that checkpoint reached outside ${m.name}.`
-              : `${count(done.outside_effects.length, "call")} after that checkpoint may have reached outside ${m.name}; the restore did not undo them.`}
+              : `${effectCount(done.outside_effects_total, done.outside_effects.length)} after that checkpoint may have reached outside ${m.name}; the restore did not undo them.`}
           </span>
           <button type="button" className="secondary" disabled={!before} onClick={() => before && setChosen(before)}>
             Undo restore…
@@ -151,8 +151,14 @@ function RestoreForm({ team, m, c, onClose, onRestored }: {
   );
 }
 
+function effectCount(total: number | undefined, shown: number): string {
+  if (total !== undefined) return count(total, "call");
+  return shown >= LISTED ? `${LISTED} or more calls` : count(shown, "call");
+}
+
 function Effects({ preview, name }: { preview: RestorePreview; name: string }) {
   const n = preview.outside_effects.length;
+  const total = preview.outside_effects_total;
   return (
     <>
       {n === 0 ? (
@@ -160,9 +166,10 @@ function Effects({ preview, name }: { preview: RestorePreview; name: string }) {
       ) : (
         <>
           <p>
-            <strong>Not undone:</strong> {n === 1 ? "this call" : `these ${n >= LISTED ? `${LISTED} or more` : n} calls`}{" "}
+            <strong>Not undone:</strong> {n === 1 && (total ?? n) === 1 ? "this call" : `these ${effectCount(total, n)}`}{" "}
             may have reached outside {name}. Check what {n === 1 ? "it" : "they"} did yourself.
           </p>
+          {total !== undefined && total > n && <p>Showing {n} of {total} calls.</p>}
           <ul className="restore-effects" aria-label="Not undone by this restore">
             {preview.outside_effects.map((e) => (
               <li key={`${e.thread}/${e.call_id}`}>

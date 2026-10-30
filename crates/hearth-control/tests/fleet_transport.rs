@@ -1,8 +1,6 @@
 //! Native command evidence remains intact across the fleet's public transport seam.
-use hearth_control::{
-    fleet::transport::{HeartboxIoConfig, command_output},
-    sshexec::Output,
-};
+use hearth_control::fleet::transport::{HeartboxIoConfig, command_output};
+use hearth_control::sshexec::Output;
 fn complete() -> Output {
     Output {
         status: Some(0),

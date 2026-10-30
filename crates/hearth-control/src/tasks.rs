@@ -515,7 +515,8 @@ fn task_json(r: &tokio_postgres::Row) -> Value {
         "parent": r.get::<_, Option<i64>>(3),
         "claimed_by": claimed_by,
         "claim_stale": stale,
-        "ready": status == "open" && open_blockers.is_empty() && !managed,
+        "ready": status == "open" && open_blockers.is_empty() && !managed
+            && !claimant_state.as_deref().is_some_and(|s| LIVE.contains(&s)),
         "fleet": fleet,
         "state": state(&status, managed || claimed_by.is_some(), stale, !open_blockers.is_empty()),
         "status": status,

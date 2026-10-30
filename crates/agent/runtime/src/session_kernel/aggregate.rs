@@ -7,17 +7,18 @@
 
 use std::collections::BTreeMap;
 
-use serde::{de::Error as _, Deserialize, Deserializer, Serialize, Serializer};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use super::{
-    director::{DirectorEvent, DirectorStack},
-    job::{JobEvent, JobRegistry},
-    projection::{ProjectionError, ProjectionPatch, SessionProjection, SessionProjectionSnapshot},
-    tool::{ToolLifecycle, ToolLifecycleEvent},
-    transcript::{Transcript, TranscriptEvent},
+use super::director::{DirectorEvent, DirectorStack};
+use super::job::{JobEvent, JobRegistry};
+use super::projection::{
+    ProjectionError, ProjectionPatch, SessionProjection, SessionProjectionSnapshot,
 };
+use super::tool::{ToolLifecycle, ToolLifecycleEvent};
+use super::transcript::{Transcript, TranscriptEvent};
 
 pub const SESSION_SCHEMA_V1: &str = "hsm.agent.session.v1";
 
@@ -641,10 +642,8 @@ pub enum SessionError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::session_kernel::{
-        job::{JobEventKind, JobId, JobLimits},
-        transcript::{BlockId, BlockKind, TranscriptEventKind},
-    };
+    use crate::session_kernel::job::{JobEventKind, JobId, JobLimits};
+    use crate::session_kernel::transcript::{BlockId, BlockKind, TranscriptEventKind};
 
     fn opened() -> SessionEventKind {
         SessionEventKind::Opened {

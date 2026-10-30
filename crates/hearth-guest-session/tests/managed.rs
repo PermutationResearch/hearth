@@ -3,17 +3,13 @@ use ed25519_dalek::SigningKey;
 use hearth_guest_session::*;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{
-    io::Read,
-    os::unix::fs::{MetadataExt, PermissionsExt},
-    path::{Path, PathBuf},
-    time::{Duration, SystemTime, UNIX_EPOCH},
-};
-use tokio::{
-    io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
-    net::UnixListener,
-    process::Command,
-};
+use std::io::Read;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::net::UnixListener;
+use tokio::process::Command;
 use uuid::Uuid;
 fn now() -> u64 {
     SystemTime::now()

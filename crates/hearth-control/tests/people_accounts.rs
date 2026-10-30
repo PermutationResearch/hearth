@@ -946,7 +946,8 @@ async fn revoked_historical_accounts_still_quarantine_the_machine_and_are_locked
 
 #[tokio::test]
 async fn a_written_legacy_account_without_sudo_history_needs_an_explicit_owner_policy_rewrite() {
-    use hearth_control::{db, hostrpc::HostRpc, registry};
+    use hearth_control::hostrpc::HostRpc;
+    use hearth_control::{db, registry};
     use serde_json::json;
     let before = db::MIGRATIONS
         .iter()

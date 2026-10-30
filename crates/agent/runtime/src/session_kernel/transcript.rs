@@ -249,7 +249,7 @@ impl Transcript {
             TranscriptEventKind::Commit { id } => {
                 let block = self
                     .blocks
-                    .get_mut(id)
+                    .get(id)
                     .ok_or_else(|| TranscriptError::UnknownBlock(id.clone()))?;
                 if block.state != BlockState::Finalized {
                     return Err(TranscriptError::CommitBeforeFinalize {
@@ -257,7 +257,12 @@ impl Transcript {
                         state: block.state,
                     });
                 }
-                block.state = BlockState::Committed;
+                if self.blocks().any(|other| {
+                    other.state == BlockState::Committed && other.ordinal > block.ordinal
+                }) {
+                    return Err(TranscriptError::CommitOutOfOrder(id.clone()));
+                }
+                self.blocks.get_mut(id).expect("block was checked").state = BlockState::Committed;
             }
         }
         self.history.push(event.kind.clone());
@@ -374,6 +379,7 @@ pub fn verify_transcript(events: &[TranscriptEventKind]) -> TranscriptInvariantR
                     previous_id,
                 });
             }
+            continue;
         }
         match transcript.apply(&TranscriptEvent {
             kind: event.clone(),
@@ -423,6 +429,8 @@ pub enum TranscriptError {
     DuplicateFinalize(BlockId),
     #[error("block {id} cannot commit from state {state:?}")]
     CommitBeforeFinalize { id: BlockId, state: BlockState },
+    #[error("block {0} cannot commit before a later committed block")]
+    CommitOutOfOrder(BlockId),
 }
 
 #[cfg(test)]

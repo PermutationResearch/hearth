@@ -1,25 +1,17 @@
 //! Supervisor tests keep real PostgreSQL authority; only remote execution is replaced.
 mod common;
 use common::TestDb;
-use hearth_control::{
-    Error, Result,
-    fleet::{
-        integration::{ArtifactReceipt, Proposal, manifest_digest},
-        recovery::RecoverableEnvironment,
-        store::{Attempt, FleetStore, NewFleet},
-        supervisor::{AttemptDriver, FleetSupervisor, SupervisorOptions},
-    },
-    principal::Principal,
-    tasks::{self, Actor, NewTask, Scope},
-};
+use hearth_control::fleet::integration::{ArtifactReceipt, Proposal, manifest_digest};
+use hearth_control::fleet::recovery::RecoverableEnvironment;
+use hearth_control::fleet::store::{Attempt, FleetStore, NewFleet};
+use hearth_control::fleet::supervisor::{AttemptDriver, FleetSupervisor, SupervisorOptions};
+use hearth_control::principal::Principal;
+use hearth_control::tasks::{self, Actor, NewTask, Scope};
+use hearth_control::{Error, Result};
 use serde_json::json;
-use std::{
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
-    },
-    time::Duration,
-};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use tokio::sync::{Notify, watch};
 use uuid::Uuid;
 

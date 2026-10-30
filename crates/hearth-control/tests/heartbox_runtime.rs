@@ -8,30 +8,29 @@ mod guest;
 #[path = "fixtures/heartbox_runtime_supervision.rs"]
 mod supervision;
 
-use std::{
-    collections::VecDeque,
-    ops::AsyncFnOnce,
-    panic::AssertUnwindSafe,
-    sync::{Arc, Mutex},
-    time::Duration,
-};
+use std::collections::VecDeque;
+use std::ops::AsyncFnOnce;
+use std::panic::AssertUnwindSafe;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use axum::http::StatusCode;
-use base64::{Engine, engine::general_purpose::STANDARD};
-use common::{FakeRpc, harness::Harness, idp::FakeIdp};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use common::FakeRpc;
+use common::harness::Harness;
+use common::idp::FakeIdp;
 use futures_util::FutureExt;
-use hearth_control::{
-    Error, Result,
-    fleet::heartbox::{HeartboxCreate, HeartboxExecution, HeartboxHost},
-    heartbox::{
-        Command, CommandKind, HeartboxStore, Heartboxes, NewSession, OperationRequest, Session,
-        Settings,
-    },
-    http::App,
-    principal::Principal,
-    registry::Machine,
-    sshexec::Output,
+use hearth_control::fleet::heartbox::{HeartboxCreate, HeartboxExecution, HeartboxHost};
+use hearth_control::heartbox::{
+    Command, CommandKind, HeartboxStore, Heartboxes, NewSession, OperationRequest, Session,
+    Settings,
 };
+use hearth_control::http::App;
+use hearth_control::principal::Principal;
+use hearth_control::registry::Machine;
+use hearth_control::sshexec::Output;
+use hearth_control::{Error, Result};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tokio::sync::{oneshot, watch};

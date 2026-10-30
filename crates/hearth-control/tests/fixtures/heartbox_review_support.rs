@@ -1,21 +1,15 @@
 //! Local process/Git fixtures only. These do not qualify remote identity or Linux isolation.
-use std::{
-    os::unix::fs::PermissionsExt,
-    path::{Path, PathBuf},
-    process::{Command, Stdio},
-    time::Duration,
-};
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::Duration;
 
-use hearth_control::{
-    Error, Result,
-    fleet::integration::{CommandResult, IntegrationExecutor},
-    sshexec::Output,
-};
-use tokio::{
-    io::{AsyncRead, AsyncReadExt, AsyncWriteExt},
-    process::Command as AsyncCommand,
-    sync::watch,
-};
+use hearth_control::fleet::integration::{CommandResult, IntegrationExecutor};
+use hearth_control::sshexec::Output;
+use hearth_control::{Error, Result};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
+use tokio::process::Command as AsyncCommand;
+use tokio::sync::watch;
 
 use super::common::TempDir;
 

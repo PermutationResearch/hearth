@@ -394,8 +394,10 @@ export interface ChangesSnapshot {
   /** Where the diff starts: a subagent worktree's starting commit, or the upstream. */
   base?: string | null;
   commits?: { sha: string; subject: string }[];
+  commits_truncated?: boolean;
   /** `git status --porcelain` lines. */
   status?: string[];
+  status_truncated?: boolean;
   diff?: string;
   truncated?: boolean;
 }
@@ -413,6 +415,8 @@ export interface Worktree {
   /** From the thread's latest snapshot; null when none was taken. */
   uncommitted: number | null;
   commits: number | null;
+  status_truncated?: boolean | null;
+  commits_truncated?: boolean | null;
   checked_at_unix: number | null;
 }
 
@@ -836,6 +840,8 @@ export type RestorePreview = {
   checkpoint: string;
   thread: string;
   outside_effects: OutsideEffect[];
+  /** Total effects, including entries omitted from the bounded list. */
+  outside_effects_total?: number;
   /** Calls after it that only touched the machine's files: undone. */
   undone_calls: number;
 };
@@ -850,6 +856,8 @@ export type MachineRecovery = {
     restore: string;
     kept: string;
     outside_effects: OutsideEffect[];
+    /** Total effects, including entries omitted from the bounded list. */
+    outside_effects_total?: number;
     undone_calls: number;
   } | null;
 };

@@ -59,6 +59,7 @@ pub const FALLBACK_AFTER_FAILURES: u32 = 10;
 /// Bytes of the `<chat>\n` and `</chat>` wrapper around the view's lines.
 const CHAT_WRAPPER_BYTES: usize = "<chat>\n</chat>".len();
 
+/// Byte budgets for summary nodes, the rendered view, and compressor context.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {
     /// Size of one summary line.
@@ -80,6 +81,7 @@ impl Default for Limits {
     }
 }
 
+/// The kind of entry in a thread's memory log.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MessageKind {
     /// The person's words.
@@ -91,6 +93,7 @@ pub enum MessageKind {
 }
 
 impl MessageKind {
+    /// Parse a stored `user`, `talk`, or `tool` tag.
     #[must_use]
     pub fn from_tag(tag: &str) -> Option<Self> {
         match tag {
@@ -101,6 +104,7 @@ impl MessageKind {
         }
     }
 
+    /// The stable tag used in stored and rendered entries.
     #[must_use]
     pub const fn tag(self) -> &'static str {
         match self {
@@ -115,15 +119,18 @@ impl MessageKind {
 /// byte size matters: a leaf that already has its summary.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LogEntry {
+    /// The entry's message kind.
     pub kind: MessageKind,
     /// Bytes of `"{kind}: {text}"`.
     pub bytes: usize,
     /// Unix seconds.
     pub at: i64,
+    /// Message text, or `None` when its summary is already available.
     pub text: Option<String>,
 }
 
 impl LogEntry {
+    /// Create a loaded entry and calculate its rendered byte count.
     #[must_use]
     pub fn new(kind: MessageKind, text: impl Into<String>, at: i64) -> Self {
         let text = text.into();
@@ -139,28 +146,39 @@ impl LogEntry {
 /// A summary line and the time of the oldest message under it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Node {
+    /// The summary line.
     pub text: String,
     /// Unix seconds.
     pub oldest_at: i64,
 }
 
+/// A binary-tree range of log entries: `index * 2^level` through the next
+/// `2^level` entries, with the end excluded.
+///
+/// Fields are public and are not validated on construction. Callers of the
+/// range arithmetic must provide a level below 64 and representable bounds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Part {
+    /// Tree level: zero is one log entry.
     pub level: u32,
+    /// Zero-based index within this level.
     pub index: u64,
 }
 
 impl Part {
+    /// The first log sequence covered by this part.
     #[must_use]
     pub const fn start(self) -> u64 {
         self.index << self.level
     }
 
+    /// The number of log entries covered by this part.
     #[must_use]
     pub const fn span(self) -> u64 {
         1 << self.level
     }
 
+    /// The exclusive end of the log range covered by this part.
     #[must_use]
     pub const fn end(self) -> u64 {
         self.start() + self.span()
@@ -185,12 +203,14 @@ impl Part {
 pub enum NodeSource {
     /// Its source already fit and is the line, word for word.
     Verbatim,
+    /// The line came from a compressor response.
     Compressor,
     /// The deterministic cut of [`Tree::fallback_text`].
     Fallback,
 }
 
 impl NodeSource {
+    /// The stable storage tag for this source.
     #[must_use]
     pub const fn tag(self) -> &'static str {
         match self {
@@ -205,8 +225,11 @@ impl NodeSource {
 /// [`Tree::give_up`], to be persisted.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ResolvedNode {
+    /// Tree part whose summary was resolved.
     pub part: Part,
+    /// The resolved summary and its oldest timestamp.
     pub node: Node,
+    /// How the summary was produced.
     pub source: NodeSource,
 }
 
@@ -222,7 +245,9 @@ pub struct Plan {
 /// One compressor request: a fixed system prompt and one user message.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CompressorRequest {
+    /// Fixed compressor system prompt.
     pub system: &'static str,
+    /// User message containing sources and available context.
     pub user: String,
 }
 
@@ -274,9 +299,11 @@ impl std::error::Error for RestoreError {}
 /// [`Tree::render`] refused: these view lines have no summary yet.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unbuilt {
+    /// View parts whose summaries are not available.
     pub parts: Vec<Part>,
 }
 
+/// An in-memory log, its summary nodes, and the current view over them.
 pub struct Tree {
     log: Vec<LogEntry>,
     nodes: HashMap<Part, Node>,
@@ -388,16 +415,19 @@ impl Tree {
         self.fit();
     }
 
+    /// Number of entries in the log.
     #[must_use]
     pub fn len(&self) -> u64 {
         self.log.len() as u64
     }
 
+    /// Whether the log contains no entries.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.log.is_empty()
     }
 
+    /// Current byte budgets, including any tightened view budget.
     #[must_use]
     pub fn limits(&self) -> Limits {
         self.limits
@@ -418,16 +448,19 @@ impl Tree {
         before != (self.view.len(), self.view_target)
     }
 
+    /// Current view parts in chronological order.
     #[must_use]
     pub fn view(&self) -> &[Part] {
         &self.view
     }
 
+    /// A stored summary node, whether or not its part is in the current view.
     #[must_use]
     pub fn node(&self, part: Part) -> Option<&Node> {
         self.nodes.get(&part)
     }
 
+    /// The log entry at a zero-based sequence, if it exists.
     #[must_use]
     pub fn entry(&self, seq: u64) -> Option<&LogEntry> {
         self.log.get(usize::try_from(seq).ok()?)
@@ -672,11 +705,21 @@ impl Tree {
         )
     }
 
-    /// A node's input cut to fit, marked as cut. A merge keeps the head of
-    /// both halves. The same input always gives the same line.
+    /// A node's input cut to fit, marked as cut as far as the limit permits.
+    /// A merge keeps the head of both halves. The same input always gives the
+    /// same line.
     #[must_use]
     pub fn fallback_text(&self, part: Part) -> String {
-        let room = self.limits.node_bytes.saturating_sub(FALLBACK_MARK.len());
+        let limit = self.limits.node_bytes;
+        let marker = if limit < FALLBACK_MARK.len() {
+            cut_bytes(FALLBACK_MARK.trim_start(), limit)
+        } else {
+            FALLBACK_MARK
+        };
+        let room = limit - marker.len();
+        if room == 0 {
+            return marker.to_owned();
+        }
         if part.level == 0 {
             let text = self
                 .entry(part.index)
@@ -687,7 +730,7 @@ impl Tree {
                         .map(|text| format!("{}: {text}", entry.kind.tag()))
                 })
                 .unwrap_or_default();
-            return format!("{}{FALLBACK_MARK}", cut_bytes(&flat(&text), room));
+            return format!("{}{marker}", cut_bytes(&flat(&text), room));
         }
         let half = (room / 2).saturating_sub(1);
         let (left, right) = self
@@ -695,7 +738,7 @@ impl Tree {
             .map(|(left, right)| (flat(&left.text), flat(&right.text)))
             .unwrap_or_default();
         format!(
-            "{} {}{FALLBACK_MARK}",
+            "{} {}{marker}",
             cut_bytes(&left, half),
             cut_bytes(&right, half)
         )
@@ -703,6 +746,9 @@ impl Tree {
 
     /// Apply a summary built for `part` (by the compressor, or found already
     /// stored) to the tree.
+    ///
+    /// Replaces any node already stored for the part. The caller is responsible
+    /// for supplying a valid part and an appropriate summary line and source.
     pub fn resolve(&mut self, part: Part, text: String, source: NodeSource) -> ResolvedNode {
         let oldest_at = self.oldest_at(part).unwrap_or_default();
         let node = Node { text, oldest_at };
@@ -711,15 +757,20 @@ impl Tree {
         ResolvedNode { part, node, source }
     }
 
-    /// Resolve `part` with its deterministic cut, after the compressor failed
-    /// [`FALLBACK_AFTER_FAILURES`] times. The line never changes afterwards,
-    /// so the prompt prefix stays stable.
+    /// Resolve `part` with its deterministic cut.
+    ///
+    /// Callers normally use this after [`FALLBACK_AFTER_FAILURES`] failures;
+    /// this method does not count failures or prevent a later replacement.
+    /// Persisting and retaining the result keeps the prompt prefix stable.
     pub fn give_up(&mut self, part: Part) -> ResolvedNode {
         let text = self.fallback_text(part);
         self.resolve(part, text, NodeSource::Fallback)
     }
 
     /// Adopt a node that a concurrent builder stored first.
+    ///
+    /// Replaces any node already stored for the part; the caller is responsible
+    /// for supplying a valid part and the intended persisted node.
     pub fn adopt(&mut self, part: Part, node: Node) {
         self.nodes.insert(part, node);
         self.fit();
@@ -735,6 +786,7 @@ impl Tree {
             .collect()
     }
 
+    /// Number of current view parts whose summaries are not built yet.
     #[must_use]
     pub fn pending(&self) -> usize {
         self.view.iter().filter(|part| !self.built(**part)).count()

@@ -4,20 +4,16 @@ mod common;
 mod native;
 #[path = "native_gateway/support.rs"]
 mod support;
-use axum::{
-    body::Body,
-    http::{Request, Response, StatusCode},
-};
+use axum::body::Body;
+use axum::http::{Request, Response, StatusCode};
 use ed25519_dalek::SigningKey;
 use futures_util::FutureExt;
-use hearth_control::{
-    gateway_accounting::GatewayAccounting,
-    gateway_grants::GatewayGrants,
-    models::Models,
-    native_gateway::{NativeGateway, ROOT_RECEIPT_HEADER},
-    principal::Principal,
-    threads::{NativeGatewayFactory, NativeMachineTrust, SessionLease},
-};
+use hearth_control::gateway_accounting::GatewayAccounting;
+use hearth_control::gateway_grants::GatewayGrants;
+use hearth_control::models::Models;
+use hearth_control::native_gateway::{NativeGateway, ROOT_RECEIPT_HEADER};
+use hearth_control::principal::Principal;
+use hearth_control::threads::{NativeGatewayFactory, NativeMachineTrust, SessionLease};
 use hearth_guest_session::*;
 use hearth_provider_registry::*;
 use http_body_util::BodyExt;

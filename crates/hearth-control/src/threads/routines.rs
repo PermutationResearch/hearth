@@ -221,44 +221,41 @@ impl Threads {
         let teammate = mate.as_ref().map(|m| m.id);
         let next = unix(schedule.next_after(Timestamp::now()));
         let id = Uuid::new_v4();
-        let client = self.inner.pool.get().await?;
-        client
-            .execute(
-                "INSERT INTO routines (id, team_id, machine_id, name, schedule, time_zone, message,
+        let mut client = self.inner.pool.get().await?;
+        let tx = client.transaction().await?;
+        tx.execute(
+            "INSERT INTO routines (id, team_id, machine_id, name, schedule, time_zone, message,
                                        model, mode, workdir, verify, token_budget, runs_as,
                                        next_due_at, created_by, teammate_id, provider)
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
                          to_timestamp($14::bigint), $13, $15, $16)",
-                &[
-                    &id,
-                    &machine.team_id,
-                    &machine.id,
-                    &name,
-                    &schedule.expression(),
-                    &zone,
-                    &new.message,
-                    &model,
-                    &mode,
-                    &workdir,
-                    &verify,
-                    &budget,
-                    &user,
-                    &next,
-                    &teammate,
-                    &provider,
-                ],
-            )
-            .await
-            .map_err(|e| taken(e, &name))?;
-        control
-            .record_ok(
-                who,
-                Action::CreateRoutine,
-                target.team,
-                Some(machine.id),
-                json!({"routine": id, "name": name, "schedule": schedule.expression(), "time_zone": zone}),
-            )
-            .await?;
+            &[
+                &id,
+                &machine.team_id,
+                &machine.id,
+                &name,
+                &schedule.expression(),
+                &zone,
+                &new.message,
+                &model,
+                &mode,
+                &workdir,
+                &verify,
+                &budget,
+                &user,
+                &next,
+                &teammate,
+                &provider,
+            ],
+        )
+        .await
+        .map_err(|e| taken(e, &name))?;
+        control.audit_in(
+            &tx, who, Action::CreateRoutine, crate::audit::Outcome::Ok,
+            crate::service::Target { team: target.team, machine: Some(machine.id), host: None },
+            json!({"routine": id, "name": name, "schedule": schedule.expression(), "time_zone": zone}),
+        ).await?;
+        tx.commit().await?;
         routine_json(&*client, id).await
     }
 
@@ -450,16 +447,22 @@ impl Threads {
             &[&id, &user],
         )
         .await?;
-        tx.commit().await?;
         control
-            .record_ok(
+            .audit_in(
+                &tx,
                 who,
                 Action::RemoveRoutine,
-                Some(r.team),
-                Some(r.machine),
+                crate::audit::Outcome::Ok,
+                crate::service::Target {
+                    team: Some(r.team),
+                    machine: Some(r.machine),
+                    host: None,
+                },
                 json!({"routine": id, "name": r.name}),
             )
-            .await
+            .await?;
+        tx.commit().await?;
+        Ok(())
     }
 
     /// Fire a routine now, as the person asking. Refused while its last
@@ -500,18 +503,23 @@ impl Threads {
                 )
                 .await?
                 .get(0);
+            control
+                .audit_in(
+                    &tx,
+                    who,
+                    Action::RunRoutine,
+                    crate::audit::Outcome::Ok,
+                    crate::service::Target {
+                        team: Some(r.team),
+                        machine: Some(r.machine),
+                        host: None,
+                    },
+                    json!({"routine": id, "firing": firing}),
+                )
+                .await?;
             tx.commit().await?;
             (r, firing)
         };
-        control
-            .record_ok(
-                who,
-                Action::RunRoutine,
-                Some(r.team),
-                Some(r.machine),
-                json!({"routine": id, "firing": firing}),
-            )
-            .await?;
         self.start_firing(control, who, &r, firing, None).await
     }
 
@@ -662,17 +670,24 @@ impl Threads {
                 let detail = clip(&e.to_string());
                 settle(&self.inner.pool, firing, outcome, Some(&detail)).await?;
                 if pauses {
-                    let client = self.inner.pool.get().await?;
-                    pause(&*client, r.id, &detail).await?;
+                    let mut client = self.inner.pool.get().await?;
+                    let tx = client.transaction().await?;
+                    pause(&tx, r.id, &detail).await?;
                     control
-                        .record_ok(
+                        .audit_in(
+                            &tx,
                             &Principal::System,
                             Action::UpdateRoutine,
-                            Some(r.team),
-                            Some(r.machine),
+                            crate::audit::Outcome::Ok,
+                            crate::service::Target {
+                                team: Some(r.team),
+                                machine: Some(r.machine),
+                                host: None,
+                            },
                             json!({"routine": r.id, "paused": detail}),
                         )
                         .await?;
+                    tx.commit().await?;
                 }
                 Err(e)
             }

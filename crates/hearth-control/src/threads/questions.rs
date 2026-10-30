@@ -280,19 +280,25 @@ impl Threads {
             ]
         };
         let owner = self.claim(&tx, id).await?;
-        tx.commit().await?;
-        for event in events {
-            self.publish(id, Live::Event(event));
-        }
         control
-            .record_ok(
+            .audit_in(
+                &tx,
                 who,
                 action,
-                Some(thread.team_id),
-                Some(thread.machine_id),
+                crate::audit::Outcome::Ok,
+                crate::service::Target {
+                    team: Some(thread.team_id),
+                    machine: Some(thread.machine_id),
+                    host: None,
+                },
                 json!({"thread": id, "call": call_id, "tool": tool}),
             )
             .await?;
+        tx.commit().await?;
+        drop(client);
+        for event in events {
+            self.publish(id, Live::Event(event));
+        }
         self.spawn_run(id, owner).await?;
         Ok(())
     }

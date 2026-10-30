@@ -194,6 +194,33 @@ async fn a_claim_holds_while_its_thread_works_and_then_can_be_taken_over() {
     .await;
     let a = w.start("migrate the database", json!({})).await;
     assert_eq!(w.settled(&a).await["state"], "waiting_approval");
+    let (_, claimed) = w
+        .call(
+            &w.alice,
+            "GET",
+            "/api/v1/teams/acme/machines/dev/tasks/1",
+            None,
+        )
+        .await;
+    assert_eq!(claimed["state"], "claimed");
+    assert_eq!(
+        claimed["ready"], false,
+        "a live claim is not available to another thread"
+    );
+    let (status, listed) = w
+        .call(
+            &w.alice,
+            "GET",
+            "/api/v1/teams/acme/machines/dev/tasks",
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        listed.as_array().unwrap()[0]["ready"],
+        false,
+        "the task list must agree"
+    );
     let b = w.start("help with the migration", json!({})).await;
     w.settled(&b).await;
     let refused = outputs(&w.results(&b).await);
@@ -213,6 +240,17 @@ async fn a_claim_holds_while_its_thread_works_and_then_can_be_taken_over() {
         )
         .await;
     assert_eq!(status, StatusCode::ACCEPTED);
+    w.settled(&a).await;
+    let (_, stale) = w
+        .call(
+            &w.alice,
+            "GET",
+            "/api/v1/teams/acme/machines/dev/tasks/1",
+            None,
+        )
+        .await;
+    assert_eq!(stale["state"], "stale");
+    assert_eq!(stale["ready"], true, "a stale claim can be taken over");
     w.call(
         &w.alice,
         "POST",

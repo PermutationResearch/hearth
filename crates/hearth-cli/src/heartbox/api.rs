@@ -1,10 +1,12 @@
 //! One authenticated HTTP mapping for CLI and MCP calls.
-use base64::{Engine, engine::general_purpose::STANDARD};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use reqwest::Method;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::{Result, session::Session};
+use crate::Result;
+use crate::session::Session;
 
 pub const MAX_SEED_BYTES: usize = 64 * 1024 * 1024;
 pub const CHUNK_BYTES: u64 = 65_536;
@@ -174,10 +176,10 @@ fn request(name: &str, args: &Value) -> Result<(Method, String, Option<Value>)> 
             let offset = number(args, "offset", 0, 0, u64::MAX)?;
             let limit = number(args, "limit", CHUNK_BYTES, 1, 1024 * 1024)?;
             let path = if name == "heartbox_output" {
-                let stream = args
-                    .get("stream")
-                    .and_then(Value::as_str)
-                    .unwrap_or("stdout");
+                let stream = match args.get("stream") {
+                    None => "stdout",
+                    Some(value) => value.as_str().ok_or("stream must be stdout or stderr")?,
+                };
                 if !matches!(stream, "stdout" | "stderr") {
                     return Err("stream must be stdout or stderr".into());
                 }

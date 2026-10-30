@@ -1,16 +1,15 @@
-use std::{
-    sync::{Arc, Mutex},
-    time::Duration,
-};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use hearth_agent_core::EventSink;
 use hearth_agent_provider_http::{
     AkvCachePolicy, AkvPolicyError, HttpChunkFuture, HttpDispatchFuture, HttpRequest, HttpResponse,
     OpenAiCompatibleConfig, OpenAiCompatibleModel, StreamingHttpBody, StreamingHttpTransport,
 };
+use hearth_agent_transport::tower::Service;
 use hearth_agent_transport::{
-    tower::Service, BoundaryOutcome, ChatMessage, ChatRole, ProviderAttempt, ProviderToolCall,
-    ReasoningItem, RecoveryCapability,
+    BoundaryOutcome, ChatMessage, ChatRole, ProviderAttempt, ProviderToolCall, ReasoningItem,
+    RecoveryCapability,
 };
 use serde_json::{json, Value};
 

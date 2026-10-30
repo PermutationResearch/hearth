@@ -1,11 +1,12 @@
 //! Heartbox: attempt-owned native Hearth machines, with no external sandbox service.
-use crate::{Error, Result, db::GenericClient, registry::Machine, sshexec::Output};
+use crate::db::GenericClient;
+use crate::registry::Machine;
+use crate::sshexec::Output;
+use crate::{Error, Result};
 use deadpool_postgres::Pool;
 use serde::{Deserialize, Serialize};
-use std::{
-    sync::{Arc, OnceLock, Weak},
-    time::Duration,
-};
+use std::sync::{Arc, OnceLock, Weak};
+use std::time::Duration;
 use tokio::sync::watch;
 use uuid::Uuid;
 

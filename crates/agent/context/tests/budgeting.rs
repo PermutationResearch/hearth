@@ -196,6 +196,25 @@ fn plan_refuses_when_too_few_turns_to_preserve() {
 }
 
 #[test]
+fn compaction_can_preserve_zero_recent_turns() {
+    let mut manager = ContextManager::new(ContextConfig {
+        min_preserved_recent_turns: 0,
+        ..ContextConfig::default()
+    });
+    let history = [
+        TranscriptItem::user("only turn"),
+        TranscriptItem::assistant("answer"),
+    ];
+    manager.record_items(history.clone());
+    let plan = manager
+        .plan_compaction()
+        .expect("the complete turn can be summarized");
+    assert_eq!(plan.preserved_recent_turns, 0);
+    assert_eq!(plan.summarized, history);
+    assert!(plan.recent.is_empty());
+}
+
+#[test]
 fn admitted_compaction_installs_summary_and_returns_receipt() {
     let mut manager = manager();
     manager.record_items(conversation());

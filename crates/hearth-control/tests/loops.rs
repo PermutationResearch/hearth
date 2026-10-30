@@ -183,6 +183,36 @@ async fn the_token_budget_ends_a_loop_as_exhausted() {
     assert!(l["tokens_used"].as_i64().unwrap() >= 2000, "{l}");
 }
 
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_change_beyond_the_output_limit_changes_the_workdir_digest() {
+    let w = world(vec![Reply::text("first"), Reply::text("second")], LEASE).await;
+    let work = w.sshd.work();
+    let suffix = "a".repeat(230);
+    for number in 0..15_000 {
+        std::fs::write(work.join(format!("{number:05}-{suffix}")), b"").unwrap();
+    }
+    let l = start(
+        &w,
+        json!({"prompt": "Try.", "exit": "false", "max_iterations": 2,
+               "token_budget": 100000, "no_progress_after": 5}),
+    )
+    .await;
+    let id = id(&l);
+    step(&w).await;
+    let first = get(&w, &id).await;
+    assert_eq!(first["iterations"].as_array().unwrap().len(), 1, "{first}");
+    std::fs::write(work.join(format!("14999-{suffix}")), b"changed").unwrap();
+    step(&w).await;
+    let finished = get(&w, &id).await;
+    let iterations = finished["iterations"].as_array().unwrap();
+    assert_eq!(iterations.len(), 2, "{finished}");
+    assert_ne!(
+        iterations[0]["digest"], iterations[1]["digest"],
+        "{finished}"
+    );
+}
+
 #[tokio::test]
 async fn iterations_that_change_nothing_stall_the_loop() {
     let w = world(

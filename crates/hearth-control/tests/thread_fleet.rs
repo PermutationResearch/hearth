@@ -1,24 +1,20 @@
 //! Bound workers use the admitted environment and cannot fall back to home SSH.
 mod common;
 use common::agent::{World, model, service, world};
-use hearth_control::{
-    Error, Result,
-    fleet::store::{Attempt, FleetStore, NewFleet},
-    principal::Principal,
-    sshexec::{Output, SshTarget},
-    tasks::NewTask,
-    threads::{BoundFleetCommand, FleetTools, MachineAccess, Threads},
-    tools::MachineCommand,
-};
+use hearth_control::fleet::store::{Attempt, FleetStore, NewFleet};
+use hearth_control::principal::Principal;
+use hearth_control::sshexec::{Output, SshTarget};
+use hearth_control::tasks::NewTask;
+use hearth_control::threads::{BoundFleetCommand, FleetTools, MachineAccess, Threads};
+use hearth_control::tools::MachineCommand;
+use hearth_control::{Error, Result};
 use hearth_testmodel::Reply;
 use serde_json::json;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process::Stdio;
-use std::sync::{
-    Arc,
-    atomic::{AtomicUsize, Ordering},
-};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 use tokio::sync::watch;
 use uuid::Uuid;

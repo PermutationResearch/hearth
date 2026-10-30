@@ -1,14 +1,10 @@
 //! Only the root bootstrap (the unit MainPID) can extend its PID1 timeout.
 use crate::rootfs;
 use crate::*;
-use std::{
-    os::unix::{
-        fs::{FileTypeExt, MetadataExt},
-        net::UnixDatagram,
-    },
-    path::PathBuf,
-    time::Duration,
-};
+use std::os::unix::fs::{FileTypeExt, MetadataExt};
+use std::os::unix::net::UnixDatagram;
+use std::path::PathBuf;
+use std::time::Duration;
 
 pub(crate) fn deadline(expires_at: u64, sequence: u64, ready: bool) -> LaunchResult<()> {
     let socket = PathBuf::from(

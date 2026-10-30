@@ -229,6 +229,67 @@ async fn grant_authority_is_immutable_except_its_basis_and_one_revocation() {
 }
 
 #[tokio::test]
+async fn a_long_outage_records_only_the_latest_due_time() {
+    let f = Fixture::new().await;
+    let id = f
+        .store
+        .create_grant(&f.owner, f.thread, grant(Some("*/5 * * * *")))
+        .await
+        .unwrap();
+    let now = jiff::Timestamp::now();
+    let later = now + jiff::SignedDuration::from_hours(24 * 45);
+    assert_eq!(f.store.schedule_due(later).await.unwrap(), 1);
+    assert_eq!(
+        f.store.schedule_due(later).await.unwrap(),
+        0,
+        "one catch-up for an outage"
+    );
+    let c = f.db.connect().await;
+    let due: i64 = c.query_one("SELECT extract(epoch FROM scheduled_for)::bigint FROM upstream_syncs WHERE grant_id=$1", &[&id]).await.unwrap().get(0);
+    assert_eq!(due, later.as_second().div_euclid(300) * 300);
+    drop(c);
+    f.db.drop_db().await;
+}
+
+#[tokio::test]
+async fn catch_up_respects_daylight_saving_gaps_and_repeats() {
+    for (expression, last, now, expected) in [
+        (
+            "30 2 * * *",
+            "2026-03-01T00:00:00Z",
+            "2026-03-08T07:35:00Z",
+            "2026-03-08T07:30:00Z",
+        ),
+        (
+            "30 1 * * *",
+            "2026-10-01T00:00:00Z",
+            "2026-11-01T06:10:00Z",
+            "2026-11-01T05:30:00Z",
+        ),
+    ] {
+        let f = Fixture::new().await;
+        let mut request = grant(Some(expression));
+        request.time_zone = Some("America/New_York".into());
+        let id = f
+            .store
+            .create_grant(&f.owner, f.thread, request)
+            .await
+            .unwrap();
+        let c = f.db.connect().await;
+        let previous: jiff::Timestamp = last.parse().unwrap();
+        c.execute("INSERT INTO upstream_syncs(id,grant_id,scheduled_for,state,finished_at) VALUES($1,$2,to_timestamp($3::bigint),'skipped',clock_timestamp())", &[&Uuid::new_v4(), &id, &previous.as_second()]).await.unwrap();
+        let now: jiff::Timestamp = now.parse().unwrap();
+        assert_eq!(f.store.schedule_due(now).await.unwrap(), 1);
+        assert_eq!(f.store.schedule_due(now).await.unwrap(), 0);
+        let actual: i64 = c.query_one("SELECT extract(epoch FROM max(scheduled_for))::bigint FROM upstream_syncs WHERE grant_id=$1", &[&id]).await.unwrap().get(0);
+        let expected: jiff::Timestamp = expected.parse().unwrap();
+        assert_eq!(actual, expected.as_second(), "{expression} at {now}");
+        drop(c);
+        f.db.drop_db().await;
+    }
+}
+
+#[tokio::test]
 async fn a_scheduled_time_fires_once_and_a_busy_grant_records_a_skip() {
     let f = Fixture::new().await;
     let id = f

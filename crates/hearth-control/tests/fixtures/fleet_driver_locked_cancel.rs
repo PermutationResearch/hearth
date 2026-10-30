@@ -1,13 +1,11 @@
 //! Durable cancellation must stop an owned home command waiting for publication.
 use super::{Journey, git};
 use hearth_control::principal::Principal;
-use std::{
-    io::Write,
-    os::unix::fs::MetadataExt,
-    path::Path,
-    process::{Child, Command, Stdio},
-    time::Duration,
-};
+use std::io::Write;
+use std::os::unix::fs::MetadataExt;
+use std::path::Path;
+use std::process::{Child, Command, Stdio};
+use std::time::Duration;
 use tokio::sync::watch;
 use uuid::Uuid;
 

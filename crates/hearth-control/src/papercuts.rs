@@ -44,36 +44,37 @@ pub async fn record(client: &impl GenericClient, s: Sighting<'_>) -> Result<i64>
     if summary.is_empty() {
         return Err(Error::Invalid("a papercut needs a summary".into()));
     }
+    let detail: String = s.detail.chars().take(DETAIL_CHARS).collect();
     let row = client
         .query_one(
-            "INSERT INTO papercuts (team_id, kind, category, summary, fingerprint)
-             VALUES ($1, $2, $3, $4, $5)
-             ON CONFLICT (team_id, kind, fingerprint) DO UPDATE
-               SET occurrences = papercuts.occurrences + 1,
-                   last_seen = clock_timestamp(),
-                   reopened = papercuts.reopened
-                              + CASE WHEN papercuts.resolved_at IS NULL THEN 0 ELSE 1 END,
-                   resolved_at = NULL, resolved_by = NULL, resolution_note = NULL
-             RETURNING id",
+            "WITH aggregate AS (
+               INSERT INTO papercuts (team_id, kind, category, summary, fingerprint)
+               VALUES ($1, $2, $3, $4, $5)
+               ON CONFLICT (team_id, kind, fingerprint) DO UPDATE
+                 SET occurrences = papercuts.occurrences + 1,
+                     last_seen = clock_timestamp(),
+                     reopened = papercuts.reopened
+                                + CASE WHEN papercuts.resolved_at IS NULL THEN 0 ELSE 1 END,
+                     resolved_at = NULL, resolved_by = NULL, resolution_note = NULL
+               RETURNING id
+             )
+             INSERT INTO papercut_occurrences (papercut_id, thread_id, machine_id, seq, by_agent, detail)
+             SELECT id, $6, $7, $8, $9, $10 FROM aggregate RETURNING papercut_id",
             &[
                 &s.team,
                 &s.kind,
                 &s.category,
                 &summary,
                 &fingerprint(&summary),
+                &s.thread,
+                &s.machine,
+                &s.seq,
+                &s.by_agent,
+                &detail,
             ],
         )
         .await?;
-    let id: i64 = row.get(0);
-    let detail: String = s.detail.chars().take(DETAIL_CHARS).collect();
-    client
-        .execute(
-            "INSERT INTO papercut_occurrences (papercut_id, thread_id, machine_id, seq, by_agent, detail)
-             VALUES ($1, $2, $3, $4, $5, $6)",
-            &[&id, &s.thread, &s.machine, &s.seq, &s.by_agent, &detail],
-        )
-        .await?;
-    Ok(id)
+    Ok(row.get(0))
 }
 
 /// The team's papercuts, most recently seen first; open ones only unless

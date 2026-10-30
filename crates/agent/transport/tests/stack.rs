@@ -2,11 +2,9 @@
 //! through the real `hearth-agent-core` lifecycle (no mocked layers between the
 //! agent handle and the base service).
 
-use std::{
-    collections::VecDeque,
-    sync::{Arc, Mutex},
-    task::{Context, Poll},
-};
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll};
 
 use hearth_agent_core::{AgentError, AgentEventKind};
 use hearth_agent_runtime::spawn_agent;

@@ -24,22 +24,16 @@
 //! oneshot, driver shutdown when every handle is dropped, and drop-safe result
 //! delivery (`drop(result.send(..))`).
 
-use std::{
-    future::Future,
-    pin::Pin,
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        Arc,
-    },
-    time::Duration,
-};
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
 
 use event_listener::Event;
 use futures_channel::{mpsc, oneshot};
-use futures_util::{
-    future::{select, Either},
-    pin_mut, SinkExt, StreamExt,
-};
+use futures_util::future::{select, Either};
+use futures_util::{pin_mut, SinkExt, StreamExt};
 
 use crate::events::{AgentEvents, EventSink};
 
@@ -551,10 +545,8 @@ fn new_session_id() -> String {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::{
-        atomic::{AtomicBool, AtomicU64, Ordering},
-        Arc, Mutex,
-    };
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
     use tokio::sync::Notify;

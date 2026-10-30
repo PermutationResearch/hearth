@@ -11,6 +11,65 @@ use sha2::{Digest, Sha256};
 
 const BASE: &str = "/api/v1/teams/acme/machines/dev/durable";
 
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_failed_hash_does_not_record_a_size_only_check() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let w = world(vec![Reply::text("done")], Duration::from_secs(30)).await;
+    let file = w.sshd.work().join("unreadable file");
+    std::fs::write(&file, b"data").unwrap();
+    let (status, made) = w
+        .call(
+            &w.alice,
+            "POST",
+            BASE,
+            Some(json!({"path": file.display().to_string(), "kind": "file"})),
+        )
+        .await;
+    assert_eq!(status.as_u16(), 201, "{made}");
+    let id = made["id"].as_str().unwrap();
+    let (status, initial) = w
+        .call(&w.alice, "POST", &format!("{BASE}/{id}/check"), None)
+        .await;
+    assert!(status.is_success(), "initial check failed: {initial}");
+    assert_eq!(initial["sha256"], hex(&Sha256::digest(b"data")));
+    let c = w.h.db.connect().await;
+    let before: String = c
+        .query_one(
+            "SELECT checked_at::text FROM durable_refs WHERE id=$1::text::uuid",
+            &[&id],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
+    assert!(
+        std::fs::read(&file).is_err(),
+        "the test requires a non-root user"
+    );
+    let (status, body) = w
+        .call(&w.alice, "POST", &format!("{BASE}/{id}/check"), None)
+        .await;
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)).unwrap();
+    assert!(!status.is_success(), "unreadable file was accepted: {body}");
+    assert!(
+        body.to_string()
+            .to_lowercase()
+            .contains("permission denied"),
+        "unexpected failure: {body}"
+    );
+    let row = c
+        .query_one(
+            "SELECT observed, checked_at::text FROM durable_refs WHERE id=$1::text::uuid",
+            &[&id],
+        )
+        .await
+        .unwrap();
+    assert_eq!(row.get::<_, String>(0), "file");
+    assert_eq!(row.get::<_, String>(1), before);
+}
+
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }

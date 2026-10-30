@@ -1,15 +1,11 @@
 //! Thread-authorized HTTP access to retained project specifications.
-use crate::{
-    auth::IdentityProvider,
-    hostrpc::HostRpc,
-    http::{ApiError, App, principal},
-};
-use axum::{
-    Json, Router,
-    extract::{Path, State},
-    http::{HeaderMap, StatusCode},
-    routing::{get, post},
-};
+use crate::auth::IdentityProvider;
+use crate::hostrpc::HostRpc;
+use crate::http::{ApiError, App, principal};
+use axum::extract::{Path, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::routing::{get, post};
+use axum::{Json, Router};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use uuid::Uuid;

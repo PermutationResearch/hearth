@@ -269,6 +269,83 @@ async fn initialize_negotiates_1_x_and_refuses_other_versions() {
 }
 
 #[tokio::test]
+async fn failed_dispatch_catch_up_closes_the_connection() {
+    let w = world(vec![Reply::text("done")], Duration::from_secs(30)).await;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let router = w.h.router.clone();
+    let server = tokio::spawn(async move { axum::serve(listener, router).await });
+    let mut client = Ahp::connect(addr, &w.alice).await;
+    client.initialize(json!(["ahp-root://"])).await;
+    let id = uuid::Uuid::new_v4();
+    let session = format!("ahp-session:/{id}");
+    let chat = format!("ahp-chat:/{id}");
+    let workdir = w.sshd.work().display().to_string();
+    client
+        .request(
+            "createSession",
+            json!({"channel": session, "provider": "hearth",
+        "workingDirectories": [format!("file://{workdir}")]}),
+        )
+        .await;
+    client.subscribe(&chat).await;
+    let c = w.h.db.connect().await;
+    c.batch_execute(r#"
+        CREATE SEQUENCE catch_up_attempt;
+        CREATE FUNCTION fail_one_catch_up() RETURNS boolean LANGUAGE plpgsql VOLATILE AS $$
+        BEGIN
+            IF current_query() LIKE '%WHERE machine_id = $1 AND machine_seq > $2%'
+               AND nextval('catch_up_attempt') = 1 THEN
+                RAISE EXCEPTION 'injected catch-up failure';
+            END IF;
+            RETURN true;
+        END $$;
+        CREATE FUNCTION install_catch_up_failure() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            IF NEW.action = 'thread.create' THEN
+                ALTER TABLE thread_events RENAME TO thread_events_real;
+                CREATE VIEW thread_events AS SELECT * FROM thread_events_real WHERE fail_one_catch_up();
+            END IF;
+            RETURN NEW;
+        END $$;
+        CREATE TRIGGER inject_catch_up AFTER INSERT ON audit_events
+            FOR EACH ROW EXECUTE FUNCTION install_catch_up_failure();
+    "#).await.unwrap();
+    client
+        .dispatch(
+            &chat,
+            json!({"type": "chat/turnStarted", "turnId": "t1",
+        "startedAt": "2026-10-17T05:00:00.000Z",
+        "message": {"text": "hello", "origin": {"kind": "user"}}}),
+        )
+        .await;
+    let frame = client.read().await;
+    let injected: bool = c
+        .query_one("SELECT is_called FROM catch_up_attempt", &[])
+        .await
+        .unwrap()
+        .get(0);
+    let committed: i64 = c
+        .query_one(
+            "SELECT count(*) FROM thread_events_real WHERE thread_id=$1 AND kind='user.message'",
+            &[&id],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    c.batch_execute("DROP VIEW thread_events; ALTER TABLE thread_events_real RENAME TO thread_events; DROP TRIGGER inject_catch_up ON audit_events;").await.unwrap();
+    w.h.app.threads.idle_for_tests().await;
+    server.abort();
+    let _ = server.await;
+    assert_eq!(committed, 1, "the action was committed");
+    assert!(injected, "the injected catch-up failure was reached");
+    assert!(
+        frame.is_none(),
+        "the connection must close after a failed catch-up: {frame:?}"
+    );
+}
+
+#[tokio::test]
 async fn a_session_created_over_ahp_becomes_a_thread_and_its_turn_streams() {
     let w = world(
         vec![Reply::text("hello from the machine")],

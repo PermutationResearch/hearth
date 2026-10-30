@@ -1,6 +1,7 @@
 //! Authenticated native worker IO; the canonical machine is never a fallback target.
 use super::*;
-use crate::{fleet::heartbox::HeartboxExecution, sshexec::Output};
+use crate::fleet::heartbox::HeartboxExecution;
+use crate::sshexec::Output;
 use tokio::time::{Instant, timeout_at};
 
 impl Threads {

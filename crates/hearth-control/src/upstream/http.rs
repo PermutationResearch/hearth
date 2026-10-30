@@ -2,23 +2,19 @@
 //! Hearth routes; authority is decided by the store, never here.
 use std::sync::Arc;
 
-use axum::{
-    Json, Router,
-    extract::{Path, State},
-    http::{HeaderMap, StatusCode},
-    routing::{get, post},
-};
+use axum::extract::{Path, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::routing::{get, post};
+use axum::{Json, Router};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::Upstream;
 use super::store::NewGrant;
-use crate::{
-    Error,
-    auth::IdentityProvider,
-    hostrpc::HostRpc,
-    http::{ApiError, App, principal},
-};
+use crate::Error;
+use crate::auth::IdentityProvider;
+use crate::hostrpc::HostRpc;
+use crate::http::{ApiError, App, principal};
 
 pub fn routes<R: HostRpc + 'static, P: IdentityProvider + 'static>() -> Router<Arc<App<R, P>>> {
     Router::new()

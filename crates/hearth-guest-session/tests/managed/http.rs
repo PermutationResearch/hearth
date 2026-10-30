@@ -1,13 +1,9 @@
 //! Actual root-supervised, fixed synthetic HTTP traffic; no vendor qualification.
 use super::*;
-use std::sync::{
-    Arc,
-    atomic::{AtomicUsize, Ordering},
-};
-use tokio::{
-    net::UnixStream,
-    sync::{mpsc, watch},
-};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use tokio::net::UnixStream;
+use tokio::sync::{mpsc, watch};
 const BODY: &[u8] = b"{\"model\":\"fixture\",\"messages\":[]}";
 struct Captured {
     method: String,

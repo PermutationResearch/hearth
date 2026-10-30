@@ -119,12 +119,110 @@ impl CapabilityResolution {
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(try_from = "RegistryRepresentation", into = "RegistryRepresentation")]
 pub struct ProviderCapabilityRegistry {
     pub schema: String,
     pub version: u32,
     model_entries: BTreeMap<CapabilityKey, CapabilityValue>,
     provider_defaults: BTreeMap<(String, Capability), CapabilityValue>,
     registry_defaults: BTreeMap<Capability, CapabilityValue>,
+}
+
+// JSON object keys must be strings; explicit entry lists also keep model,
+// provider and registry defaults distinct when a provider is named `*`.
+#[derive(Deserialize, Serialize)]
+struct RegistryRepresentation {
+    schema: String,
+    version: u32,
+    #[serde(deserialize_with = "deserialize_entries")]
+    model_entries: Vec<CapabilityEntry>,
+    #[serde(deserialize_with = "deserialize_entries")]
+    provider_defaults: Vec<CapabilityEntry>,
+    #[serde(deserialize_with = "deserialize_defaults")]
+    registry_defaults: Vec<(Capability, CapabilityValue)>,
+}
+
+fn deserialize_entries<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Vec<CapabilityEntry>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Entries {
+        Current(Vec<CapabilityEntry>),
+        Legacy(BTreeMap<String, serde::de::IgnoredAny>),
+    }
+    match Entries::deserialize(deserializer)? {
+        Entries::Current(entries) => Ok(entries),
+        Entries::Legacy(entries) if entries.is_empty() => Ok(Vec::new()),
+        Entries::Legacy(_) => Err(serde::de::Error::custom("legacy entry map must be empty")),
+    }
+}
+
+fn deserialize_defaults<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Vec<(Capability, CapabilityValue)>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Defaults {
+        Current(Vec<(Capability, CapabilityValue)>),
+        Legacy(BTreeMap<Capability, CapabilityValue>),
+    }
+    Ok(match Defaults::deserialize(deserializer)? {
+        Defaults::Current(entries) => entries,
+        Defaults::Legacy(entries) => entries.into_iter().collect(),
+    })
+}
+
+impl From<ProviderCapabilityRegistry> for RegistryRepresentation {
+    fn from(registry: ProviderCapabilityRegistry) -> Self {
+        Self {
+            schema: registry.schema,
+            version: registry.version,
+            model_entries: registry
+                .model_entries
+                .into_iter()
+                .map(|(key, value)| CapabilityEntry { key, value })
+                .collect(),
+            provider_defaults: registry
+                .provider_defaults
+                .into_iter()
+                .map(|((provider, capability), value)| CapabilityEntry {
+                    key: CapabilityKey {
+                        provider,
+                        model: None,
+                        capability,
+                    },
+                    value,
+                })
+                .collect(),
+            registry_defaults: registry.registry_defaults.into_iter().collect(),
+        }
+    }
+}
+
+impl TryFrom<RegistryRepresentation> for ProviderCapabilityRegistry {
+    type Error = CapabilityError;
+
+    fn try_from(representation: RegistryRepresentation) -> Result<Self, Self::Error> {
+        if representation.schema != CAPABILITY_SCHEMA_V1 {
+            return Err(CapabilityError::InvalidSchema);
+        }
+        let mut registry = Self::new(representation.version)?;
+        for CapabilityEntry { key, value } in representation.model_entries {
+            let model = key.model.ok_or(CapabilityError::InvalidValue)?;
+            registry.register_model(key.provider, model, key.capability, value)?;
+        }
+        for CapabilityEntry { key, value } in representation.provider_defaults {
+            if key.model.is_some() {
+                return Err(CapabilityError::InvalidValue);
+            }
+            registry.register_provider(key.provider, key.capability, value)?;
+        }
+        for (capability, value) in representation.registry_defaults {
+            registry.register_default(capability, value)?;
+        }
+        Ok(registry)
+    }
 }
 
 impl Default for ProviderCapabilityRegistry {

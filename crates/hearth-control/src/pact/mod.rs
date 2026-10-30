@@ -283,7 +283,12 @@ impl Gateway {
             outgoing = outgoing.header("X-A2A-User-Delegation", format!("Bearer {access}"));
         }
         let result = self.fetch(outgoing).await?;
-        audit(&*client, who, "pact.message.send", brand.id, delegation).await?;
+        if let Err(error) = audit(&*client, who, "pact.message.send", brand.id, delegation).await {
+            eprintln!("hearth-control: PACT message audit failed after provider response: {error}");
+            return Err(Error::Host(
+                "The PACT provider responded, but the audit could not be recorded. The message may have taken effect; reconcile using the original message and context IDs before retrying.".into(),
+            ));
+        }
         Ok(result)
     }
 }

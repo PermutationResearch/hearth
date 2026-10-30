@@ -1,11 +1,9 @@
 //! A populated phase-1 database upgrades without rewriting its retained history.
 use super::db_fixture::Database;
 use futures_util::FutureExt;
-use hearth_control::{
-    db::{self, Migration},
-    heartbox::{CommandKind, OperationRequest},
-    sshexec::Output,
-};
+use hearth_control::db::{self, Migration};
+use hearth_control::heartbox::{CommandKind, OperationRequest};
+use hearth_control::sshexec::Output;
 use serde_json::{Value, json};
 use std::panic::AssertUnwindSafe;
 use uuid::Uuid;

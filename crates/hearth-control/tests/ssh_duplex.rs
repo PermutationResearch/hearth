@@ -2,12 +2,12 @@
 //! ForceCommand belongs only to this sshd fixture; production has no custom-command seam.
 mod common;
 
-use common::{TempDir, sshd::Served};
-use hearth_control::{
-    sshca::SshCa,
-    sshexec::{AgentKey, GUEST_RELAY_COMMAND, RELAY_STDERR_BYTES, SshTarget},
-};
-use std::{process::Command, time::Duration};
+use common::TempDir;
+use common::sshd::Served;
+use hearth_control::sshca::SshCa;
+use hearth_control::sshexec::{AgentKey, GUEST_RELAY_COMMAND, RELAY_STDERR_BYTES, SshTarget};
+use std::process::Command;
+use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 
 struct Fixture {

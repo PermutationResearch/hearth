@@ -29,19 +29,23 @@ pub const MAX_HTML_BYTES: usize = 1024 * 1024;
 /// The largest DOM read back from Chromium for one scheme.
 pub const MAX_DOM_BYTES: usize = 4 * 1024 * 1024;
 
-/// The narrowest and widest page drawn, in CSS pixels.
+/// The narrowest page drawn, in CSS pixels.
 pub const MIN_WIDTH: u32 = 200;
+/// The widest page drawn, in CSS pixels.
 pub const MAX_WIDTH: u32 = 2000;
 
 /// The largest frame either side reads: a request, or a reply with both
-/// schemes' DOMs.
-const MAX_FRAME_BYTES: usize = 2 * MAX_DOM_BYTES + 64 * 1024;
+/// schemes' DOMs. A one-byte control character can expand to six JSON bytes
+/// (for example, `\u0001`), so budget for the worst case for each DOM.
+const MAX_FRAME_BYTES: usize = 2 * MAX_DOM_BYTES * 6 + 64 * 1024;
 
 /// The reader's colour scheme the page is drawn for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Scheme {
+    /// Render with the light color scheme.
     Light,
+    /// Render with the dark color scheme.
     Dark,
 }
 
@@ -93,14 +97,17 @@ impl Request {
         })
     }
 
+    /// The HTML supplied for rendering.
     pub fn html(&self) -> &str {
         &self.html
     }
 
+    /// The requested viewport width in CSS pixels.
     pub fn width(&self) -> u32 {
         self.width
     }
 
+    /// The requested schemes, in rendering order.
     pub fn schemes(&self) -> &[Scheme] {
         &self.schemes
     }
@@ -110,8 +117,11 @@ impl Request {
 /// height of its content in CSS pixels, as the page measured it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Drawn {
+    /// The scheme used for this rendering.
     pub scheme: Scheme,
+    /// DOM returned by Chromium after scripts ran; sanitize before serving.
     pub dom: String,
+    /// Measured content height in CSS pixels.
     pub height: u32,
 }
 
@@ -119,11 +129,16 @@ pub struct Drawn {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Reply {
+    /// One result for each requested scheme, in request order.
     Drawn(Vec<Drawn>),
+    /// The rendering failed; the string describes the failure.
     Error(String),
 }
 
-/// Write one frame.
+/// Write a JSON frame with a four-byte big-endian length prefix, then flush.
+///
+/// Returns an error if serialization fails, the encoded body exceeds the
+/// protocol limit, or writing or flushing fails.
 pub fn write_frame<T: Serialize>(w: &mut impl Write, value: &T) -> io::Result<()> {
     let body = serde_json::to_vec(value).map_err(io::Error::other)?;
     if body.len() > MAX_FRAME_BYTES {
@@ -138,8 +153,8 @@ pub fn write_frame<T: Serialize>(w: &mut impl Write, value: &T) -> io::Result<()
     w.flush()
 }
 
-/// Read one frame, refusing one longer than the protocol allows before
-/// reading its body.
+/// Read one length-prefixed JSON frame, refusing an oversized body before
+/// reading it. Invalid JSON and oversized frames return invalid-data errors.
 pub fn read_frame<T: for<'de> Deserialize<'de>>(r: &mut impl Read) -> io::Result<T> {
     let mut len = [0u8; 4];
     r.read_exact(&mut len)?;

@@ -39,7 +39,7 @@ export type Item =
   | { kind: "command"; seq: number; command: string; state: CommandState; output: string }
   | { kind: "waiting"; seq: number; agent: string; title: string; call: string; what: string; rule?: HeldRule }
   | { kind: "end"; seq: number; outcome: "completed" | "failed" | "cancelled" | "stopped"; reason?: string }
-  | { kind: "changes"; seq: number; files: number; repo: boolean }
+  | { kind: "changes"; seq: number; files: number; repo: boolean; statusTruncated: boolean }
   | {
       kind: "render";
       seq: number;
@@ -419,6 +419,7 @@ export function timeline(events: ThreadEvent[]): Item[] {
           seq: e.seq,
           repo: p.repo === true,
           files: Array.isArray(p.status) ? p.status.length : 0,
+          statusTruncated: typeof p.status_truncated === "boolean" ? p.status_truncated : Array.isArray(p.status) && p.status.length >= 500,
         });
         break;
       case "turn.completed":

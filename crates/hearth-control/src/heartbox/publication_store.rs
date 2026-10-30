@@ -1,9 +1,9 @@
 //! Durable canonical admission and observations. This module never performs host effects.
-use super::{
-    HeartboxStore,
-    publication_types::{Project, Publication},
-};
-use crate::{Error, Result, db::GenericClient, principal::Principal};
+use super::HeartboxStore;
+use super::publication_types::{Project, Publication};
+use crate::db::GenericClient;
+use crate::principal::Principal;
+use crate::{Error, Result};
 use deadpool_postgres::Pool;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};

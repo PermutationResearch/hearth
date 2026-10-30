@@ -1,10 +1,8 @@
 use super::*;
-use crate::{
-    Error,
-    gateway_accounting::{AccountingScope, CallOutcome, Reservation},
-    gateway_meter::{Protocol, SseUsageObserver, decode_json},
-    models::Model,
-};
+use crate::Error;
+use crate::gateway_accounting::{AccountingScope, CallOutcome, Reservation};
+use crate::gateway_meter::{Protocol, SseUsageObserver, decode_json};
+use crate::models::Model;
 use tokio::time::{Instant, Interval};
 
 pub(super) struct Control {

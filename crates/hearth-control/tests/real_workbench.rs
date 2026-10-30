@@ -15,7 +15,8 @@ mod operations;
 
 use futures_util::FutureExt;
 use lab::Lab;
-use std::{panic::AssertUnwindSafe, time::Duration};
+use std::panic::AssertUnwindSafe;
+use std::time::Duration;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "requires explicit dedicated native host; creates canonical and two fresh standalone guests"]

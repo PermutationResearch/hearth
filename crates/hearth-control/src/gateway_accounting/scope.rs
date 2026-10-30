@@ -1,7 +1,8 @@
 //! Shared transaction boundary for accounting and verified JWT admission.
 use super::*;
 use crate::db::GenericClient;
-use crate::{people, threads::SessionScope};
+use crate::people;
+use crate::threads::SessionScope;
 use hearth_provider_registry::ProviderBinding;
 
 pub(super) async fn lock_threads(client: &impl GenericClient, thread: Uuid) -> Result<()> {

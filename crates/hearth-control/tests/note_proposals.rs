@@ -299,6 +299,45 @@ async fn replace_and_remove_name_an_entry_by_its_text() {
 }
 
 #[tokio::test]
+async fn failed_replacement_preserves_the_old_note_and_proposal() {
+    let w = world(
+        vec![
+            propose(
+                "n1",
+                json!({"op": "replace", "kind": "team", "entry": "Old way.", "text": "New way."}),
+            ),
+            Reply::text("done"),
+        ],
+        LEASE,
+    )
+    .await;
+    add_team(&w, "Old way.").await;
+    let thread = w.start("propose a replacement", json!({})).await;
+    w.settled(&thread).await;
+    let id = proposals(&view(&w, &w.carol, TEAM).await)[0]["id"]
+        .as_i64()
+        .unwrap();
+    let client = w.h.db.connect().await;
+    client.batch_execute("CREATE SEQUENCE note_failure_seen; CREATE FUNCTION reject_new_note() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.text = 'New way.' THEN PERFORM nextval('note_failure_seen'); RAISE EXCEPTION 'injected note insertion failure'; END IF; RETURN NEW; END $$; CREATE TRIGGER reject_new_note BEFORE INSERT ON notes FOR EACH ROW EXECUTE FUNCTION reject_new_note();").await.unwrap();
+    let (status, body) = decide(&w, &w.carol, TEAM, id, "accept", None).await;
+    assert!(
+        !status.is_success(),
+        "injected failure was accepted: {body}"
+    );
+    assert!(
+        client
+            .query_one("SELECT is_called FROM note_failure_seen", &[])
+            .await
+            .unwrap()
+            .get::<_, bool>(0),
+        "the insert failure was not reached: {body}"
+    );
+    let listing = view(&w, &w.carol, TEAM).await;
+    assert_eq!(texts(&listing), ["Old way."]);
+    assert_eq!(proposals(&listing)[0]["id"], id);
+}
+
+#[tokio::test]
 async fn accepting_past_the_cap_is_refused_and_leaves_the_proposal() {
     let w = world(
         vec![

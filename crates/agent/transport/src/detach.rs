@@ -15,13 +15,12 @@
 //! the detach signals, the running join handles, the landed results, and the
 //! foreground (undetach) requests that make `pending_landed` wait.
 
-use std::{
-    collections::HashMap,
-    sync::{Arc, Mutex},
-};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
 use hearth_agent_tools::{CleanupStatus, ToolExecution};
-use tokio::{sync::Notify, task::JoinHandle};
+use tokio::sync::Notify;
+use tokio::task::JoinHandle;
 
 /// Running work the executor stopped waiting on.
 pub struct DetachedWork {
@@ -351,6 +350,7 @@ impl MemoryDetachHost {
         for (_, running) in session.running {
             running.abort.abort();
         }
+        self.inner.landed_notify.notify_waiters();
         count
     }
 

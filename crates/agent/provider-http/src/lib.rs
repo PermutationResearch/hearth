@@ -38,13 +38,12 @@ pub use transport::{
     HttpResponse, StreamingHttpBody, StreamingHttpTransport,
 };
 
-use std::{
-    future::Future,
-    pin::Pin,
-    task::{Context, Poll},
-};
+use std::future::Future;
+use std::pin::Pin;
+use std::task::{Context, Poll};
 
-use hearth_agent_transport::{tower::Service, ChatResponse, ProviderAttempt, TransportError};
+use hearth_agent_transport::tower::Service;
+use hearth_agent_transport::{ChatResponse, ProviderAttempt, TransportError};
 
 /// Closed set of built-in HTTP adapters for hosts that select providers at
 /// runtime. Custom codecs use [`GenericHttpModel`] directly.

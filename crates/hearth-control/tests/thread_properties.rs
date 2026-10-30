@@ -28,13 +28,13 @@ use hearth_control::models::ModelKind;
 use hearth_testmodel::{Reply, ScriptedModel, Usage};
 use proptest::prelude::*;
 use proptest::sample::Index;
-use proptest::test_runner::TestCaseError;
+use proptest::test_runner::{FileFailurePersistence, TestCaseError};
 use serde_json::{Value, json};
 
 const LEASE: Duration = Duration::from_secs(30);
 
 /// `cases` unless `PROPTEST_CASES` says otherwise. A failure shrinks for a
-/// while, each step a new world; nothing is written to the tree.
+/// while, each step a new world. Minimized failures are retained for replay.
 fn config(cases: u32) -> ProptestConfig {
     ProptestConfig {
         cases: std::env::var("PROPTEST_CASES")
@@ -42,7 +42,10 @@ fn config(cases: u32) -> ProptestConfig {
             .and_then(|n| n.parse().ok())
             .unwrap_or(cases),
         max_shrink_iters: 64,
-        failure_persistence: None,
+        failure_persistence: Some(Box::new(FileFailurePersistence::Direct(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/thread_properties.proptest-regressions"
+        )))),
         ..ProptestConfig::default()
     }
 }

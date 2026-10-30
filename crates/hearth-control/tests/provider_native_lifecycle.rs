@@ -4,10 +4,8 @@ mod common;
 mod fixture;
 use ed25519_dalek::SigningKey;
 use fixture::*;
-use hearth_control::{
-    native_transport::{NativeTransportVerifier, VerifiedCleanup},
-    threads::{ProviderObservation, ProviderSessions, SessionLease, SessionScope},
-};
+use hearth_control::native_transport::{NativeTransportVerifier, VerifiedCleanup};
+use hearth_control::threads::{ProviderObservation, ProviderSessions, SessionLease, SessionScope};
 use hearth_guest_session::*;
 use hearth_provider_registry::*;
 use serde_json::json;

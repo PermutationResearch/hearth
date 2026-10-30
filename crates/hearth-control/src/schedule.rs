@@ -26,6 +26,10 @@ const MAX_LEN: usize = 200;
 /// many years never fires (`0 0 30 2 *`).
 const HORIZON_YEARS: i16 = 5;
 
+/// A validated five-field cron schedule in a named time zone.
+///
+/// Wall-clock times in daylight-saving gaps and repeats are resolved as
+/// described in the module documentation.
 #[derive(Clone, Debug)]
 pub struct Schedule {
     expression: String,
@@ -47,7 +51,9 @@ pub struct Schedule {
 
 impl Schedule {
     /// Parse `expression` for the IANA zone `zone` (e.g. `Europe/Paris`,
-    /// `UTC`).
+    /// `UTC`). Expressions are trimmed before storage. Rejects invalid fields,
+    /// unknown zones, and schedules with no firing in its calendar search
+    /// horizon.
     pub fn parse(expression: &str, zone: &str) -> Result<Self, String> {
         let expression = expression.trim();
         if expression.is_empty() || expression.len() > MAX_LEN {
@@ -96,16 +102,18 @@ impl Schedule {
         Ok(schedule)
     }
 
+    /// The trimmed expression supplied to [`Self::parse`], including aliases.
     pub fn expression(&self) -> &str {
         &self.expression
     }
 
+    /// The time-zone name supplied to [`Self::parse`].
     pub fn zone(&self) -> &str {
         &self.zone_name
     }
 
-    /// The first firing strictly after `after`, if there is one within the
-    /// next five years.
+    /// The first firing strictly after `after`, if one is found through the
+    /// fifth subsequent calendar year in the schedule's time zone.
     pub fn next_after(&self, after: Timestamp) -> Option<Timestamp> {
         let start = self.zone.to_datetime(after);
         let last_year = start.year().saturating_add(HORIZON_YEARS);
@@ -150,6 +158,9 @@ impl Schedule {
     }
 
     /// The next `n` firings after `after`.
+    ///
+    /// Returns fewer than `n` entries if no further firing is found within
+    /// the search horizon or the timestamp range.
     pub fn upcoming(&self, after: Timestamp, n: usize) -> Vec<Timestamp> {
         let mut out = Vec::with_capacity(n);
         let mut from = after;

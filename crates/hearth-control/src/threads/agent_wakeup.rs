@@ -116,11 +116,9 @@ impl Threads {
         let ids: Vec<Uuid> = children.iter().map(|row| row.get(0)).collect();
         let mut reports = Vec::with_capacity(ids.len());
         for child in &ids {
-            let title = self.thread(*child).await?.title;
-            reports.push(format!(
-                "Subagent {child} ({title}): {}",
-                self.report(*child).await?
-            ));
+            let thread = self.thread_in(&tx, *child).await?;
+            let report = self.report_in(&tx, &thread).await?;
+            reports.push(format!("Subagent {child} ({}): {report}", thread.title));
         }
         let text = hearth_optchat::cap_text(
             &format!(

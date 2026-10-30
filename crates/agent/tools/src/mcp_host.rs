@@ -10,14 +10,11 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
-use crate::{
-    mcp_config::{McpServer, McpServerSet},
-    mcp_protocol::{
-        deferred_entries_for_page, McpClientSession, McpDiscoveredTool, McpProtocolError,
-        McpToolsPage,
-    },
-    tool_search::{DeferredCatalog, SearchResponse},
+use crate::mcp_config::{McpServer, McpServerSet};
+use crate::mcp_protocol::{
+    deferred_entries_for_page, McpClientSession, McpDiscoveredTool, McpProtocolError, McpToolsPage,
 };
+use crate::tool_search::{DeferredCatalog, SearchResponse};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum McpHostState {

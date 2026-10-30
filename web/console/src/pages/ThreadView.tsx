@@ -778,7 +778,7 @@ function JournalItem({ item, steer, team, onChanges }: { item: Item } & ItemProp
         <li className="j-changed">
           <span className="changed-title">
             <FileDiff size={15} strokeWidth={STROKE} aria-hidden="true" />
-            {item.files} uncommitted {item.files === 1 ? "file" : "files"}
+            {item.statusTruncated && "At least "}{item.files} uncommitted {item.files === 1 ? "file" : "files"}
           </span>
           <button type="button" className="ghost small" onClick={onChanges}>
             View changes
@@ -982,6 +982,7 @@ function Changes({
           {(s.commits ?? []).length > 0 && (
             <>
               <h3 className="small">Commits</h3>
+              {(s.commits_truncated ?? (s.commits?.length === 50)) && <p className="dim small">Showing the first 50 commits; additional commits may be omitted.</p>}
               <ul className="task-list">
                 {(s.commits ?? []).map((c) => (
                   <li key={c.sha}>
@@ -992,6 +993,7 @@ function Changes({
             </>
           )}
           <h3 className="small">Captured changes{s.base ? " since it started" : ""}</h3>
+          {(s.status_truncated ?? (s.status?.length === 500)) && <p className="dim small">Showing the first 500 status entries; additional entries may be omitted.</p>}
           {workspace ? <ReviewWorkbench {...workspace} changes={changes} /> : <DiffReview key={changes.seq} snapshot={s} />}
         </>
       )}

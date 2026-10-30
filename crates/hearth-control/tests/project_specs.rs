@@ -1,7 +1,10 @@
 //! Public-core and real isolated-scanner contracts for code-adjacent specifications.
-use hearth_control::{specs, sshexec::Output};
+use hearth_control::specs;
+use hearth_control::sshexec::Output;
 use serde_json::{Value, json};
-use std::{fs, path::PathBuf, process::Command};
+use std::fs;
+use std::path::PathBuf;
+use std::process::Command;
 
 struct Project(PathBuf);
 impl Project {

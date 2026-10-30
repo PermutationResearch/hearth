@@ -1,7 +1,8 @@
 //! Machine-scoped provider discovery and the CLI's public thread projection.
 use serde_json::{Map, Value, json};
 
-use crate::{Result, done, machine_ref, positional, s, seg, session::Session};
+use crate::session::Session;
+use crate::{Result, done, machine_ref, positional, s, seg};
 
 pub async fn provider(mut args: Vec<String>) -> Result<()> {
     let command = positional(&mut args, "provider command")?;

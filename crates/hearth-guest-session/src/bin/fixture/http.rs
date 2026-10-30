@@ -1,9 +1,7 @@
 //! Fixed public HTTP traffic for disposable root-gateway tests, never arbitrary URLs/commands.
-use std::{
-    io::{Read, Write},
-    path::Path,
-    time::Duration,
-};
+use std::io::{Read, Write};
+use std::path::Path;
+use std::time::Duration;
 const BODY: &[u8] = b"{\"model\":\"fixture\",\"messages\":[]}";
 pub fn run(case: &str, path: &Path) -> Result<(), &'static str> {
     if !matches!(

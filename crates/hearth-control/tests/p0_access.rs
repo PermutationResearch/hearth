@@ -1,16 +1,16 @@
 mod common;
 
-use axum::{
-    body::Body,
-    http::{Request, StatusCode},
-};
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
 use common::agent::world;
 use futures_util::{SinkExt, StreamExt};
-use hearth_control::{auth::SessionKind, renders};
+use hearth_control::auth::SessionKind;
+use hearth_control::renders;
 use http_body_util::BodyExt;
 use serde_json::json;
 use std::time::Duration;
-use tokio_tungstenite::tungstenite::{Message, client::IntoClientRequest};
+use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tower::ServiceExt;
 
 async fn revoke(w: &common::agent::World) {

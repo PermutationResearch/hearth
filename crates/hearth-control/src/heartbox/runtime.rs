@@ -1,26 +1,24 @@
 //! Owned asynchronous work behind the standalone HTTP, CLI and MCP front doors.
 
-use base64::{Engine, engine::general_purpose::STANDARD};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{
-    collections::HashMap,
-    sync::{Arc, Mutex, OnceLock, Weak},
-    time::Duration,
-};
-use tokio::{sync::watch, task::JoinHandle};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock, Weak};
+use std::time::Duration;
+use tokio::sync::watch;
+use tokio::task::JoinHandle;
 use uuid::Uuid;
 
 use super::{
     Command, CommandKind, HeartboxStore, NewSession, OperationRequest, Session, Settings, scripts,
     types::{LifecycleState, SessionState},
 };
-use crate::{
-    Error, Result,
-    fleet::heartbox::{HeartboxCreate, HeartboxExecution, HeartboxHost},
-    principal::Principal,
-    sshexec::Output,
-};
+use crate::fleet::heartbox::{HeartboxCreate, HeartboxExecution, HeartboxHost};
+use crate::principal::Principal;
+use crate::sshexec::Output;
+use crate::{Error, Result};
 
 struct Task {
     session: Uuid,

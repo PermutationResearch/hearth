@@ -1,15 +1,14 @@
 //! Durable accounting for verified, managed thread/session gateway calls.
 //! This is not JWT verification or a public wire-scope constructor.
 use crate::db::GenericClient;
-use crate::{
-    Error, Result,
-    models::Usage,
-    principal::Principal,
-    threads::{SessionLease, SessionScope},
-};
+use crate::models::Usage;
+use crate::principal::Principal;
+use crate::threads::{SessionLease, SessionScope};
+use crate::{Error, Result};
 use deadpool_postgres::Pool;
 use serde_json::{Value, json};
-use std::{sync::Arc, time::Duration};
+use std::sync::Arc;
+use std::time::Duration;
 use uuid::Uuid;
 mod scope;
 mod status;

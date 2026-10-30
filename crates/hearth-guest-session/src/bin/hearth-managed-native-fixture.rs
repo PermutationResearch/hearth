@@ -6,19 +6,15 @@ mod qualification {
     use hearth_guest_session::*;
     use serde_json::{Value, json};
     use sha2::{Digest, Sha256};
-    use std::{
-        io::Read,
-        os::unix::fs::{MetadataExt, PermissionsExt, symlink},
-        path::{Path, PathBuf},
-        time::{Duration, SystemTime, UNIX_EPOCH},
-    };
-    use tokio::{
-        io::AsyncReadExt,
-        net::{TcpListener, TcpStream, UnixListener},
-        process::Command,
-        sync::{Semaphore, watch},
-        task::JoinSet,
-    };
+    use std::io::Read;
+    use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
+    use std::path::{Path, PathBuf};
+    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+    use tokio::io::AsyncReadExt;
+    use tokio::net::{TcpListener, TcpStream, UnixListener};
+    use tokio::process::Command;
+    use tokio::sync::{Semaphore, watch};
+    use tokio::task::JoinSet;
     use uuid::Uuid;
 
     const INSTALL: &str = "/var/lib/hearth-native-cleanup-20261018";

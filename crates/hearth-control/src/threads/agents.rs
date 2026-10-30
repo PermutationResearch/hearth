@@ -212,7 +212,7 @@ impl Threads {
                         child.id
                     )));
                 }
-                self.start_run(child.id, &thread.starter(), message, None)
+                self.start_run(child.id, &thread.starter(), message, None, None)
                     .await?;
                 Ok(Outcome::ok(format!(
                     "Sent; subagent {} works on it now.",
@@ -224,24 +224,45 @@ impl Threads {
                 let starter = thread.starter();
                 let mut client = self.inner.pool.get().await?;
                 let tx = client.transaction().await?;
-                lock(&tx, thread.id).await?;
-                let sent = {
-                    let runs = self.inner.runs.lock().unwrap();
-                    runs.get(&child.id)
-                        .map(|run| run.cancel.send(Some(starter.clone())).is_ok())
-                };
-                tx.commit().await?;
-                if sent == Some(true) {
-                    return Ok(Outcome::ok(format!("Stopping subagent {}.", child.id)));
+                lock(&tx, child.id).await?;
+                let row = tx
+                    .query_one(
+                        "SELECT state, lease_owner FROM threads WHERE id = $1",
+                        &[&child.id],
+                    )
+                    .await?;
+                let state: String = row.get(0);
+                let owner: Option<String> = row.get(1);
+                if !matches!(state.as_str(), "running" | "waiting_approval") {
+                    return Err(Error::Conflict(format!(
+                        "subagent {} is not working on anything",
+                        child.id
+                    )));
                 }
-                if child.state == "waiting_approval" {
-                    self.end_waiting(&child, &starter).await?;
+                let event =
+                    insert_event(&tx, child.id, &starter, "turn.cancel_requested", json!({}))
+                        .await?;
+                tx.commit().await?;
+                if let Some(run) = self
+                    .inner
+                    .runs
+                    .lock()
+                    .unwrap()
+                    .get(&child.id)
+                    .filter(|run| Some(run.owner.as_str()) == owner.as_deref())
+                {
+                    let _ = run.cancel.send(Some(starter.clone()));
+                }
+                self.publish(child.id, Live::Event(event));
+                drop(client);
+                if state == "waiting_approval" {
+                    match self.end_waiting(&child, &starter).await {
+                        Ok(()) | Err(Error::Conflict(_)) => {}
+                        Err(error) => return Err(error),
+                    }
                     return Ok(Outcome::ok(format!("Stopped subagent {}.", child.id)));
                 }
-                Err(Error::Conflict(format!(
-                    "subagent {} is not working on anything",
-                    child.id
-                )))
+                Ok(Outcome::ok(format!("Stopping subagent {}.", child.id)))
             }
             "list_agents" => {
                 let client = self.inner.pool.get().await?;
@@ -370,6 +391,7 @@ impl Threads {
                 },
                 &task,
                 None,
+                json!({"thread": id, "parent": parent.id}),
             )
             .await;
         // Another instance won the same request between the check above and
@@ -383,15 +405,6 @@ impl Threads {
             }
             other => other?,
         };
-        access
-            .record(
-                &starter,
-                Action::CreateThread,
-                parent.team_id,
-                parent.machine_id,
-                json!({"thread": id, "parent": parent.id}),
-            )
-            .await?;
         if let Some(tree) = &worktree {
             let mut client = self.inner.pool.get().await?;
             let tx = client.transaction().await?;
@@ -584,12 +597,21 @@ impl Threads {
 
     /// What the parent's model is told about a subagent.
     pub(super) async fn report(&self, id: Uuid) -> Result<String> {
-        let child = self.thread(id).await?;
+        let client = self.inner.pool.get().await?;
+        let child = self.thread_in(&*client, id).await?;
+        self.report_in(&*client, &child).await
+    }
+
+    pub(super) async fn report_in(
+        &self,
+        client: &impl GenericClient,
+        child: &Thread,
+    ) -> Result<String> {
+        let id = child.id;
         let tokens = format!("({} tokens so far)", child.tokens_used);
         if child.state == "running" {
             return Ok(format!("It is still working {tokens}."));
         }
-        let client = self.inner.pool.get().await?;
         if child.state == "waiting_approval" {
             let pending = client
                 .query_opt(

@@ -5,8 +5,10 @@ mod common;
 
 use std::time::Duration;
 
-use axum::{body::Body, http::Request};
-use common::{agent::world, harness::METRICS_TOKEN};
+use axum::body::Body;
+use axum::http::Request;
+use common::agent::world;
+use common::harness::METRICS_TOKEN;
 use http_body_util::BodyExt;
 use serde_json::json;
 use tower::ServiceExt;

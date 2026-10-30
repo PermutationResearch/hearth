@@ -3,11 +3,9 @@
 //! The complete transcript and operation schedule travel with every request.
 //! This policy does not edit messages or depend on a resident server session.
 
-use std::{
-    collections::{BTreeMap, HashSet, VecDeque},
-    fmt,
-    num::NonZeroUsize,
-};
+use std::collections::{BTreeMap, HashSet, VecDeque};
+use std::fmt;
+use std::num::NonZeroUsize;
 
 use serde_json::{json, Value};
 

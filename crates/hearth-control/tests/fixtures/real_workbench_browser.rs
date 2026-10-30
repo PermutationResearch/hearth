@@ -1,5 +1,6 @@
 //! A loopback-only page in the actual guest, called through admitted MCP tools.
-use super::{lab::Lab, model::Reply};
+use super::lab::Lab;
+use super::model::Reply;
 use hearth_control::sshexec::quote;
 use serde_json::{Value, json};
 

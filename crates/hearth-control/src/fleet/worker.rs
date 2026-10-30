@@ -1,26 +1,24 @@
 //! Production attempt pipeline. Infrastructure and worker exits are evidence;
 //! PostgreSQL admission and independently observed Git publication own success.
-use super::{
-    heartbox::Ownership,
-    integration::{
-        CommandResult, IntegrationExecutor, IntegrationTarget, Integrator, Proposal,
-        PublicationState, Verification, VerificationOutcome,
-    },
-    runtime::{FleetProject, FleetRuntime},
-    store::{Attempt, FleetStore, validate_hash},
-    transport::HeartboxCommand,
+use super::heartbox::Ownership;
+use super::integration::{
+    CommandResult, IntegrationExecutor, IntegrationTarget, Integrator, Proposal, PublicationState,
+    Verification, VerificationOutcome,
 };
-use crate::{
-    Error, Result,
-    db::GenericClient,
-    sshexec::{SshTarget, quote},
-    threads::{HomeIntegrationExecutor, Threads},
-    tools::MachineCommand,
-};
+use super::runtime::{FleetProject, FleetRuntime};
+use super::store::{Attempt, FleetStore, validate_hash};
+use super::transport::HeartboxCommand;
+use crate::db::GenericClient;
+use crate::sshexec::{SshTarget, quote};
+use crate::threads::{HomeIntegrationExecutor, Threads};
+use crate::tools::MachineCommand;
+use crate::{Error, Result};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{sync::Arc, time::Duration};
-use tokio::{sync::watch, time::Instant};
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::sync::watch;
+use tokio::time::Instant;
 use uuid::Uuid;
 #[path = "worker_scripts.rs"]
 mod scripts;

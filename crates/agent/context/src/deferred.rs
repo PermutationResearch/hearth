@@ -33,14 +33,12 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    estimate::is_model_generated,
-    manager::{
-        compose_installed_text, eviction_receipt, CompactionGate, CompactionPlan,
-        CompactionReceipt, CompactionStrategy, ContextManager, GateMarker, GateProposal,
-    },
-    transcript::{OutputPart, TranscriptItem},
+use crate::estimate::is_model_generated;
+use crate::manager::{
+    compose_installed_text, eviction_receipt, CompactionGate, CompactionPlan, CompactionReceipt,
+    CompactionStrategy, ContextManager, GateMarker, GateProposal,
 };
+use crate::transcript::{OutputPart, TranscriptItem};
 
 /// Zero-model-cost summary provider for live Company OS compaction. It keeps
 /// every deterministically inventoried marker verbatim, while the deferred

@@ -1,13 +1,12 @@
 //! Export committed HEAD through private metadata; never copy user Git configuration.
 use super::api::MAX_SEED_BYTES;
 use crate::Result;
-use base64::{Engine, engine::general_purpose::STANDARD};
-use std::{
-    fs,
-    os::unix::fs::DirBuilderExt,
-    path::{Path, PathBuf},
-    process::{Command, Output},
-};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use std::fs;
+use std::os::unix::fs::DirBuilderExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
 use uuid::Uuid;
 
 struct Scratch(PathBuf);

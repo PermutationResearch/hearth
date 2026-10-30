@@ -2,12 +2,10 @@
 use hearth_guest_session::*;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{
-    fs::{File, Permissions},
-    io::Read,
-    os::unix::fs::{PermissionsExt, symlink},
-    path::{Path, PathBuf},
-};
+use std::fs::{File, Permissions};
+use std::io::Read;
+use std::os::unix::fs::{PermissionsExt, symlink};
+use std::path::{Path, PathBuf};
 use uuid::Uuid;
 fn digest(bytes: impl AsRef<[u8]>) -> String {
     format!("{:x}", Sha256::digest(bytes.as_ref()))

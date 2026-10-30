@@ -1561,3 +1561,262 @@ async fn publication_failures_keep_usage_but_counter_failures_roll_back_settleme
         );
     }
 }
+
+#[tokio::test]
+async fn a_started_turn_recovers_with_one_database_connection() {
+    let w = world(
+        vec![Reply::text("first answer"), Reply::text("recovered answer")],
+        vec![],
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("first", json!({"workdir": "/root/project"})).await;
+    w.settled(&id).await;
+    w.h.app.threads.idle_for_tests().await;
+    let mut client = w.h.db.connect().await;
+    let tx = client.transaction().await.unwrap();
+    tx.execute(
+        "UPDATE threads SET state = 'running', lease_owner = 'old-control',
+            lease_expires_at = now() - interval '1 minute' WHERE id = $1::text::uuid",
+        &[&id],
+    )
+    .await
+    .unwrap();
+    for (kind, payload) in [
+        ("user.message", json!({"text": "unfinished turn"})),
+        ("turn.started", json!({})),
+        ("model.uncertain", json!({"reconciliation_required": true})),
+    ] {
+        let counter = tx
+            .query_one(
+                "UPDATE machine_event_counters SET seq = seq + 1
+             WHERE machine_id = (SELECT machine_id FROM threads WHERE id = $1::text::uuid)
+             RETURNING machine_id, seq",
+                &[&id],
+            )
+            .await
+            .unwrap();
+        tx.execute(
+            "INSERT INTO thread_events (thread_id, seq, machine_id, machine_seq, actor_kind, kind, payload)
+             SELECT id, (SELECT max(seq) + 1 FROM thread_events WHERE thread_id = t.id),
+                $2, $3, 'system', $4, $5 FROM threads t WHERE id = $1::text::uuid",
+            &[&id, &counter.get::<_, uuid::Uuid>(0), &counter.get::<_, i64>(1), &kind, &payload],
+        ).await.unwrap();
+    }
+    tx.commit().await.unwrap();
+    drop(client);
+    let pool = hearth_control::db::pool(&w.h.db.url, 1).unwrap();
+    let configs = vec![model("chat", &w.chat), model("small", &w.compressor)];
+    let recovery = Threads::new(
+        pool,
+        Models::from_config(&configs, Some("chat"), Some("small")).unwrap(),
+        Duration::from_secs(30),
+    );
+    assert_eq!(
+        tokio::time::timeout(Duration::from_secs(5), recovery.recover())
+            .await
+            .expect("recovery timed out")
+            .unwrap(),
+        1
+    );
+    tokio::time::timeout(Duration::from_secs(5), recovery.idle_for_tests())
+        .await
+        .expect("resumed turn did not finish with one connection");
+    let events = w.kinds(&id).await;
+    assert_eq!(
+        events.last().map(String::as_str),
+        Some("turn.failed"),
+        "uncertain execution must stop for reconciliation: {events:?}"
+    );
+    let failure: Value = w.h.db.connect().await.query_one(
+        "SELECT payload FROM thread_events WHERE thread_id = $1::text::uuid AND kind = 'turn.failed' ORDER BY seq DESC LIMIT 1",
+        &[&id],
+    ).await.unwrap().get(0);
+    assert!(
+        failure["error"]
+            .as_str()
+            .is_some_and(|reason| reason.contains("require reconciliation")),
+        "unexpected failure: {failure}"
+    );
+    assert_eq!(
+        w.chat.requests().len(),
+        1,
+        "an uncertain model call must not be reissued"
+    );
+}
+
+#[tokio::test]
+async fn rejected_combined_thread_patch_changes_neither_field() {
+    let w = world(vec![Reply::text("ready")], vec![], Duration::from_secs(30)).await;
+    let id = w.start("start", json!({"token_budget": 5000})).await;
+    let before = w.settled(&id).await;
+    let before_events = w.kinds(&id).await;
+    let (status, _) = w
+        .call(
+            &w.alice,
+            "PATCH",
+            &format!("/api/v1/threads/{id}"),
+            Some(json!({"mode": "ask", "token_budget": 0})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let after = w.settled(&id).await;
+    assert_eq!(after["mode"], before["mode"]);
+    assert_eq!(after["token_budget"], before["token_budget"]);
+    assert_eq!(w.kinds(&id).await, before_events);
+    let (status, updated) = w
+        .call(
+            &w.alice,
+            "PATCH",
+            &format!("/api/v1/threads/{id}"),
+            Some(json!({"mode": "ask", "token_budget": null})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{updated}");
+    assert_eq!(updated["mode"], "ask");
+    assert!(updated["token_budget"].is_null());
+    let after_events = w.kinds(&id).await;
+    assert_eq!(
+        &after_events[before_events.len()..],
+        ["thread.mode", "thread.budget"]
+    );
+}
+
+#[tokio::test]
+async fn combined_thread_patch_rolls_back_when_its_audit_fails() {
+    let w = world(vec![Reply::text("ready")], vec![], Duration::from_secs(30)).await;
+    let id = w.start("start", json!({"token_budget": 5000})).await;
+    let before = w.settled(&id).await;
+    let before_events = w.kinds(&id).await;
+    let owner = w.h.db.connect().await;
+    owner.batch_execute("CREATE FUNCTION reject_budget_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit unavailable'; END $$; CREATE TRIGGER reject_budget_audit BEFORE INSERT ON audit_events FOR EACH ROW WHEN (NEW.action = 'thread.message' AND NEW.outcome = 'ok') EXECUTE FUNCTION reject_budget_audit()").await.unwrap();
+    let (status, _) = w
+        .call(
+            &w.alice,
+            "PATCH",
+            &format!("/api/v1/threads/{id}"),
+            Some(json!({"mode": "ask", "token_budget": 6000})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    let after = w.settled(&id).await;
+    assert_eq!(after["mode"], before["mode"]);
+    assert_eq!(after["token_budget"], before["token_budget"]);
+    assert_eq!(w.kinds(&id).await, before_events);
+    let audits: i64 = owner.query_one("SELECT count(*) FROM audit_events WHERE action = 'thread.mode' AND outcome = 'ok' AND detail->>'thread' = $1", &[&id]).await.unwrap().get(0);
+    assert_eq!(audits, 0, "mode audit must roll back with budget audit");
+}
+
+#[tokio::test]
+async fn failed_cancel_audit_does_not_cancel_the_running_turn() {
+    let w = world(
+        vec![Reply::text("word ".repeat(80)).slow(100)],
+        vec![],
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("write a lot", json!({})).await;
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while w.chat.requests().is_empty() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("model request did not start");
+    let owner = w.h.db.connect().await;
+    owner.batch_execute("CREATE FUNCTION reject_cancel_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit unavailable'; END $$; CREATE TRIGGER reject_cancel_audit BEFORE INSERT ON audit_events FOR EACH ROW WHEN (NEW.action = 'thread.cancel' AND NEW.outcome = 'ok') EXECUTE FUNCTION reject_cancel_audit()").await.unwrap();
+    let (status, _) = w
+        .call(
+            &w.alice,
+            "POST",
+            &format!("/api/v1/threads/{id}/cancel"),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    tokio::time::timeout(Duration::from_secs(15), w.h.app.threads.idle_for_tests())
+        .await
+        .expect("turn did not finish");
+    let kinds = w.kinds(&id).await;
+    assert!(
+        !kinds.iter().any(|kind| kind == "turn.cancel_requested"),
+        "failed audit left a cancellation request: {kinds:?}"
+    );
+    assert_eq!(
+        kinds.last().map(String::as_str),
+        Some("turn.completed"),
+        "failed audit must not signal cancellation: {kinds:?}"
+    );
+}
+
+#[tokio::test]
+async fn failed_message_audit_does_not_start_a_turn() {
+    let w = world(
+        vec![Reply::text("first"), Reply::text("must not run")],
+        vec![],
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("first", json!({})).await;
+    w.settled(&id).await;
+    let before = w.kinds(&id).await;
+    let owner = w.h.db.connect().await;
+    owner.batch_execute("CREATE FUNCTION reject_message_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit unavailable'; END $$; CREATE TRIGGER reject_message_audit BEFORE INSERT ON audit_events FOR EACH ROW WHEN (NEW.action = 'thread.message' AND NEW.outcome = 'ok') EXECUTE FUNCTION reject_message_audit()").await.unwrap();
+    let (status, _) = w
+        .call(
+            &w.alice,
+            "POST",
+            &format!("/api/v1/threads/{id}/messages"),
+            Some(json!({"text": "another turn"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    w.h.app.threads.idle_for_tests().await;
+    assert_eq!(
+        w.kinds(&id).await,
+        before,
+        "failed audit must not append or run a turn"
+    );
+    assert_eq!(w.chat.requests().len(), 1);
+    let thread = w.settled(&id).await;
+    assert_eq!(thread["state"], "idle");
+}
+
+#[tokio::test]
+async fn failed_creation_audit_leaves_no_thread_or_journal() {
+    let w = world(
+        vec![Reply::text("must not run")],
+        vec![],
+        Duration::from_secs(30),
+    )
+    .await;
+    let owner = w.h.db.connect().await;
+    owner.batch_execute("CREATE FUNCTION reject_creation_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit unavailable'; END $$; CREATE TRIGGER reject_creation_audit BEFORE INSERT ON audit_events FOR EACH ROW WHEN (NEW.action = 'thread.create' AND NEW.outcome = 'ok') EXECUTE FUNCTION reject_creation_audit()").await.unwrap();
+    let (status, _) = w
+        .call(
+            &w.alice,
+            "POST",
+            "/api/v1/teams/acme/machines/dev/threads",
+            Some(json!({"message":"do not create", "mode":"auto"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    let row = owner
+        .query_one(
+            "SELECT (SELECT count(*) FROM threads), (SELECT count(*) FROM thread_events)",
+            &[],
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        row.get::<_, i64>(0),
+        0,
+        "failed creation audit must roll back the thread"
+    );
+    assert_eq!(
+        row.get::<_, i64>(1),
+        0,
+        "failed creation audit must roll back its journal"
+    );
+    assert!(w.chat.requests().is_empty());
+}

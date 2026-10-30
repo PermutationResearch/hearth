@@ -5,29 +5,44 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
-use std::{fs::File, path::PathBuf};
+use std::fs::File;
+use std::path::PathBuf;
 use uuid::Uuid;
 
+/// Operator-selected bundle location and entrypoint pin.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BundleInstall {
+    /// Absolute root directory of the installed bundle.
     pub root: PathBuf,
+    /// Lowercase SHA-256 digest expected for the entrypoint file.
     pub entrypoint_sha256: String,
 }
 
+/// One manifest inventory entry, relative to the bundle root.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum BundleEntry {
+    /// A regular file and its content digest.
     File {
+        /// Relative file path.
         path: String,
+        /// Lowercase SHA-256 digest of the file bytes.
         sha256: String,
     },
+    /// A symbolic link and its declared relative target.
     Symlink {
+        /// Relative link path.
         path: String,
+        /// Relative link target.
         target: String,
+        /// SHA-256 digest of the UTF-8 text `symlink:` followed by the target.
         sha256: String,
     },
 }
+/// Validated, digest-pinned metadata for a bundle inventory.
+///
+/// Decoding this value does not verify the installed filesystem tree.
 #[derive(Debug)]
 pub struct BundleManifest {
     digest: String,
@@ -97,12 +112,15 @@ impl BundleManifest {
             entries: document.files,
         })
     }
+    /// Returns the expected digest of the exact manifest bytes.
     pub fn digest(&self) -> &str {
         &self.digest
     }
+    /// Returns the declared, validated architecture identifier.
     pub fn architecture(&self) -> &str {
         &self.architecture
     }
+    /// Returns the validated manifest entries in document order.
     pub fn entries(&self) -> &[BundleEntry] {
         &self.entries
     }
@@ -155,11 +173,15 @@ impl BundleManifest {
 /// Distinct pins; this value does not itself prove installed filesystem integrity.
 #[derive(Clone, Debug)]
 pub struct ArtifactIdentity {
+    /// Artifact identity carried by the signed lease.
     pub signed_artifact: Artifact,
+    /// Executable file and its distinct content pin.
     pub entrypoint: FilePin,
+    /// Manifest pin for a native bundle, absent for the synthetic artifact.
     pub manifest: Option<FilePin>,
 }
 impl InstalledArtifact {
+    /// Derives the supported artifact pins without verifying their filesystem contents.
     pub fn identity(&self) -> LaunchResult<ArtifactIdentity> {
         if !valid_digest(&self.artifact.sha256) || !absolute_path(&self.executable) {
             return Err(LaunchError::Invalid("artifact identity pin"));
@@ -203,12 +225,18 @@ impl InstalledArtifact {
         ))
     }
 }
+/// Fixed resource and deadline settings for an installed artifact.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ResourceProfile {
+    /// Service memory ceiling in mebibytes.
     pub memory_mib: u32,
+    /// Service CPU quota as a percentage of one CPU.
     pub cpu_percent: u32,
+    /// Maximum number of service tasks.
     pub tasks_max: u32,
+    /// Startup deadline in seconds.
     pub startup_seconds: u64,
+    /// Service stop deadline in seconds.
     pub stop_seconds: u64,
 }
 impl ResourceProfile {
@@ -244,6 +272,7 @@ pub struct PreparedNativeState {
     run: Uuid,
 }
 impl PreparedNativeState {
+    /// Checks a private parent directory and confirms the run leaf is absent.
     pub fn prepare(parent: File, run: Uuid, uid: GuestUid) -> LaunchResult<Self> {
         crate::rootfs::require_root()?;
         use std::os::unix::fs::MetadataExt;
@@ -265,6 +294,7 @@ impl PreparedNativeState {
     pub(crate) fn parent_file(&self) -> &File {
         &self.parent
     }
+    /// Returns the descriptor-relative path to the not-yet-reserved run leaf.
     pub fn leaf_path(&self) -> PathBuf {
         crate::rootfs::fd_path(&self.parent).join(self.run.to_string())
     }
@@ -348,12 +378,15 @@ pub struct VerifiedBundle {
     installed: InstalledArtifact,
 }
 impl VerifiedBundle {
+    /// Opens and verifies the installed tree under root authority.
     pub fn open(installed: &InstalledArtifact) -> LaunchResult<Self> {
         verify::open(installed)
     }
+    /// Returns the verified tree's decoded manifest metadata.
     pub fn manifest(&self) -> &BundleManifest {
         &self.manifest
     }
+    /// Returns the retained descriptor for the verified entrypoint.
     pub fn entrypoint(&self) -> &File {
         &self.entrypoint
     }
@@ -361,9 +394,11 @@ impl VerifiedBundle {
     pub(crate) fn root_file(&self) -> &File {
         &self.root
     }
+    /// Returns a descriptor-relative root path valid while this value is retained.
     pub fn root_path(&self) -> PathBuf {
         crate::rootfs::fd_path(&self.root)
     }
+    /// Binds launch metadata to the verified bundle's signed identity.
     pub fn bind_launch_document(
         &self,
         signed_artifact: &Artifact,

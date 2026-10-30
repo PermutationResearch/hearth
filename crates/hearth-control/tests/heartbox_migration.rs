@@ -2,12 +2,10 @@
 mod common;
 
 use common::TestDb;
-use hearth_control::{
-    db::{MIGRATIONS, migrate_with},
-    fleet::store::{Attempt, FleetStore, NewFleet},
-    principal::Principal,
-    tasks::{self, Actor, NewTask, Scope},
-};
+use hearth_control::db::{MIGRATIONS, migrate_with};
+use hearth_control::fleet::store::{Attempt, FleetStore, NewFleet};
+use hearth_control::principal::Principal;
+use hearth_control::tasks::{self, Actor, NewTask, Scope};
 use serde_json::Value;
 use uuid::Uuid;
 

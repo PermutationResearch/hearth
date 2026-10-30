@@ -3,13 +3,11 @@ mod common;
 
 use common::{Config, accept, call, call_status, read_request, respond};
 use serde_json::{Value, json};
-use std::{
-    io::Read,
-    net::TcpListener,
-    sync::mpsc,
-    thread,
-    time::{Duration, Instant},
-};
+use std::io::Read;
+use std::net::TcpListener;
+use std::sync::mpsc;
+use std::thread;
+use std::time::{Duration, Instant};
 use tokio_tungstenite::tungstenite::{Message, accept as websocket};
 
 const HOSTILE: &str = "café\u{1b}]52;c;fixture\u{7}\u{9b}2J\rback\u{8}";

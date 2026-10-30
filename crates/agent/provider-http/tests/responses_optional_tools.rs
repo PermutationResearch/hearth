@@ -1,14 +1,14 @@
 //! Responses must preserve the host's optional-argument contract.
-use std::{
-    sync::{Arc, Mutex},
-    time::Duration,
-};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
-use axum::{routing::post, Json, Router};
+use axum::routing::post;
+use axum::{Json, Router};
 use hearth_agent_core::EventSink;
 use hearth_agent_provider_http::{OpenAiResponsesConfig, OpenAiResponsesModel};
+use hearth_agent_transport::tower::Service;
 use hearth_agent_transport::{
-    tower::Service, ChatMessage, ChatRole, ProviderAttempt, RecoveryCapability, ToolChoice,
+    ChatMessage, ChatRole, ProviderAttempt, RecoveryCapability, ToolChoice,
 };
 use serde_json::{json, Value};
 

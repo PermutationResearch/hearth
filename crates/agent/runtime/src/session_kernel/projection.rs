@@ -10,16 +10,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use super::{
-    aggregate::{
-        BranchMetadata, ContextCompaction, ProviderSelection, SessionEvent, SessionEventKind,
-        SessionId, TerminalState,
-    },
-    director::{DirectorEvent, DirectorStack},
-    job::{JobEvent, JobRegistry},
-    tool::{ToolLifecycle, ToolLifecycleEvent, ToolLifecycleEventKind, ToolLimits},
-    transcript::{Transcript, TranscriptEvent},
+use super::aggregate::{
+    BranchMetadata, ContextCompaction, ProviderSelection, SessionEvent, SessionEventKind,
+    SessionId, TerminalState,
 };
+use super::director::{DirectorEvent, DirectorStack};
+use super::job::{JobEvent, JobRegistry};
+use super::tool::{ToolLifecycle, ToolLifecycleEvent, ToolLifecycleEventKind, ToolLimits};
+use super::transcript::{Transcript, TranscriptEvent};
 
 pub const SESSION_PROJECTION_SCHEMA_V1: &str = "hsm.agent.session_projection.v1";
 
@@ -441,10 +439,10 @@ impl ProjectionRegistry {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::session_kernel::{
-        aggregate::{SessionEvent, SessionEventKind},
-        job::{JobEvent, JobEventKind, JobId, JobLimits},
-        transcript::{BlockId, BlockKind, TranscriptEvent, TranscriptEventKind},
+    use crate::session_kernel::aggregate::{SessionEvent, SessionEventKind};
+    use crate::session_kernel::job::{JobEvent, JobEventKind, JobId, JobLimits};
+    use crate::session_kernel::transcript::{
+        BlockId, BlockKind, TranscriptEvent, TranscriptEventKind,
     };
 
     fn opened() -> SessionEvent {

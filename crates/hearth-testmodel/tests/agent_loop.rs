@@ -2,10 +2,8 @@
 //! model asks for a tool, the loop runs it, sends the result back, and the
 //! model's answer ends the turn.
 
-use std::{
-    sync::{Arc, Mutex},
-    time::Duration,
-};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use hearth_agent_provider_http::{
     AnthropicConfig, AnthropicModel, OpenAiCompatibleConfig, OpenAiCompatibleModel,

@@ -42,6 +42,7 @@ const STDERR_TAIL: usize = 2000;
 /// How to run Chromium.
 #[derive(Debug, Clone)]
 pub struct Chromium {
+    /// Executable used to launch Chromium.
     pub program: PathBuf,
     /// Virtual time the page's scripts get.
     pub budget: Duration,

@@ -388,20 +388,15 @@ impl Threads {
         let thread = self
             .authorized(control, who, id, Action::RepairMemory)
             .await?;
-        let restored = self.restore_memory_log(&thread).await?;
-        control
-            .record_ok(
-                who,
-                Action::RepairMemory,
-                Some(thread.team_id),
-                Some(thread.machine_id),
-                json!({"thread": id, "restored": restored}),
-            )
-            .await?;
-        Ok(restored)
+        self.restore_memory_log(control, who, &thread).await
     }
 
-    async fn restore_memory_log(&self, thread: &Thread) -> Result<usize> {
+    async fn restore_memory_log<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        thread: &Thread,
+    ) -> Result<usize> {
         let id = thread.id;
         if let Some(reason) = thread.execution_block_reason() {
             return Err(Error::Conflict(format!(
@@ -427,18 +422,33 @@ impl Threads {
         }
         let missing = &expected[log.len()..];
         for (seq, entry) in (log.len()..).zip(missing) {
+            let text = redactions.apply(seq as u64, entry.text.as_deref().unwrap_or_default());
             tx.execute(
                 "INSERT INTO thread_memory_log (thread_id, seq, kind, text, at) VALUES ($1, $2, $3, $4, $5)",
                 &[
                     &id,
                     &(seq as i64),
                     &entry.kind.tag(),
-                    &entry.text.as_deref().unwrap_or_default(),
+                    &text,
                     &entry.at,
                 ],
             )
             .await?;
         }
+        control
+            .audit_in(
+                &tx,
+                who,
+                Action::RepairMemory,
+                crate::audit::Outcome::Ok,
+                crate::service::Target {
+                    team: Some(thread.team_id),
+                    machine: Some(thread.machine_id),
+                    host: None,
+                },
+                json!({"thread": id, "restored": missing.len()}),
+            )
+            .await?;
         tx.commit().await?;
         Ok(missing.len())
     }

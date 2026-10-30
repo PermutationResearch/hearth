@@ -1,6 +1,8 @@
 //! Owner-authorized, bounded retention of stopped diagnostic workers.
 use super::store::{Attempt, FleetStore, authorize, event};
-use crate::{Error, Result, db::GenericClient, principal::Principal};
+use crate::db::GenericClient;
+use crate::principal::Principal;
+use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};

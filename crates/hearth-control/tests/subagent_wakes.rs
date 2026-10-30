@@ -275,13 +275,35 @@ async fn recovery_wakes_a_parent_whose_control_plane_stopped_before_the_wake() {
         "this control plane stopped before waking the parent"
     );
     assert_eq!(w.chat.remaining(), 1);
+    let pool = hearth_control::db::pool(&w.h.db.url, 1).unwrap();
+    let configs = vec![
+        common::agent::model("chat", &w.chat),
+        common::agent::model("small", &w.compressor),
+    ];
+    let recovery = common::agent::service(pool, &configs, w.lease, &w.key, &w.sshd, &w.deploys);
+    let access: std::sync::Arc<dyn hearth_control::threads::MachineAccess> = w.h.app.clone();
+    recovery.attach(std::sync::Arc::downgrade(&access));
     assert_eq!(
-        w.h.app.threads.recover().await.unwrap(),
+        tokio::time::timeout(Duration::from_secs(5), recovery.recover())
+            .await
+            .expect("wakeup stalled with one connection")
+            .unwrap(),
         1,
         "the recovery scan wakes the parent"
     );
+    tokio::time::timeout(Duration::from_secs(10), recovery.idle_for_tests())
+        .await
+        .expect("the woken parent did not finish");
     assert_eq!(w.settled(&parent).await["state"], "idle");
-    assert_eq!(wakes(&w, &parent).await.len(), 1);
+    let notifications = wakes(&w, &parent).await;
+    assert_eq!(notifications.len(), 1);
+    assert_eq!(notifications[0]["agents"].as_array().unwrap().len(), 1);
+    assert!(
+        notifications[0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("answer")
+    );
     assert_eq!(w.chat.remaining(), 0);
     assert_eq!(
         w.h.app.threads.recover().await.unwrap(),

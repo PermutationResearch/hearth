@@ -333,6 +333,7 @@ impl Snapshot {
         &self.page
     }
 
+    /// Consume the snapshot and return its complete sanitized document.
     pub fn into_page(self) -> String {
         self.page
     }

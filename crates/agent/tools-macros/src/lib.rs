@@ -24,9 +24,10 @@ use proc_macro::TokenStream;
 use proc_macro2::Span;
 use proc_macro_crate::{crate_name, FoundCrate};
 use quote::{format_ident, quote};
+use syn::parse::Parser;
+use syn::punctuated::Punctuated;
 use syn::{
-    parse::Parser, punctuated::Punctuated, Error, FnArg, GenericArgument, ItemFn, LitStr, Pat,
-    PathArguments, ReturnType, Token, Type,
+    Error, FnArg, GenericArgument, ItemFn, LitStr, Pat, PathArguments, ReturnType, Token, Type,
 };
 
 struct ToolArgs {

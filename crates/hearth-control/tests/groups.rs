@@ -569,3 +569,62 @@ async fn a_paused_routine_and_an_ask_that_could_not_start_are_told() {
     assert_eq!(n["items"][1]["title"], "Routine \"nightly\" paused");
     assert_eq!(n["items"][1]["routine_machine"], "dev");
 }
+
+#[tokio::test]
+async fn failed_message_audit_does_not_send_a_teammate_mention() {
+    let w = world(
+        vec![Reply::text("first"), Reply::text("must not run")],
+        Duration::from_secs(30),
+    )
+    .await;
+    reviewer(&w, "dev", "reviewer").await;
+    let id = w.start("first", json!({})).await;
+    w.settled(&id).await;
+    let before = w.kinds(&id).await;
+    let owner = w.h.db.connect().await;
+    owner.batch_execute("CREATE FUNCTION reject_message_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit unavailable'; END $$; CREATE TRIGGER reject_message_audit BEFORE INSERT ON audit_events FOR EACH ROW WHEN (NEW.action = 'thread.message' AND NEW.outcome = 'ok') EXECUTE FUNCTION reject_message_audit()").await.unwrap();
+    assert_eq!(
+        say(&w, &w.alice, &id, "@reviewer please inspect").await,
+        StatusCode::INTERNAL_SERVER_ERROR
+    );
+    w.h.app.threads.idle_for_tests().await;
+    assert_eq!(
+        w.kinds(&id).await,
+        before,
+        "failed audit must not append a note"
+    );
+    assert!(
+        asks(&w).await.is_empty(),
+        "failed audit must not dispatch a teammate"
+    );
+}
+
+#[tokio::test]
+async fn failed_agent_ask_audit_leaves_no_queued_ask() {
+    let w = world(
+        vec![
+            Reply::tool(
+                "a1",
+                "ask_teammate",
+                json!({"handle":"reviewer", "message":"check"}),
+            ),
+            Reply::text("ask failed"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    reviewer(&w, "dev", "reviewer").await;
+    let id = w.start("delegate", json!({})).await;
+    assert_eq!(w.settled(&id).await["state"], "waiting_approval");
+    let owner = w.h.db.connect().await;
+    owner.batch_execute("CREATE FUNCTION reject_agent_ask_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit unavailable'; END $$; CREATE TRIGGER reject_agent_ask_audit BEFORE INSERT ON audit_events FOR EACH ROW WHEN (NEW.action = 'teammate.ask' AND NEW.outcome = 'ok') EXECUTE FUNCTION reject_agent_ask_audit()").await.unwrap();
+    assert_eq!(
+        w.decide(&w.alice, &id, "a1", "approve").await,
+        StatusCode::ACCEPTED
+    );
+    w.h.app.threads.idle_for_tests().await;
+    assert!(
+        asks(&w).await.is_empty(),
+        "failed audit must roll back the agent's ask"
+    );
+}

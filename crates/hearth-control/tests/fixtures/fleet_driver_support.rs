@@ -1,44 +1,34 @@
 //! Native-host and model fixtures for fleet_driver.rs; not identity/isolation proof.
 use crate::common::agent::{World, model, service, world};
-use axum::{
-    Router,
-    body::{Body, to_bytes},
-    extract::{Request, State},
-    http::{StatusCode, header},
-    response::{IntoResponse, Response},
-    routing::any,
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::extract::{Request, State};
+use axum::http::{StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use axum::routing::any;
+use hearth_control::fleet::heartbox::{
+    HeartboxConfig, HeartboxCreate, HeartboxExecution, HeartboxHost, Ownership,
 };
-use hearth_control::{
-    Error, Result,
-    fleet::{
-        heartbox::{HeartboxConfig, HeartboxCreate, HeartboxExecution, HeartboxHost, Ownership},
-        runtime::{FleetConfig, FleetProject, FleetRuntime},
-        store::{Attempt, NewFleet},
-    },
-    principal::Principal,
-    registry::Machine,
-    sshexec::{Output, quote},
-    tasks::NewTask,
-    threads::{MachineAccess, Threads},
-};
+use hearth_control::fleet::runtime::{FleetConfig, FleetProject, FleetRuntime};
+use hearth_control::fleet::store::{Attempt, NewFleet};
+use hearth_control::principal::Principal;
+use hearth_control::registry::Machine;
+use hearth_control::sshexec::{Output, quote};
+use hearth_control::tasks::NewTask;
+use hearth_control::threads::{MachineAccess, Threads};
+use hearth_control::{Error, Result};
 use hearth_testmodel::Reply;
 use serde_json::{Value, json};
-use std::{
-    collections::HashMap,
-    path::{Path, PathBuf},
-    process::{Command, Stdio},
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
-    },
-    time::Duration,
-};
-use tokio::{
-    io::{AsyncRead, AsyncReadExt, AsyncWriteExt},
-    process::Command as AsyncCommand,
-    sync::{Notify, oneshot, watch},
-    task::JoinHandle,
-};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
+use tokio::process::Command as AsyncCommand;
+use tokio::sync::{Notify, oneshot, watch};
+use tokio::task::JoinHandle;
 use uuid::Uuid;
 
 #[derive(Clone)]

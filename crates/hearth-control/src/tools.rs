@@ -51,6 +51,7 @@ async fn run_helper(
     request: &Value,
     timeout: Duration,
     what: &str,
+    may_have_effects: bool,
     cancel: &mut watch::Receiver<bool>,
 ) -> Result<Value, Outcome> {
     let script = format!("exec python3 - {}", quote(&request.to_string()));
@@ -70,13 +71,30 @@ async fn run_helper(
     if output.cancelled {
         return Err(Outcome {
             cancelled: true,
-            ..Outcome::error(format!("{what} was cancelled"))
+            ..if may_have_effects {
+                Outcome::uncertain(format!(
+                    "{what} was cancelled after it may have affected the program"
+                ))
+            } else {
+                Outcome::error(format!("{what} was cancelled"))
+            }
         });
     }
-    if output.status == Some(127) {
+    if output.status == Some(127) && !output.timed_out && output.dropped == 0 && !may_have_effects {
         return Err(Outcome::error(format!(
             "{what} needs python3 on the machine"
         )));
+    }
+    if output.timed_out || output.dropped != 0 || output.status != Some(0) {
+        let detail = format!(
+            "{what} did not complete reliably (exit {:?}, timed out: {}, dropped bytes: {})",
+            output.status, output.timed_out, output.dropped
+        );
+        return Err(if may_have_effects {
+            Outcome::uncertain(detail)
+        } else {
+            Outcome::error(detail)
+        });
     }
     let stdout = String::from_utf8_lossy(&output.stdout);
     let reply: Value = stdout
@@ -1595,16 +1613,22 @@ async fn write_raw(
         .rev()
         .find_map(|l| l.strip_prefix("hearth-change "))
     else {
-        return Err(Outcome::error(format!(
+        return Err(Outcome::uncertain(format!(
             "{path} was written, but the machine did not report its hashes; re-read it"
         )));
     };
     let mut words = line.split_whitespace();
     let (Some(before), Some(after)) = (words.next(), words.next()) else {
-        return Err(Outcome::error(format!(
+        return Err(Outcome::uncertain(format!(
             "{path} was written, but its hashes came back malformed; re-read it"
         )));
     };
+    let hash = |value: &str| value.len() == 64 && value.bytes().all(|b| b.is_ascii_hexdigit());
+    if words.next().is_some() || (before != "-" && !hash(before)) || !hash(after) {
+        return Err(Outcome::uncertain(format!(
+            "{path} was written, but its hashes came back malformed; re-read it"
+        )));
+    }
     let change = FileChange {
         path: path.to_owned(),
         before_sha256: (before != "-").then(|| before.to_owned()),
@@ -1616,7 +1640,7 @@ async fn write_raw(
     if change.after_sha256 != written {
         return Err(Outcome {
             changes: vec![change.clone()],
-            ..Outcome::error(format!(
+            ..Outcome::uncertain(format!(
                 "{path} was written, but now hashes to {}, not {written}: something else changed it; re-read it",
                 change.after_sha256
             ))

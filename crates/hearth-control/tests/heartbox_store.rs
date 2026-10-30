@@ -1,12 +1,12 @@
 //! Standalone Heartbox contracts through real PostgreSQL, without native effects.
 mod common;
-use base64::{Engine, engine::general_purpose::STANDARD};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use common::TestDb;
-use hearth_control::{
-    heartbox::{store::HeartboxStore, types::*},
-    principal::Principal,
-    sshexec::Output,
-};
+use hearth_control::heartbox::store::HeartboxStore;
+use hearth_control::heartbox::types::*;
+use hearth_control::principal::Principal;
+use hearth_control::sshexec::Output;
 use serde_json::json;
 use uuid::Uuid;
 

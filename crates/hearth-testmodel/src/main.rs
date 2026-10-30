@@ -6,7 +6,9 @@
 //! `replies.json` is a JSON array of replies (see the library's `Reply`). It
 //! prints `listening http://<addr>/v1` and serves until killed.
 
-use std::{net::SocketAddr, path::PathBuf, process::ExitCode};
+use std::net::SocketAddr;
+use std::path::PathBuf;
+use std::process::ExitCode;
 
 use hearth_testmodel::{Reply, ScriptedModel};
 

@@ -35,6 +35,20 @@ fn host(tmp: &TempDir) -> Host<FakeSys> {
     .unsafe_direct_development()
 }
 
+#[test]
+fn unstage_preserves_artifact_when_import_inventory_cannot_be_read() {
+    let tmp = TempDir::new();
+    let host = host(&tmp);
+    let id = "a".repeat(32);
+    let staged = host.layout().staged(&id);
+    fs::create_dir_all(&staged).unwrap();
+    fs::write(staged.join("data"), b"keep").unwrap();
+    fs::write(host.layout().imports_dir(), b"not a directory").unwrap();
+
+    assert!(host.unstage(&id).is_err());
+    assert_eq!(fs::read(staged.join("data")).unwrap(), b"keep");
+}
+
 /// The next probe for image `name`'s dataset finds none.
 fn absent(host: &Host<FakeSys>, name: &str) {
     host.sys().fail_next(

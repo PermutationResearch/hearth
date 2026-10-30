@@ -1,19 +1,18 @@
 //! Public CLI and stdio MCP fixtures; each process and HTTP server is joined.
 mod common;
-use base64::{Engine, engine::general_purpose::STANDARD};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use common::{Config, Request, accept, read_request, respond};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{
-    fs,
-    io::Write,
-    net::TcpListener,
-    path::{Path, PathBuf},
-    process::{Command, Output},
-    sync::atomic::{AtomicUsize, Ordering},
-    thread,
-    time::{Duration, Instant},
-};
+use std::fs;
+use std::io::Write;
+use std::net::TcpListener;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
 
 const SESSION: &str = "11111111-1111-4111-8111-111111111111";
 const OPERATION: &str = "22222222-2222-4222-8222-222222222222";
@@ -420,6 +419,47 @@ fn mcp_foreign_ids_get_server_denial_without_switching_identity() {
         format!("GET /api/v1/heartboxes/{SESSION} HTTP/1.1")
     );
     assert!(!stdout(&output).contains("synthetic-test-session"));
+}
+
+#[test]
+fn mcp_output_rejects_non_string_streams_before_network_access() {
+    let mut messages = handshake();
+    for (id, stream) in [(2, json!(null)), (3, json!(5)), (4, json!("other"))] {
+        messages.push(json!({"jsonrpc":"2.0","id":id,"method":"tools/call",
+        "params":{"name":"heartbox_output","arguments":{
+            "session_id":SESSION,"operation_id":OPERATION,"stream":stream
+        }}}));
+    }
+    let output = mcp(&Config::new("http://127.0.0.1:1"), &messages);
+    let replies = stdout(&output)
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(replies.len(), 4);
+    for reply in &replies[1..] {
+        assert_eq!(reply["result"]["isError"], true);
+        assert!(
+            reply["result"]["content"][0]["text"]
+                .as_str()
+                .unwrap()
+                .contains("stream must be stdout or stderr")
+        );
+    }
+}
+
+#[test]
+fn mcp_output_defaults_to_stdout_and_accepts_stderr() {
+    let (config, http) = server(vec![(200, json!({})), (200, json!({}))]);
+    let mut messages = handshake();
+    messages.push(json!({"jsonrpc":"2.0","id":2,"method":"tools/call",
+        "params":{"name":"heartbox_output","arguments":{"session_id":SESSION,"operation_id":OPERATION}}}));
+    messages.push(json!({"jsonrpc":"2.0","id":3,"method":"tools/call",
+        "params":{"name":"heartbox_output","arguments":{"session_id":SESSION,"operation_id":OPERATION,"stream":"stderr"}}}));
+    let output = mcp(&config, &messages);
+    assert!(output.status.success());
+    let requests = http.join().unwrap();
+    assert!(requests[0].line.contains("stream=stdout"));
+    assert!(requests[1].line.contains("stream=stderr"));
 }
 
 #[test]

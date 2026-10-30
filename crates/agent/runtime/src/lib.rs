@@ -5,14 +5,10 @@
 //! exactly one driver-owned terminal, and agreement between the terminal event
 //! and typed turn result.
 
-use std::{
-    future::{pending, Future},
-    pin::Pin,
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        Arc,
-    },
-};
+use std::future::{pending, Future};
+use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 use hearth_agent_core::{
     Agent, AgentError, AgentEvent, AgentEventKind, AgentEvents, AgentRuntime, DriverFuture, Turn,

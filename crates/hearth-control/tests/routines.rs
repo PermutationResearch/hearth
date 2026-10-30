@@ -625,3 +625,116 @@ async fn a_historical_bare_firing_thread_requires_reconciliation_without_replay(
     assert_eq!(fire(&w, Timestamp::now().as_second()).await, 0);
     assert!(w.chat.requests().is_empty());
 }
+
+async fn reject_routine_audit(w: &World, action: &str) {
+    w.h.db.connect().await.batch_execute(&format!("CREATE FUNCTION reject_routine_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit unavailable'; END $$; CREATE TRIGGER reject_routine_audit BEFORE INSERT ON audit_events FOR EACH ROW WHEN (NEW.action = '{action}' AND NEW.outcome = 'ok') EXECUTE FUNCTION reject_routine_audit()")).await.unwrap();
+}
+
+#[tokio::test]
+async fn failed_routine_create_audit_leaves_no_schedule() {
+    let w = world(vec![], Duration::from_secs(30)).await;
+    reject_routine_audit(&w, "routine.create").await;
+    let (status, _) = create(
+        &w,
+        &w.alice,
+        json!({"name":"daily", "schedule":"@daily", "message":"work"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    let count: i64 =
+        w.h.db
+            .connect()
+            .await
+            .query_one("SELECT count(*) FROM routines", &[])
+            .await
+            .unwrap()
+            .get(0);
+    assert_eq!(
+        count, 0,
+        "failed creation must not leave an active schedule"
+    );
+}
+
+#[tokio::test]
+async fn failed_routine_remove_audit_keeps_the_schedule() {
+    let w = world(vec![], Duration::from_secs(30)).await;
+    let r = created(
+        &w,
+        &w.alice,
+        json!({"name":"daily", "schedule":"@daily", "message":"work"}),
+    )
+    .await;
+    reject_routine_audit(&w, "routine.remove").await;
+    let path = format!("/api/v1/routines/{}", r["id"].as_str().unwrap());
+    assert_eq!(
+        w.call(&w.alice, "DELETE", &path, None).await.0,
+        StatusCode::INTERNAL_SERVER_ERROR
+    );
+    let after = show(&w, &r["id"]).await;
+    assert_eq!(after["enabled"], true);
+    assert_eq!(after["next_due_at_unix"], r["next_due_at_unix"]);
+}
+
+#[tokio::test]
+async fn failed_routine_run_audit_leaves_no_firing() {
+    let w = world(vec![Reply::text("must not run")], Duration::from_secs(30)).await;
+    let r = created(
+        &w,
+        &w.alice,
+        json!({"name":"daily", "schedule":"@daily", "message":"work"}),
+    )
+    .await;
+    reject_routine_audit(&w, "routine.run").await;
+    let path = format!("/api/v1/routines/{}/run", r["id"].as_str().unwrap());
+    assert_eq!(
+        w.call(&w.alice, "POST", &path, None).await.0,
+        StatusCode::INTERNAL_SERVER_ERROR
+    );
+    let count: i64 =
+        w.h.db
+            .connect()
+            .await
+            .query_one("SELECT count(*) FROM routine_firings", &[])
+            .await
+            .unwrap()
+            .get(0);
+    assert_eq!(count, 0, "failed run must not leave an open firing");
+    assert!(w.chat.requests().is_empty());
+}
+
+#[tokio::test]
+async fn failed_routine_pause_audit_rolls_back_pause_and_notification() {
+    let w = world(vec![], Duration::from_secs(30)).await;
+    w.grant("bob", "editor").await;
+    let routine = created(
+        &w,
+        &w.bob,
+        json!({"name":"bob daily", "schedule":"@daily", "message":"work"}),
+    )
+    .await;
+    let due = next(&routine);
+    w.grant("bob", "viewer").await;
+    reject_routine_audit(&w, "routine.update").await;
+    assert_eq!(fire(&w, due + 1).await, 0);
+    let after = show(&w, &routine["id"]).await;
+    assert_eq!(
+        after["enabled"], true,
+        "failed pause audit must not disable the routine"
+    );
+    assert!(after["paused_reason"].is_null());
+    let notifications: i64 =
+        w.h.db
+            .connect()
+            .await
+            .query_one(
+                "SELECT count(*) FROM notifications WHERE kind = 'routine_paused'",
+                &[],
+            )
+            .await
+            .unwrap()
+            .get(0);
+    assert_eq!(
+        notifications, 0,
+        "failed pause audit must roll back notifications"
+    );
+}

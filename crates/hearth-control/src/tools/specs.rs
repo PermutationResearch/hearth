@@ -1,6 +1,7 @@
 //! Explicit machine refresh of bounded, code-adjacent specification snapshots.
 use super::{MachineCommand, Outcome};
-use crate::{specs, sshexec::SshTarget};
+use crate::specs;
+use crate::sshexec::SshTarget;
 use serde_json::Value;
 use tokio::sync::watch;
 

@@ -23,7 +23,9 @@
 //! `retry_delay` exponential-backoff-with-jitter formula (verbatim, including
 //! its 1 ms test base and deterministic seed).
 
-use std::{future::Future, pin::Pin, time::Duration};
+use std::future::Future;
+use std::pin::Pin;
+use std::time::Duration;
 
 use hearth_agent_core::AgentEventKind;
 use serde::{Deserialize, Serialize};

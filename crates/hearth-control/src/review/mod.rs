@@ -4,7 +4,8 @@ pub mod http;
 mod types;
 pub use types::{Anchor, Comment, Context, NewComment, Placement, Review, Side, Source, Status};
 
-use crate::{Result, db::GenericClient, tasks};
+use crate::db::GenericClient;
+use crate::{Result, tasks};
 use serde_json::{Value, json};
 use uuid::Uuid;
 

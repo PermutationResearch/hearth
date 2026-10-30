@@ -1,18 +1,12 @@
 //! Attempt-bound Heartbox execution through Hearth's native authenticated transport.
-use super::{
-    heartbox::{HeartboxClient, HeartboxExecution, Ownership},
-    store::{Attempt, FleetStore},
-};
-use crate::{
-    Error, Result,
-    sshexec::{Output, SshTarget},
-    tools::MachineCommand,
-};
+use super::heartbox::{HeartboxClient, HeartboxExecution, Ownership};
+use super::store::{Attempt, FleetStore};
+use crate::sshexec::{Output, SshTarget};
+use crate::tools::MachineCommand;
+use crate::{Error, Result};
 use std::time::Duration;
-use tokio::{
-    sync::watch,
-    time::{Instant, timeout_at},
-};
+use tokio::sync::watch;
+use tokio::time::{Instant, timeout_at};
 use uuid::Uuid;
 
 #[derive(Clone, Debug)]

@@ -14,6 +14,9 @@ pub struct Supervisor {
     last_now: u64,
 }
 impl Supervisor {
+    /// Creates an empty authority state for a machine and its allowed artifacts.
+    ///
+    /// Returns an error if the machine, limits, or artifact allowlist is invalid.
     pub fn new(
         machine: Uuid,
         key: VerifyingKey,
@@ -49,6 +52,11 @@ impl Supervisor {
             last_now: 0,
         })
     }
+    /// Admits a signed first lease and returns its session handle.
+    ///
+    /// The authenticated peer must match the lease UID. A replacement run requires
+    /// a higher epoch, the same scope, and proof that the previous run stopped.
+    /// Returns an error for invalid authority, replay, capacity, or an unsafe replacement.
     pub fn admit(
         &mut self,
         peer_uid: u32,
@@ -87,6 +95,11 @@ impl Supervisor {
         );
         Ok(handle)
     }
+    /// Replaces an active session's lease with a later signed lease for the same binding.
+    ///
+    /// Returns an error for invalid authority, an inactive or expired session, or a
+    /// replayed renewal. If a valid renewal arrives after the existing lease has
+    /// expired, the active session transitions to stopping.
     pub fn renew(
         &mut self,
         peer_uid: u32,
@@ -116,6 +129,10 @@ impl Supervisor {
         record.claims = lease.claims.clone();
         Ok(())
     }
+    /// Checks the peer and current lease before authorizing an active session.
+    ///
+    /// Returns an error for a wrong peer, inactive session, or expired lease; an
+    /// expired active session transitions to stopping.
     pub fn authorize(
         &mut self,
         peer_uid: u32,
@@ -136,6 +153,9 @@ impl Supervisor {
         }
         Ok(())
     }
+    /// Records cancellation for a session owned by the authenticated peer.
+    ///
+    /// Returns an error if the peer does not own the session or the handle is invalid.
     pub fn cancel(
         &mut self,
         peer_uid: u32,
@@ -198,9 +218,13 @@ impl Supervisor {
         };
         Ok(record.status.clone())
     }
+    /// Returns the recorded status for the exact session handle.
+    ///
+    /// Returns an error when the session is unknown or the handle is stale.
     pub fn status(&self, handle: &SessionHandle) -> Result<Status, Error> {
         Ok(self.record(handle)?.status.clone())
     }
+    /// Captures authority records and the last observed time for later reconciliation.
     pub fn snapshot(&self) -> Snapshot {
         Snapshot {
             records: self.records.values().cloned().collect(),

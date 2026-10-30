@@ -1,10 +1,8 @@
 #![cfg(target_os = "linux")]
 use hearth_guest_session::*;
-use std::{
-    fs::{File, Permissions},
-    os::unix::fs::{MetadataExt, PermissionsExt, symlink},
-    path::PathBuf,
-};
+use std::fs::{File, Permissions};
+use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
+use std::path::PathBuf;
 use uuid::Uuid;
 
 struct Fixture {

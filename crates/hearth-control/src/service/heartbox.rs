@@ -1,13 +1,11 @@
 //! Fleet and standalone Heartboxes share native authorization and host control.
 use super::{Control, NewMachine, Target, host_machine_name};
-use crate::{
-    Error, Result,
-    db::GenericClient,
-    fleet::heartbox::{HeartboxCreate, Ownership, require_current},
-    hostrpc::HostRpc,
-    principal::Principal,
-    registry::{self, Host, Machine},
-};
+use crate::db::GenericClient;
+use crate::fleet::heartbox::{HeartboxCreate, Ownership, require_current};
+use crate::hostrpc::HostRpc;
+use crate::principal::Principal;
+use crate::registry::{self, Host, Machine};
+use crate::{Error, Result};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
