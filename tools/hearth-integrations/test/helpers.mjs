@@ -13,15 +13,24 @@ export function planFor(origin, pathname = '/search') {
   };
 }
 export const provenance = origin => ({ minter: 'fixture coding agent', createdAt: '2026-10-25T12:00:00.000Z', sourceUrls: [origin] });
-export function mcpClient(args, env = {}) {
+// onRequest answers server-to-client requests (elicitation); notifications collects the rest.
+export function mcpClient(args, env = {}, { onRequest } = {}) {
   const child = spawn(process.execPath, [cli, ...args], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...env } });
   const reader = createInterface({ input: child.stdout });
   const pending = new Map();
   let serial = 0;
   let stderr = '';
+  const serverRequests = [];
+  const notifications = [];
   child.stderr.on('data', data => { stderr += data; });
   reader.on('line', line => {
     const value = JSON.parse(line);
+    if (typeof value.method === 'string') {
+      if (value.id === undefined) { notifications.push(value); return; }
+      serverRequests.push(value);
+      void Promise.resolve(onRequest?.(value)).then(answer => { if (answer !== undefined) send({ id: value.id, ...answer }); });
+      return;
+    }
     const request = pending.get(value.id);
     if (request) { clearTimeout(request.timeout); pending.delete(value.id); request.resolve(value); }
   });
@@ -34,8 +43,8 @@ export function mcpClient(args, env = {}) {
     return { id, response };
   }
   return {
-    child, request, send,
-    async initialize() { return (await request('initialize', { protocolVersion: '2025-06-18', clientInfo: { name: 'fixture', version: '1' }, capabilities: {} }).response).result; },
+    child, request, send, serverRequests, notifications,
+    async initialize(capabilities = {}, protocolVersion = '2025-06-18') { return (await request('initialize', { protocolVersion, clientInfo: { name: 'fixture', version: '1' }, capabilities }).response).result; },
     async call(name, args = {}) { return (await request('tools/call', { name, arguments: args }).response).result; },
     async close() { child.stdin.end(); return exited; },
   };

@@ -28,7 +28,14 @@ node bin/hearth-integrations.mjs inspect --artifact /absolute/integrations/publi
 
 Mint tools are browser_open, browser_snapshot, browser_fill, browser_click, browser_close, draft_check and draft_write. Neither draft command nor mint tools approve. Initialization/listing needs no browser or model credential. Runtime failures produce structured `{error:{code,message,details}}` diagnostics, including action index and `possiblyDispatched` where appropriate. Cancellation does not roll back actions or imply no request was dispatched. There is no retry or selector repair; Playwright's bounded locator auto-wait remains.
 
-## Durable contract
+## Choice card (prototype)
+
+`node bin/hearth-integrations.mjs ask` serves one tool, `ask_choice`: a question with 2 to 6 options, an optional `recommended` option and an optional typed answer (`allow_other`, default true). If the client declared `elicitation` when it connected, the server sends `elicitation/create` while the call is open, and the client shows the card. Clients on 2025-11-25 get titled `oneOf` choices; older ones get `enum` + `enumNames`. The recommendation appears only in its label. It is never set as the default.
+
+The result is `{status, choice, answer, question, options, instruction}`. `status` is `chosen`, `answered` (typed text), `declined`, `cancelled`, `timed_out` (15 minutes) or `ask_in_chat`. `ask_in_chat` means the client has no card support or refused this card, and `instruction` tells the agent to ask in plain text. A choice that was not offered is refused. Cancelling the tool call withdraws the open card. Headless clients answer without showing anything (on 2026-10-29, `codex exec` 0.163.0 sent `decline` and `claude -p` 2.1.220 sent `cancel`), so `declined` and `cancelled` do not prove a person decided. A pick is a preference: it does not approve spending, signing or any other action.
+
+Every `tools/call` accepts the protocol's `_meta` field, which Claude Code and Codex send on each call.
+
 
 `root/<id>/<candidate-sha>/` is a preserved version, never an overwritten mutable approved slot:
 
