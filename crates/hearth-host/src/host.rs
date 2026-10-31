@@ -536,17 +536,68 @@ impl<S: Sys> Host<S> {
         self.require_complete_growth(source)?;
         self.require_idle_disk(&src)?;
         self.ensure_new_machine(target)?;
+        self.clone_from_snapshot(src, target, cert_access, None)
+    }
+
+    /// Copy-on-write clone of `source` for one trial
+    /// (docs/plans/machine-aware-tools.md, slice 2). Unlike
+    /// [`Host::clone_machine`], the source may be running: its disk is then
+    /// snapshotted as a checkpoint is, holding what a power cut would leave,
+    /// and the snapshot records that ([`Consistency`]). The clone is a machine
+    /// like any other, with its own name, address, host keys, machine-id and
+    /// principal, and deleting it destroys the snapshot it came from.
+    pub fn trial_clone(
+        &self,
+        source: &str,
+        target: &str,
+        cert_access: Option<CertAccess>,
+    ) -> Result<Machine> {
+        names::validate("machine", target)?;
+        if let Some(access) = &cert_access {
+            access.validate()?;
+        }
+        let _lock = self.lock()?;
+        self.require_filesystem_ready()?;
+        let src = self.refresh(self.load(source)?)?;
+        // The host's own unfinished disk changes are not a state to copy.
+        self.require_complete_accounts(source)?;
+        self.require_complete_growth(source)?;
+        let consistency = if src.is_running() {
+            if self.pending_identity(&src)?.is_some() {
+                bail!("machine {source} is running without its identity written; stop it first");
+            }
+            Consistency::Crash
+        } else {
+            self.require_idle_disk(&src)?;
+            Consistency::Stopped
+        };
+        self.ensure_new_machine(target)?;
+        self.clone_from_snapshot(src, target, cert_access, Some(consistency))
+    }
+
+    /// Snapshot `src`'s disk as `<dataset>@clone-<target>` (recording
+    /// `consistency` on it when given), clone it as `target` and give the
+    /// clone its own identity. A failure removes what it made. The caller
+    /// holds the host lock and has checked `src` and `target`.
+    fn clone_from_snapshot(
+        &self,
+        src: Machine,
+        target: &str,
+        cert_access: Option<CertAccess>,
+        consistency: Option<Consistency>,
+    ) -> Result<Machine> {
+        let source = src.name.clone();
         let slot = net::allocate(self.all_machines()?.iter().map(|m| m.slot))?;
 
         fs::create_dir_all(self.layout.machines_dir())?;
         fs::create_dir(self.layout.machine_dir(target))?;
-        let snapshot = format!("{}@clone-{target}", self.machine_dataset(source));
+        let snapshot = format!("{}@clone-{target}", self.machine_dataset(&source));
         let dataset = self.machine_dataset(target);
         let machine = Machine {
             name: target.to_string(),
             slot,
             power: Power::Stopped { last_stop: None },
-            cloned_from: Some(source.to_string()),
+            cloned_from: Some(source.clone()),
             created_at_unix: now_unix(),
             cert_access,
             ..src
@@ -554,7 +605,13 @@ impl<S: Sys> Host<S> {
         let mut snapshot_created = false;
         let mut cloned = false;
         let built = (|| {
-            self.sh("zfs", &["snapshot", &snapshot])?;
+            match consistency {
+                Some(consistency) => {
+                    let property = consistency.property();
+                    self.sh("zfs", &["snapshot", "-o", &property, &snapshot])?
+                }
+                None => self.sh("zfs", &["snapshot", &snapshot])?,
+            };
             snapshot_created = true;
             self.clone_volume(&snapshot, &dataset)?;
             cloned = true;

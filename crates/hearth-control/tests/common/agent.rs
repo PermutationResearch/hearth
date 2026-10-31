@@ -410,6 +410,8 @@ async fn build(
         .unwrap()
         .get(0);
     w.sshd.allow(&principal);
+    // Machines made later (a trial copy) are reached through the same server.
+    w.h.app.control.rpc().on_made(w.sshd.allower());
     w
 }
 

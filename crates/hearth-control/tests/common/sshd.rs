@@ -186,6 +186,28 @@ impl TestSshd {
         }
     }
 
+    /// [`TestSshd::allow`] for one more machine, keeping the ones allowed
+    /// already: the server then stands for both (a trial copy and its
+    /// source share it). Returned as a function, for a fake host to call
+    /// when it makes a disk.
+    pub fn allower(&self) -> impl Fn(&str) + Send + Sync + 'static {
+        let principals = self.principals.clone();
+        move |host_machine_name: &str| {
+            let mut file = std::fs::OpenOptions::new()
+                .append(true)
+                .open(&principals)
+                .unwrap();
+            for login in ["alice", "bob", "carol", "dave"] {
+                writeln!(
+                    file,
+                    "{}",
+                    hearth_control::people::principal(host_machine_name, login)
+                )
+                .unwrap();
+            }
+        }
+    }
+
     /// Add a line to the server's `sshd_config`. Each connection starts its
     /// own sshd, so every later connection reads it; none open now does.
     pub fn add_config(&self, line: &str) {

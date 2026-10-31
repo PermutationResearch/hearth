@@ -1,0 +1,6 @@
+{
+  "exempt": "New built-in try_in_clone tool (docs/plans/machine-aware-tools.md slice 2, owner-approved 2026-10-28) adds a tool schema, which a configuration-only candidate cannot express. This records the new tool block; it makes no model-quality improvement claim.",
+  "by": "Claude Code, implementing the owner-approved Hearth machine-aware tools slice 2",
+  "baseline": "sha256:0f47e598dcae2dac68601582f613f90fe32906aeffd6a77c966bfee2924b11b1",
+  "candidate": "sha256:bb46e1507e4e9ffde66e040038992917d6187380282e4f609276f0174704df4e"
+}

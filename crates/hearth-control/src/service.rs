@@ -33,6 +33,7 @@ mod notes;
 mod skills;
 pub mod task_evidence;
 mod templates;
+mod trials;
 mod usage;
 
 pub use usage::{
@@ -1798,6 +1799,8 @@ impl<R: HostRpc> Control<R> {
 
     pub async fn delete_machine(&self, who: &Principal, team: &str, name: &str) -> Result<()> {
         let (machine, host, target) = self.machine_for(who, team, name, Action::Delete).await?;
+        // Its trial copies go first: each is a clone of its disk.
+        self.remove_trials_of(who, &machine).await?;
         self.delete_admitted_machine(who, &machine, &host, target, json!({"name": name}))
             .await
     }

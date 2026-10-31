@@ -151,10 +151,14 @@ impl Threads {
                             tools::Interrupted::Uncertain => {}
                         }
                     }
-                    let text = match &lost {
+                    let mut text = match &lost {
                         Some(why) => format!("{UNCERTAIN} It ran detached, but {why}."),
                         None => UNCERTAIN.to_owned(),
                     };
+                    // A trial's copy never outlives its call.
+                    if tool == tools::try_in_clone::NAME {
+                        text.push_str(&self.end_lost_trial(thread, &call_id).await);
+                    }
                     let seq = self
                         .call_result(
                             thread,
@@ -721,6 +725,9 @@ impl Threads {
             self.update_progress(thread, call_id, arguments).await?
         } else if tool == "note" {
             self.propose_note(thread, call_id, arguments).await?
+        } else if tool == tools::try_in_clone::NAME {
+            self.try_in_clone(thread, call_id, arguments, cancelled)
+                .await?
         } else {
             self.run_local(thread, tool, arguments, cancelled).await
         };
@@ -887,6 +894,19 @@ impl Threads {
         call: &str,
         cancelled: &watch::Receiver<Option<Principal>>,
     ) -> Result<Reach> {
+        self.reach_machine(thread, who, None, call, cancelled).await
+    }
+
+    /// [`Threads::reach_as`], reaching the team's machine `machine` instead
+    /// of the thread's when given (a trial copy, `try_in_clone`).
+    pub(super) async fn reach_machine(
+        &self,
+        thread: &Thread,
+        who: &Principal,
+        machine: Option<&str>,
+        call: &str,
+        cancelled: &watch::Receiver<Option<Principal>>,
+    ) -> Result<Reach> {
         if self.fleet_command(thread.id).await?.is_some() {
             return Err(Error::Conflict(
                 "fleet worker cannot reach the canonical machine; use its bound execution context"
@@ -912,7 +932,7 @@ impl Threads {
             .clone()
             .ok_or_else(|| Error::Invalid("this control plane has no agent key".into()))?;
         let (team, machine) = match self.names(thread).await {
-            Ok(names) => names,
+            Ok((team, own)) => (team, machine.map_or(own, str::to_owned)),
             Err(Error::NotFound(why)) => return Ok(Reach::AccessLost(lost(&why))),
             Err(err) => return Err(err),
         };

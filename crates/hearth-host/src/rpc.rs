@@ -71,6 +71,14 @@ pub enum Request {
         #[serde(default)]
         cert_access: Option<CertAccess>,
     },
+    /// A clone for one trial: the source may be running
+    /// (`Host::trial_clone`).
+    TrialClone {
+        source: String,
+        target: String,
+        #[serde(default)]
+        cert_access: Option<CertAccess>,
+    },
     Delete {
         name: String,
     },
@@ -202,6 +210,11 @@ pub fn handle<S: Sys>(host: &Host<S>, req: Request) -> Result<Value> {
             target,
             cert_access,
         } => view(&host.clone_machine(&source, &target, cert_access)?),
+        Request::TrialClone {
+            source,
+            target,
+            cert_access,
+        } => view(&host.trial_clone(&source, &target, cert_access)?),
         Request::Delete { name } => {
             host.delete(&name)?;
             Ok(json!({ "deleted": name }))

@@ -35,6 +35,7 @@ mod lsp;
 pub mod machine_status;
 mod spec_catalog;
 pub mod specs;
+pub mod try_in_clone;
 
 pub use executor::MachineCommand;
 pub use lsp::apply_edits;
@@ -964,6 +965,7 @@ pub fn builtin() -> Vec<Spec> {
         // html_render is offered only with a renderer: html_render_spec.
     ];
     specs.push(machine_status::spec());
+    specs.push(try_in_clone::spec());
     specs.extend(fleet::specs());
     specs.extend(spec_catalog::definitions());
     specs.push(integration::spec());

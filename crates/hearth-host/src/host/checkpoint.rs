@@ -29,6 +29,11 @@ pub enum Consistency {
 }
 
 impl Consistency {
+    /// The `zfs snapshot -o` setting that records it on the snapshot.
+    pub(super) fn property(self) -> String {
+        format!("{CONSISTENCY_PROPERTY}={}", self.as_str())
+    }
+
     fn as_str(self) -> &'static str {
         match self {
             Consistency::Stopped => "stopped",

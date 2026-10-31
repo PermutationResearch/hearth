@@ -44,10 +44,14 @@ pub struct Machine {
     pub guest_host_key: Option<String>,
     pub idle_stop_minutes: i32,
     pub cloned_from: Option<Uuid>,
+    /// The machine this one is a trial copy of (`try_in_clone`); `None` for
+    /// every ordinary machine.
+    pub trial_of: Option<Uuid>,
 }
 
 pub const MACHINE_COLUMNS: &str = "id, team_id, name, host_id, host_machine_name, image, vcpus, \
-     mem_mib, disk_gib, state, last_stop, guest_ip, guest_host_key, idle_stop_minutes, cloned_from";
+     mem_mib, disk_gib, state, last_stop, guest_ip, guest_host_key, idle_stop_minutes, cloned_from, \
+     trial_of";
 
 impl Machine {
     pub fn from_row(row: &Row) -> Machine {
@@ -67,6 +71,7 @@ impl Machine {
             guest_host_key: row.get("guest_host_key"),
             idle_stop_minutes: row.get("idle_stop_minutes"),
             cloned_from: row.get("cloned_from"),
+            trial_of: row.get("trial_of"),
         }
     }
 }

@@ -93,6 +93,7 @@ mod status;
 mod successors;
 mod teammates;
 mod telemetry;
+mod trial;
 mod turn_checkpoints;
 
 #[cfg(feature = "synthetic-provider")]
@@ -547,6 +548,32 @@ pub trait MachineAccess: Send + Sync {
         Err(Error::Conflict(
             "this machine access keeps no checkpoints".into(),
         ))
+    }
+    /// Copy `machine` for one `try_in_clone` call, as `who`: the trial's name.
+    async fn start_trial(
+        &self,
+        who: &Principal,
+        team: &str,
+        machine: &str,
+        thread: Uuid,
+        call: &str,
+    ) -> Result<String> {
+        let _ = (who, team, machine, thread, call);
+        Err(Error::Conflict(
+            "this machine access makes no trials".into(),
+        ))
+    }
+    /// Stop and delete the trial `trial`, as `who`.
+    async fn end_trial(&self, who: &Principal, team: &str, trial: &str) -> Result<()> {
+        let _ = (who, team, trial);
+        Err(Error::Conflict(
+            "this machine access makes no trials".into(),
+        ))
+    }
+    /// The trial a thread's call made, if it still exists.
+    async fn trial_of_call(&self, thread: Uuid, call: &str) -> Result<Option<String>> {
+        let _ = (thread, call);
+        Ok(None)
     }
 }
 

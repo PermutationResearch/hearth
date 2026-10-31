@@ -3375,6 +3375,29 @@ impl<R: HostRpc + 'static, P: IdentityProvider + 'static> MachineAccess for App<
             .prune_checkpoints(&self.control, machine, keep)
             .await
     }
+
+    async fn start_trial(
+        &self,
+        who: &Principal,
+        team: &str,
+        machine: &str,
+        thread: uuid::Uuid,
+        call: &str,
+    ) -> crate::Result<String> {
+        Ok(self
+            .control
+            .start_trial(who, team, machine, thread, call)
+            .await?
+            .name)
+    }
+
+    async fn end_trial(&self, who: &Principal, team: &str, trial: &str) -> crate::Result<()> {
+        self.control.end_trial(who, team, trial).await
+    }
+
+    async fn trial_of_call(&self, thread: uuid::Uuid, call: &str) -> crate::Result<Option<String>> {
+        self.control.trial_of_call(thread, call).await
+    }
 }
 
 #[derive(Deserialize)]

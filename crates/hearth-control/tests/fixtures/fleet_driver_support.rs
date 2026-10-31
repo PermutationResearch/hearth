@@ -241,6 +241,7 @@ impl HeartboxHost for NativeState {
             guest_host_key: Some("fixture".into()),
             idle_stop_minutes: 0,
             cloned_from: None,
+            trial_of: None,
         };
         let root = self.root.join("workers").join(request.id.to_string());
         std::fs::create_dir(&root).unwrap();

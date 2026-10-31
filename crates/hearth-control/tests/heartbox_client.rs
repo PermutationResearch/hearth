@@ -145,6 +145,7 @@ impl Fixture {
             guest_host_key: None,
             idle_stop_minutes: 30,
             cloned_from: None,
+            trial_of: None,
         }
     }
     fn attach(&self, host: Arc<NativeHost>) {

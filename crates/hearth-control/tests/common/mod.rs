@@ -221,6 +221,9 @@ impl Drop for TempDir {
 }
 
 /// Host RPC served by an in-process `hearth-host` with an `ubuntu` image.
+/// What [`FakeRpc::on_made`] calls.
+type MadeHook = Box<dyn Fn(&str) + Send + Sync>;
+
 pub struct FakeRpc {
     host: Mutex<Host<FakeSys>>,
     calls: Mutex<Vec<Value>>,
@@ -230,6 +233,8 @@ pub struct FakeRpc {
     start_reply: Mutex<Option<std::result::Result<Value, String>>>,
     /// Where `connect` (the host's vsock relay) leads, when set.
     relay_to: Mutex<Option<std::net::SocketAddr>>,
+    /// Called with each new disk's host name (create, clone, trial clone).
+    on_made: Mutex<Option<MadeHook>>,
     _dir: TempDir,
 }
 
@@ -273,6 +278,7 @@ impl FakeRpc {
             partial_resources: Mutex::new(Default::default()),
             start_reply: Mutex::new(None),
             relay_to: Mutex::new(None),
+            on_made: Mutex::new(None),
             _dir: dir,
         }
     }
@@ -394,11 +400,14 @@ impl HostRpc for FakeRpc {
             // give new disks the account files a real image has.
             let made = match request["op"].as_str() {
                 Some("create") => request["name"].as_str(),
-                Some("clone") => request["target"].as_str(),
+                Some("clone" | "trial_clone") => request["target"].as_str(),
                 _ => None,
             };
             if let Some(name) = made.filter(|_| reply.contains(r#""ok":true"#)) {
                 seed_guest_accounts(&host.layout().mount_point(name));
+                if let Some(made) = self.on_made.lock().unwrap().as_ref() {
+                    made(name);
+                }
             }
             reply
         };
@@ -433,6 +442,11 @@ pub fn seed_guest_accounts(root: &std::path::Path) {
 }
 
 impl FakeRpc {
+    /// Call `made` with the host name of each disk made from now on.
+    pub fn on_made(&self, made: impl Fn(&str) + Send + Sync + 'static) {
+        *self.on_made.lock().unwrap() = Some(Box::new(made));
+    }
+
     /// The disk (mount point) of `host_name` on the fake host.
     pub fn disk(&self, host_name: &str) -> std::path::PathBuf {
         self.host.lock().unwrap().layout().mount_point(host_name)
