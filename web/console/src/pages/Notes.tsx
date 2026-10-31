@@ -83,26 +83,28 @@ function NotesList({
   return (
     <>
       <section className="card" aria-labelledby="notes-list">
-        <h2 id="notes-list">{team ? "Team notes" : "Your notes"}</h2>
+        <div className="card-head">
+          <h2 id="notes-list">{team ? "Team notes" : "Your notes"}</h2>
+          {listing && (
+            <span className="usage-inline">
+              <meter min={0} max={listing.cap} value={listing.used} aria-label="Characters used of the cap" />
+              {listing.used.toLocaleString()} of {listing.cap.toLocaleString()} characters
+            </span>
+          )}
+        </div>
         {error != null && <ErrorNote error={error} what={what} />}
         {pending && !error && <p role="status">Loading notes…</p>}
         {listing && (
           <>
-            <div className="notes-used">
-              <meter min={0} max={listing.cap} value={listing.used} aria-label="Characters used of the cap" />
-              <span className="dim small">
-                {listing.used.toLocaleString()} of {listing.cap.toLocaleString()} characters
-              </span>
-            </div>
             {listing.notes.length === 0 ? (
               <p className="dim">No notes yet. Add a fact or preference you would otherwise explain in every conversation.</p>
             ) : (
-              <ul className="notes">
+              <ul className="rows">
                 {listing.notes.map((n) => (
                   <li key={n.id} id={`note-${n.id}`}>
-                    <p className="note-text">{n.text}</p>
-                    <div className="note-meta">
-                      <span className="dim small" title={timestamp(n.created_at_unix)}>
+                    <p className="row-text plain">{n.text}</p>
+                    <div className="row-side">
+                      <span title={timestamp(n.created_at_unix)}>
                         Added {ago(n.created_at_unix)}
                         {team && n.created_by ? ` by ${n.created_by}` : ""}
                       </span>
@@ -122,7 +124,7 @@ function NotesList({
                       {canWrite && (
                         <button
                           type="button"
-                          className="secondary"
+                          className="quiet small"
                           aria-label={`Remove note: ${n.text.slice(0, 60)}`}
                           disabled={remove.isPending}
                           onClick={() => remove.mutate(n.id)}
@@ -223,35 +225,39 @@ function Proposals({ team, listing, what }: { team?: string; listing: NotesListi
   const [draft, setDraft] = useState("");
   const problem = editing === null || draft.trim() === "" ? null : lineProblem(draft);
   return (
-    <details className="card knowledge-details" open={listing.proposals.length > 0}>
-      <summary>Agent suggestions · {listing.proposals.length} waiting</summary>
-      <h2 id="note-proposals">Proposed by agents</h2>
+    <section className="card" aria-labelledby="note-proposals">
+      <div className="card-head">
+        <h2 id="note-proposals">Proposed by agents</h2>
+        {listing.proposals.length > 0 && <span className="chip dot tone-accent">{listing.proposals.length} waiting</span>}
+      </div>
       <p className="dim small">
-        An agent proposed these from a thread. None is in a prompt until it is accepted, and then only in threads
-        started afterwards.
+        None is in a prompt until accepted, and then only in threads started afterwards.
       </p>
       {listing.proposals.length === 0 ? (
-        <p className="dim">None waiting.</p>
+        <p className="dim small">None waiting.</p>
       ) : (
-        <ul className="notes">
+        <ul className="rows">
           {listing.proposals.map((p) => {
             const summary = proposalSummary(p);
             const label = summary.slice(0, 60);
             return (
               <li key={p.id}>
-                <p className="note-text">{summary}</p>
-                {p.target && p.target.active === false && (
-                  <p className="small state-warn">The entry it is about was removed since.</p>
-                )}
-                <div className="note-meta">
-                  <span className="dim small" title={timestamp(p.proposed_at_unix)}>
+                <div className="row-main">
+                  <p className="row-text plain">{summary}</p>
+                  {p.target && p.target.active === false && (
+                    <p className="small state-warn">The entry it is about was removed since.</p>
+                  )}
+                  <p className="row-text" title={timestamp(p.proposed_at_unix)}>
                     From <Link to={`/threads/${encodeURIComponent(p.thread.id)}`}>{p.thread.title}</Link>,{" "}
                     {ago(p.proposed_at_unix)}
-                  </span>
+                  </p>
+                </div>
+                <div className="row-side">
                   {editing !== p.id && (
-                    <span className="row">
+                    <span className="row-actions">
                       <button
                         type="button"
+                        className="small"
                         aria-label={`Accept: ${label}`}
                         disabled={decide.isPending}
                         onClick={() => decide.mutate({ id: p.id, verb: "accept" })}
@@ -261,7 +267,7 @@ function Proposals({ team, listing, what }: { team?: string; listing: NotesListi
                       {p.op !== "remove" && (
                         <button
                           type="button"
-                          className="secondary"
+                          className="secondary small"
                           aria-label={`Edit, then accept: ${label}`}
                           onClick={() => {
                             setEditing(p.id);
@@ -273,7 +279,7 @@ function Proposals({ team, listing, what }: { team?: string; listing: NotesListi
                       )}
                       <button
                         type="button"
-                        className="secondary"
+                        className="quiet small"
                         aria-label={`Decline: ${label}`}
                         disabled={decide.isPending}
                         onClick={() => decide.mutate({ id: p.id, verb: "decline" })}
@@ -285,6 +291,7 @@ function Proposals({ team, listing, what }: { team?: string; listing: NotesListi
                 </div>
                 {editing === p.id && (
                   <form
+                    className="row-full"
                     noValidate
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -314,6 +321,6 @@ function Proposals({ team, listing, what }: { team?: string; listing: NotesListi
         </ul>
       )}
       {decide.error && <ErrorNote error={decide.error} what={what} />}
-    </details>
+    </section>
   );
 }

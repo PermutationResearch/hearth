@@ -58,6 +58,26 @@ export function compactTokens(n: number): string {
   return `${value < 10 ? Math.round(value * 10) / 10 : Math.round(value)}${unit}`;
 }
 
+/** A provider error as a person reads it: the message of an error object
+ * embedded in the text (`{"code": …, "message": …}` or `{"error": {…}}`),
+ * with its code. Text without one comes back as it is. */
+export function readableError(text: string): { message: string; code: string | null } {
+  const start = text.indexOf("{");
+  if (start >= 0) {
+    try {
+      const value: unknown = JSON.parse(text.slice(start));
+      const root = value as { message?: unknown; code?: unknown; error?: { message?: unknown; code?: unknown } };
+      const error = root.error && typeof root.error === "object" ? root.error : root;
+      if (typeof error.message === "string" && error.message.trim()) {
+        return { message: error.message.trim(), code: typeof error.code === "string" ? error.code : null };
+      }
+    } catch {
+      // Not one JSON object after all: show the text as it is.
+    }
+  }
+  return { message: text, code: null };
+}
+
 /** A CPU share: "0.4%", "7.5%", "62%". */
 export function percent(p: number): string {
   return p < 10 ? `${Math.round(p * 10) / 10}%` : `${Math.round(p)}%`;

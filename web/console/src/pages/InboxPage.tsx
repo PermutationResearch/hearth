@@ -4,7 +4,7 @@ import { ConsolePage } from "../components/ConsolePage";
 import { useState } from "react";
 import { Link } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
-import { ago } from "../format";
+import { ago, readableError } from "../format";
 import { useInbox, useReadNotifications } from "../inbox/queries";
 import type { HearthNotification, NotificationKind } from "../types";
 
@@ -18,6 +18,19 @@ const KIND: Record<NotificationKind, string> = {
   routine_paused: "routine paused",
   team_note_proposal: "team note",
   person_note_proposal: "your note",
+};
+
+/** What a kind asks of you, as a colour: wait for you, went wrong, done, or a proposal. */
+const TONE: Record<NotificationKind, string> = {
+  approval: "tone-attention",
+  budget: "tone-attention",
+  failed: "tone-danger",
+  access: "tone-attention",
+  done: "tone-ok",
+  ask_failed: "tone-danger",
+  routine_paused: "tone-attention",
+  team_note_proposal: "tone-accent",
+  person_note_proposal: "tone-accent",
 };
 
 /** Where a notification leads: its thread, its teammate or its routine. */
@@ -41,7 +54,7 @@ export function InboxPage() {
   const unread = inbox.data?.unread ?? 0;
   return (
     <ConsolePage title="Inbox" area="Account" icon={Inbox} description="Decisions, proposals and updates that need your attention."
-      actions={<div className="head-actions"><label className="inline-form small"><input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)} />Show read</label>{unread > 0 && <button type="button" className="secondary" disabled={read.isPending} onClick={() => read.mutate(undefined)}>Mark all read</button>}</div>}>
+      actions={<div className="head-actions"><label className="inline-form small"><input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)} />Show read</label>{unread > 0 && <button type="button" className="secondary small" disabled={read.isPending} onClick={() => read.mutate(undefined)}>Mark all read</button>}</div>}>
       <BrowserAlerts />
       {inbox.error && <ErrorNote error={inbox.error} what="your notifications" />}
       {read.error && <ErrorNote error={read.error} what="your notifications" />}
@@ -50,19 +63,23 @@ export function InboxPage() {
         <p className="dim empty">{all ? "Nothing yet." : "Nothing needs you."}</p>
       )}
       {inbox.data && inbox.data.items.length > 0 && (
-        <section className="card" aria-label="Notifications">
-          <ul className="task-list inbox">
+        <section aria-label="Notifications">
+          <ul className="rows boxed inbox">
             {inbox.data.items.map((n) => (
-              <li key={n.id} className={n.read_at_unix == null ? "unread" : undefined}>
-                <span className="tag">{KIND[n.kind]}</span>{" "}
-                <Link to={notificationLink(n)} onClick={() => n.read_at_unix == null && read.mutate([n.id])}>
-                  {n.title}
-                </Link>
-                {n.read_at_unix == null && <span className="visually-hidden"> (unread)</span>}
-                {n.body && <div className="small">{n.body}</div>}
-                <div className="dim small">
-                  {n.team && `${n.team} · `}
-                  {ago(n.created_at_unix)}
+              <li key={n.id} className={n.read_at_unix == null ? "linked unread" : "linked"}>
+                <div className="row-main">
+                  <div className="row-title">
+                    <span className={`chip dot ${TONE[n.kind]}`}>{KIND[n.kind]}</span>
+                    <Link className="row-name" to={notificationLink(n)} onClick={() => n.read_at_unix == null && read.mutate([n.id])}>
+                      {n.title}
+                    </Link>
+                    {n.read_at_unix == null && <span className="visually-hidden"> (unread)</span>}
+                  </div>
+                  {n.body && <p className="row-text" title={n.body}>{readableError(n.body).message}</p>}
+                </div>
+                <div className="row-side">
+                  {n.team && <span>{n.team}</span>}
+                  <span>{ago(n.created_at_unix)}</span>
                 </div>
               </li>
             ))}
@@ -92,7 +109,7 @@ function BrowserAlerts() {
     setOn(next);
   }
   return (
-    <p className="small">
+    <p className="small dim">
       <label className="check">
         <input type="checkbox" checked={on} onChange={(e) => void toggle(e.target.checked)} />
         <span>Also show them as browser notifications while Hearth is open</span>

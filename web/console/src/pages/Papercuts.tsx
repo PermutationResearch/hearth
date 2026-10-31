@@ -5,7 +5,7 @@ import { Link, useParams } from "react-router";
 import { Dialog } from "../components/Dialog";
 import { ErrorNote } from "../components/ErrorNote";
 import { Field } from "../components/Field";
-import { ago } from "../format";
+import { ago, readableError } from "../format";
 import { useMe, usePapercuts, useResolvePapercut } from "../queries";
 import { isTeamAdmin } from "../roles";
 import type { Papercut } from "../types";
@@ -27,34 +27,36 @@ export function Papercuts() {
       {cuts.data && cuts.data.length > 0 && (
         <ul className="papercuts">
           {cuts.data.map((c) => (
-            <li key={c.id} className="card">
-              <div className="card-head">
-                <strong>{c.summary}</strong>
-                <span className="small">
-                  <span className="tag">{c.category}</span> <span className="tag mono">{c.kind}</span>
-                </span>
+            <li key={c.id} className="card papercut">
+              <div className="papercut-head">
+                <div className="row-main">
+                  <h3>{c.summary}</h3>
+                  <p className="row-text">
+                    Seen {c.occurrences === 1 ? "once" : `${c.occurrences} times`}, last {ago(c.last_seen_unix)}
+                    {c.reopened > 0 && ` · reopened ${c.reopened === 1 ? "once" : `${c.reopened} times`}`}
+                    {c.last_thread && (
+                      <>
+                        {" "}
+                        · <Link to={`/threads/${encodeURIComponent(c.last_thread)}`}>last thread</Link>
+                      </>
+                    )}
+                  </p>
+                </div>
+                <div className="row-side">
+                  <span className="chip">{c.category}</span>
+                  <span className="chip mono">{c.kind}</span>
+                  {c.resolved_at_unix == null && admin && (
+                    <button type="button" className="secondary small" onClick={() => setResolving(c)}>
+                      Resolve…
+                    </button>
+                  )}
+                </div>
               </div>
-              <p className="small">
-                Seen {c.occurrences === 1 ? "once" : `${c.occurrences} times`}, last {ago(c.last_seen_unix)}
-                {c.reopened > 0 && ` · reopened ${c.reopened === 1 ? "once" : `${c.reopened} times`}`}
-                {c.last_thread && (
-                  <>
-                    {" "}
-                    · <Link to={`/threads/${encodeURIComponent(c.last_thread)}`}>last thread</Link>
-                  </>
-                )}
-              </p>
-              {c.last_detail && <pre className="output small">{c.last_detail}</pre>}
-              {c.resolved_at_unix != null ? (
+              {c.last_detail && <Evidence text={c.last_detail} />}
+              {c.resolved_at_unix != null && (
                 <p className="small dim">
                   Resolved by {c.resolved_by ?? "someone"} {ago(c.resolved_at_unix)}: {c.resolution_note}
                 </p>
-              ) : (
-                admin && (
-                  <button type="button" className="secondary" onClick={() => setResolving(c)}>
-                    Resolve…
-                  </button>
-                )
               )}
             </li>
           ))}
@@ -62,6 +64,25 @@ export function Papercuts() {
       )}
       {admin && <ResolveDialog team={team} cut={resolving} onClose={() => setResolving(null)} />}
     </ConsolePage>
+  );
+}
+
+/** What the agent hit, last time: a provider's error as its message, with
+ * the raw output a click away; anything else as output, a few lines high. */
+function Evidence({ text }: { text: string }) {
+  const { message, code } = readableError(text);
+  if (message === text) return <pre className="output small">{text}</pre>;
+  return (
+    <>
+      <p className="papercut-message">
+        {message}
+        {code && <> <span className="chip mono">{code}</span></>}
+      </p>
+      <details className="raw-output">
+        <summary>Raw output</summary>
+        <pre className="output small">{text}</pre>
+      </details>
+    </>
   );
 }
 

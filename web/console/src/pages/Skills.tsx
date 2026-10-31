@@ -56,16 +56,13 @@ function SkillList({ team, listing }: { team: string; listing: SkillsListing }) 
   const names = [...new Set(listing.skills.map((s) => s.name))];
   return (
     <section className="card" aria-labelledby="skills-list">
-      <h2 id="skills-list">Skills</h2>
-      <details className="knowledge-details"><summary>Index capacity</summary>
-      <div className="notes-used">
-        <meter min={0} max={listing.index_cap} value={listing.index_used} aria-label="Index characters used" />
-        <span className="dim small">
-          The index new threads are given uses {listing.index_used.toLocaleString()} of{" "}
-          {listing.index_cap.toLocaleString()} characters.
+      <div className="card-head">
+        <h2 id="skills-list">Skills</h2>
+        <span className="usage-inline" title="What the skill index new threads are given uses">
+          <meter min={0} max={listing.index_cap} value={listing.index_used} aria-label="Index characters used" />
+          Index {listing.index_used.toLocaleString()} / {listing.index_cap.toLocaleString()} characters
         </span>
       </div>
-      </details>
       {listing.index_omitted > 0 && (
         <p className="small state-warn">
           {listing.index_omitted} published skill{listing.index_omitted === 1 ? " does" : "s do"} not fit the index:
@@ -75,18 +72,14 @@ function SkillList({ team, listing }: { team: string; listing: SkillsListing }) 
       {names.length === 0 ? (
         <p className="dim">No skills yet. Start with a task your team repeats, such as reviewing an update or preparing a release.</p>
       ) : (
-        <ul className="notes">
+        <ul className="rows">
           {names.map((name) => (
-            <li key={name}>
-              <h3 className="small">{name}</h3>
-              <ul className="notes">
-                {listing.skills
-                  .filter((s) => s.name === name)
-                  .map((s) => (
-                    <Version key={s.id} s={s} canManage={listing.can_manage} move={move} />
-                  ))}
-              </ul>
-            </li>
+            <SkillRow
+              key={name}
+              versions={listing.skills.filter((s) => s.name === name).sort((a, b) => b.version - a.version)}
+              canManage={listing.can_manage}
+              move={move}
+            />
           ))}
         </ul>
       )}
@@ -95,61 +88,94 @@ function SkillList({ team, listing }: { team: string; listing: SkillsListing }) 
   );
 }
 
-function Version({
-  s,
-  canManage,
-  move,
-}: {
-  s: SkillVersion;
-  canManage: boolean;
-  move: ReturnType<typeof useSkillActions>["move"];
-}) {
+type Move = ReturnType<typeof useSkillActions>["move"];
+
+/** One skill: its newest version as the row, earlier versions under it. */
+function SkillRow({ versions, canManage, move }: { versions: SkillVersion[]; canManage: boolean; move: Move }) {
+  const [latest, ...older] = versions;
   const [open, setOpen] = useState(false);
-  const label = `${s.name} version ${s.version}`;
   return (
     <li>
-      <p className="note-text">
-        <strong>v{s.version}</strong> {s.description}
-      </p>
-      <div className="note-meta">
-        <span className="dim small" title={timestamp(s.created_at_unix)}>
-          Written {ago(s.created_at_unix)}
-          {s.created_by ? ` by ${s.created_by}` : ""}
-        </span>
-        {s.state === "published" && (
-          <span className="badge badge-ok small" title={`Published on eval run ${s.eval_run ?? ""}`}>
-            Published
-          </span>
-        )}
-        {s.state === "draft" && <span className="badge badge-idle small">Draft</span>}
-        {s.state === "retired" && <span className="badge small">Retired</span>}
-        <button type="button" className="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? "Hide procedure" : "Show procedure"}
-        </button>
-        {canManage && s.state === "draft" && (
-          <button
-            type="button"
-            aria-label={`Publish ${label}`}
-            disabled={move.isPending}
-            onClick={() => move.mutate({ id: s.id, verb: "publish" })}
-          >
-            Publish
-          </button>
-        )}
-        {canManage && s.state !== "retired" && (
-          <button
-            type="button"
-            className="secondary"
-            aria-label={`Retire ${label}`}
-            disabled={move.isPending}
-            onClick={() => move.mutate({ id: s.id, verb: "retire" })}
-          >
-            Retire
-          </button>
+      <div className="row-main">
+        <div className="row-title">
+          <span className="row-name mono">{latest.name}</span>
+          <span className="chip">v{latest.version}</span>
+          <SkillState s={latest} />
+        </div>
+        <p className="row-text">{latest.description}</p>
+        {older.length > 0 && (
+          <ul className="sub-rows" aria-label={`Earlier versions of ${latest.name}`}>
+            {older.map((s) => (
+              <OlderVersion key={s.id} s={s} canManage={canManage} move={move} />
+            ))}
+          </ul>
         )}
       </div>
-      {open && <pre className="skill-body">{s.body}</pre>}
+      <div className="row-side">
+        <span title={timestamp(latest.created_at_unix)}>{written(latest)}</span>
+        <Actions s={latest} canManage={canManage} move={move} open={open} onToggle={() => setOpen(!open)} />
+      </div>
+      {open && <pre className="skill-body row-full">{latest.body}</pre>}
     </li>
+  );
+}
+
+function OlderVersion({ s, canManage, move }: { s: SkillVersion; canManage: boolean; move: Move }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li>
+      <span>v{s.version}</span>
+      <SkillState s={s} />
+      <span title={timestamp(s.created_at_unix)}>{written(s)}</span>
+      <Actions s={s} canManage={canManage} move={move} open={open} onToggle={() => setOpen(!open)} />
+      {open && <pre className="skill-body row-full">{s.body}</pre>}
+    </li>
+  );
+}
+
+function written(s: SkillVersion): string {
+  return `${ago(s.created_at_unix)}${s.created_by ? ` by ${s.created_by}` : ""}`;
+}
+
+function SkillState({ s }: { s: SkillVersion }) {
+  if (s.state === "published") {
+    return <span className="chip dot tone-ok" title={`Published on eval run ${s.eval_run ?? ""}`}>Published</span>;
+  }
+  return <span className="chip dot">{s.state === "draft" ? "Draft" : "Retired"}</span>;
+}
+
+/** The procedure, then what a manager may do: publish a draft, retire a
+ * version still offered or waiting. */
+function Actions({ s, canManage, move, open, onToggle }: { s: SkillVersion; canManage: boolean; move: Move; open: boolean; onToggle: () => void }) {
+  const label = `${s.name} version ${s.version}`;
+  return (
+    <span className="row-actions">
+      <button type="button" className="quiet small" aria-expanded={open} onClick={onToggle}>
+        Procedure
+      </button>
+      {canManage && s.state !== "retired" && (
+        <button
+          type="button"
+          className="quiet small"
+          aria-label={`Retire ${label}`}
+          disabled={move.isPending}
+          onClick={() => move.mutate({ id: s.id, verb: "retire" })}
+        >
+          Retire
+        </button>
+      )}
+      {canManage && s.state === "draft" && (
+        <button
+          type="button"
+          className="small"
+          aria-label={`Publish ${label}`}
+          disabled={move.isPending}
+          onClick={() => move.mutate({ id: s.id, verb: "publish" })}
+        >
+          Publish
+        </button>
+      )}
+    </span>
   );
 }
 

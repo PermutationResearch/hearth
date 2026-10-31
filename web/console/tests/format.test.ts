@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { ago, bytes, clientName, percent, shortAgo, createBody, isWorkdir, nameProblem, sshFingerprint, stateBadge, size, vscodeUrl, compactTokens } from "../src/format";
+import { ago, bytes, clientName, percent, shortAgo, createBody, isWorkdir, nameProblem, sshFingerprint, stateBadge, size, vscodeUrl, compactTokens, readableError } from "../src/format";
 
 describe("sshFingerprint", () => {
   it("matches ssh-keygen -l", async () => {
@@ -116,6 +116,18 @@ describe("shortAgo", () => {
 describe("compactTokens", () => {
   it("shortens a token count for a meta line", () => {
     expect([0, 999, 1000, 9566, 12_400, 999_999, 1_250_000].map(compactTokens)).toEqual(["0", "999", "1k", "9.6k", "12k", "1M", "1.3M"]);
+  });
+});
+
+describe("readableError", () => {
+  it("reads the message of an error object embedded in a provider's text", () => {
+    const text = 'provider stream error: {"code":"usage_limit_exceeded","message":"The user reached their usage limit.","param":null}';
+    expect(readableError(text)).toEqual({ message: "The user reached their usage limit.", code: "usage_limit_exceeded" });
+    expect(readableError('failed: {"error":{"message":"Bad key","code":"auth"}}')).toEqual({ message: "Bad key", code: "auth" });
+  });
+
+  it("leaves text without one as it is", () => {
+    for (const text of ['{"_unparsed":""}', "plain words", "half {json", ""]) expect(readableError(text)).toEqual({ message: text, code: null });
   });
 });
 
