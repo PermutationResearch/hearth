@@ -1,11 +1,11 @@
 diff --git a/web/console/src/pages/MachineDetail.tsx b/web/console/src/pages/MachineDetail.tsx
-index 8c353eb..c7b4ac5 100644
+index a595f0c..7d19d41 100644
 --- a/web/console/src/pages/MachineDetail.tsx
 +++ b/web/console/src/pages/MachineDetail.tsx
-@@ -136,7 +136,7 @@ function Loaded({ team, m, me, teamAdmin, open, setOpen }: {
-       {can(m.my_role, "ssh") && <ConnectPanel team={team} name={m.name} />}
+@@ -141,7 +141,7 @@ function Loaded({ team, m, me, teamAdmin, open, setOpen }: {
        <Accounts team={team} m={m} owner={owner} />
        <DurableState team={team} name={m.name} me={me} />
+       <MachinePreviews team={team} m={m} canRevoke={can(m.my_role, "ssh")} />
 -      {can(m.my_role, "restore") && <MachineCheckpoints team={team} m={m} />}
 +      <MachineCheckpoints team={team} m={m} />
        {owner && (

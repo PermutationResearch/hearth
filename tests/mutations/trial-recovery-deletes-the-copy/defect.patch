@@ -1,5 +1,5 @@
 diff --git a/crates/hearth-control/src/threads/calls.rs b/crates/hearth-control/src/threads/calls.rs
-index e9af256..2476469 100644
+index 33c4345..778da88 100644
 --- a/crates/hearth-control/src/threads/calls.rs
 +++ b/crates/hearth-control/src/threads/calls.rs
 @@ -156,7 +156,7 @@ impl Threads {
@@ -10,4 +10,4 @@ index e9af256..2476469 100644
 +                    if tool == "never" {
                          text.push_str(&self.end_lost_trial(thread, &call_id).await);
                      }
-                     let seq = self
+                     if tool == tools::expose_port::NAME {

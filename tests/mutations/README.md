@@ -39,6 +39,13 @@ Six proofs guard [`expose_port`](../../docs/plans/machine-aware-tools.md#slice-3
 
 [Record](../../docs/verification/expose-port-2026-10-31/README.md).
 
+`expose_port` (d69785f) moved the context of two older proofs, which were
+remade with the same defects after it merged and replayed in the test VM:
+`console-checkpoints-need-the-restore-right` (Vitest) and
+`trial-recovery-deletes-the-copy`. Each passed on the clean tree and was
+caught with its defect. A third, `render-tool-offered-only-with-a-renderer`,
+is remade on `feat/desktop-driver`, whose change edits the same lines.
+
 ## Remade replays — 2026-10-31
 
 Two patches no longer applied on slice-2 (`658810e`, still true at `87fae29`)
