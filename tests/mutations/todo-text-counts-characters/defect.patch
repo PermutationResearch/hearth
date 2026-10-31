@@ -1,13 +1,13 @@
 diff --git a/crates/hearth-control/src/threads/progress.rs b/crates/hearth-control/src/threads/progress.rs
-index 6c6f788..4408f88 100644
+index fac1553..abc1d1e 100644
 --- a/crates/hearth-control/src/threads/progress.rs
 +++ b/crates/hearth-control/src/threads/progress.rs
 @@ -77,7 +77,7 @@ fn validate(value: &Value) -> std::result::Result<Progress, String> {
              if !text(&task.id, 80) || task.text.trim().is_empty() || !ids.insert(task.id.as_str()) {
                  return Err("tasks need unique IDs and nonempty text".into());
              }
--            if task.text.chars().count() > TASK_TEXT_CHARS {
-+            if task.text.len() > TASK_TEXT_CHARS {
-                 return Err(format!(
-                     "task text is one short line (at most {TASK_TEXT_CHARS} characters); put files and reasons in detail"
-                 ));
+-            if task.text.chars().count() > TASK_TEXT_CHARS
++            if task.text.len() > TASK_TEXT_CHARS
+                 || task.text.chars().any(|ch| {
+                     matches!(
+                         ch,
