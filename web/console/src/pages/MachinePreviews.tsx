@@ -1,8 +1,8 @@
-import { Globe } from "lucide-react";
+import { ArrowUpRight, Globe } from "lucide-react";
 import { Link } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
 import { STROKE } from "../components/Glyphs";
-import { timestamp } from "../format";
+import { fromNow } from "../format";
 import { usePreviews, useRevokePreview } from "../queries";
 import type { Machine } from "../types";
 
@@ -30,7 +30,7 @@ export function MachinePreviews({ team, m, canRevoke }: { team: string; m: Machi
               <tr>
                 <th scope="col">Port</th>
                 <th scope="col">Link</th>
-                <th scope="col">Open until</th>
+                <th scope="col">Closes</th>
                 <th scope="col">
                   <span className="visually-hidden">Revoke</span>
                 </th>
@@ -42,8 +42,8 @@ export function MachinePreviews({ team, m, canRevoke }: { team: string; m: Machi
                   <td className="mono">{preview.port}</td>
                   <td>
                     {preview.url ? (
-                      <a href={preview.url} target="_blank" rel="noopener noreferrer">
-                        {preview.url}
+                      <a href={preview.url} target="_blank" rel="noopener noreferrer" title={preview.url} className="preview-open">
+                        Open preview <ArrowUpRight size={12} strokeWidth={STROKE} aria-hidden="true" />
                       </a>
                     ) : (
                       <span className="dim">not served now</span>
@@ -52,7 +52,7 @@ export function MachinePreviews({ team, m, canRevoke }: { team: string; m: Machi
                       its thread
                     </Link>
                   </td>
-                  <td>{timestamp(preview.expires_at_unix)}</td>
+                  <td>{fromNow(preview.expires_at_unix)}</td>
                   <td>
                     {canRevoke && (
                       <button

@@ -65,6 +65,12 @@
   .harness-chat .chat-meta { grid-area: meta; }
   .harness-chat .chat-head .head-actions { grid-area: actions; }
   .harness-stop { padding: 0 9px; }
-  .harness-stop-label { display: none; }
   .harness-control-panel { inset-inline: 10px; width: auto; max-height: 65vh; }
+}
+/* On a phone the header keeps pending approvals, the session menu and Stop;
+   its other buttons move into the session menu, so the title has room. */
+.narrow-only { display: none; }
+@media (max-width: 640px) {
+  .chat-head .wide-only { display: none; }
+  .harness-control-panel .narrow-only { display: block; }
 }

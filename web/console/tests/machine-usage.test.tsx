@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, useRoutes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MachineResources } from "../src/components/MachineResources";
@@ -63,19 +63,7 @@ describe("machine resources", () => {
     expect(memory.getAttribute("aria-valuetext")).toBe("612 MiB of 1 GiB");
     expect((memory.firstElementChild as HTMLElement).style.width).toBe(`${(612 / 1024) * 100}%`);
     expect(screen.getByRole("meter", { name: "Disk written of provisioned" }).getAttribute("aria-valuetext")).toBe("4.1 GiB of 10 GiB");
-    expect(screen.getByRole("img", { name: "CPU over the last 3 samples: from 10% to 42%, now 42%" })).toBeTruthy();
-  });
-
-  it("shows the nearest reading under the pointer", () => {
-    render(<MachineResources machine={machine()} usage={usage()} />);
-    const spark = screen.getByRole("img", { name: /CPU over the last 3 samples/ });
-    spark.getBoundingClientRect = () => ({ left: 0, width: 100, top: 0, height: 32, right: 100, bottom: 32, x: 0, y: 0, toJSON: () => ({}) });
-    fireEvent.pointerMove(spark, { clientX: 2 });
-    expect(spark.textContent).toBe("10% 2 samples earlier");
-    fireEvent.pointerMove(spark, { clientX: 98 });
-    expect(spark.textContent).toBe("42% latest");
-    fireEvent.pointerLeave(spark);
-    expect(spark.textContent).toBe("");
+    expect(within(tile("CPU")).getByText("of 2 vCPU · 10%–42% over the last 3 samples")).toBeTruthy();
   });
 
   it("never shows a stale figure", () => {

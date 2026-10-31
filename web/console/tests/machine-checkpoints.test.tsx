@@ -99,7 +99,7 @@ function show() {
   }
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/machines/acme/dev"]}>
+      <MemoryRouter initialEntries={["/machines/acme/dev#checkpoints"]}>
         <App />
       </MemoryRouter>
     </QueryClientProvider>,

@@ -1,13 +1,12 @@
 diff --git a/web/console/src/pages/MachineDetail.tsx b/web/console/src/pages/MachineDetail.tsx
-index a595f0c..7d19d41 100644
 --- a/web/console/src/pages/MachineDetail.tsx
 +++ b/web/console/src/pages/MachineDetail.tsx
-@@ -141,7 +141,7 @@ function Loaded({ team, m, me, teamAdmin, open, setOpen }: {
-       <Accounts team={team} m={m} owner={owner} />
-       <DurableState team={team} name={m.name} me={me} />
-       <MachinePreviews team={team} m={m} canRevoke={can(m.my_role, "ssh")} />
--      {can(m.my_role, "restore") && <MachineCheckpoints team={team} m={m} />}
-+      <MachineCheckpoints team={team} m={m} />
-       {owner && (
-         <section aria-labelledby="manage" className="card">
-           <h2 id="manage">Manage</h2>
+@@ -69,7 +69,7 @@
+     { id: "overview", label: "Overview", Icon: LayoutGrid, shown: true },
+     { id: "connect", label: "Connect", Icon: Terminal, shown: can(m.my_role, "ssh") },
+     { id: "accounts", label: "Accounts", Icon: Users, shown: true },
+-    { id: "checkpoints", label: "Checkpoints", Icon: History, shown: can(m.my_role, "restore") },
++    { id: "checkpoints", label: "Checkpoints", Icon: History, shown: true },
+     { id: "manage", label: "Manage", Icon: Settings2, shown: owner },
+     { id: "activity", label: "Activity", Icon: Activity, shown: teamAdmin },
+   ].filter((tab) => tab.shown);

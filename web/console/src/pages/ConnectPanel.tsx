@@ -9,10 +9,13 @@ export function ConnectPanel({ team, name }: { team: string; name: string }) {
   return (
     <section aria-labelledby="connect" className="card">
       <h2 id="connect">Connect</h2>
-      <p>
-        With the Hearth CLI signed in to this control plane. You log in as{" "}
-        {login ? <code>{login}</code> : "yourself"}, not root. Guest accounts cannot elevate privileges; root work is limited to fixed, audited host helpers.
-      </p>
+      <details className="section-note">
+        <summary>
+          With the Hearth CLI signed in here. You log in as {login ? <code>{login}</code> : "yourself"}, not root.{" "}
+          <span className="learn-more">Learn more</span>
+        </summary>
+        <p>Guest accounts cannot elevate privileges; root work is limited to fixed, audited host helpers.</p>
+      </details>
       <Copy value={`hearth ssh ${team}/${name}`} label="hearth ssh command" />
       <p>
         For plain <code>ssh</code>, <code>scp</code> and editors, install the ssh config once:

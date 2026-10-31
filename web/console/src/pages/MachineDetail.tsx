@@ -1,6 +1,6 @@
-import { Activity, ArrowUpRight, History, LayoutGrid, Network, Settings2, Terminal, Users } from "lucide-react";
+import { Activity, ArrowUpRight, History, LayoutGrid, Settings2, Terminal, Users } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useLocation, useParams } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
 import { STROKE } from "../components/Glyphs";
 import { MachineResources } from "../components/MachineResources";
@@ -61,6 +61,19 @@ function Loaded({ team, m, me, teamAdmin, open, setOpen }: {
   const owner = can(m.my_role, "configure");
   const note = stateBadge(m).note;
   const usage = useMachineUsage(team).data?.find((u) => u.machine === m.id);
+  const location = useLocation();
+  // Each section is a tab, picked by the address's #hash so links to a
+  // section keep working; a tab this person may not see falls back to the
+  // overview.
+  const tabs = [
+    { id: "overview", label: "Overview", Icon: LayoutGrid, shown: true },
+    { id: "connect", label: "Connect", Icon: Terminal, shown: can(m.my_role, "ssh") },
+    { id: "accounts", label: "Accounts", Icon: Users, shown: true },
+    { id: "checkpoints", label: "Checkpoints", Icon: History, shown: can(m.my_role, "restore") },
+    { id: "manage", label: "Manage", Icon: Settings2, shown: owner },
+    { id: "activity", label: "Activity", Icon: Activity, shown: teamAdmin },
+  ].filter((tab) => tab.shown);
+  const current = tabs.find((tab) => `#${tab.id}` === location.hash)?.id ?? "overview";
   return (
     <div className="machine-dashboard machine-detail-page">
       <div className="page-head">
@@ -90,59 +103,64 @@ function Loaded({ team, m, me, teamAdmin, open, setOpen }: {
 
       <div className="machine-state-line">
         <span role="status" aria-label="Machine state"><StateBadge machine={m} /></span>
-        <span className="dim small">Last reported state</span>
+        <span className="dim small">{stateLine(usage)}</span>
         {note && <span className="dim small">{note}</span>}
       </div>
       <nav className="machine-section-nav" aria-label="Machine sections">
-        <a href="#overview"><LayoutGrid size={16} strokeWidth={STROKE} aria-hidden="true" /> Overview</a>
-        {can(m.my_role, "ssh") && <a href="#connect"><Terminal size={16} strokeWidth={STROKE} aria-hidden="true" /> Connect</a>}
-        <a href="#accounts"><Users size={16} strokeWidth={STROKE} aria-hidden="true" /> Accounts</a>
-        {can(m.my_role, "restore") && <a href="#checkpoints"><History size={16} strokeWidth={STROKE} aria-hidden="true" /> Checkpoints</a>}
-        {owner && <a href="#manage"><Settings2 size={16} strokeWidth={STROKE} aria-hidden="true" /> Manage</a>}
-        {teamAdmin && <a href="#activity"><Activity size={16} strokeWidth={STROKE} aria-hidden="true" /> Activity</a>}
+        {tabs.map(({ id, label, Icon }) => (
+          <Link key={id} to={{ hash: id }} replace aria-current={current === id ? "page" : undefined}>
+            <Icon size={16} strokeWidth={STROKE} aria-hidden="true" /> {label}
+          </Link>
+        ))}
       </nav>
 
-      <section className="machine-overview" aria-labelledby="overview">
-        <div className="machine-section-head"><h2 id="overview">Overview</h2><span className="dim small">{sampleLine(usage)}</span></div>
-        <MachineResources machine={m} usage={usage} />
-        <p className="machine-measurement-note">
-          {usage && !usage.stale
-            ? "Measured on its host. CPU counts Firecracker's own work with the guest's. Memory is what the host holds for it: pages the guest touched stay held. Disk is what was written to its volume; deleted files count until the guest discards them. Network activity is not measured."
-            : "Capacity is not current usage. Network activity is not measured."}
-        </p>
-      </section>
-
-      <div className="machine-identity-grid">
-        <section aria-labelledby="facts" className="card machine-information">
-          <h2 id="facts">Machine</h2>
-          <dl className="facts">
-            <dt>Image</dt><dd className="mono">{m.image}</dd>
-            <dt>Idle stop</dt>
-            <dd>{owner ? <IdleLimit team={team} m={m} /> : `after ${minutes(m.idle_stop_minutes)} without connections`}</dd>
-            <dt>Your role</dt><dd>{m.my_role ?? "—"}</dd>
-            {usage && <><dt>Host build</dt><dd>{HOST_BUILD[usage.host_build]}</dd></>}
-            {m.cloned_from && (
-              <><dt>Cloned from</dt><dd><ClonedFrom team={team} id={m.cloned_from} /></dd></>
-            )}
-            {m.trial_of && (
-              <><dt>Trial copy of</dt><dd><ClonedFrom team={team} id={m.trial_of} /></dd></>
-            )}
-          </dl>
-        </section>
-        <section aria-labelledby="network" className="card machine-network">
-          <h2 id="network"><Network size={18} strokeWidth={STROKE} aria-hidden="true" /> Guest network</h2>
-          <p className="machine-network-address mono">{m.guest_ip ?? "Not assigned"}</p>
-          <p className="dim small">{m.guest_ip ? "On its host's network" : "No guest address reported"}</p>
-          <dl className="facts"><dt>Host key</dt><dd><HostKey publicKey={m.guest_host_key} /></dd></dl>
-        </section>
-      </div>
-
-      {can(m.my_role, "ssh") && <ConnectPanel team={team} name={m.name} />}
-      <Accounts team={team} m={m} owner={owner} />
-      <DurableState team={team} name={m.name} me={me} />
-      <MachinePreviews team={team} m={m} canRevoke={can(m.my_role, "ssh")} />
-      {can(m.my_role, "restore") && <MachineCheckpoints team={team} m={m} />}
-      {owner && (
+      {current === "overview" && (
+        <>
+          <section className="machine-overview" aria-labelledby="overview">
+            <h2 id="overview" className="visually-hidden">Overview</h2>
+            <MachineResources machine={m} usage={usage} />
+            <details className="machine-measurement-note">
+              <summary>
+                {usage && !usage.stale ? "Measured on its host, not in the guest. " : "Capacity is not current usage. "}
+                <span className="learn-more">Learn more</span>
+              </summary>
+              <p>
+                {usage && !usage.stale
+                  ? "CPU counts Firecracker's own work with the guest's. Memory is what the host holds for it: pages the guest touched stay held. Disk is what was written to its volume; deleted files count until the guest discards them. Network activity is not measured."
+                  : "These are the sizes the machine was given. Live figures appear while its host reports them. Network activity is not measured."}
+              </p>
+            </details>
+          </section>
+          <MachinePreviews team={team} m={m} canRevoke={can(m.my_role, "ssh")} />
+          <DurableState team={team} name={m.name} me={me} />
+          <section aria-labelledby="facts" className="machine-facts">
+            <h2 id="facts">Machine</h2>
+            <dl className="facts">
+              <dt>Image</dt><dd className="mono">{m.image}</dd>
+              <dt>Idle stop</dt>
+              <dd>{owner ? <IdleLimit team={team} m={m} /> : `after ${minutes(m.idle_stop_minutes)} without connections`}</dd>
+              <dt>Your role</dt><dd>{m.my_role ?? "—"}</dd>
+              <dt>Address</dt>
+              <dd>
+                <span className="mono">{m.guest_ip ?? "Not assigned"}</span>
+                <span className="dim small"> {m.guest_ip ? "on its host's network" : "no guest address reported"}</span>
+              </dd>
+              <dt>Host key</dt><dd><HostKey publicKey={m.guest_host_key} /></dd>
+              {usage && <><dt>Host build</dt><dd>{HOST_BUILD[usage.host_build]}</dd></>}
+              {m.cloned_from && (
+                <><dt>Cloned from</dt><dd><ClonedFrom team={team} id={m.cloned_from} /></dd></>
+              )}
+              {m.trial_of && (
+                <><dt>Trial copy of</dt><dd><ClonedFrom team={team} id={m.trial_of} /></dd></>
+              )}
+            </dl>
+          </section>
+        </>
+      )}
+      {current === "connect" && <ConnectPanel team={team} name={m.name} />}
+      {current === "accounts" && <Accounts team={team} m={m} owner={owner} />}
+      {current === "checkpoints" && <MachineCheckpoints team={team} m={m} />}
+      {current === "manage" && (
         <section aria-labelledby="manage" className="card">
           <h2 id="manage">Manage</h2>
           <p className="dim">Resizing and cloning need the machine stopped. Disks only grow.</p>
@@ -153,7 +171,7 @@ function Loaded({ team, m, me, teamAdmin, open, setOpen }: {
           </div>
         </section>
       )}
-      {teamAdmin && <MachineActivity team={team} name={m.name} />}
+      {current === "activity" && <MachineActivity team={team} name={m.name} />}
       {m.can_share && <ShareDialog team={team} m={m} open={open === "share"} onClose={close} />}
       {owner && (
         <>
@@ -202,8 +220,9 @@ const HOST_BUILD: Record<MachineUsage["host_build"], string> = {
   unknown: "Not known",
 };
 
-/** When the figures were measured, or why there are none. */
-function sampleLine(usage: MachineUsage | undefined): string {
+/** Beside the machine's state: when its host last measured it, or why
+ * there is no figure. */
+function stateLine(usage: MachineUsage | undefined): string {
   if (!usage) return "Configured capacity";
   if (usage.stale || usage.sampled_at_unix === null) return "No recent sample · configured capacity";
   return `Measured ${ago(usage.sampled_at_unix)}`;

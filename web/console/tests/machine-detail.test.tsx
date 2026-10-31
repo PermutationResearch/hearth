@@ -104,7 +104,7 @@ describe("machine detail", () => {
   it("allows CPU changes without inventing an unknown disk size", async () => {
     serve({ ...machine("owner"), disk_gib: null });
     const user = userEvent.setup();
-    show("/machines/acme/dev");
+    show("/machines/acme/dev#manage");
     await user.click(await screen.findByRole("button", { name: "Resize…" }));
     expect((screen.getByLabelText("Disk (GiB)") as HTMLInputElement).value).toBe("");
     const cpus = screen.getByLabelText("vCPUs");
@@ -169,29 +169,32 @@ describe("machine detail", () => {
     ["owner", ["Start", "Share", "Resize…", "Clone…", "Delete…"], []],
   ] as const)("shows a %s only the controls the server would allow", async (role, shown, hidden) => {
     serve(machine(role));
-    show("/machines/acme/dev");
+    show("/machines/acme/dev#manage");
     await screen.findByRole("heading", { name: "dev" });
     for (const name of shown) expect(screen.getByRole("button", { name }), name).toBeTruthy();
     for (const name of hidden) expect(screen.queryByRole("button", { name }), name).toBeNull();
-    const connect = screen.queryByRole("heading", { name: "Connect" });
+    const sections = screen.getByRole("navigation", { name: "Machine sections" });
+    const connect = within(sections).queryByRole("link", { name: "Connect" });
     expect(connect !== null, "connect needs ssh, which needs editor").toBe(role !== "viewer");
   });
 
   it("lets a team admin with no role grant, and nothing else", async () => {
     serve(machine(null, "stopped", true));
-    show("/machines/acme/dev");
+    show("/machines/acme/dev#connect");
     await screen.findByRole("heading", { name: "dev" });
     expect(screen.getByRole("button", { name: "Share" })).toBeTruthy();
     for (const name of ["Start", "Resize…", "Clone…", "Delete…"]) {
       expect(screen.queryByRole("button", { name }), name).toBeNull();
     }
-    expect(screen.queryByRole("heading", { name: "Connect" }), "no role, no connection").toBeNull();
+    const sections = screen.getByRole("navigation", { name: "Machine sections" });
+    expect(within(sections).queryByRole("link", { name: "Connect" }), "no role, no connection tab").toBeNull();
+    expect(screen.queryByRole("heading", { name: "Connect" }), "asking for it by address shows the overview").toBeNull();
   });
 
   it("deletes only once the name is typed exactly, then goes back to the list", async () => {
     serve(machine("owner"));
     const user = userEvent.setup();
-    show("/machines/acme/dev");
+    show("/machines/acme/dev#manage");
     await user.click(await screen.findByRole("button", { name: "Delete…" }));
     const confirm = screen.getByRole("button", { name: "Delete machine" }) as HTMLButtonElement;
     const input = screen.getByLabelText("Type dev to confirm");
@@ -216,7 +219,7 @@ describe("machine detail", () => {
   it("refuses to delete a running machine, as the host does", async () => {
     serve(machine("owner", "running"));
     const user = userEvent.setup();
-    show("/machines/acme/dev");
+    show("/machines/acme/dev#manage");
     await user.click(await screen.findByRole("button", { name: "Delete…" }));
     await user.type(screen.getByLabelText("Type dev to confirm"), "dev");
     expect(screen.getByText("Stop dev before deleting it.")).toBeTruthy();
@@ -226,7 +229,7 @@ describe("machine detail", () => {
   it("puts the cursor in the dialog's first field", async () => {
     serve(machine("owner"));
     const user = userEvent.setup();
-    show("/machines/acme/dev");
+    show("/machines/acme/dev#manage");
     await user.click(await screen.findByRole("button", { name: "Clone…" }));
     expect(document.activeElement).toBe(screen.getByLabelText("New machine name"));
   });
@@ -234,7 +237,7 @@ describe("machine detail", () => {
   it("lets an owner explicitly re-provision a stopped machine, then refreshes accounts and machine state", async () => {
     serve(machine("owner"));
     const user = userEvent.setup();
-    show("/machines/acme/dev");
+    show("/machines/acme/dev#accounts");
     const section = await screen.findByRole("region", { name: "Accounts" });
     await within(section).findByText("re-provision required (quarantined)");
     expect(section.textContent).toContain("starts the stopped machine");
@@ -260,7 +263,7 @@ describe("machine detail", () => {
 
   it.each(["editor", "viewer", null] as const)("shows quarantine without a re-provision action to %s", async (role) => {
     serve(machine(role, "stopped", true));
-    show("/machines/acme/dev");
+    show("/machines/acme/dev#accounts");
     const section = await screen.findByRole("region", { name: "Accounts" });
     await within(section).findByText("re-provision required (quarantined)");
     expect(within(section).queryByRole("button")).toBeNull();
@@ -271,7 +274,7 @@ describe("machine detail", () => {
   it.each(["running", "creating"] as const)("never stops a %s machine to re-provision accounts", async (state) => {
     serve(machine("owner", state));
     const user = userEvent.setup();
-    show("/machines/acme/dev");
+    show("/machines/acme/dev#accounts");
     const button = await screen.findByRole("button", { name: "Re-provision accounts and start" });
     expect((button as HTMLButtonElement).disabled).toBe(true);
     await user.click(button);
@@ -283,7 +286,7 @@ describe("machine detail", () => {
     const pending = new Promise<string | undefined>((resolve) => { finish = resolve; });
     serve(machine("owner"), () => pending);
     const user = userEvent.setup();
-    show("/machines/acme/dev");
+    show("/machines/acme/dev#accounts");
     await screen.findByText("re-provision required (quarantined)");
     await user.click(screen.getByRole("button", { name: "Re-provision accounts and start" }));
     const button = await screen.findByRole("button", { name: "Re-provisioning accounts…" });
@@ -298,7 +301,7 @@ describe("machine detail", () => {
   it("shows a failed re-provision receipt without clearing quarantine or starting the machine", async () => {
     serve(machine("owner"), async () => "Unprivileged account receipt missing; quarantine retained");
     const user = userEvent.setup();
-    show("/machines/acme/dev");
+    show("/machines/acme/dev#accounts");
     await screen.findByText("re-provision required (quarantined)");
     await user.click(screen.getByRole("button", { name: "Re-provision accounts and start" }));
     await screen.findByText(/Unprivileged account receipt missing/);
@@ -309,12 +312,29 @@ describe("machine detail", () => {
 
   it("tells people they log in as themselves, and opens VS Code in their home", async () => {
     serve(machine("editor"));
-    show("/machines/acme/dev");
+    show("/machines/acme/dev#connect");
     const connect = (await screen.findByRole("heading", { name: "Connect" })).closest("section")!;
     await waitFor(() => expect(connect.textContent).toContain("You log in as alice, not root"));
     expect(screen.getByRole("link", { name: "Open in VS Code" }).getAttribute("href")).toBe(
       "vscode://vscode-remote/ssh-remote+dev.acme.hearth/home/alice",
     );
+  });
+
+  it("shows one section per tab, picked by the address, live state first", async () => {
+    serve(machine("owner"));
+    const user = userEvent.setup();
+    show("/machines/acme/dev");
+    await screen.findByRole("heading", { name: "dev" });
+    expect(screen.getByLabelText(/^(Resources in use|Configured resources)$/), "the overview leads with usage").toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Accounts" }), "accounts wait for their tab").toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete…" })).toBeNull();
+    const sections = screen.getByRole("navigation", { name: "Machine sections" });
+    expect(within(sections).getByRole("link", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
+    await user.click(within(sections).getByRole("link", { name: "Accounts" }));
+    await screen.findByRole("region", { name: "Accounts" });
+    expect(screen.queryByLabelText(/^(Resources in use|Configured resources)$/), "the overview is gone").toBeNull();
+    expect(within(sections).getByRole("link", { name: "Accounts" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByTestId("where").textContent).toBe("/machines/acme/dev");
   });
 
   it("offers every team the person belongs to in the switcher", async () => {

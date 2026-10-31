@@ -8,7 +8,7 @@ import { ProfileEditor, type DescribeWorkspace } from "./ProfileEditor";
  * (pending approvals, Stop) stays in view, and what is chosen once per session
  * (interface, layout, fleet work, details) waits behind Appearance and the
  * session menu. */
-export function ControlStrip({ profile, onApply, onRestore, runtime, workspace, connected, pending, canStop, onStop, stopBusy = false, busy = false, onDescribeWorkspace, authoringNote, commerce, details, appearanceNote, fleetOpen, onFleet }: {
+export function ControlStrip({ profile, onApply, onRestore, runtime, workspace, connected, pending, canStop, onStop, stopBusy = false, busy = false, onDescribeWorkspace, authoringNote, commerce, details, appearanceNote, fleetOpen, onFleet, menu = [] }: {
   profile: UiProfile; onApply: (profile: UiProfile) => void; onRestore: () => void;
   runtime: string; workspace: string; connected: boolean; pending: number; canStop: boolean; onStop: () => void; stopBusy?: boolean; busy?: boolean; onDescribeWorkspace?: DescribeWorkspace;
   commerce?: ReactNode;
@@ -19,6 +19,9 @@ export function ControlStrip({ profile, onApply, onRestore, runtime, workspace, 
   appearanceNote?: string;
   /** Whether the thread's fleet work is shown, and how to toggle it; no toggle without it. */
   fleetOpen?: boolean; onFleet?: () => void;
+  /** The header's own buttons, offered in the session menu on a phone, where
+   * only pending approvals, the menu and Stop stay in the header. */
+  menu?: { label: string; onSelect: () => void }[];
 }) {
   const [editing, setEditing] = useState(false);
   const [panel, setPanel] = useState<"wallet" | "appearance" | "session" | null>(null);
@@ -54,8 +57,8 @@ export function ControlStrip({ profile, onApply, onRestore, runtime, workspace, 
   const toggle = (next: "wallet" | "appearance" | "session") => setPanel(current => current === next ? null : next);
   return <div ref={root} className="harness-control-strip" role="region" aria-label="Hearth session controls">
     {pending > 0 && <span role="status" className="harness-pending">{pending} approval{pending === 1 ? "" : "s"} pending</span>}
-    <button ref={element => { triggers.current.wallet = element; }} type="button" className="icon-button harness-control-action" aria-label="Wallet" title="Wallet" aria-expanded={panel === "wallet"} aria-controls={`${id}-wallet`} onClick={() => toggle("wallet")}><Wallet size={16} aria-hidden="true" /></button>
-    <button ref={element => { triggers.current.appearance = element; }} type="button" className="icon-button harness-control-action" aria-label="Appearance" title="Appearance" aria-expanded={panel === "appearance"} aria-controls={`${id}-appearance`} onClick={() => toggle("appearance")}><Palette size={16} aria-hidden="true" /></button>
+    <button ref={element => { triggers.current.wallet = element; }} type="button" className="icon-button harness-control-action wide-only" aria-label="Wallet" title="Wallet" aria-expanded={panel === "wallet"} aria-controls={`${id}-wallet`} onClick={() => toggle("wallet")}><Wallet size={16} aria-hidden="true" /></button>
+    <button ref={element => { triggers.current.appearance = element; }} type="button" className="icon-button harness-control-action wide-only" aria-label="Appearance" title="Appearance" aria-expanded={panel === "appearance"} aria-controls={`${id}-appearance`} onClick={() => toggle("appearance")}><Palette size={16} aria-hidden="true" /></button>
     <button ref={element => { triggers.current.session = element; }} type="button" className="icon-button harness-control-action" aria-label="Session details" title="Session details" aria-expanded={panel === "session"} aria-controls={`${id}-session`} onClick={() => toggle("session")}><Ellipsis size={16} aria-hidden="true" /></button>
     {canStop && <button type="button" className="secondary small harness-stop" aria-label="Stop session" title="Stop session" disabled={stopBusy} onClick={onStop}><Square size={10} fill="currentColor" aria-hidden="true" /><span className="harness-stop-label">Stop</span></button>}
     <section id={`${id}-wallet`} className="harness-control-panel harness-wallet-panel" hidden={panel !== "wallet"} tabIndex={-1} aria-labelledby={`${id}-wallet-title`}>
@@ -75,6 +78,9 @@ export function ControlStrip({ profile, onApply, onRestore, runtime, workspace, 
     </section>
     <section id={`${id}-session`} className="harness-control-panel" hidden={panel !== "session"} tabIndex={-1} aria-labelledby={`${id}-session-title`}>
       <header><h2 id={`${id}-session-title`}>Session details</h2><button type="button" className="quiet" aria-label="Close session details" onClick={() => close(true)}>×</button></header>
+      {menu.map(item => <button key={item.label} type="button" className="quiet harness-panel-action narrow-only" onClick={() => { setPanel(null); item.onSelect(); }}>{item.label}…</button>)}
+      <button type="button" className="quiet harness-panel-action narrow-only" onClick={() => toggle("wallet")}>Wallet &amp; payments…</button>
+      <button type="button" className="quiet harness-panel-action narrow-only" onClick={() => toggle("appearance")}>Appearance…</button>
       <dl className="harness-session-details"><dt>Provider</dt><dd>{runtime}</dd><dt>Workspace</dt><dd>{workspace}</dd><dt>Connection</dt><dd>{connected ? "Connected" : "Reconnecting"}</dd>{details}</dl>
       {onFleet && <button type="button" className="quiet harness-panel-action" aria-pressed={!!fleetOpen} onClick={() => { onFleet(); close(true); }}>{fleetOpen ? "Hide fleet work" : "Show fleet work"}</button>}
     </section>

@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { jumpToSourceEvent } from "../eventJump";
 import {
   ArrowDown,
+  ArrowUpRight,
   Columns2,
   ChevronDown,
   ChevronRight,
@@ -45,7 +46,7 @@ import { RuleLine } from "../components/RuleLine";
 import { useWorkspace } from "../components/Shell";
 import { statusEntries } from "../diff";
 import { questionsFrom } from "../questions";
-import { ago, compactTokens, timestamp } from "../format";
+import { ago, compactTokens, fromNow } from "../format";
 import {
   keys,
   useMe,
@@ -64,11 +65,13 @@ import {
   type RecordedChanges,
   type Shown,
   THREAD_STATE,
+  approvalQuestion,
   callDetail,
   callKind,
   callRow,
   fold,
   itemKey,
+  laterPassed,
   nativeScope,
   workSummary,
 } from "../threads";
@@ -289,19 +292,15 @@ function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: { 
               ) : (
                 <span>deleted machine</span>
               )}
-              <span className="mono">{t.workdir}</span>
-              <span title={`${t.tokens_used.toLocaleString()} tokens accounted to this thread`}>{compactTokens(t.tokens_used)} tokens</span>
-              <ContextUsage events={live.events} connected={connected} threadState={t.state} />
-              {t.verify && (
-                <span>
-                  checked with <span className="mono">{t.verify}</span>
-                </span>
-              )}
+              <span title={`${t.tokens_used.toLocaleString()} tokens accounted to this thread`}>
+                {compactTokens(t.tokens_used)}
+                {t.token_budget != null && ` of ${compactTokens(t.token_budget)}`} tokens
+              </span>
               {!connected && <span>reconnecting…</span>}
             </div>
           </div>
           <div className="head-actions">
-            <button ref={findButton} type="button" className="icon-button" aria-label="Find in conversation" title="Find in conversation" aria-expanded={finding} onClick={() => {
+            <button ref={findButton} type="button" className="icon-button wide-only" aria-label="Find in conversation" title="Find in conversation" aria-expanded={finding} onClick={() => {
               if (finding) setQuery("");
               setFinding((old) => !old);
             }}>
@@ -309,7 +308,7 @@ function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: { 
             </button>
             <button
               type="button"
-              className="icon-button"
+              className="icon-button wide-only"
               aria-label="Changes"
               title="Changes"
               aria-expanded={panel}
@@ -327,7 +326,15 @@ function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: { 
               commerce={<PurchaseControls person={me.data?.user.id ?? "signed-out"} thread={t.id} canPurchase={steer && t.started_by === me.data?.user.id} />}
               runtime={`${providerLabel(t.provider ?? "builtin")} · ${t.model ?? "configured model"}`}
               workspace={`${t.machine ?? "deleted machine"} · ${t.workdir}`} connected={connected} pending={waiting.length}
-              details={<Usage t={t} />}
+              details={<>
+                <Usage t={t} />
+                {t.verify && <><dt>Checked with</dt><dd className="mono">{t.verify}</dd></>}
+                <dt>Context</dt><dd><ContextUsage events={live.events} connected={connected} threadState={t.state} /></dd>
+              </>}
+              menu={[
+                { label: "Find in conversation", onSelect: () => setFinding(true) },
+                { label: files > 0 ? `Changes (${files})` : "Changes", onSelect: () => showPanel(!panel) },
+              ]}
               appearanceNote={presentation.storage === "local" ? "Appearance is local to this browser. Server profile storage is unavailable." : undefined}
               fleetOpen={fleetOpen} onFleet={() => setFleetOpen(!fleetOpen)}
               onDescribeWorkspace={describeWorkspace} authoringNote="To create a layout from a description, use an idle, synchronized thread you can steer. You can still edit or import profile JSON."
@@ -415,6 +422,7 @@ function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: { 
                 steer={steer}
                 team={t.team}
                 onChanges={() => showPanel(true)}
+                all={all}
               />
             ))}
             {live.streaming && (
@@ -558,19 +566,19 @@ function Intro({ t }: { t: Thread }) {
   );
 }
 
-type ItemProps = { steer: boolean; team: string; onChanges: () => void };
+type ItemProps = { steer: boolean; team: string; onChanges: () => void; all?: Item[] };
 
 /** Finished tool calls fold into one work summary (Zeron's "Ran 2
  * commands · Edited 1 file"); opened, each is a row. The rest show as they
  * are. */
-function ShownItem({ item, ...rest }: { item: Shown } & ItemProps) {
+function ShownItem({ item, all, ...rest }: { item: Shown } & ItemProps) {
   if (item.kind !== "calls") return <JournalItem item={item} {...rest} />;
   return (
     <li className="j-work">
       <details>
         <summary>
           <ChevronRight className="chevron" size={14} strokeWidth={STROKE} aria-hidden="true" />
-          {workSummary(item.calls)}
+          {workSummary(item.calls, all ? laterPassed(item.calls, all) : 0)}
         </summary>
         <ol className="work-rows">
           {item.calls.map((c) => (
@@ -631,8 +639,8 @@ const COMMAND_STATE: Record<CommandState, string> = {
   failed: "Failed",
 };
 
-/** A port the agent opened to the machine's viewers: its link while it is
- * open, and that it ended once it was revoked or expired. */
+/** A port the agent opened to the machine's viewers: a link while it is
+ * open and when it closes, then that it ended. */
 function PreviewRow({ item }: { item: Extract<Item, { kind: "preview" }> }) {
   const ended = item.revoked || item.expiresAt * 1000 <= Date.now();
   return (
@@ -640,12 +648,13 @@ function PreviewRow({ item }: { item: Extract<Item, { kind: "preview" }> }) {
       <Globe size={15} strokeWidth={STROKE} aria-hidden="true" />
       <span>
         {ended ? (
-          <>Port {item.port} was open to people who may view this machine; {item.revoked ? "it was revoked" : "it has expired"}.</>
+          <>The preview of port {item.port} ended: {item.revoked ? "it was revoked" : "it expired"}.</>
         ) : (
           <>
-            Port {item.port} is open to people who may view this machine:{" "}
-            <a href={item.url} target="_blank" rel="noopener noreferrer">{item.url}</a>{" "}
-            <span className="dim small">until {timestamp(item.expiresAt)}</span>
+            <a href={item.url} target="_blank" rel="noopener noreferrer" title={item.url} className="preview-open">
+              Open preview <ArrowUpRight size={12} strokeWidth={STROKE} aria-hidden="true" />
+            </a>
+            {` · port ${item.port} · closes ${fromNow(item.expiresAt)}`}
           </>
         )}
       </span>
@@ -908,7 +917,10 @@ const NATIVE_PERMISSION_LABEL: Record<NativePermissionItem["status"], (decision?
 };
 
 /** A call waiting for a decision takes the composer's place (T3 Code's
- * approval panel): what it would run, and Deny or Approve. */
+ * approval panel). It asks in words what the call would do and where, says
+ * when it reaches outside the machine, shows exactly what it would run, and
+ * keeps the execution context behind Details. On a phone it starts as one
+ * line that opens on tap, so the conversation stays in view. */
 function Approval({
   call,
   t,
@@ -927,21 +939,50 @@ function Approval({
   onDeny: () => void;
 }) {
   const id = useId();
+  const narrow = useMedia("(max-width: 640px)");
+  const [open, setOpen] = useState(false);
+  const question = approvalQuestion(call.tool, t.machine);
+  if (narrow && !open) {
+    return (
+      <section className="composer approval approval-folded" aria-labelledby={id}>
+        <button type="button" className="approval-unfold" aria-expanded={false} onClick={() => setOpen(true)}>
+          <ShieldAlert size={15} strokeWidth={STROKE} aria-hidden="true" />
+          <span id={id}>{question}</span>
+          {count > 1 && <span className="approval-count">1 of {count}</span>}
+          <span className="approval-review">Review</span>
+        </button>
+      </section>
+    );
+  }
   return (
     <section className="composer approval" aria-labelledby={id}>
-      <ExecutionContext t={t} login={login} />
       <div className="approval-head">
         <ShieldAlert size={15} strokeWidth={STROKE} aria-hidden="true" />
         <span>Approval needed</span>
         {count > 1 && <span className="approval-count">1 of {count}</span>}
+        {narrow && (
+          <button type="button" className="quiet small approval-fold" aria-expanded onClick={() => setOpen(false)}>
+            Hide
+          </button>
+        )}
       </div>
-      <h2 id={id}>
-        Run <span className="mono">{call.tool}</span>?
-      </h2>
+      <h2 id={id}>{question}</h2>
+      {call.reach === "outside" && (
+        <p className="approval-reach small">
+          This reaches outside {t.machine ?? "the machine"}; restoring a checkpoint would not undo it.
+        </p>
+      )}
       {call.rule && <RuleLine rule={call.rule} verb="Held" team={t.team} className="approval-rule small" />}
       <pre className="approval-detail" tabIndex={0} aria-label="What it would run">
         {callDetail(call.tool, call.args)}
       </pre>
+      <details className="approval-context">
+        <summary>Details</summary>
+        <p className="small dim">
+          Tool <code>{call.tool}</code>
+        </p>
+        <ExecutionContext t={t} login={login} />
+      </details>
       <div className="approval-actions">
         <button type="button" className="secondary small" disabled={deciding} onClick={onDeny}>
           Deny

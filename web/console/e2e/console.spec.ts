@@ -40,9 +40,13 @@ test("the done-means flow", async ({ browser, playwright }) => {
   await expect(alice.getByRole("status", { name: "Machine state" }).getByText("Running")).toBeVisible({ timeout: BOOT });
 
   // --- she logs in as herself; only an owner may re-provision and start -----
+  // Each machine section is a tab of its own.
+  const sections = alice.getByRole("navigation", { name: "Machine sections" });
+  await sections.getByRole("link", { name: "Connect" }).click();
   const connect = alice.getByRole("region", { name: "Connect" });
   await expect(connect.locator("code", { hasText: /^alice$/ }), "the login is hers, not root").toBeVisible();
   await expect(connect.getByRole("link", { name: "Open in VS Code" })).toHaveAttribute("href", /\/home\/alice$/);
+  await sections.getByRole("link", { name: "Accounts" }).click();
   const aliceRow = alice.getByRole("region", { name: "Accounts" }).getByRole("row").filter({ hasText: "alice" });
   await expect(aliceRow).toContainText("active");
   await expect(aliceRow.getByRole("checkbox"), "guest accounts have no privilege grant control").toHaveCount(0);
@@ -83,6 +87,7 @@ test("the done-means flow", async ({ browser, playwright }) => {
   await expect(bob.getByRole("button", { name: "Share" }), "an editor cannot share").toHaveCount(0);
   await bob.getByRole("button", { name: "Start", exact: true }).click();
   await expect(bob.getByRole("status", { name: "Machine state" }).getByText("Running")).toBeVisible({ timeout: BOOT });
+  await bob.getByRole("navigation", { name: "Machine sections" }).getByRole("link", { name: "Accounts" }).click();
   const accounts = bob.getByRole("region", { name: "Accounts" });
   await expect(accounts.getByRole("row").filter({ hasText: "bob" }), "bob's account was written at his start").toContainText("active");
   await expect(accounts.getByRole("row").filter({ hasText: "alice" })).toContainText("active");
@@ -130,7 +135,7 @@ test("the done-means flow", async ({ browser, playwright }) => {
   }
 
   // --- delete it: refused while running (bob left it on), then done ---------
-  await alice.goto(machineUrl);
+  await alice.goto(`${machineUrl}#manage`);
   await alice.getByRole("button", { name: "Delete…" }).click();
   const remove = alice.getByRole("dialog", { name: `Delete ${machine}` });
   await remove.getByLabel(`Type ${machine} to confirm`).fill(machine);
@@ -209,7 +214,7 @@ test("only the starter approves a thread while other editors watch", async ({ br
   await check(alice, "thread-waiting");
 
   // The call takes the composer's place: what it would run, Deny or Approve.
-  const asks = alice.getByRole("region", { name: "Run bash?" });
+  const asks = alice.getByRole("region", { name: /^Run a command on / });
   await expect(asks.getByLabel("What it would run")).toHaveText("echo hello-from-the-agent | tee hello.txt");
   await expect(alice.getByRole("textbox", { name: "Message" })).toHaveCount(0);
 

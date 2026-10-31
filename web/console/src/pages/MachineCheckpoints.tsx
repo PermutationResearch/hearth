@@ -24,11 +24,17 @@ export function MachineCheckpoints({ team, m }: { team: string; m: Machine }) {
       <h2 id="checkpoints">
         <History size={18} strokeWidth={STROKE} aria-hidden="true" /> Checkpoints
       </h2>
-      <p className="dim">
-        Each turn snapshots {m.name}'s disk before it starts. Restoring stops the machine and puts its disk back as it
-        was then. The disk it replaces is kept as a checkpoint, so a restore can be undone. A restore never undoes what
-        reached outside the machine.
-      </p>
+      <details className="section-note">
+        <summary>
+          Each turn saves {m.name}'s disk first; restoring puts it back, and can be undone.{" "}
+          <span className="learn-more">Learn more</span>
+        </summary>
+        <p>
+          Each turn snapshots {m.name}'s disk before it starts. Restoring stops the machine and puts its disk back as
+          it was then. The disk it replaces is kept as a checkpoint, so a restore can be undone. A restore never undoes
+          what reached outside the machine.
+        </p>
+      </details>
       {done && (
         <div role="status" className="restore-done">
           <span>
@@ -106,7 +112,15 @@ function label(c: MachineCheckpoint): string {
 function Describe({ c }: { c: MachineCheckpoint }) {
   return (
     <span>
-      {c.kind === "pre_restore" ? "The disk a restore replaced" : c.message ?? "A turn"}{" "}
+      {c.kind === "pre_restore" ? (
+        "The disk a restore replaced"
+      ) : c.message ? (
+        <>
+          Before <q>{c.message}</q>
+        </>
+      ) : (
+        "Before a turn"
+      )}{" "}
       <span className="dim small">
         in {c.thread_title}
         {c.consistency === "crash" ? ", taken while it ran" : ""}

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { ago, bytes, clientName, percent, shortAgo, createBody, isWorkdir, nameProblem, sshFingerprint, stateBadge, size, vscodeUrl, compactTokens, readableError } from "../src/format";
+import { ago, bytes, fromNow, clientName, percent, shortAgo, createBody, isWorkdir, nameProblem, sshFingerprint, stateBadge, size, vscodeUrl, compactTokens, readableError } from "../src/format";
 
 describe("sshFingerprint", () => {
   it("matches ssh-keygen -l", async () => {
@@ -67,6 +67,13 @@ describe("createBody", () => {
     expect(createBody({ ...base, image: "", template: "base" }).body).toEqual({ name: "dev", template: "base", vcpus: 2, mem_mib: 1024 });
     expect(createBody({ ...base, image: "", template: "" }).errors.image).toMatch(/image or a template/);
   });
+});
+
+it("says when something still to come happens, and a past time as ago does", () => {
+  const now = 1_800_000_000_000;
+  expect(fromNow(now / 1000 + 55 * 60, now)).toBe("in 55 minutes");
+  expect(fromNow(now / 1000 + 2 * 3600, now)).toBe("in 2 hours");
+  expect(fromNow(now / 1000 - 120, now)).toBe("2 minutes ago");
 });
 
 it("reads a timestamp slightly ahead of this clock as now, not the future", () => {

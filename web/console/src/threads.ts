@@ -32,6 +32,9 @@ export type Item =
       output?: string;
       /** The team's approval rule that held or refused it, if one did. */
       rule?: HeldRule;
+      /** Whether the call stays on the machine or reaches outside it, as
+       * Hearth classes the tool (`tool.pending`). */
+      reach?: "inside" | "outside";
     }
   | { kind: "verify"; seq: number; command: string; passed: boolean; output: string; exit?: number | null }
   /** A command the thread's starter ran on its machine themselves
@@ -341,6 +344,7 @@ export function timeline(events: ThreadEvent[]): Item[] {
         const c = call(str(p.call_id));
         if (c) {
           c.status = "pending";
+          if (p.class === "inside" || p.class === "outside") c.reach = p.class;
           const rule = heldRule(p.rule);
           if (rule) c.rule = rule;
         }
@@ -685,8 +689,45 @@ const NOUN: Record<CallKind, [string, string, string]> = {
   other: ["Used", "tool", "tools"],
 };
 
-/** Zeron's summary of a run of calls: "Ran 2 commands · Edited 1 file · 1 failed". */
-export function workSummary(calls: { tool: string; status: CallStatus }[]): string {
+/** The question an approval asks, in words for whoever decides: what kind
+ * of thing the call does and where, never only the tool's name. */
+export function approvalQuestion(tool: string, machine: string | null): string {
+  const on = machine ? ` on ${machine}` : "";
+  switch (callKind(tool)) {
+    case "command":
+      return `Run a command${on}?`;
+    case "read":
+      return `Read a file${on}?`;
+    case "write":
+      return `Write a file${on}?`;
+    case "edit":
+      return `Edit a file${on}?`;
+    case "agent":
+      return "Start a subagent?";
+    case "teammate":
+      return "Ask a teammate?";
+    case "page":
+      return "Show a page?";
+    default:
+      return `Use ${tool}?`;
+  }
+}
+
+/** How many of `group`'s failed calls ran again later in the thread, the
+ * same way, and succeeded: a failure the agent recovered from. */
+export function laterPassed(group: { id: string; tool: string; args: unknown; status: CallStatus }[], all: Item[]): number {
+  const calls = all.filter((i): i is Extract<Item, { kind: "call" }> => i.kind === "call");
+  return group.filter((failed) => {
+    if (failed.status !== "failed") return false;
+    const at = calls.findIndex((c) => c.id === failed.id);
+    const same = callRow(failed.tool, failed.args).detail;
+    return calls.slice(at + 1).some((c) => c.tool === failed.tool && c.status === "done" && callRow(c.tool, c.args).detail === same);
+  }).length;
+}
+
+/** Zeron's summary of a run of calls: "Ran 2 commands · Edited 1 file · 1 failed".
+ * `recovered` of the failures later ran again and passed ([`laterPassed`]). */
+export function workSummary(calls: { tool: string; status: CallStatus }[], recovered = 0): string {
   const counts = new Map<CallKind, number>();
   for (const c of calls) counts.set(callKind(c.tool), (counts.get(callKind(c.tool)) ?? 0) + 1);
   const parts = [...counts].map(([kind, n]) => {
@@ -696,7 +737,15 @@ export function workSummary(calls: { tool: string; status: CallStatus }[]): stri
   const failed = calls.filter((c) => c.status === "failed" || c.status === "uncertain").length;
   const denied = calls.filter((c) => c.status === "denied").length;
   const cancelled = calls.filter((c) => c.status === "cancelled").length;
-  if (failed) parts.push(`${failed} failed`);
+  if (failed) {
+    parts.push(
+      recovered >= failed
+        ? `${failed} failed, later passed`
+        : recovered > 0
+          ? `${failed} failed (${recovered} later passed)`
+          : `${failed} failed`,
+    );
+  }
   if (denied) parts.push(`${denied} denied`);
   if (cancelled) parts.push(`${cancelled} cancelled`);
   return parts.join(" · ");

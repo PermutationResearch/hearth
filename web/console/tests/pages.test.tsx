@@ -555,7 +555,7 @@ describe("the chat", () => {
     const firstSource = FakeEventSource.last!;
     await userEvent.type(screen.getByRole("textbox", { name: "Message" }), "First draft");
     for (const e of journal) firstSource.emit("event", { ...e, seq: e.seq + 40 });
-    await screen.findByRole("region", { name: "Run deploy?" });
+    await screen.findByRole("region", { name: "Use deploy?" });
     await userEvent.click(screen.getByRole("button", { name: "Compare Second task" }));
     await screen.findByRole("region", { name: "Second task" });
     const secondSource = FakeEventSource.last!;
@@ -581,15 +581,15 @@ describe("the chat", () => {
   });
 
   it.each([
-    ["write_file", { path: "/workspace/config", content: "first\r\nlast\n\n" }],
-    ["edit_file", { path: "/workspace/config", old: "keep\tthis\r\n", new: "delete\n" }],
-  ])("discloses every exact %s argument before approval", async (tool, args) => {
+    ["write_file", "Write a file on dev?", { path: "/workspace/config", content: "first\r\nlast\n\n" }],
+    ["edit_file", "Edit a file on dev?", { path: "/workspace/config", old: "keep\tthis\r\n", new: "delete\n" }],
+  ])("discloses every exact %s argument before approval", async (tool, question, args) => {
     await chat("waiting_approval", "editor", {
       "POST /api/v1/threads/th1/tool-calls/file-change/approve": () => ({ status: 202 }),
     });
     FakeEventSource.last?.emit("event", { seq: 1, kind: "assistant.message", payload: { text: "", tool_calls: [{ id: "file-change", name: tool, arguments: JSON.stringify(args) }] }, at_unix: 1, actor_kind: "system", actor_user: null });
     FakeEventSource.last?.emit("event", { seq: 2, kind: "tool.pending", payload: { call_id: "file-change" }, at_unix: 2, actor_kind: "system", actor_user: null });
-    const panel = await screen.findByRole("region", { name: `Run ${tool}?` });
+    const panel = await screen.findByRole("region", { name: question });
     const disclosed = within(panel).getByLabelText("What it would run").textContent!;
     expect(JSON.parse(disclosed)).toEqual(args);
     await userEvent.click(within(panel).getByRole("button", { name: "Approve" }));
@@ -599,7 +599,7 @@ describe("the chat", () => {
   it("puts a waiting call in the composer's place: what it would run, Deny or Approve", async () => {
     await chat("waiting_approval");
     for (const e of journal) FakeEventSource.last?.emit("event", e);
-    const panel = await screen.findByRole("region", { name: "Run deploy?" });
+    const panel = await screen.findByRole("region", { name: "Use deploy?" });
     expect(within(panel).getByLabelText("What it would run").textContent).toBe('{\n  "env": "prod"\n}');
     expect(screen.queryByRole("textbox", { name: "Message" }), "no message while it waits").toBeNull();
     await userEvent.click(within(panel).getByRole("button", { name: "Deny" }));
@@ -608,7 +608,28 @@ describe("the chat", () => {
     );
     FakeEventSource.last?.emit("event", { ...journal[2], seq: 4, kind: "tool.denied" });
     expect(await screen.findByRole("textbox", { name: "Message" }), "the composer is back").toBeTruthy();
-    expect(screen.queryByRole("region", { name: "Run deploy?" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Use deploy?" })).toBeNull();
+  });
+
+  it("asks in words, says when a call reaches outside the machine, and keeps the context behind Details", async () => {
+    await chat("waiting_approval");
+    FakeEventSource.last?.emit("event", journal[0]);
+    FakeEventSource.last?.emit("event", journal[1]);
+    FakeEventSource.last?.emit("event", { ...journal[2], payload: { call_id: "d1", tool: "deploy", class: "outside" } });
+    const panel = await screen.findByRole("region", { name: "Use deploy?" });
+    expect(within(panel).getByText("This reaches outside dev; restoring a checkpoint would not undo it.")).toBeTruthy();
+    const details = within(panel).getByText("Details").closest("details")!;
+    expect(details.open, "the execution context waits behind Details").toBe(false);
+    expect(within(details).getByRole("group", { name: "Execution context" }).textContent).toContain("Machine dev");
+  });
+
+  it("does not say an inside call reaches outside", async () => {
+    await chat("waiting_approval");
+    FakeEventSource.last?.emit("event", journal[0]);
+    FakeEventSource.last?.emit("event", journal[1]);
+    FakeEventSource.last?.emit("event", { ...journal[2], payload: { call_id: "d1", tool: "deploy", class: "inside" } });
+    const panel = await screen.findByRole("region", { name: "Use deploy?" });
+    expect(within(panel).queryByText(/reaches outside/)).toBeNull();
   });
 
   it("names the team's rule that holds a call, with its reason and a link to the rules", async () => {
@@ -617,7 +638,7 @@ describe("the chat", () => {
     FakeEventSource.last?.emit("event", journal[0]);
     FakeEventSource.last?.emit("event", journal[1]);
     FakeEventSource.last?.emit("event", { ...journal[2], payload: { call_id: "d1", rule } });
-    const panel = await screen.findByRole("region", { name: "Run deploy?" });
+    const panel = await screen.findByRole("region", { name: "Use deploy?" });
     const line = within(panel).getByText(/Held by the team's/);
     expect(line.textContent).toBe("Held by the team's rule #7 (ask before every deploy call): deploys need a second look");
     expect(within(line).getByRole("link", { name: "rule #7" }).getAttribute("href")).toBe("/rules/acme");

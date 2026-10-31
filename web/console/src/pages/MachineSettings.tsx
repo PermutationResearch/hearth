@@ -56,11 +56,16 @@ export function Accounts({ team, m, owner }: { team: string; m: Machine; owner: 
   return (
     <section aria-labelledby="accounts" className="card">
       <h2 id="accounts">Accounts</h2>
-      <p className="dim">
-        People log in as themselves, not root. Accounts are unprivileged; ordinary account changes take effect when {m.name} next starts.
-      </p>
+      <details className="section-note">
+        <summary>
+          People log in as themselves, never as root. <span className="learn-more">Learn more</span>
+        </summary>
+        <p>
+          Accounts are unprivileged; ordinary account changes take effect when {m.name} next starts. Only the owner can
+          re-provision accounts. This rewrites the complete account roster and starts the stopped machine.
+        </p>
+      </details>
       {quarantined && <p role="status">Machine access is quarantined until an owner explicitly re-provisions its accounts. A normal start does not clear quarantine.</p>}
-      <p className="dim">Only the owner can re-provision accounts. This rewrites the complete account roster and starts the stopped machine.</p>
       {owner && (
         <>
           {m.state !== "stopped" && <p className="dim">Stop {m.name} before re-provisioning accounts. This action never stops it for you.</p>}

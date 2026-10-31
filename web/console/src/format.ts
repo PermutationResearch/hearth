@@ -109,6 +109,22 @@ export function ago(unixSeconds: number, now = Date.now()): string {
   return relative.format(seconds, "second");
 }
 
+/** When something still to come happens: "in 55 minutes", "in 2 hours". A
+ * time already past reads as [`ago`] does. */
+export function fromNow(unixSeconds: number, now = Date.now()): string {
+  const seconds = Math.round(unixSeconds - now / 1000);
+  if (seconds < 60) return ago(unixSeconds, now);
+  const steps: [Intl.RelativeTimeFormatUnit, number][] = [
+    ["day", 86400],
+    ["hour", 3600],
+    ["minute", 60],
+  ];
+  for (const [unit, length] of steps) {
+    if (seconds >= length) return relative.format(Math.round(seconds / length), unit);
+  }
+  return relative.format(seconds, "second");
+}
+
 /** A sidebar's "5m", "3h", "2d": how long ago, in the fewest characters. */
 export function shortAgo(unixSeconds: number, now = Date.now()): string {
   const seconds = Math.max(0, Math.round(now / 1000 - unixSeconds));

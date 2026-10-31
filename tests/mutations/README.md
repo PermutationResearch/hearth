@@ -22,6 +22,16 @@ The script refuses to patch a file with uncommitted changes. While Hearth's work
 is uncommitted, replay the mutations in a committed snapshot of the working tree
 instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 
+## Console UX pass — 2026-10-31
+
+The console's approval card now asks in words (`approvalQuestion`) and the
+machine page shows one section per tab, so two console proofs were remade
+with the same defects and replayed with Vitest in the test VM, each caught:
+`console-rules-held-call-names-its-rule` (the rule line dropped from the
+approval card) and `console-checkpoints-need-the-restore-right` (the
+Checkpoints tab offered without the restore right; its test now asks for
+`#checkpoints`).
+
 ## Port previews — 2026-10-31
 
 Six proofs guard [`expose_port`](../../docs/plans/machine-aware-tools.md#slice-3-as-built-2026-10-31)

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   acceptsMessages,
   addDelta,
+  approvalQuestion,
   addEvent,
   callRow,
   commandOf,
@@ -10,6 +11,7 @@ import {
   emptyLive,
   fold,
   lastSeq,
+  laterPassed,
   latestChanges,
   pendingCalls,
   threadPill,
@@ -284,6 +286,43 @@ describe("work rows", () => {
       "Read 2 files · Showed 1 page · Used 1 tool · 1 denied",
     );
     expect(workSummary([c("spawn_agent", "cancelled")])).toBe("Worked with 1 subagent · 1 cancelled");
+  });
+
+  it("says a failure passed later only when the same call ran again and succeeded", () => {
+    seq = 0;
+    const call = (id: string, command: string) => ({ id, name: "bash", arguments: JSON.stringify({ command }) });
+    const items = timeline([
+      ev("assistant.message", { tool_calls: [call("t1", "npm test"), call("l1", "npm run lint")] }),
+      ev("tool.result", { call_id: "t1", state: "failed", output: "exit 1" }),
+      ev("tool.result", { call_id: "l1", state: "failed", output: "exit 1" }),
+      ev("assistant.message", { tool_calls: [call("t2", "npm test")] }),
+      ev("tool.result", { call_id: "t2", state: "done", output: "exit 0" }),
+    ]);
+    const first = items.filter((i) => i.kind === "call").slice(0, 2) as Parameters<typeof laterPassed>[0];
+    expect(laterPassed(first, items), "npm test passed later; the lint did not run again").toBe(1);
+    expect(workSummary(first, 1)).toBe("Ran 2 commands · 2 failed (1 later passed)");
+    expect(workSummary(first.slice(0, 1), 1)).toBe("Ran 1 command · 1 failed, later passed");
+    expect(workSummary(first, 0)).toBe("Ran 2 commands · 2 failed");
+  });
+});
+
+describe("approvals", () => {
+  it("ask what a call does and where, never only the tool's name", () => {
+    expect(approvalQuestion("bash", "dev")).toBe("Run a command on dev?");
+    expect(approvalQuestion("write_file", "dev")).toBe("Write a file on dev?");
+    expect(approvalQuestion("edit_file", null)).toBe("Edit a file?");
+    expect(approvalQuestion("deploy", "dev")).toBe("Use deploy?");
+  });
+
+  it("know whether a waiting call reaches outside the machine", () => {
+    seq = 0;
+    const items = timeline([
+      ev("assistant.message", { tool_calls: [{ id: "d1", name: "deploy", arguments: "{}" }, { id: "b1", name: "bash", arguments: "{}" }] }),
+      ev("tool.pending", { call_id: "d1", class: "outside" }),
+      ev("tool.pending", { call_id: "b1", class: "inside" }),
+    ]);
+    const reach = Object.fromEntries(items.flatMap((i) => (i.kind === "call" ? [[i.id, i.reach]] : [])));
+    expect(reach).toEqual({ d1: "outside", b1: "inside" });
   });
 });
 

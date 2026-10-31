@@ -519,6 +519,22 @@ td.detail { color: var(--muted); max-width: 28rem; overflow-wrap: anywhere; }
   margin: 0 0 8px; padding: 8px 10px; border-radius: var(--radius); background: var(--ink); border: 1px solid var(--border);
 }
 .approval-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.approval-reach { margin: 0 0 6px; color: var(--attention); }
+.approval-context { margin: 0 0 8px; font-size: 12px; color: var(--muted); }
+.approval-context summary { cursor: pointer; width: fit-content; }
+.approval-context .composer-context { margin: 6px 0 0; }
+.approval-context p { margin: 6px 0 0; }
+.approval-fold { margin-left: auto; }
+.approval-count + .approval-fold { margin-left: 6px; }
+/* Folded on a phone: one line that opens the decision. */
+.approval-folded { padding: 0; }
+.approval-unfold {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 14px;
+  background: none; border: 0; color: var(--text); font: inherit; font-size: 13px; text-align: start; cursor: pointer;
+}
+.approval-unfold > svg { color: var(--attention); flex: none; }
+.approval-unfold > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.approval-review { color: var(--attention); font-weight: 500; }
 /* A question the agent asked (the `ask` tool) waits in the approval panel's place. */
 /* The questions scroll; the header and Decline/Submit stay in view. */
 .question-list { max-height: min(50dvh, 480px); overflow-y: auto; margin-bottom: 8px; }
@@ -606,7 +622,10 @@ summary.work-row:hover .chevron { opacity: 1; }
 .j-working { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; height: 24px; }
 .j-note { font-size: 12px; color: var(--muted); }
 .j-note.passed, .j-note.error { display: flex; gap: 8px; align-items: flex-start; }
-.j-note > svg { margin-top: 2px; }
+.j-note > svg { margin-top: 2px; flex: none; }
+/* A note led by an icon (a preview, a person's command) keeps the icon beside its text. */
+.j-note:has(> svg) { display: flex; gap: 8px; align-items: flex-start; }
+.preview-open { display: inline-flex; align-items: center; gap: 2px; font-weight: 500; }
 .j-note.passed > svg { color: var(--success); }
 .j-note.error, .j-note.error > svg { color: var(--danger); }
 .j-note details summary { cursor: pointer; }
@@ -884,17 +903,16 @@ pre.code code span { color: var(--d, var(--text)); }
 .resource-value { display: block; font-size: clamp(26px, 3vw, 36px); font-weight: 600; line-height: 1.2; letter-spacing: -1px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .resource-value small { font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
 .resource-caption { display: block; margin-top: 8px; color: var(--muted); font-size: 12px; }
-.machine-measurement-note { margin: 10px 0 24px; color: var(--muted); font-size: 12px; }
+.machine-measurement-note, .section-note { margin: 10px 0 16px; color: var(--muted); font-size: 12px; }
+.section-note { margin: 0 0 12px; font-size: 13px; }
+.machine-measurement-note summary, .section-note summary { cursor: pointer; list-style: none; }
+.machine-measurement-note summary::-webkit-details-marker, .section-note summary::-webkit-details-marker { display: none; }
+.machine-measurement-note p, .section-note p { margin: 6px 0 0; max-width: 70ch; }
+.learn-more { color: var(--text); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--border-strong); }
+details[open] > summary .learn-more { display: none; }
 /* Live usage: a meter (share of the allocation) and a CPU sparkline, in the tile's own color. */
 .usage-meter { height: 6px; margin-top: 12px; border-radius: 4px; background: color-mix(in srgb, var(--resource-color) 18%, transparent); overflow: hidden; }
 .usage-meter > span { display: block; height: 100%; min-width: 2px; border-radius: 4px; background: var(--resource-color); }
-.usage-spark { position: relative; height: 32px; margin-top: 12px; touch-action: none; }
-.usage-spark svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.usage-spark polyline { fill: none; stroke: var(--resource-color); stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.usage-spark-dot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--resource-color); box-shadow: 0 0 0 2px var(--machine-panel); pointer-events: none; }
-.usage-spark-tip { position: absolute; bottom: calc(100% + 6px); transform: translateX(-8px); padding: 3px 7px; border-radius: 6px; border: 1px solid var(--machine-line); background: var(--machine-inset); color: var(--text); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
-.usage-spark-tip small { color: var(--muted); }
-.usage-spark-tip-left { transform: translateX(calc(-100% + 8px)); }
 .machine-identity-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; margin-bottom: 14px; }
 .machine-identity-grid > .card { min-width: 0; margin: 0; }
 .machine-network h2 { display: flex; align-items: center; gap: 8px; color: var(--machine-blue); }
@@ -920,8 +938,6 @@ pre.code code span { color: var(--d, var(--text)); }
 .machine-resources-compact .resource-value small { font-size: 11px; }
 .machine-resources-compact .resource-caption { display: none; }
 .machine-resources-compact .usage-meter { height: 4px; margin-top: 8px; }
-.machine-resources-compact .usage-spark { height: 20px; margin-top: 8px; }
-.machine-resources-compact .usage-spark-dot { box-shadow: 0 0 0 2px var(--machine-inset); }
 .machine-card-details { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 12px; margin: 18px 0; }
 .machine-card-details dt { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
 .machine-card-details dd { margin: 4px 0 0; font-size: 12px; overflow-wrap: anywhere; }
@@ -945,6 +961,26 @@ pre.code code span { color: var(--d, var(--text)); }
   .machine-card-head { gap: 9px; }
   .machine-card-head .badge { font-size: 11px; }
   .machine-resources-compact .resource-value { font-size: 18px; }
+}
+
+/* The machine page shows one section per tab, so sections sit on the page:
+   no boxes, a rule between the overview's parts, and one quiet usage row. */
+.machine-section-nav a[aria-current="page"] { background: var(--machine-panel); color: var(--text); font-weight: 500; }
+.machine-detail-page > section.card { background: none; border: 0; border-radius: 0; padding: 0; margin: 0 0 24px; }
+.machine-detail-page > section + section, .machine-detail-page > section + section.card { border-top: 1px solid var(--machine-line); padding-top: 20px; }
+.machine-detail-page > section h2 { font-size: 15px; margin: 0 0 8px; }
+.machine-detail-page .machine-resources { display: flex; flex-wrap: wrap; gap: 14px 48px; }
+.machine-detail-page .machine-resource { min-width: 150px; padding: 0; border: 0; border-radius: 0; background: none; }
+.machine-detail-page .machine-resource dt { color: var(--muted); font-size: 12px; font-weight: 500; }
+.machine-detail-page .machine-resource dd { margin: 4px 0 0; }
+.machine-detail-page .resource-value { display: inline; font-size: 22px; letter-spacing: -0.5px; }
+.machine-detail-page .resource-caption { display: inline; margin: 0 0 0 6px; }
+.machine-detail-page .usage-meter { height: 4px; margin-top: 8px; max-width: 220px; }
+.machine-facts { margin: 0 0 24px; }
+@media (max-width: 640px) {
+  .machine-section-nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .machine-section-nav a { flex: none; }
+  .machine-detail-page .machine-resources { gap: 12px 28px; }
 }
 
 /* Browser terminal */

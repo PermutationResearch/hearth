@@ -1,11 +1,10 @@
 diff --git a/web/console/src/pages/ThreadView.tsx b/web/console/src/pages/ThreadView.tsx
-index b67d7b9..00e218a 100644
 --- a/web/console/src/pages/ThreadView.tsx
 +++ b/web/console/src/pages/ThreadView.tsx
-@@ -843,7 +843,6 @@ function Approval({
-       <h2 id={id}>
-         Run <span className="mono">{call.tool}</span>?
-       </h2>
+@@ -972,7 +972,6 @@
+           This reaches outside {t.machine ?? "the machine"}; restoring a checkpoint would not undo it.
+         </p>
+       )}
 -      {call.rule && <RuleLine rule={call.rule} verb="Held" team={t.team} className="approval-rule small" />}
        <pre className="approval-detail" tabIndex={0} aria-label="What it would run">
          {callDetail(call.tool, call.args)}
