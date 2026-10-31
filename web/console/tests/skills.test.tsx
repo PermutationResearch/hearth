@@ -92,14 +92,19 @@ describe("skills", () => {
     show();
     await screen.findByText("When you deploy.");
     expect(screen.queryByRole("button", { name: /Publish deploy/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Retire deploy/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /More actions for deploy/ })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "More actions for deploy version 1" }));
+    expect(screen.queryByRole("menuitem", { name: /Retire deploy/ })).toBeNull();
+    expect(screen.getByRole("menuitem", { name: "Show procedure" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "New skill" }));
     expect(screen.getByRole("button", { name: "Save draft" })).toBeTruthy();
     cleanup();
 
     serve(listing([version({})], true), "admin", { status: 200, body: listing([version({ state: "published" })], true) });
     show();
     expect(await screen.findByRole("button", { name: "Publish deploy version 1" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Retire deploy version 1" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "More actions for deploy version 1" }));
+    expect(screen.getByRole("menuitem", { name: "Retire deploy version 1" })).toBeTruthy();
   });
 
   it("shows why a version cannot be published yet", async () => {
@@ -118,7 +123,8 @@ describe("skills", () => {
     serve(listing([], false), "member", { status: 403, body: {} });
     const user = userEvent.setup();
     show();
-    await user.type(await screen.findByLabelText("Name"), "db-migrations");
+    await user.click(await screen.findByRole("button", { name: "New skill" }));
+    await user.type(screen.getByLabelText("Name"), "db-migrations");
     await user.type(screen.getByLabelText("When to use it"), "When you add a migration.");
     await user.type(screen.getByLabelText("Procedure"), "Pick the next number.");
     await user.click(screen.getByRole("button", { name: "Save draft" }));

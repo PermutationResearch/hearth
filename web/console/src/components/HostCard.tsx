@@ -80,7 +80,7 @@ export function HostCard({ host }: { host: HostOverview }) {
       <footer className="fleet-card-foot">
         <span>
           Host build <span className={host.host_build === "different" ? "fleet-warn" : ""}>{BUILD[host.host_build]}</span>
-          {host.build && <code className="host-build-label"> {host.build}</code>}
+          {host.build && host.build !== "unknown" && <code className="host-build-label"> {host.build}</code>}
         </span>
       </footer>
     </article>

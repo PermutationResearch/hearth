@@ -1,9 +1,10 @@
-import { Puzzle } from "lucide-react";
+import { Plus, Puzzle, X } from "lucide-react";
 import { ConsolePage } from "../components/ConsolePage";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
 import { KnowledgeAssistant } from "../components/KnowledgeAssistant";
+import { RowMenu } from "../components/RowMenu";
 import { Field } from "../components/Field";
 import { ago, timestamp } from "../format";
 import { useMe, useSkillActions, useTeamSkills } from "../queries";
@@ -36,28 +37,33 @@ export function TeamSkills() {
   const me = useMe();
   const skills = useTeamSkills(team);
   const membership = me.data?.teams.find((t) => t.slug === team);
+  const [creating, setCreating] = useState(false);
   return (
-    <ConsolePage title="Skills" description="Reusable procedures your agents can learn and apply." icon={Puzzle} area={membership?.name ?? team}>
-      <p className="dim">Teach the team a repeatable way to work: write a procedure, test it on example tasks, then publish it for new conversations.</p>
-      <details className="knowledge-details"><summary>How skills become available</summary>
+    <ConsolePage title="Skills" description="Reusable procedures your agents can learn and apply." icon={Puzzle} area={membership?.name ?? team}
+      actions={skills.data && <button type="button" className="small" aria-expanded={creating} onClick={() => setCreating(!creating)}><Plus size={14} aria-hidden="true" />New skill</button>}>
+      <details className="knowledge-details page-note"><summary>How skills become available</summary>
         <p className="small dim">A saved draft is inactive. A team admin can publish it only after a passing <code>improve</code> evaluation for that exact version. Published skills are offered to new conversations; the agent loads their procedure when relevant.</p>
         <p className="small dim">Advanced: create evaluation cases and run the evaluation through Hearth’s CLI before publishing. Team admins publish and retire versions.</p>
       </details>
       {skills.error != null && <ErrorNote error={skills.error} what={`team ${team}'s skills`} />}
       {skills.isPending && !skills.error && <p role="status">Loading skills…</p>}
-      {skills.data && <SkillList team={team} listing={skills.data} />}
-      {skills.data && <AddDraft team={team} />}
+      {skills.data && <AddDraft team={team} open={creating} onClose={() => setCreating(false)} />}
+      {skills.data && <SkillList team={team} listing={skills.data} onCreate={() => setCreating(true)} />}
     </ConsolePage>
   );
 }
 
-function SkillList({ team, listing }: { team: string; listing: SkillsListing }) {
+function SkillList({ team, listing, onCreate }: { team: string; listing: SkillsListing; onCreate: () => void }) {
   const { move } = useSkillActions(team);
   const names = [...new Set(listing.skills.map((s) => s.name))];
+  const published = new Set(listing.skills.filter((s) => s.state === "published").map((s) => s.name)).size;
   return (
     <section className="card" aria-labelledby="skills-list">
-      <div className="card-head">
-        <h2 id="skills-list">Skills</h2>
+      <div className="list-head">
+        <h2 id="skills-list">
+          {names.length} {names.length === 1 ? "skill" : "skills"}
+          <span className="dim"> · {published} published</span>
+        </h2>
         <span className="usage-inline" title="What the skill index new threads are given uses">
           <meter min={0} max={listing.index_cap} value={listing.index_used} aria-label="Index characters used" />
           Index {listing.index_used.toLocaleString()} / {listing.index_cap.toLocaleString()} characters
@@ -70,7 +76,12 @@ function SkillList({ team, listing }: { team: string; listing: SkillsListing }) 
         </p>
       )}
       {names.length === 0 ? (
-        <p className="dim">No skills yet. Start with a task your team repeats, such as reviewing an update or preparing a release.</p>
+        <div className="empty-state">
+          <Puzzle size={22} strokeWidth={1.5} aria-hidden="true" />
+          <strong>No skills yet</strong>
+          <p>Start with a task your team repeats, such as reviewing an update or preparing a release.</p>
+          <button type="button" className="secondary small" onClick={onCreate}>Write the first skill</button>
+        </div>
       ) : (
         <ul className="rows">
           {names.map((name) => (
@@ -99,7 +110,7 @@ function SkillRow({ versions, canManage, move }: { versions: SkillVersion[]; can
       <div className="row-main">
         <div className="row-title">
           <span className="row-name mono">{latest.name}</span>
-          <span className="chip">v{latest.version}</span>
+          <span className="dim small">v{latest.version}</span>
           <SkillState s={latest} />
         </div>
         <p className="row-text">{latest.description}</p>
@@ -144,30 +155,16 @@ function SkillState({ s }: { s: SkillVersion }) {
   return <span className="chip dot">{s.state === "draft" ? "Draft" : "Retired"}</span>;
 }
 
-/** The procedure, then what a manager may do: publish a draft, retire a
- * version still offered or waiting. */
+/** One visible action, Publish for a draft a manager may publish; the
+ * procedure and retiring sit in the row's menu. */
 function Actions({ s, canManage, move, open, onToggle }: { s: SkillVersion; canManage: boolean; move: Move; open: boolean; onToggle: () => void }) {
   const label = `${s.name} version ${s.version}`;
   return (
     <span className="row-actions">
-      <button type="button" className="quiet small" aria-expanded={open} onClick={onToggle}>
-        Procedure
-      </button>
-      {canManage && s.state !== "retired" && (
-        <button
-          type="button"
-          className="quiet small"
-          aria-label={`Retire ${label}`}
-          disabled={move.isPending}
-          onClick={() => move.mutate({ id: s.id, verb: "retire" })}
-        >
-          Retire
-        </button>
-      )}
       {canManage && s.state === "draft" && (
         <button
           type="button"
-          className="small"
+          className="secondary small"
           aria-label={`Publish ${label}`}
           disabled={move.isPending}
           onClick={() => move.mutate({ id: s.id, verb: "publish" })}
@@ -175,11 +172,20 @@ function Actions({ s, canManage, move, open, onToggle }: { s: SkillVersion; canM
           Publish
         </button>
       )}
+      <RowMenu
+        label={`More actions for ${label}`}
+        items={[
+          { label: open ? "Hide procedure" : "Show procedure", onSelect: onToggle },
+          ...(canManage && s.state !== "retired"
+            ? [{ label: "Retire", ariaLabel: `Retire ${label}`, danger: true, disabled: move.isPending, onSelect: () => move.mutate({ id: s.id, verb: "retire" }) }]
+            : []),
+        ]}
+      />
     </span>
   );
 }
 
-function AddDraft({ team }: { team: string }) {
+function AddDraft({ team, open, onClose }: { team: string; open: boolean; onClose: () => void }) {
   const { draft } = useSkillActions(team);
   const [manual, setManual] = useState(false);
   const first = useRef<HTMLInputElement>(null);
@@ -193,8 +199,11 @@ function AddDraft({ team }: { team: string }) {
   const touched = name !== "" || description !== "" || body !== "";
   const problem = touched ? draftProblem(name, description, body) : null;
   return (
-    <section className="card" aria-labelledby="add-skill">
-      <h2 id="add-skill">Create a skill</h2>
+    <section className="card create-panel" aria-labelledby="add-skill" hidden={!open}>
+      <div className="card-head">
+        <h2 id="add-skill">New skill</h2>
+        <button type="button" className="icon-button small" aria-label="Close new skill" title="Close" onClick={onClose}><X size={15} aria-hidden="true" /></button>
+      </div>
       <p className="small dim">For team {team} · Drafts stay inactive until tested and published.</p>
       <KnowledgeAssistant kind="skill" team={team} onDraft={value => {
         if (value.kind !== "skill") return;

@@ -1,9 +1,10 @@
-import { Inbox } from "lucide-react";
+import { CheckCheck, Inbox } from "lucide-react";
 import { alertsOn, setAlertsOn } from "../browserAlerts";
 import { ConsolePage } from "../components/ConsolePage";
 import { useState } from "react";
 import { Link } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
+import { Filter } from "../components/Filter";
 import { ago, readableError } from "../format";
 import { useInbox, useReadNotifications } from "../inbox/queries";
 import type { HearthNotification, NotificationKind } from "../types";
@@ -54,13 +55,16 @@ export function InboxPage() {
   const unread = inbox.data?.unread ?? 0;
   return (
     <ConsolePage title="Inbox" area="Account" icon={Inbox} description="Decisions, proposals and updates that need your attention."
-      actions={<div className="head-actions"><label className="inline-form small"><input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)} />Show read</label>{unread > 0 && <button type="button" className="secondary small" disabled={read.isPending} onClick={() => read.mutate(undefined)}>Mark all read</button>}</div>}>
-      <BrowserAlerts />
+      actions={<div className="head-actions"><Filter all={all} onChange={setAll} labels={["Unread", "All"]} name="Show notifications" />{unread > 0 && <button type="button" className="secondary small" disabled={read.isPending} onClick={() => read.mutate(undefined)}>Mark all read</button>}</div>}>
       {inbox.error && <ErrorNote error={inbox.error} what="your notifications" />}
       {read.error && <ErrorNote error={read.error} what="your notifications" />}
       {inbox.isPending && <p role="status">Loading…</p>}
       {inbox.data && inbox.data.items.length === 0 && (
-        <p className="dim empty">{all ? "Nothing yet." : "Nothing needs you."}</p>
+        <div className="card empty-state">
+          <CheckCheck size={22} strokeWidth={1.5} aria-hidden="true" />
+          <strong>{all ? "Nothing yet" : "You're all caught up"}</strong>
+          <p>{all ? "Decisions, proposals and finished work will show up here." : "Nothing needs you right now."}</p>
+        </div>
       )}
       {inbox.data && inbox.data.items.length > 0 && (
         <section aria-label="Notifications">
@@ -86,6 +90,7 @@ export function InboxPage() {
           </ul>
         </section>
       )}
+      <BrowserAlerts />
     </ConsolePage>
   );
 }
@@ -109,7 +114,7 @@ function BrowserAlerts() {
     setOn(next);
   }
   return (
-    <p className="small dim">
+    <p className="small dim inbox-alerts">
       <label className="check">
         <input type="checkbox" checked={on} onChange={(e) => void toggle(e.target.checked)} />
         <span>Also show them as browser notifications while Hearth is open</span>

@@ -1,4 +1,4 @@
-import { NotebookPen } from "lucide-react";
+import { NotebookPen, Plus, Trash2, X } from "lucide-react";
 import { ConsolePage } from "../components/ConsolePage";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
@@ -22,11 +22,19 @@ export function TeamNotes() {
   const notes = useTeamNotes(team);
   const membership = me.data?.teams.find((t) => t.slug === team);
   const canWrite = isTeamAdmin(membership?.role);
+  const [creating, setCreating] = useState(false);
   return (
-    <ConsolePage title="Notes" area={membership?.name ?? team} icon={NotebookPen} description="Shared context for every new conversation.">
-      <p className="dim">Keep useful facts and preferences here: how you write dates, where a project lives, or how you like updates. New team conversations start with these notes.{!canWrite && " Team admins manage them."}</p>
-      <p className="dim small">For a repeatable procedure, use <Link to={`/skills/${encodeURIComponent(team)}`}>Skills</Link>. For approval preferences, use <Link to={`/rules/${encodeURIComponent(team)}`}>Rules</Link>. Changes reach new conversations.</p>
+    <ConsolePage title="Notes" area={membership?.name ?? team} icon={NotebookPen} description="Shared context for every new conversation."
+      actions={canWrite && notes.data && <NewNote creating={creating} onToggle={() => setCreating(!creating)} />}>
+      <p className="page-note">
+        New team conversations start with these facts and preferences.{!canWrite && " Team admins manage them."} Procedures
+        go in <Link to={`/skills/${encodeURIComponent(team)}`}>Skills</Link>, approval preferences in{" "}
+        <Link to={`/rules/${encodeURIComponent(team)}`}>Rules</Link>.
+      </p>
       <NotesList
+        creating={creating}
+        onCreate={() => setCreating(true)}
+        onClose={() => setCreating(false)}
         listing={notes.data}
         error={notes.error}
         pending={notes.isPending}
@@ -41,13 +49,18 @@ export function TeamNotes() {
 /** The caller's own notes: every thread they start begins with them. */
 export function MyNotes() {
   const notes = useMyNotes();
+  const [creating, setCreating] = useState(false);
   return (
-    <ConsolePage title="Notes" area="Account" icon={NotebookPen} description="The preferences and context your agents start with.">
-      <p className="dim">
-        Every thread you start, in any team, begins with these notes about how you like to work. Only your threads see
-        them. A change reaches your next thread, not one already started.
+    <ConsolePage title="Notes" area="Account" icon={NotebookPen} description="The preferences and context your agents start with."
+      actions={notes.data && <NewNote creating={creating} onToggle={() => setCreating(!creating)} />}>
+      <p className="page-note">
+        Every thread you start, in any team, begins with these notes. Only your threads see them, and a change reaches
+        your next thread, not one already started.
       </p>
       <NotesList
+        creating={creating}
+        onCreate={() => setCreating(true)}
+        onClose={() => setCreating(false)}
         listing={notes.data}
         error={notes.error}
         pending={notes.isPending}
@@ -58,7 +71,19 @@ export function MyNotes() {
   );
 }
 
+function NewNote({ creating, onToggle }: { creating: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" className="small" aria-expanded={creating} onClick={onToggle}>
+      <Plus size={14} aria-hidden="true" />
+      New note
+    </button>
+  );
+}
+
 function NotesList({
+  creating,
+  onCreate,
+  onClose,
   listing,
   error,
   pending,
@@ -66,6 +91,9 @@ function NotesList({
   canWrite,
   what,
 }: {
+  creating: boolean;
+  onCreate: () => void;
+  onClose: () => void;
   listing: NotesListing | undefined;
   error: unknown;
   pending: boolean;
@@ -82,6 +110,8 @@ function NotesList({
   }, [listing, hash]);
   return (
     <>
+      {canWrite && listing && <AddNote team={team} listing={listing} what={what} open={creating} onClose={onClose} />}
+      {canWrite && listing && <Proposals team={team} listing={listing} what={what} />}
       <section className="card" aria-labelledby="notes-list">
         <div className="card-head">
           <h2 id="notes-list">{team ? "Team notes" : "Your notes"}</h2>
@@ -97,7 +127,12 @@ function NotesList({
         {listing && (
           <>
             {listing.notes.length === 0 ? (
-              <p className="dim">No notes yet. Add a fact or preference you would otherwise explain in every conversation.</p>
+              <div className="empty-state">
+                <NotebookPen size={22} strokeWidth={1.5} aria-hidden="true" />
+                <strong>No notes yet</strong>
+                <p>Add a fact or preference you would otherwise explain in every conversation.</p>
+                {canWrite && <button type="button" className="secondary small" onClick={onCreate}>Add the first note</button>}
+              </div>
             ) : (
               <ul className="rows">
                 {listing.notes.map((n) => (
@@ -124,12 +159,13 @@ function NotesList({
                       {canWrite && (
                         <button
                           type="button"
-                          className="quiet small"
+                          className="icon-button small"
                           aria-label={`Remove note: ${n.text.slice(0, 60)}`}
+                          title="Remove"
                           disabled={remove.isPending}
                           onClick={() => remove.mutate(n.id)}
                         >
-                          Remove
+                          <Trash2 size={14} aria-hidden="true" />
                         </button>
                       )}
                     </div>
@@ -141,8 +177,6 @@ function NotesList({
           </>
         )}
       </section>
-      {canWrite && listing && <Proposals team={team} listing={listing} what={what} />}
-      {canWrite && listing && <AddNote team={team} listing={listing} what={what} />}
     </>
   );
 }
@@ -166,7 +200,7 @@ export function entryProblem(text: string, listing: NotesListing): string | null
   return null;
 }
 
-function AddNote({ team, listing, what }: { team?: string; listing: NotesListing; what: string }) {
+function AddNote({ team, listing, what, open, onClose }: { team?: string; listing: NotesListing; what: string; open: boolean; onClose: () => void }) {
   const { add } = useNoteActions(team);
   const [manual, setManual] = useState(false);
   const first = useRef<HTMLTextAreaElement>(null);
@@ -177,8 +211,11 @@ function AddNote({ team, listing, what }: { team?: string; listing: NotesListing
   const [text, setText] = useState("");
   const problem = text.trim() === "" ? null : entryProblem(text, listing);
   return (
-    <section className="card" aria-labelledby="add-note">
-      <h2 id="add-note">Add a note</h2>
+    <section className="card create-panel" aria-labelledby="add-note" hidden={!open}>
+      <div className="card-head">
+        <h2 id="add-note">Add a note</h2>
+        <button type="button" className="icon-button small" aria-label="Close add a note" title="Close" onClick={onClose}><X size={15} aria-hidden="true" /></button>
+      </div>
       <p className="small dim">{team ? `For team ${team} · Used in new team conversations.` : "Personal · Used only in conversations you start."}</p>
       <KnowledgeAssistant kind="note" team={team} onDraft={value => {
         if (value.kind !== "note") return;
@@ -225,17 +262,17 @@ function Proposals({ team, listing, what }: { team?: string; listing: NotesListi
   const [draft, setDraft] = useState("");
   const problem = editing === null || draft.trim() === "" ? null : lineProblem(draft);
   return (
-    <section className="card" aria-labelledby="note-proposals">
-      <div className="card-head">
+    <section className={listing.proposals.length > 0 ? "callout" : "callout quiet"} aria-labelledby="note-proposals">
+      <div>
         <h2 id="note-proposals">Proposed by agents</h2>
-        {listing.proposals.length > 0 && <span className="chip dot tone-accent">{listing.proposals.length} waiting</span>}
+        <p className="dim small">
+          {listing.proposals.length > 0
+            ? "None is in a prompt until accepted, and then only in threads started afterwards."
+            : "None waiting."}
+        </p>
       </div>
-      <p className="dim small">
-        None is in a prompt until accepted, and then only in threads started afterwards.
-      </p>
-      {listing.proposals.length === 0 ? (
-        <p className="dim small">None waiting.</p>
-      ) : (
+      {listing.proposals.length > 0 && <span className="chip dot tone-accent">{listing.proposals.length} waiting</span>}
+      {listing.proposals.length === 0 ? null : (
         <ul className="rows">
           {listing.proposals.map((p) => {
             const summary = proposalSummary(p);

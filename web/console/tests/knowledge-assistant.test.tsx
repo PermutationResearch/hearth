@@ -41,12 +41,18 @@ function show(kind: "notes" | "skills" | "rules", role = "owner", personal = fal
   function App() { return useRoutes(routes); }
   return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[personal ? "/account/notes" : `/${kind}/acme`]}><App /></MemoryRouter></QueryClientProvider>);
 }
+/** Open the page's create panel (New note, New skill); Rules keeps its form in place. */
+async function openCreate(kind: "notes" | "skills" | "rules") {
+  if (kind === "rules") return;
+  await userEvent.click(await screen.findByRole("button", { name: kind === "notes" ? "New note" : "New skill" }));
+}
 beforeEach(() => { Source.opened = []; seq = 0; localStorage.clear(); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 for (const kind of ["notes", "skills", "rules"] as const) {
   it(`reviews an AI ${kind} draft, allows editing, and saves only on an explicit action`, async () => {
     show(kind);
+    await openCreate(kind);
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText("What should the agent know or do?"), "Summarize updates before sending them.");
     await user.click(screen.getByRole("button", { name: "Draft with AI" }));
@@ -77,6 +83,7 @@ for (const kind of ["notes", "skills", "rules"] as const) {
 }
 it("rejects malformed drafts, retains the conversation and supports stopping unfinished work", async () => {
   show("notes");
+  await openCreate("notes");
   await userEvent.type(await screen.findByLabelText("What should the agent know or do?"), "A preference.");
   await userEvent.click(screen.getByRole("button", { name: "Draft with AI" }));
   await waitFor(() => expect(Source.opened).toHaveLength(1));
@@ -89,6 +96,7 @@ it("rejects malformed drafts, retains the conversation and supports stopping unf
 });
 it("never presents a failed turn's partial reply as a usable draft", async () => {
   show("notes");
+  await openCreate("notes");
   await userEvent.type(await screen.findByLabelText("What should the agent know or do?"), "A preference.");
   await userEvent.click(screen.getByRole("button", { name: "Draft with AI" }));
   await waitFor(() => expect(Source.opened).toHaveLength(1));
@@ -99,6 +107,7 @@ it("never presents a failed turn's partial reply as a usable draft", async () =>
 });
 it("keeps personal notes personal while clearly labeling the team used for drafting", async () => {
   show("notes", "member", true);
+  await openCreate("notes");
   await userEvent.type(await screen.findByLabelText("What should the agent know or do?"), "Prefer short answers.");
   await userEvent.click(screen.getByRole("button", { name: "Draft with AI" }));
   await waitFor(() => expect(Source.opened).toHaveLength(1));

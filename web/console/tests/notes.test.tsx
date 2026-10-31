@@ -122,6 +122,7 @@ describe("team notes", () => {
     });
     show("/notes/acme");
     await screen.findByText("The old note.");
+    await userEvent.click(screen.getByRole("button", { name: "New note" }));
     await userEvent.type(screen.getByLabelText("Note"), "  The new note.  ");
     await userEvent.click(screen.getByRole("button", { name: "Add note" }));
     expect(await screen.findByText("The new note.")).toBeTruthy();
@@ -141,7 +142,8 @@ describe("team notes", () => {
       }),
     });
     show("/notes/acme");
-    await screen.findByText(/^No notes yet\./);
+    await screen.findByText("No notes yet");
+    await userEvent.click(await screen.findByRole("button", { name: "New note" }));
     await userEvent.type(screen.getByLabelText("Note"), "One more.");
     await userEvent.click(screen.getByRole("button", { name: "Add note" }));
     expect(await screen.findByText(/remove one first/)).toBeTruthy();
@@ -184,6 +186,7 @@ describe("your notes", () => {
     expect(await screen.findByText("Alice wants short answers.")).toBeTruthy();
     expect(screen.getByText("26 of 1,375 characters")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Your notes" }).getAttribute("href")).toBe("/account/notes");
+    await userEvent.click(await screen.findByRole("button", { name: "New note" }));
     await userEvent.type(screen.getByLabelText("Note"), "Prefers tables.");
     await userEvent.click(screen.getByRole("button", { name: "Add note" }));
     expect(await screen.findByText("Prefers tables.")).toBeTruthy();

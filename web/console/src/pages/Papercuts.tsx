@@ -1,4 +1,5 @@
 import { Scissors } from "lucide-react";
+import { Filter } from "../components/Filter";
 import { ConsolePage } from "../components/ConsolePage";
 import { type FormEvent, useState } from "react";
 import { Link, useParams } from "react-router";
@@ -20,10 +21,16 @@ export function Papercuts() {
   const [resolving, setResolving] = useState<Papercut | null>(null);
   const admin = isTeamAdmin(me.data?.teams.find((t) => t.slug === team)?.role);
   return (
-    <ConsolePage title="Papercuts" description="Find the friction. Make the next run better." icon={Scissors} actions={<label className="inline-form small"><input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)} />Show resolved</label>}>
+    <ConsolePage title="Papercuts" description="Find the friction. Make the next run better." icon={Scissors} actions={<Filter all={all} onChange={setAll} labels={["Open", "All"]} name="Show papercuts" />}>
       {cuts.error && <ErrorNote error={cuts.error} what="the papercuts" />}
       {cuts.isPending && <p role="status">Loading…</p>}
-      {cuts.data && cuts.data.length === 0 && <p className="dim empty">{all ? "No papercuts." : "No open papercuts."}</p>}
+      {cuts.data && cuts.data.length === 0 && (
+        <div className="card empty-state">
+          <Scissors size={22} strokeWidth={1.5} aria-hidden="true" />
+          <strong>{all ? "No papercuts" : "No open papercuts"}</strong>
+          <p>When an agent hits the same friction again and again, it is counted here for someone to fix.</p>
+        </div>
+      )}
       {cuts.data && cuts.data.length > 0 && (
         <ul className="papercuts">
           {cuts.data.map((c) => (
