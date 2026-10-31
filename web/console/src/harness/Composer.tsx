@@ -6,6 +6,7 @@ import { useTeammates } from "../queries";
 import { acceptsMessages, commandOf } from "../threads";
 import type { Thread, ThreadMode } from "../types";
 import { ExecutionContext } from "./ExecutionContext";
+import { FilePicker } from "./FilePicker";
 
 /** The handle being typed at the end of the message: `rev` of "ask @rev".
  * Handles that open a message address it to teammates; one in passing asks
@@ -44,15 +45,12 @@ export function Composer({
   onMode: (mode: ThreadMode) => void;
   modeBusy: boolean;
 }) {
-  const [fileQuery, setFileQuery] = useState("");
   const navigate = useNavigate();
   const [sending, setSending] = useState(false);
   const pending = useRef(false);
-  const picker = useRef<HTMLDetailsElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const field = useId();
   const mates = useTeammates(t.team);
-  const references = [...new Set(files)].filter((path) => path.toLocaleLowerCase().includes(fileQuery.toLocaleLowerCase())).slice(0, 30);
   const addressed = /^\s*@[a-z]/.test(text);
   const busy = t.state === "running" || t.state === "waiting_approval";
   const localUsage = text.trim() === "/usage";
@@ -99,7 +97,6 @@ export function Composer({
     const before = text.slice(0, start);
     const inserted = `${before && !/\s$/.test(before) ? " " : ""}${token}`;
     setText(`${before}${inserted}${text.slice(end)}`);
-    if (picker.current) picker.current.open = false;
     requestAnimationFrame(() => { box.current?.focus(); box.current?.setSelectionRange(start + inserted.length, start + inserted.length); });
   }
   function onKey(e: KeyboardEvent<HTMLTextAreaElement>) {
@@ -151,22 +148,9 @@ export function Composer({
           ))}
         </div>
       )}
-      <details className="file-references" ref={picker}>
-        <summary>Reference a recorded file</summary>
-        <p className="small dim">Paths from this thread's latest authorized changes snapshot, not a filesystem browser. File contents are not attached; reads still use this thread's account.</p>
-        <input type="search" aria-label="Filter recorded files" placeholder="Filter recorded files" value={fileQuery} maxLength={500} disabled={sending}
-          onChange={(e) => setFileQuery(e.target.value)} onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing) return;
-            if (e.key === "Enter") { e.preventDefault(); if (references[0]) reference(references[0]); }
-            if (e.key === "Escape" && picker.current) { e.preventDefault(); picker.current.open = false; box.current?.focus(); }
-          }} />
-        {references.length ? <ul>{references.map((path) => <li key={path}>
-          <button type="button" className="quiet small mono" disabled={sending} onClick={() => reference(path)}>{path}</button>
-        </li>)}</ul> : <p className="small dim">{files.length ? "No matching recorded files." : "No recorded files yet. Open Changes and refresh to capture a listing if you have permission."}</p>}
-        {files.length > 30 && <p className="small dim">Showing up to 30 matching paths; type to narrow the list.</p>}
-      </details>
       <div className="composer-foot">
         <ModeControl mode={t.mode} disabled={modeBusy} onChange={onMode} />
+        <FilePicker files={files} disabled={sending} onPick={reference} onClose={() => box.current?.focus()} />
         <span className="composer-status small dim" role="status">
           {command !== null && (t.state === "idle" ? "Runs on the machine as you; the agent reads it next turn." : "A command runs once the thread is idle.")}
         </span>

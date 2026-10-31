@@ -1,0 +1,10 @@
+--- a/web/console/src/harness/FilePicker.tsx
++++ b/web/console/src/harness/FilePicker.tsx
+@@ -34,7 +34,6 @@
+     document.addEventListener("pointerdown", outside);
+     return () => document.removeEventListener("pointerdown", outside);
+   }, [open]);
+-  if (unique.length === 0) return null;
+ 
+   function pick(path: string) {
+     setOpen(false);
