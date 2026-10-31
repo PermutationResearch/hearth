@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Guard: a desktop reference from an older snapshot is refused as stale, never resolved against the latest one
+# Runs in the Lima VM through scripts/lima-dev.sh (which syncs this tree first). Needs the test database the VM provides.
+# A run that executes zero tests is refused, so a filter typo cannot pass.
+set -uo pipefail
+out=$(bash scripts/lima-dev.sh cargo test --locked --offline -j 1 -p hearth-desktop --test rules -- --exact a_reference_from_an_older_snapshot_is_stale_and_never_resolved 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

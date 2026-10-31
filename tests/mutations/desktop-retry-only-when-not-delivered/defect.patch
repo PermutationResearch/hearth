@@ -1,0 +1,11 @@
+--- a/crates/hearth-desktop/src/envelope.rs
++++ b/crates/hearth-desktop/src/envelope.rs
+@@ -28,7 +28,7 @@
+     /// Only an action that certainly never reached the desktop may be sent
+     /// again without a person looking.
+     pub fn retry_safe(self) -> bool {
+-        self == Delivery::NotDelivered
++        self == Delivery::NotDelivered || self == Delivery::Uncertain
+     }
+ }
+ 

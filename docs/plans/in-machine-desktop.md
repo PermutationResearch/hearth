@@ -2,7 +2,9 @@
 
 Status: approved, 2026-10-31, from `slice-2/control-plane` `57d1212`. The
 owner fixed two decisions (below) and accepted all four recommended
-[choices](#choices-the-owner-made) without changes. Nothing is built.
+[choices](#choices-the-owner-made) without changes. Phase 0's first spike and
+phase 1 (the driver) are built ([as built](#as-built-phase-1-2026-10-31));
+nothing reaches the agent or the console yet.
 
 ## Why
 
@@ -206,3 +208,42 @@ All four recommended options, accepted 2026-10-31.
 
 The person's own computer, a Mac bridge, Wayland, GPU rendering, audio, and
 recording the desktop as video.
+
+## As built: phase 1 (2026-10-31)
+
+**Spike 1, on hearthtest itself** (Ubuntu 26.04, not yet inside a
+Firecracker guest). With TigerVNC `Xvnc`, openbox, a private session D-Bus
+and `at-spi2-core`, the accessibility registry listed GTK's widget factory:
+261 elements, 114 of them actionable, with roles and names. The desktop
+itself used about 90 MB resident (Xvnc 25, openbox 21, the accessibility
+bus and registry 30, D-Bus); the GTK app another 135 MB. Not yet answered:
+the same inside a guest on the Firecracker CI kernel, and Chromium.
+
+**`crates/hearth-desktop`**, a library and the `hearth-desktop` binary:
+- `start` / `stop` / `status`: `Xvnc` on the first free display, serving VNC
+  only on a 0600 Unix socket in the 0700 state directory (no TCP), plus the
+  session bus, the accessibility bus and openbox. The addresses are saved in
+  `session.json`; a call whose session has died names the process that
+  stopped and the end of its log.
+- `windows`, `snapshot`, `find`, `get`: a compact tree of one window, its
+  actionable elements numbered `s<snapshot>:e<n>`; password fields withheld.
+- `act click|select|toggle|type|set-value|focus|scroll-to REF`: through the
+  element's own Action, EditableText, Value or Component interface;
+  `--physical` clicks with XTEST only after a hit test at the element's
+  centre. `type` and `set-value` read the text back and say `verified`.
+- `press KEYS` (XTEST; desktop combinations refused), `wait`, `launch`,
+  `screenshot` (the root window as a PNG).
+- Dependencies: `zbus` 5 (MIT), `x11rb` 0.13 (MIT/Apache-2.0), `png`.
+
+**Checks**, on hearthtest: `cargo test -p hearth-desktop` (8 rule tests) and
+the 5 live tests (`--ignored`: a semantic click checks a radio button; an
+older snapshot's reference is refused as stale and safe to retry; set-value
+on an entry reads back; Alt+F4 is refused and the app stays; a screenshot is
+a 1024×768 PNG) passed three runs in a row. One earlier run failed once,
+before testing anything: right after `start`, `launch` found a session
+process dead. It did not happen again in five runs; the error now names the
+process and its log, so a repeat says which. clippy `-D warnings` clean.
+
+**Red proofs**, each caught on hearthtest:
+`desktop-stale-ref-never-resolved`, `desktop-retry-only-when-not-delivered`,
+`desktop-blocked-keys-refused`.

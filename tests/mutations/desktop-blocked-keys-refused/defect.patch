@@ -1,0 +1,11 @@
+--- a/crates/hearth-desktop/src/keys.rs
++++ b/crates/hearth-desktop/src/keys.rs
+@@ -125,7 +125,7 @@
+         let ctrl_alt = self.has(Modifier::Ctrl) && self.has(Modifier::Alt);
+         let blocked = self.has(Modifier::Super)
+             || k == "super"
+-            || (self.has(Modifier::Alt) && matches!(k, "f4" | "tab" | "f2" | "escape"))
++            || (self.has(Modifier::Alt) && matches!(k, "tab" | "f2" | "escape"))
+             || (ctrl_alt
+                 && (matches!(k, "t" | "l" | "delete" | "backspace") || is_function_key(k)));
+         if blocked {

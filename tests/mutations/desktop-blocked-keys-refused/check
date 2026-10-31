@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Guard: key combinations that act on the desktop (Alt+F4 and the like) are refused before any input
+# Runs in the Lima VM through scripts/lima-dev.sh (which syncs this tree first). Needs the test database the VM provides.
+# A run that executes zero tests is refused, so a filter typo cannot pass.
+set -uo pipefail
+out=$(bash scripts/lima-dev.sh cargo test --locked --offline -j 1 -p hearth-desktop --test rules -- --exact key_combinations_that_act_on_the_desktop_are_refused 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

@@ -12,6 +12,7 @@ members = [
   "crates/hearth-render",
   "crates/hearth-render-sanitize",
   "crates/hearth-hashline",
+  "crates/hearth-desktop",
   # The agent chain, lifted from Company OS; see crates/agent/PROVENANCE.md.
   "crates/agent/core",
   "crates/agent/tools",

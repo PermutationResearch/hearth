@@ -1,0 +1,11 @@
+--- a/crates/hearth-desktop/src/refs.rs
++++ b/crates/hearth-desktop/src/refs.rs
+@@ -76,7 +76,7 @@
+     /// The element a reference names, or why not. Never resolves a
+     /// reference from another snapshot.
+     pub fn resolve(&self, reference: &Ref) -> Result<&Element, Failure> {
+-        if reference.snapshot != self.snapshot {
++        if reference.snapshot != self.snapshot && false {
+             return Err(Failure::refused(
+                 Code::StaleRef,
+                 format!(
