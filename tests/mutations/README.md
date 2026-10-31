@@ -53,6 +53,13 @@ repeated. On `13c4955`, 290 of 291 patches apply: `usage-keeps-last-pool-figure`
 stopped applying when `f6a267c` rewrote `service/usage.rs`, and is not remade
 here.
 
+`usage-keeps-last-pool-figure` was remade afterwards on `c69d80e`: the same
+defect (`pool_available_bytes = $3`, so a report without the figure erases the
+last one), now inside the `UPDATE … RETURNING cpu_recent` that `f6a267c` added.
+On hearthtest the baseline ran its one test and passed, and the defect was
+caught (exit 101, `assertion \`left == right\` failed` in `machine_usage.rs`).
+All 291 patches apply on `c69d80e` with it.
+
 ## Remade replays — 2026-10-28
 
 Seven patches no longer applied on slice-2 (`c013de2`) because the code around

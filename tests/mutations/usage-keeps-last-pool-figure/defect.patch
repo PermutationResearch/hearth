@@ -1,13 +1,13 @@
 diff --git a/crates/hearth-control/src/service/usage.rs b/crates/hearth-control/src/service/usage.rs
-index 342b947..f386fc8 100644
+index 17135b8..ce81f83 100644
 --- a/crates/hearth-control/src/service/usage.rs
 +++ b/crates/hearth-control/src/service/usage.rs
-@@ -172,7 +172,7 @@ impl<R: HostRpc> Control<R> {
-         let pool_available = report["pool_available_bytes"].as_i64().filter(|b| *b >= 0);
-         tx.execute(
-             "UPDATE hosts SET build = $2,
--                    pool_available_bytes = coalesce($3, pool_available_bytes),
-+                    pool_available_bytes = $3,
-                     pool_sampled_at = CASE WHEN $3::bigint IS NULL THEN pool_sampled_at
-                                            ELSE clock_timestamp() END
-               WHERE id = $1",
+@@ -214,7 +214,7 @@ impl<R: HostRpc> Control<R> {
+         let host_history: Vec<i32> = tx
+             .query_one(
+                 "UPDATE hosts SET build = $2,
+-                        pool_available_bytes = coalesce($3, pool_available_bytes),
++                        pool_available_bytes = $3,
+                         pool_sampled_at = CASE WHEN $3::bigint IS NULL THEN pool_sampled_at
+                                                ELSE clock_timestamp() END
+                   WHERE id = $1
