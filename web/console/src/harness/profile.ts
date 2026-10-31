@@ -45,7 +45,7 @@ const slot = (name: HarnessSlot, weight?: number): LayoutNode => ({ kind: "slot"
 const column = (...children: LayoutNode[]): LayoutNode => ({ kind: "column", children });
 const profile = (id: string, name: string, layout: LayoutNode, override: Partial<Pick<UiProfile, "appearance" | "renderers">> = {}): UiProfile => parseProfile({
   schemaVersion: 1, id, name, layout,
-  appearance: { palette: "graphite", density: "comfortable", replyWidth: 736 },
+  appearance: { palette: "graphite", density: "comfortable", replyWidth: 880 },
   renderers: { tool: "compact", messages: "plain", artifact: "inline" }, ...override,
 });
 export const BUNDLED_PROFILES: readonly UiProfile[] = [

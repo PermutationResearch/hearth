@@ -531,6 +531,7 @@ describe("the chat", () => {
       "GET /api/v1/teams/acme/machines/dev/threads": () => ({ body: [thread("idle"), other] }),
     });
     await userEvent.type(screen.getByRole("textbox", { name: "Message" }), "Alice's unsent work");
+    await userEvent.click(screen.getByRole("button", { name: "Open Agents" }));
     await userEvent.click(await screen.findByRole("button", { name: "Compare Bob's review" }));
     const side = await screen.findByRole("region", { name: "Bob's review" });
     expect(within(side).queryByRole("textbox", { name: "Message" })).toBeNull();
@@ -556,7 +557,8 @@ describe("the chat", () => {
     await userEvent.type(screen.getByRole("textbox", { name: "Message" }), "First draft");
     for (const e of journal) firstSource.emit("event", { ...e, seq: e.seq + 40 });
     await screen.findByRole("region", { name: "Use deploy?" });
-    await userEvent.click(screen.getByRole("button", { name: "Compare Second task" }));
+    await userEvent.click(screen.getByRole("button", { name: "Open Agents" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Compare Second task" }));
     await screen.findByRole("region", { name: "Second task" });
     const secondSource = FakeEventSource.last!;
     secondSource.emit("event", { seq: 1, kind: "user.message", payload: { text: "Second journal" }, at_unix: 1, actor_kind: "user", actor_user: "u1" });
@@ -769,8 +771,8 @@ describe("the chat", () => {
     expect(screen.getByText("2 uncommitted files")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "View changes" }));
     expect(await screen.findByRole("heading", { name: "Changes" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Changes" }).getAttribute("aria-expanded")).toBe("true");
-    await userEvent.click(screen.getByRole("button", { name: "Close the changes" }));
+    expect(screen.getByRole("button", { name: "Side panel" }).getAttribute("aria-expanded")).toBe("true");
+    await userEvent.click(screen.getByRole("button", { name: "Close the side panel" }));
     expect(screen.queryByRole("heading", { name: "Changes" })).toBeNull();
   });
 });
@@ -905,8 +907,8 @@ describe("changes and worktrees", () => {
       "POST /api/v1/threads/th1/changes": () => ({ status: 201, body: {} }),
     });
     show("/threads/th1");
-    // The panel opens from the header, and says so in the address.
-    const toggle = await screen.findByRole("button", { name: "Changes" });
+    // The panel opens from the header on Files, and says so in the address.
+    const toggle = await screen.findByRole("button", { name: "Side panel" });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("heading", { name: "Changes" })).toBeNull();
     await userEvent.click(toggle);
@@ -1850,18 +1852,18 @@ describe("sheets on a small screen (A20)", () => {
       "GET /api/v1/teams/acme/machines/dev/threads": () => ({ body: [thread("idle")] }),
     });
     const { container } = show("/threads/th1");
-    const toggle = await screen.findByRole("button", { name: "Changes" });
+    const toggle = await screen.findByRole("button", { name: "Side panel" });
     await userEvent.click(toggle);
     await screen.findByRole("heading", { name: "Changes" });
     const conversation = container.querySelector(".chat-main")!;
     await waitFor(() => expect(conversation.hasAttribute("inert"), "the thread behind is inert").toBe(true));
-    expect(document.activeElement, "focus starts on the close button").toBe(
-      screen.getByRole("button", { name: "Close the changes" }),
+    expect(document.activeElement, "focus starts on the open tab").toBe(
+      screen.getByRole("tab", { name: /^Files/ }),
     );
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Changes" })).toBeNull());
     expect(conversation.hasAttribute("inert")).toBe(false);
-    expect(document.activeElement, "focus is back on the toggle").toBe(screen.getByRole("button", { name: "Changes" }));
+    expect(document.activeElement, "focus is back on the toggle").toBe(screen.getByRole("button", { name: "Side panel" }));
   });
 
   it("leaves a wide screen alone: the panel sits beside the thread", async () => {
@@ -1873,7 +1875,7 @@ describe("sheets on a small screen (A20)", () => {
       "GET /api/v1/teams/acme/machines/dev/threads": () => ({ body: [thread("idle")] }),
     });
     const { container } = show("/threads/th1");
-    await userEvent.click(await screen.findByRole("button", { name: "Changes" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Side panel" }));
     await screen.findByRole("heading", { name: "Changes" });
     expect(container.querySelector(".chat-main")!.hasAttribute("inert")).toBe(false);
   });
