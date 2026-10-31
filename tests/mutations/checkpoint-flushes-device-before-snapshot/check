@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Guard: a running machine's device cache is flushed before its checkpoint snapshot
+# Runs in the Linux test VM's copy.
+# A run that executes zero tests is refused, so a filter typo cannot pass.
+set -uo pipefail
+out=$(cargo test --offline -j1 -p hearth-host --test checkpoint -- --exact a_running_machine_checkpoint_flushes_the_device_before_the_snapshot --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

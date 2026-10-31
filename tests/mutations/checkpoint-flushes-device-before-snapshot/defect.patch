@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-host/src/host/checkpoint.rs b/crates/hearth-host/src/host/checkpoint.rs
+index 2c2d2dc..3e97af6 100644
+--- a/crates/hearth-host/src/host/checkpoint.rs
++++ b/crates/hearth-host/src/host/checkpoint.rs
+@@ -138,7 +138,7 @@ impl<S: Sys> Host<S> {
+         } else {
+             Consistency::Crash
+         };
+-        if consistency == Consistency::Crash {
++        if false {
+             self.flush_device(&self.machine_dataset(name))?;
+         }
+         let property = format!("{CONSISTENCY_PROPERTY}={}", consistency.as_str());

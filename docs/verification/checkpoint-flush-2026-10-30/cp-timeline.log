@@ -1,0 +1,18 @@
+start alpha: {"ok":true,"error":null}
+volume device: /dev/zd16 (e6:10)
+guest sees vda cache as: write through
+0
+firecracker 4512 fd 0 -> /dev/null flags 0404000
+firecracker 4512 fd 1 -> /dev/null flags 0404001
+firecracker 4512 fd 12 -> /rootfs flags 02400002
+firecracker 4512 fd 18 -> /dev/net/tun flags 02404002
+firecracker 4512 fd 2 -> /dev/null flags 0400001
+firecracker 4512 fd 31 -> /dev/kvm flags 02400002
+host dirty_expire_centisecs=3000 zvol_request_sync=0
+bare1 (flush=no): +0s=- +0.25s=- +0.5s=- +1s=- +2s=- +4s=- +8s=bare1
+flushed1 (flush=yes): +0s=flushed1 +0.25s=flushed1 +0.5s=flushed1 +1s=flushed1 +2s=flushed1 +4s=flushed1 +8s=flushed1
+bare2 (flush=no): +0s=- +0.25s=- +0.5s=- +1s=- +2s=- +4s=- +8s=-
+flushed2 (flush=yes): +0s=flushed2 +0.25s=flushed2 +0.5s=flushed2 +1s=flushed2 +2s=flushed2 +4s=flushed2 +8s=flushed2
+
+== cleanup
+pool destroyed

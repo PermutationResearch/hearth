@@ -56,6 +56,12 @@ snapshot already taken. It is refused while the host's own account or disk
 growth changes are unfinished. Consistency is `stopped` when the machine was
 stopped with no disk writer, and `crash` otherwise: a running guest's
 filesystem is not frozen first, so the disk is what a power cut would leave.
+For `crash`, the host first flushes the writes it holds in its page cache for
+the machine's device (`blockdev --flushbufs`), so the checkpoint keeps every
+write the guest's disk has finished, including ones it synced a moment ago.
+Firecracker's drive keeps its default `Unsafe` cache, so a guest's sync does
+not push them there itself
+([evidence](../verification/checkpoint-flush-2026-10-30/README.md)).
 
 `ProviderSessions::publish_checkpoint` publishes one under a live session
 lease. It reads the journal head, asks the host for the snapshot, then

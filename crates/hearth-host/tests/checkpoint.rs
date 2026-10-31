@@ -80,6 +80,26 @@ fn a_running_machine_checkpoint_is_only_crash_consistent() {
 }
 
 #[test]
+fn a_running_machine_checkpoint_flushes_the_device_before_the_snapshot() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "alpha");
+    host.start("alpha").unwrap();
+    host.checkpoint("alpha", ID).unwrap();
+    let calls = host.sys().calls();
+    let flushed = calls
+        .iter()
+        .position(|c| c == "blockdev --flushbufs /dev/zvol/tank/machines/alpha");
+    let snapshot = calls
+        .iter()
+        .position(|c| c.starts_with("zfs snapshot") && c.contains("@checkpoint-"));
+    assert!(
+        matches!((flushed, snapshot), (Some(f), Some(s)) if f < s),
+        "the device's cached writes are flushed before the snapshot: {calls:#?}"
+    );
+}
+
+#[test]
 fn retrying_a_checkpoint_returns_the_snapshot_already_taken() {
     let tmp = TempDir::new();
     let host = host_with_image(&tmp);
