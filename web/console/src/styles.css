@@ -403,6 +403,10 @@ td.detail { color: var(--muted); max-width: 28rem; overflow-wrap: anywhere; }
 .chat-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin: 0; color: var(--muted); font-size: 12px; }
 .chat-meta a { color: var(--muted); text-decoration: none; }
 .chat-meta a:hover { color: var(--text); }
+.chat-head .head-actions { flex: none; flex-wrap: nowrap; gap: 2px; }
+.chat-meta summary { list-style: none; cursor: pointer; }
+.chat-meta summary::-webkit-details-marker { display: none; }
+.chat-meta summary:hover { color: var(--text); }
 .state { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
 .state-warn { color: var(--attention); }
 .state-busy { color: var(--working); }
@@ -673,11 +677,6 @@ pre.code code span { color: var(--d, var(--text)); }
 .thread-workspace .changes-panel { position: relative; top: auto; height: 100%; }
 .thread-panes.is-split .timeline { padding-left: 20px; padding-right: 20px; }
 .thread-panes.is-split .changes-panel { position: absolute; inset: 0; z-index: 25; width: 100%; height: 100%; }
-.thread-usage { position: relative; }
-.thread-usage summary { cursor: pointer; }
-.thread-usage dl { position: absolute; top: 100%; left: 0; z-index: 15; width: min(19rem, 65vw); margin: 4px 0 0; padding: 12px; background: var(--dialog); border: 1px solid var(--border-strong); border-radius: var(--radius); }
-.thread-usage dt { font-weight: 500; color: var(--text); }
-.thread-usage dd { margin: 0 0 8px; }
 .composer-context { display: flex; flex-wrap: wrap; gap: 3px 12px; margin: 0 0 8px; color: var(--muted); font-size: 11px; }
 .composer-context span { overflow-wrap: anywhere; min-width: 0; }
 .composer-context code { color: var(--text); font-size: inherit; }

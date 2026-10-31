@@ -44,7 +44,7 @@ import { RuleLine } from "../components/RuleLine";
 import { useWorkspace } from "../components/Shell";
 import { statusEntries } from "../diff";
 import { questionsFrom } from "../questions";
-import { ago } from "../format";
+import { ago, compactTokens } from "../format";
 import {
   keys,
   useMe,
@@ -289,8 +289,7 @@ function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: { 
                 <span>deleted machine</span>
               )}
               <span className="mono">{t.workdir}</span>
-              <span title="Start a new thread to change its provider">Provider: {providerLabel(t.provider ?? "builtin")}</span>
-              <Usage t={t} />
+              <span title={`${t.tokens_used.toLocaleString()} tokens accounted to this thread`}>{compactTokens(t.tokens_used)} tokens</span>
               <ContextUsage events={live.events} connected={connected} threadState={t.state} />
               {t.verify && (
                 <span>
@@ -323,21 +322,19 @@ function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: { 
                 </span>
               )}
             </button>
+            <ControlStrip profile={profile} onApply={next => void presentation.apply(next)} onRestore={() => void presentation.restore()}
+              commerce={<PurchaseControls person={me.data?.user.id ?? "signed-out"} thread={t.id} canPurchase={steer && t.started_by === me.data?.user.id} />}
+              runtime={`${providerLabel(t.provider ?? "builtin")} · ${t.model ?? "configured model"}`}
+              workspace={`${t.machine ?? "deleted machine"} · ${t.workdir}`} connected={connected} pending={waiting.length}
+              details={<Usage t={t} />}
+              appearanceNote={presentation.storage === "local" ? "Appearance is local to this browser. Server profile storage is unavailable." : undefined}
+              fleetOpen={fleetOpen} onFleet={() => setFleetOpen(!fleetOpen)}
+              onDescribeWorkspace={describeWorkspace} authoringNote="To create a layout from a description, use an idle, synchronized thread you can steer. You can still edit or import profile JSON."
+              canStop={edit && (running || t.state === "waiting_approval")} onStop={() => actions.cancel.mutate()} stopBusy={actions.cancel.isPending} busy={presentation.saving || presentation.storage === "loading"} />
           </div>
         </header>
-
-        <ControlStrip profile={profile} onApply={next => void presentation.apply(next)} onRestore={() => void presentation.restore()}
-          commerce={<PurchaseControls person={me.data?.user.id ?? "signed-out"} thread={t.id} canPurchase={steer && t.started_by === me.data?.user.id} />}
-          runtime={`${providerLabel(t.provider ?? "builtin")} · ${t.model ?? "configured model"}`}
-          workspace={`${t.machine ?? "deleted machine"} · ${t.workdir}`} connected={connected} pending={waiting.length}
-          onDescribeWorkspace={describeWorkspace} authoringNote="To create a layout from a description, use an idle, synchronized thread you can steer. You can still edit or import profile JSON."
-          canStop={edit && (running || t.state === "waiting_approval")} onStop={() => actions.cancel.mutate()} stopBusy={actions.cancel.isPending} busy={presentation.saving || presentation.storage === "loading"} />
         {presentation.error && <p role="alert" className="harness-notice">{presentation.error}</p>}
-        {presentation.storage === "local" && <p className="harness-notice small dim">Appearance is local to this browser. Server profile storage is unavailable.</p>}
-        <section aria-label="Fleet controls">
-          <button type="button" className="secondary small" aria-expanded={fleetOpen} onClick={() => setFleetOpen(!fleetOpen)}>Fleet work</button>
-          {fleetOpen && <FleetPanel threadId={t.id} canEdit={steer} />}
-        </section>
+        {fleetOpen && <section aria-label="Fleet controls"><FleetPanel threadId={t.id} canEdit={steer} /></section>}
         <div className="harness-approval-dock" role="region" aria-label="Thread approvals">
           {isNative(t.provider) && (
             <NativeApprovals
@@ -1046,17 +1043,13 @@ function Subagents({ t, onCompare }: { t: Thread; onCompare: (id: string) => voi
 }
 
 
+/** The thread's accounted tokens and budget, for the session menu. */
 function Usage({ t }: { t: Thread }) {
-  return <details className="thread-usage">
-    <summary>{t.tokens_used.toLocaleString()} cumulative tokens</summary>
-    <dl>
-      <dt>Accounting details</dt><dd><Link to={`/usage?team=${encodeURIComponent(t.team)}`}>Open usage</Link></dd>
-      <dt>Cumulative accounted tokens</dt><dd>{t.tokens_used.toLocaleString()}</dd>
-      <dt>Token budget</dt><dd>{t.token_budget == null ? "No token limit" : t.token_budget.toLocaleString()}</dd>
-      <dt>Budget remaining</dt><dd>{t.token_budget == null ? "Not limited" : Math.max(0, t.token_budget - t.tokens_used).toLocaleString()}</dd>
-      {t.token_budget != null && t.tokens_used > t.token_budget && <>
-        <dt>Over budget</dt><dd>{(t.tokens_used - t.token_budget).toLocaleString()} tokens</dd>
-      </>}
-    </dl>
-  </details>;
+  return <>
+    <dt>Tokens</dt><dd>{t.tokens_used.toLocaleString()} accounted · <Link to={`/usage?team=${encodeURIComponent(t.team)}`}>Open usage</Link></dd>
+    <dt>Token budget</dt><dd>{t.token_budget == null ? "No token limit" : `${t.token_budget.toLocaleString()}, ${Math.max(0, t.token_budget - t.tokens_used).toLocaleString()} left`}</dd>
+    {t.token_budget != null && t.tokens_used > t.token_budget && <>
+      <dt>Over budget</dt><dd>{(t.tokens_used - t.token_budget).toLocaleString()} tokens</dd>
+    </>}
+  </>;
 }

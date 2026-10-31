@@ -478,7 +478,8 @@ describe("the chat", () => {
         digest: "binding-digest-internal", snapshot: { native_session_id: "native-secret-session", token: "secret-provider-token" },
       } } }),
     });
-    expect(await screen.findByText("Provider: Codex")).toBeTruthy();
+    await userEvent.click(await screen.findByRole("button", { name: "Session details" }));
+    expect(screen.getByRole("region", { name: "Session details" }).textContent).toContain("Codex");
     expect(screen.queryByRole("combobox", { name: "Provider" })).toBeNull();
     expect(document.body.textContent).not.toContain("native-secret-session");
     expect(document.body.textContent).not.toContain("secret-provider-token");
@@ -492,6 +493,7 @@ describe("the chat", () => {
     source.emit("delta", { text: "A live answer" });
     const message = screen.getByRole("textbox", { name: "Message" });
     await userEvent.type(message, "@reviewer unsent draft");
+    await userEvent.click(screen.getByRole("button", { name: "Appearance" }));
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Interface" }), "workbench");
     expect(FakeEventSource.last).toBe(source);
     expect(screen.getByRole("textbox", { name: "Message" })).toBe(message);
@@ -505,6 +507,7 @@ describe("the chat", () => {
     for (const event of journal) FakeEventSource.last?.emit("event", event);
     await screen.findByRole("button", { name: "Approve" });
     await screen.findByText("Appearance is local to this browser. Server profile storage is unavailable.");
+    await userEvent.click(screen.getByRole("button", { name: "Appearance" }));
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Interface" }), "claude-style");
     const approvals = screen.getByRole("region", { name: "Thread approvals" });
     expect(within(approvals).getByRole("button", { name: "Approve" })).toBeTruthy();

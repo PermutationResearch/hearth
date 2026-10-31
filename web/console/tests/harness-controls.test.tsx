@@ -22,7 +22,7 @@ it("discloses wallet controls without losing their mounted state across closing 
   await userEvent.click(wallet);
   const note = screen.getByRole("textbox", { name: "Wallet note" });
   await userEvent.type(note, "Keep this wallet state");
-  await userEvent.click(wallet);
+  await userEvent.click(screen.getByRole("button", { name: "Appearance" }));
   await userEvent.selectOptions(screen.getByRole("combobox", { name: "Interface" }), "chatgpt-style");
   await userEvent.click(wallet);
   expect(screen.getByRole("textbox", { name: "Wallet note" })).toBe(note);
@@ -65,3 +65,18 @@ it("leaves an active wallet dialog in control of Escape", async () => {
   await userEvent.keyboard("{Escape}");
   expect(wallet.getAttribute("aria-expanded")).toBe("true");
 });
+
+it("keeps once-per-session choices in its menus: fleet work and details in the session menu, the interface under Appearance", async () => {
+  const fleet = vi.fn();
+  render(<ControlStrip profile={BUNDLED_PROFILES[0]} onApply={() => {}} onRestore={() => {}} runtime="Built-in · chat" workspace="dev · /workspace"
+    connected pending={0} canStop={false} onStop={() => {}} fleetOpen={false} onFleet={fleet} details={<><dt>Tokens</dt><dd>9,566 accounted</dd></>} />);
+  expect(screen.queryByRole("combobox", { name: "Interface" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Stop session" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Session details" }));
+  expect(screen.getByRole("region", { name: "Session details" }).textContent).toContain("9,566 accounted");
+  await userEvent.click(screen.getByRole("button", { name: "Show fleet work" }));
+  expect(fleet).toHaveBeenCalledOnce();
+  await userEvent.click(screen.getByRole("button", { name: "Appearance" }));
+  expect(screen.getByRole("combobox", { name: "Interface" })).toBeTruthy();
+});
+

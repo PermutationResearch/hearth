@@ -39,6 +39,7 @@ try {
       const composer = page.getByRole('textbox', { name: 'Message', exact: true });
       await expect(composer).toBeVisible();
       await composer.fill('Keep this draft across layouts');
+      await page.getByRole('button', { name: 'Appearance', exact: true }).click();
       for (const profile of ['hearth', 'chatgpt-style', 'claude-style', 'workbench']) {
         const picker = page.getByRole('combobox', { name: 'Interface', exact: true });
         await expect(picker).toBeEnabled();

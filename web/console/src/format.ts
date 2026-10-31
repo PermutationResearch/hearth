@@ -51,6 +51,13 @@ export function bytes(n: number): string {
   return `${shown} ${units[unit]}`;
 }
 
+/** "9.6k", "1.2M": a token count short enough for a meta line. */
+export function compactTokens(n: number): string {
+  if (n < 1000) return String(n);
+  const [value, unit] = n < 999_500 ? [n / 1000, "k"] : [n / 1_000_000, "M"];
+  return `${value < 10 ? Math.round(value * 10) / 10 : Math.round(value)}${unit}`;
+}
+
 /** A CPU share: "0.4%", "7.5%", "62%". */
 export function percent(p: number): string {
   return p < 10 ? `${Math.round(p * 10) / 10}%` : `${Math.round(p)}%`;

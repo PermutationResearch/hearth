@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { ago, bytes, clientName, percent, shortAgo, createBody, isWorkdir, nameProblem, sshFingerprint, stateBadge, size, vscodeUrl } from "../src/format";
+import { ago, bytes, clientName, percent, shortAgo, createBody, isWorkdir, nameProblem, sshFingerprint, stateBadge, size, vscodeUrl, compactTokens } from "../src/format";
 
 describe("sshFingerprint", () => {
   it("matches ssh-keygen -l", async () => {
@@ -112,3 +112,10 @@ describe("shortAgo", () => {
     expect(shortAgo(now / 1000 - 2 * 86400, now)).toBe("2d");
   });
 });
+
+describe("compactTokens", () => {
+  it("shortens a token count for a meta line", () => {
+    expect([0, 999, 1000, 9566, 12_400, 999_999, 1_250_000].map(compactTokens)).toEqual(["0", "999", "1k", "9.6k", "12k", "1M", "1.3M"]);
+  });
+});
+
