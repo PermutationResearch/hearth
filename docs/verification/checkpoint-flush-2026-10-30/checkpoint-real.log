@@ -1,0 +1,21 @@
+start alpha: {"ok":true,"error":null}
+alice's home in the guest: /home/alice
+guest root: /dev/vda ext4   rw,relatime
+
+== round 1
+bare snapshot then checkpoint, 0.08 s after the sync returned: {"ok":true,"consistency":"crash","error":null}; alpha power: {"state":"running","pid":6226}
+bare snapshot (no flush) has ~/fresh-1: MISSING
+checkpoint (flushed) has ~/fresh-1:     round-1
+
+== round 2
+bare snapshot then checkpoint, 0.03 s after the sync returned: {"ok":true,"consistency":"crash","error":null}; alpha power: {"state":"running","pid":6226}
+bare snapshot (no flush) has ~/fresh-2: MISSING
+checkpoint (flushed) has ~/fresh-2:     round-2
+
+== round 3
+bare snapshot then checkpoint, 0.04 s after the sync returned: {"ok":true,"consistency":"crash","error":null}; alpha power: {"state":"running","pid":6226}
+bare snapshot (no flush) has ~/fresh-3: MISSING
+checkpoint (flushed) has ~/fresh-3:     round-3
+
+== cleanup
+pool destroyed

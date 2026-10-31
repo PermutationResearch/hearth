@@ -138,10 +138,28 @@ impl<S: Sys> Host<S> {
         } else {
             Consistency::Crash
         };
+        if consistency == Consistency::Crash {
+            self.flush_device(&self.machine_dataset(name))?;
+        }
         let property = format!("{CONSISTENCY_PROPERTY}={}", consistency.as_str());
         self.sh("zfs", &["snapshot", "-o", &property, &snapshot])?;
         self.read_checkpoint(name, &snapshot)?
             .ok_or_else(|| Error::msg(format!("snapshot {snapshot} vanished after creation")))
+    }
+
+    /// Push the writes cached for `dataset`'s device into ZFS, so a snapshot
+    /// taken next holds them. Firecracker's drive keeps its default `Unsafe`
+    /// cache, which ignores the guest's flushes: blocks a guest wrote and
+    /// synced can still sit in the host's page cache for the device, where a
+    /// snapshot does not see them (on hearthtest, a file synced just before
+    /// was missing from every unflushed snapshot of a running machine).
+    pub(super) fn flush_device(&self, dataset: &str) -> Result<()> {
+        let device = self.device(dataset);
+        let device = device
+            .to_str()
+            .ok_or_else(|| Error::msg("device path is not UTF-8"))?;
+        self.sh("blockdev", &["--flushbufs", device])?;
+        Ok(())
     }
 
     /// Swap `name`'s disk for a clone of checkpoint `id`, which the control
