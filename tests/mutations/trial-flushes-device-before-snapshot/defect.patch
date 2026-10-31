@@ -1,13 +1,13 @@
 diff --git a/crates/hearth-host/src/host.rs b/crates/hearth-host/src/host.rs
-index 1266763..838a3b2 100644
+index 665cc10..fc9ade7 100644
 --- a/crates/hearth-host/src/host.rs
 +++ b/crates/hearth-host/src/host.rs
-@@ -616,7 +616,7 @@ impl<S: Sys> Host<S> {
-                 let device = device
-                     .to_str()
-                     .ok_or_else(|| Error::msg("device path is not UTF-8"))?;
--                self.sh("blockdev", &["--flushbufs", device])?;
-+                let _ = device;
+@@ -607,7 +607,7 @@ impl<S: Sys> Host<S> {
+         let built = (|| {
+             // As for a checkpoint: what a running guest synced may still sit
+             // in the host's page cache for the volume's device.
+-            if consistency == Some(Consistency::Crash) {
++            if false {
+                 self.flush_device(&self.machine_dataset(&source))?;
              }
              match consistency {
-                 Some(consistency) => {
