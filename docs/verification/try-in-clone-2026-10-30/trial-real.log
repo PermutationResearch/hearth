@@ -1,0 +1,38 @@
+start alpha: {"ok":true,"error":null}
+
+== round 1
+trial_clone of running alpha: {"ok":true,"error":null} in 0.18 s; snapshot consistency: crash; alpha running: null
+start trial: {"ok":true,"error":null}
+copy answered SSH 25.9 s after the clone returned (start + boot + sshd)
+copy sees the source's file: from-source
+copy sees the file synced just before the copy: round-1
+copy wrote ~/trial-file: from-trial
+source has ~/trial-file: no
+trial deleted
+after delete: snapshot absent; volume absent; alpha answers: from-source
+
+== round 2
+trial_clone of running alpha: {"ok":true,"error":null} in 0.15 s; snapshot consistency: crash; alpha running: null
+start trial: {"ok":true,"error":null}
+copy answered SSH 24.98 s after the clone returned (start + boot + sshd)
+copy sees the source's file: from-source
+copy sees the file synced just before the copy: round-2
+copy wrote ~/trial-file: from-trial
+source has ~/trial-file: no
+trial deleted
+after delete: snapshot absent; volume absent; alpha answers: from-source
+
+== round 3
+trial_clone of running alpha: {"ok":true,"error":null} in 0.17 s; snapshot consistency: crash; alpha running: null
+start trial: {"ok":true,"error":null}
+copy answered SSH 27.71 s after the clone returned (start + boot + sshd)
+copy sees the source's file: from-source
+copy sees the file synced just before the copy: round-3
+copy wrote ~/trial-file: from-trial
+source has ~/trial-file: no
+trial deleted
+after delete: snapshot absent; volume absent; alpha answers: from-source
+
+== cleanup
+pool destroyed
+exit=0

@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/calls.rs b/crates/hearth-control/src/threads/calls.rs
+index e9af256..2476469 100644
+--- a/crates/hearth-control/src/threads/calls.rs
++++ b/crates/hearth-control/src/threads/calls.rs
+@@ -156,7 +156,7 @@ impl Threads {
+                         None => UNCERTAIN.to_owned(),
+                     };
+                     // A trial's copy never outlives its call.
+-                    if tool == tools::try_in_clone::NAME {
++                    if tool == "never" {
+                         text.push_str(&self.end_lost_trial(thread, &call_id).await);
+                     }
+                     let seq = self

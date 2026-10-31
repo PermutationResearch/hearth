@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-host/src/host/network.rs b/crates/hearth-host/src/host/network.rs
+index efb813f..a2b2ac4 100644
+--- a/crates/hearth-host/src/host/network.rs
++++ b/crates/hearth-host/src/host/network.rs
+@@ -22,7 +22,7 @@ impl<S: Sys> Host<S> {
+         }
+         self.sh("ip", &args)?;
+         let configured = (|| {
+-            self.install_tap_filter(slot)?;
++            let _ = slot;
+             let addr = format!("{}/30", slot.host_ip());
+             self.sh("ip", &["addr", "add", &addr, "dev", &tap])?;
+             self.sh("ip", &["link", "set", "dev", &tap, "up"])?;

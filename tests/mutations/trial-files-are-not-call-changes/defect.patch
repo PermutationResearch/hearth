@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/trial.rs b/crates/hearth-control/src/threads/trial.rs
+index 7ed76b8..019f85b 100644
+--- a/crates/hearth-control/src/threads/trial.rs
++++ b/crates/hearth-control/src/threads/trial.rs
+@@ -66,7 +66,7 @@ impl Threads {
+                     text: hearth_optchat::cap_text(&text, tools::RESULT_CHARS),
+                     // The files it wrote were the copy's, not this machine's:
+                     // they are not this call's changes.
+-                    changes: Vec::new(),
++                    changes: result.changes.clone(),
+                     changes_unlisted: None,
+                     // Whatever the command left unfinished, it left in the
+                     // copy, which is gone.

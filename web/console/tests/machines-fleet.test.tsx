@@ -129,6 +129,14 @@ describe("machine card", () => {
     expect(screen.queryByText("42%")).toBeNull();
   });
 
+  it("labels a trial copy with its source, and an ordinary machine with none", () => {
+    wrap(<MachineCard team="acme" machine={machine({ name: "trial-1a2b3c4d", trial_of: "m0" })} threads={[]} trialOf="dev" />);
+    expect(screen.getByText(/trial copy of dev/)).toBeTruthy();
+    cleanup();
+    wrap(<MachineCard team="acme" machine={machine()} threads={[]} />);
+    expect(screen.queryByText(/trial copy of/)).toBeNull();
+  });
+
   it("writes both figures in the total's unit", () => {
     expect(usedOf(222_285_824, 2 ** 30)).toBe("0.2 / 1 GiB");
     expect(usedOf(3.3e9, 4 * 2 ** 30)).toBe("3.1 / 4 GiB");

@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Guard: the files a trial's command wrote are not recorded as the call's changes
+# Runs in the Linux test VM's copy (control plane tests need HEARTH_TEST_DATABASE_URL).
+# A run that executes zero tests is refused, so a filter typo cannot pass.
+set -uo pipefail
+out=$(cargo test --offline -j1 -p hearth-control --test try_in_clone -- --exact a_trial_runs_the_command_in_a_copy_that_is_gone_afterwards --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

@@ -28,6 +28,9 @@ export interface Machine {
   guest_host_key: string | null;
   idle_stop_minutes: number;
   cloned_from: string | null;
+  /** The machine this is a trial copy of (`try_in_clone`), deleted when its
+   * call ends; null for every ordinary machine. Older servers omit it. */
+  trial_of?: string | null;
   /** The caller's own grant. Being a team admin or owner is no role here. */
   my_role: MachineRole | null;
   /** Whether the caller may grant roles on it: its owner, or a team admin. */

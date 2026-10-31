@@ -605,6 +605,19 @@ impl<S: Sys> Host<S> {
         let mut snapshot_created = false;
         let mut cloned = false;
         let built = (|| {
+            // A running machine's writes the guest already flushed can still
+            // sit in the host's page cache for the volume's device, where a
+            // snapshot does not see them (on hearthtest a file written and
+            // synced seconds before was missing from two of three copies).
+            // Push them to ZFS first, so the copy holds what a power cut would
+            // leave.
+            if consistency == Some(Consistency::Crash) {
+                let device = self.device(&self.machine_dataset(&source));
+                let device = device
+                    .to_str()
+                    .ok_or_else(|| Error::msg("device path is not UTF-8"))?;
+                self.sh("blockdev", &["--flushbufs", device])?;
+            }
             match consistency {
                 Some(consistency) => {
                     let property = consistency.property();

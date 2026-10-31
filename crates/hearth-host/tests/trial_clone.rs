@@ -55,6 +55,16 @@ fn a_running_machine_is_copied_as_a_power_cut_would_leave_it() {
     );
     assert_eq!(consistency(&host).as_deref(), Some("crash"));
     let calls = host.sys().calls();
+    let flushed = calls
+        .iter()
+        .position(|c| c == "blockdev --flushbufs /dev/zvol/tank/machines/alpha");
+    let snapshot = calls.iter().position(|c| {
+        c.starts_with("zfs snapshot") && c.ends_with("tank/machines/alpha@clone-trial")
+    });
+    assert!(
+        matches!((flushed, snapshot), (Some(f), Some(s)) if f < s),
+        "the device's cached writes are flushed before the snapshot: {calls:#?}"
+    );
     assert!(
         calls.iter().any(|c| c
             == "zfs clone -o volmode=dev -o compression=lz4 \
@@ -74,6 +84,10 @@ fn a_stopped_machine_is_copied_at_rest() {
     dataset_absent(&host, "trial");
     host.trial_clone("alpha", "trial", Some(access())).unwrap();
     assert_eq!(consistency(&host).as_deref(), Some("stopped"));
+    assert!(
+        !host.sys().calls().iter().any(|c| c.starts_with("blockdev")),
+        "a stopped machine has nothing cached to flush"
+    );
 }
 
 #[test]

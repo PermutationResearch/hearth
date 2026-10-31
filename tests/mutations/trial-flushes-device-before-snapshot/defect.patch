@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-host/src/host.rs b/crates/hearth-host/src/host.rs
+index 1266763..838a3b2 100644
+--- a/crates/hearth-host/src/host.rs
++++ b/crates/hearth-host/src/host.rs
+@@ -616,7 +616,7 @@ impl<S: Sys> Host<S> {
+                 let device = device
+                     .to_str()
+                     .ok_or_else(|| Error::msg("device path is not UTF-8"))?;
+-                self.sh("blockdev", &["--flushbufs", device])?;
++                let _ = device;
+             }
+             match consistency {
+                 Some(consistency) => {

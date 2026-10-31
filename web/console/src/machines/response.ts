@@ -13,6 +13,7 @@ function isMachine(value: unknown): value is Machine {
     && nullableString(value.last_stop) && nullableString(value.guest_ip)
     && nullableString(value.guest_host_key) && Number.isSafeInteger(value.idle_stop_minutes)
     && nullableString(value.cloned_from)
+    && (value.trial_of === undefined || nullableString(value.trial_of))
     && (value.my_role === null || value.my_role === "viewer" || value.my_role === "editor" || value.my_role === "owner")
     && typeof value.can_share === "boolean";
 }

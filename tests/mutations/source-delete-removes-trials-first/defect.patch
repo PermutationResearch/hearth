@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/service.rs b/crates/hearth-control/src/service.rs
+index b4f76ba..75fb819 100644
+--- a/crates/hearth-control/src/service.rs
++++ b/crates/hearth-control/src/service.rs
+@@ -1800,7 +1800,7 @@ impl<R: HostRpc> Control<R> {
+     pub async fn delete_machine(&self, who: &Principal, team: &str, name: &str) -> Result<()> {
+         let (machine, host, target) = self.machine_for(who, team, name, Action::Delete).await?;
+         // Its trial copies go first: each is a clone of its disk.
+-        self.remove_trials_of(who, &machine).await?;
++        let _ = &machine;
+         self.delete_admitted_machine(who, &machine, &host, target, json!({"name": name}))
+             .await
+     }

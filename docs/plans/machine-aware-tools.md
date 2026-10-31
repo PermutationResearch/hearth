@@ -3,7 +3,8 @@
 Status: approved, 2026-10-28, from `slice-2/control-plane` `f9a6a4c`.
 The owner accepted all seven recommended choices below without changes.
 Slice 1 (`machine_status`) built 2026-10-30 on `feat/machine-aware-tools`
-([as built](#slice-1-as-built-2026-10-30)); slices 2 and 3 are not built.
+([as built](#slice-1-as-built-2026-10-30)); slice 2 (`try_in_clone`) built
+the same day ([as built](#slice-2-as-built-2026-10-30)); slice 3 is not built.
 
 ## Why
 
@@ -206,6 +207,40 @@ cleanup. Add it after the one-command version has run on a real host.
 yes, labelled "trial of `<machine>`", with a column on `machines`
 (`trial_of_call`, a later migration) so people see what is costing them and
 recovery can find orphans.
+
+### Slice 2 as built (2026-10-30)
+
+Evidence: [try-in-clone-2026-10-30](../verification/try-in-clone-2026-10-30/README.md).
+
+- **Host.** `Host::trial_clone` and RPC op `trial_clone` (not a separate
+  `machine clone-snapshot`): it takes the snapshot itself, as
+  `<dataset>@clone-<target>` like any clone, so deleting the trial destroys
+  it with no new cleanup path. A running source is snapshotted with
+  `hearth:checkpoint-consistency=crash` after `blockdev --flushbufs` on its
+  device (without the flush, a real-stack copy missed writes the guest had
+  synced seconds before); a stopped one, `stopped`. `clone_machine` and
+  `trial_clone` share `clone_from_snapshot`.
+- **Control.** `service/trials.rs`: `start_trial` (reserved through
+  `place_and_reserve` like a clone, named `trial-<8 hex>`), `end_trial`
+  (refuses a machine that is not a trial), `trial_of_call`, and
+  `remove_trials_of`, which `delete_machine` runs before deleting a source.
+  **Migration 76** adds `machines.trial_of` (a foreign key, so a source with a
+  trial cannot be deleted) and `trial_call` (`<thread>:<call>`, unique). The
+  machine API carries `trial_of`.
+- **Tool.** `tools/try_in_clone.rs` (spec, arguments, result text) and
+  `threads/trial.rs`: copy, reach the copy through the usual reach path
+  (`reach_machine` with the copy's name), run the command as the starter, read
+  `git status --porcelain` and `git diff --stat` pinned (or list the files the
+  command wrote), then delete the copy. The copy's files are not the call's
+  `changes`. A copy that cannot be deleted makes the result uncertain.
+- **Recovery.** An uncertain `try_in_clone` finds its copy by `trial_call` and
+  deletes it; the result says so.
+- **Console.** The fleet card says "trial copy of `<machine>`"; the machine
+  page lists "Trial copy of".
+- Interactions not built: restore during a trial (the plan's guid lookup);
+  the trial snapshot moves with a restored dataset, and deleting the trial
+  then destroys `<old dataset>@clone-<trial>` by name, which a restore has
+  renamed. Not tested.
 
 ## 3. `expose_port`
 

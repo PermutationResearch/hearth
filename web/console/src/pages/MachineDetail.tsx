@@ -123,6 +123,9 @@ function Loaded({ team, m, me, teamAdmin, open, setOpen }: {
             {m.cloned_from && (
               <><dt>Cloned from</dt><dd><ClonedFrom team={team} id={m.cloned_from} /></dd></>
             )}
+            {m.trial_of && (
+              <><dt>Trial copy of</dt><dd><ClonedFrom team={team} id={m.trial_of} /></dd></>
+            )}
           </dl>
         </section>
         <section aria-labelledby="network" className="card machine-network">

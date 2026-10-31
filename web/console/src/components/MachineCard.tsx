@@ -25,8 +25,9 @@ const BUILD: Record<MachineUsage["host_build"], string> = {
 
 /** One machine at a glance: CPU now and lately, memory and disk against what
  * it was given, its threads, and its host's build. A stale sample shows
- * nothing live. */
-export function MachineCard({ team, machine, usage, threads }: { team: string; machine: Machine; usage?: MachineUsage; threads: Thread[] }) {
+ * nothing live. A trial copy says whose copy it is (`trialOf`, its source's
+ * name), since it costs machine minutes while it exists. */
+export function MachineCard({ team, machine, usage, threads, trialOf }: { team: string; machine: Machine; usage?: MachineUsage; threads: Thread[]; trialOf?: string }) {
   const live = usage && !usage.stale ? usage : undefined;
   const run = machine.state === "running";
   const cpu = run && live ? live.cpu_percent : null;
@@ -45,6 +46,7 @@ export function MachineCard({ team, machine, usage, threads }: { team: string; m
         <StateBadge machine={machine} />
       </header>
       <p className="fleet-sub">
+        {trialOf !== undefined ? <>trial copy of {trialOf} · </> : null}
         {machine.image} · stops after {minutes(machine.idle_stop_minutes)} idle
       </p>
 

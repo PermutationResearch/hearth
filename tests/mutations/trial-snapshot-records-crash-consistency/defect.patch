@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-host/src/host.rs b/crates/hearth-host/src/host.rs
+index 1013c4f..2d21b24 100644
+--- a/crates/hearth-host/src/host.rs
++++ b/crates/hearth-host/src/host.rs
+@@ -572,7 +572,7 @@ impl<S: Sys> Host<S> {
+             Consistency::Stopped
+         };
+         self.ensure_new_machine(target)?;
+-        self.clone_from_snapshot(src, target, cert_access, Some(consistency))
++        self.clone_from_snapshot(src, target, cert_access, None).map(|m| { let _ = consistency; m })
+     }
+ 
+     /// Snapshot `src`'s disk as `<dataset>@clone-<target>` (recording

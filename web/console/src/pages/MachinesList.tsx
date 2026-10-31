@@ -67,7 +67,13 @@ export function MachinesList() {
           <ul className="fleet-grid" aria-label="Machines">
             {list.map((m) => (
               <li key={m.id}>
-                <MachineCard team={team} machine={m} usage={usageOf.get(m.id)} threads={allThreads.filter((t) => t.machine_id === m.id)} />
+                <MachineCard
+                  team={team}
+                  machine={m}
+                  usage={usageOf.get(m.id)}
+                  threads={allThreads.filter((t) => t.machine_id === m.id)}
+                  trialOf={m.trial_of ? (list.find((x) => x.id === m.trial_of)?.name ?? "a machine you can't see") : undefined}
+                />
               </li>
             ))}
           </ul>

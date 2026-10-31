@@ -1,0 +1,18 @@
+baseline trial-copy-deleted-after-the-call: PASS
+baseline trial-files-are-not-call-changes: PASS
+baseline trial-recovery-deletes-the-copy: PASS
+baseline source-delete-removes-trials-first: PASS
+baseline trial-reservation-checks-quota: PASS
+baseline trial-snapshot-records-crash-consistency: PASS
+baseline trial-tap-gets-the-filter: PASS
+trial-copy-deleted-after-the-call: CAUGHT (exit 101) :: the copy is deleted
+trial-files-are-not-call-changes: CAUGHT (exit 101) :: the copy's files are not the call's changes: {"call_id":"t1","changes":[{"after_sha256":"9ccbd3f1b19a1cdfd8d7c6ae48e9e822e2345f5be1a6187b19e41486c6941004","befo
+trial-recovery-deletes-the-copy: CAUGHT (exit 101) :: reconciliation required: The control plane stopped while this call was running, so its result is unknown and it was not run again. Check the machine's state bef
+source-delete-removes-trials-first: CAUGHT (exit 101) :: 500 Internal Server Error: {"error":"internal error"}
+trial-reservation-checks-quota: CAUGHT (exit 101) :: assertion `left == right` failed
+trial-snapshot-records-crash-consistency: CAUGHT (exit 101) :: assertion `left == right` failed
+trial-tap-gets-the-filter: CAUGHT (exit 101) :: hth1 has no filter: []
+baseline trial-flushes-device-before-snapshot: PASS
+baseline trial-snapshot-records-crash-consistency: PASS
+trial-flushes-device-before-snapshot: CAUGHT (exit 101) :: the device's cached writes are flushed before the snapshot: [
+trial-snapshot-records-crash-consistency: CAUGHT (exit 101) :: assertion `left == right` failed
