@@ -1,6 +1,6 @@
 --- a/crates/hearth-control/src/threads/mod.rs
 +++ b/crates/hearth-control/src/threads/mod.rs
-@@ -875,7 +875,7 @@
+@@ -883,7 +883,7 @@
  
      fn specs(&self) -> Vec<Spec> {
          let mut specs = tools::builtin();

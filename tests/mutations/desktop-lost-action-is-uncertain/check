@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Guard: a desktop action whose reply is lost or uncertain needs reconciliation, never an automatic retry
+# Runs in the Lima VM through scripts/lima-dev.sh (which syncs this tree first). Needs the test database the VM provides.
+# A run that executes zero tests is refused, so a filter typo cannot pass.
+set -uo pipefail
+out=$(bash scripts/lima-dev.sh cargo test --release --locked --offline -j 1 \
+  --config profile.release.package.hearth-control.opt-level=0 -p hearth-control --test desktop_tools -- --exact only_an_action_that_never_reached_the_desktop_is_a_plain_error --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

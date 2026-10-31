@@ -98,6 +98,60 @@ fn bus_failure(what: &str, e: zbus::Error) -> Failure {
     }
 }
 
+fn session_bus(session: &Session) -> Result<Connection, Failure> {
+    let unavailable =
+        |e: zbus::Error| Failure::refused(Code::BusUnavailable, format!("session bus: {e}"));
+    Builder::address(session.dbus_address.as_str())
+        .map_err(unavailable)?
+        .method_timeout(CALL_TIMEOUT)
+        .build()
+        .map_err(unavailable)
+}
+
+const DBUS: &str = "org.freedesktop.DBus";
+const DBUS_PATH: &str = "/org/freedesktop/DBus";
+
+/// Adds variables to what the session bus gives the services it starts
+/// (the accessibility bus launcher needs the display).
+pub fn set_activation_env(session: &Session, vars: &[(&str, &str)]) -> Result<(), Failure> {
+    let bus = session_bus(session)?;
+    let vars: std::collections::HashMap<&str, &str> = vars.iter().copied().collect();
+    bus.call_method(
+        Some(DBUS),
+        DBUS_PATH,
+        Some(DBUS),
+        "UpdateActivationEnvironment",
+        &(vars,),
+    )
+    .map_err(|e| Failure::refused(Code::BusUnavailable, format!("activation environment: {e}")))?;
+    Ok(())
+}
+
+/// The process that owns `org.a11y.Bus` on the session bus.
+pub fn a11y_bus_pid(session: &Session) -> Result<u32, Failure> {
+    let bus = session_bus(session)?;
+    let reply = bus
+        .call_method(
+            Some(DBUS),
+            DBUS_PATH,
+            Some(DBUS),
+            "GetConnectionUnixProcessID",
+            &("org.a11y.Bus",),
+        )
+        .map_err(|e| {
+            Failure::refused(
+                Code::BusUnavailable,
+                format!("accessibility bus owner: {e}"),
+            )
+        })?;
+    reply.body().deserialize::<u32>().map_err(|e| {
+        Failure::refused(
+            Code::BusUnavailable,
+            format!("accessibility bus owner: {e}"),
+        )
+    })
+}
+
 pub struct Desktop {
     conn: Connection,
 }
@@ -106,11 +160,7 @@ impl Desktop {
     pub fn connect(session: &Session) -> Result<Desktop, Failure> {
         let unavailable =
             |e: zbus::Error| Failure::refused(Code::BusUnavailable, format!("session bus: {e}"));
-        let bus = Builder::address(session.dbus_address.as_str())
-            .map_err(unavailable)?
-            .method_timeout(CALL_TIMEOUT)
-            .build()
-            .map_err(unavailable)?;
+        let bus = session_bus(session)?;
         let reply = bus
             .call_method(
                 Some("org.a11y.Bus"),

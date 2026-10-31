@@ -221,6 +221,25 @@ pub async fn world_integrated(chat: Vec<Reply>, lease: Duration) -> World {
     .await
 }
 
+/// [`world`] whose operator configured a desktop driver
+/// (`[tools] desktop_driver`): the owner's threads are offered the desktop
+/// tools, which run `driver` on the machine.
+pub async fn world_desktop(chat: Vec<Reply>, lease: Duration, driver: &str) -> World {
+    build(
+        chat,
+        vec![],
+        lease,
+        ModelKind::OpenaiCompatible,
+        false,
+        None,
+        Tuning {
+            desktop_driver: Some(driver.to_owned()),
+            ..Tuning::default()
+        },
+    )
+    .await
+}
+
 /// [`world`] whose code tools are configured with the scripted servers:
 /// `fixtures/fake_lsp.py` for `.txt` files and `fixtures/fake_dap.py` as the
 /// debug adapter. Both live outside the working directory, under
@@ -299,7 +318,7 @@ fn real_model(name: &str, base_url: &str, model: &str) -> ModelConfig {
 
 /// Smaller settings some worlds change: the `chat` model's context window,
 /// how many turn checkpoints each machine keeps, detached bash, the page
-/// renderer, previews and the integration factory.
+/// renderer, previews, the integration factory and the desktop driver.
 #[derive(Default)]
 struct Tuning {
     window: Option<u64>,
@@ -308,6 +327,7 @@ struct Tuning {
     renderer: Option<hearth_control::renders::Renderer>,
     previews: Option<hearth_control::previews::Site>,
     integration_factory: Option<String>,
+    desktop_driver: Option<String>,
 }
 
 /// Where [`world_tooled`] puts the scripted servers, under the sshd's
@@ -330,6 +350,7 @@ async fn build(
         renderer,
         previews,
         integration_factory,
+        desktop_driver,
     } = tuning;
     let chat = ScriptedModel::start(chat).await.unwrap();
     let compressor = ScriptedModel::start(small).await.unwrap();
@@ -383,6 +404,9 @@ async fn build(
                 setup
                     .get_or_insert_with(ToolSetup::default)
                     .integration_factory = Some(factory);
+            }
+            if let Some(driver) = desktop_driver {
+                setup.get_or_insert_with(ToolSetup::default).desktop_driver = Some(driver);
             }
             if let Some(setup) = setup {
                 threads = threads.with_tool_setup(setup);

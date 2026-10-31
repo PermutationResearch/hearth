@@ -281,6 +281,11 @@ pub struct Thread {
     pub goal_role: Option<String>,
     /// Immutable configuration metadata from the creation journal; no private text.
     pub configuration: Option<Value>,
+    /// Whether the person who started it owns its machine. The desktop runs
+    /// as the machine's owner, so only the owner's threads drive it
+    /// (docs/plans/in-machine-desktop.md, choice 2).
+    #[serde(skip)]
+    pub starter_owns_machine: bool,
 }
 
 const THREAD_COLUMNS: &str = "id, team_id, machine_id, started_by, title, model, mode, state, \
@@ -300,7 +305,9 @@ const THREAD_COLUMNS: &str = "id, team_id, machine_id, started_by, title, model,
      AND kind = 'thread.created' ORDER BY seq LIMIT 1), \
     (SELECT g.goal_run_id FROM goal_threads g WHERE g.thread_id = threads.id), \
     (SELECT g.wave FROM goal_threads g WHERE g.thread_id = threads.id), \
-    (SELECT g.role FROM goal_threads g WHERE g.thread_id = threads.id)";
+    (SELECT g.role FROM goal_threads g WHERE g.thread_id = threads.id), \
+    EXISTS (SELECT 1 FROM machine_grants mg WHERE mg.machine_id = threads.machine_id \
+            AND mg.user_id = threads.started_by AND mg.role = 'owner')";
 
 impl Thread {
     fn from_row(row: &tokio_postgres::Row) -> Thread {
@@ -341,6 +348,7 @@ impl Thread {
             goal_run_id: row.get(33),
             goal_wave: row.get(34),
             goal_role: row.get(35),
+            starter_owns_machine: row.get(36),
         }
     }
 
@@ -884,6 +892,9 @@ impl Threads {
         if self.inner.tool_setup.integration_factory.is_some() {
             specs.push(tools::integration_spec());
         }
+        if self.inner.tool_setup.desktop_driver.is_some() {
+            specs.extend(tools::desktop::specs());
+        }
         specs.extend(self.inner.extras.iter().map(|e| e.spec.clone()));
         specs
     }
@@ -901,6 +912,11 @@ impl Threads {
     /// to a goal run. Any other thread is offered exactly what it was before.
     fn specs_for(&self, thread: &Thread) -> Vec<Spec> {
         let mut specs = self.specs();
+        if !thread.starter_owns_machine {
+            // The desktop belongs to the machine's owner: another person's
+            // thread may not drive it.
+            specs.retain(|s| !s.name.starts_with("desktop_"));
+        }
         if crate::skills::has_index(thread.notes.as_deref()) {
             specs.push(tools::skill_spec());
         }

@@ -1,0 +1,11 @@
+--- a/crates/hearth-control/src/tools/desktop.rs
++++ b/crates/hearth-control/src/tools/desktop.rs
+@@ -71,7 +71,7 @@
+                 &["action"],
+             ),
+             class: Class::Inside,
+-            changes: true,
++            changes: false,
+             machine: true,
+             replay: Replay::Never,
+         },

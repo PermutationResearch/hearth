@@ -101,8 +101,9 @@ fn alive(pid: u32) -> bool {
 const PARTS: [(&str, &str); 4] = [
     ("dbus-daemon", ""),
     ("Xvnc", "xvnc.log"),
-    ("at-spi-bus-launcher", "atspi.log"),
     ("openbox", "openbox.log"),
+    // Started by the session bus on first use, so it writes no log of ours.
+    ("at-spi-bus-launcher", ""),
 ];
 
 /// The recorded session and the first of its processes that has stopped.
@@ -278,16 +279,10 @@ pub fn start(width: u16, height: u16) -> Result<Session, Failure> {
             ("DBUS_SESSION_BUS_ADDRESS", dbus_address.as_str()),
         ];
         pids.push(spawn(
-            Command::new("/usr/libexec/at-spi-bus-launcher")
-                .arg("--launch-immediately")
-                .envs(env),
-            &dir.join("atspi.log"),
-        )?);
-        pids.push(spawn(
             Command::new("openbox").envs(env),
             &dir.join("openbox.log"),
         )?);
-        let session = Session {
+        let mut session = Session {
             display: display.clone(),
             dbus_address: dbus_address.clone(),
             vnc_socket: vnc_socket.to_string_lossy().into_owned(),
@@ -295,10 +290,19 @@ pub fn start(width: u16, height: u16) -> Result<Session, Failure> {
             height,
             pids: pids.clone(),
         };
-        // The accessibility bus answers once the launcher has registered.
+        // The session bus starts the accessibility bus launcher itself the
+        // first time anyone asks for `org.a11y.Bus`. Starting one here as
+        // well raced it: two launchers fought for the name and the one this
+        // session recorded could lose and exit. So only the bus starts it,
+        // with the display in its activation environment, and the session
+        // records whichever process owns the name.
+        crate::atspi::set_activation_env(&session, &[("DISPLAY", display.as_str())])?;
         wait_for("the accessibility bus", || {
             crate::atspi::Desktop::connect(&session).is_ok()
         })?;
+        let launcher = crate::atspi::a11y_bus_pid(&session)?;
+        pids.push(launcher);
+        session.pids.push(launcher);
         let json = serde_json::to_vec_pretty(&session)
             .map_err(|e| Failure::refused(Code::Internal, e.to_string()))?;
         write_private(&session_file(&dir), &json)?;

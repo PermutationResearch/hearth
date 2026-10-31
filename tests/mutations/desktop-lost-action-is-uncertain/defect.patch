@@ -1,0 +1,11 @@
+--- a/crates/hearth-control/src/tools/desktop.rs
++++ b/crates/hearth-control/src/tools/desktop.rs
+@@ -230,7 +230,7 @@
+         return Outcome::ok(text);
+     }
+     let delivered = value["error"]["delivery"].as_str();
+-    if changes && delivered != Some("not_delivered") {
++    if false && changes && delivered != Some("not_delivered") {
+         Outcome::uncertain(text)
+     } else {
+         Outcome::error(text)

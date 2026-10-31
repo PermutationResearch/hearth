@@ -28,6 +28,7 @@ use crate::sshexec::{
 };
 
 mod dap;
+pub mod desktop;
 mod executor;
 pub mod expose_port;
 mod fleet;
@@ -160,6 +161,10 @@ pub struct ToolSetup {
     /// turns `integration_run` off: it is not offered. The agent never
     /// chooses this command.
     pub integration_factory: Option<String>,
+    /// Operator-owned command that runs Hearth's desktop driver on the
+    /// machine (`hearth-desktop`, docs/plans/in-machine-desktop.md). `None`
+    /// turns the desktop tools off: they are not offered.
+    pub desktop_driver: Option<String>,
     /// Run `bash` calls that change the machine detached from their SSH
     /// channel, so one cut short by a control-plane restart is collected
     /// rather than left uncertain (docs/plans/detached-tool-calls.md).
@@ -192,6 +197,7 @@ impl Default for ToolSetup {
             // `-q`: gdb (15) reports its own banner as the program's output.
             debug_adapter: Some("gdb -q -i=dap".to_owned()),
             integration_factory: None,
+            desktop_driver: None,
             detached_bash: false,
             machine_status: machine_status::Thresholds::default(),
         }
@@ -1140,6 +1146,9 @@ pub async fn run_machine_tool_with(
         "lsp_rename" => lsp::rename(key, target, workdir, setup, args, cancel).await,
         "debug" => dap::debug(key, target, workdir, setup, args, cancel).await,
         "integration_run" => integration::run(setup, key, target, workdir, args, cancel).await,
+        desktop::LOOK | desktop::ACT | desktop::WAIT => {
+            desktop::run(setup, key, target, workdir, name, args, cancel).await
+        }
         "spec_refresh" => specs::refresh(key, target, workdir, args, cancel).await,
         other => Outcome::error(format!("no machine tool {other}")),
     }

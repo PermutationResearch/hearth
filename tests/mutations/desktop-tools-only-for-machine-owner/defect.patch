@@ -1,0 +1,11 @@
+--- a/crates/hearth-control/src/threads/mod.rs
++++ b/crates/hearth-control/src/threads/mod.rs
+@@ -904,7 +904,7 @@
+     /// to a goal run. Any other thread is offered exactly what it was before.
+     fn specs_for(&self, thread: &Thread) -> Vec<Spec> {
+         let mut specs = self.specs();
+-        if !thread.starter_owns_machine {
++        if !thread.starter_owns_machine && false {
+             // The desktop belongs to the machine's owner: another person's
+             // thread may not drive it.
+             specs.retain(|s| !s.name.starts_with("desktop_"));

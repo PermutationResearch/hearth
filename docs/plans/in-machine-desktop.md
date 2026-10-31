@@ -2,9 +2,11 @@
 
 Status: approved, 2026-10-31, from `slice-2/control-plane` `57d1212`. The
 owner fixed two decisions (below) and accepted all four recommended
-[choices](#choices-the-owner-made) without changes. Phase 0's first spike and
-phase 1 (the driver) are built ([as built](#as-built-phase-1-2026-10-31));
-nothing reaches the agent or the console yet.
+[choices](#choices-the-owner-made) without changes. Phase 0 (both spikes),
+phase 1 (the driver) and phase 2 (the agent's tools) are built
+([phase 1](#as-built-phase-1-2026-10-31),
+[phase 2](#as-built-phase-2-and-spike-2-2026-10-31)); nothing reaches the
+console yet.
 
 ## Why
 
@@ -222,7 +224,11 @@ the same inside a guest on the Firecracker CI kernel, and Chromium.
 **`crates/hearth-desktop`**, a library and the `hearth-desktop` binary:
 - `start` / `stop` / `status`: `Xvnc` on the first free display, serving VNC
   only on a 0600 Unix socket in the 0700 state directory (no TCP), plus the
-  session bus, the accessibility bus and openbox. The addresses are saved in
+  session bus and openbox. The session bus starts the accessibility bus
+  launcher itself (with `DISPLAY` in its activation environment), and the
+  session records whichever process owns `org.a11y.Bus`: starting a launcher
+  of its own raced the bus's activation, and the recorded one could lose and
+  exit (the one unexplained failure below). The addresses are saved in
   `session.json`; a call whose session has died names the process that
   stopped and the end of its log.
 - `windows`, `snapshot`, `find`, `get`: a compact tree of one window, its
@@ -247,3 +253,56 @@ process and its log, so a repeat says which. clippy `-D warnings` clean.
 **Red proofs**, each caught on hearthtest:
 `desktop-stale-ref-never-resolved`, `desktop-retry-only-when-not-delivered`,
 `desktop-blocked-keys-refused`.
+
+## As built: phase 2 and spike 2 (2026-10-31)
+
+**Spike 2, on hearthtest** (a throwaway pool, the Ubuntu 24.04 image, a
+machine started with account `alice`, SSH as alice with a short-lived user
+certificate through the login dispatcher, never root):
+- `ssh -W 127.0.0.1:8765` to a server on the guest's loopback: HTTP 200;
+- `ssh -L`, one session: three connections answered;
+- a forward to a 0600 Unix socket owned by alice: connected;
+- a detached background process does not hold the SSH call open (0.3 s).
+The guest's sshd leaves TCP forwarding at its default, and Hearth sets no
+`ForceCommand`. One run stalled for about 40 minutes at the step that starts
+a background listener; it did not happen again, so calls that start
+something get a client-side time limit. The live view can forward the VNC
+Unix socket directly, without a TCP port open to every local user.
+
+**The tools** (`crates/hearth-control/src/tools/desktop.rs`):
+- `desktop_look` (status, windows, snapshot, find, get; Inside, no change,
+  replay safe), `desktop_act` (start, stop, launch, click, select, toggle,
+  type, set_value, focus, scroll_to, press; Inside, changes, never replayed:
+  ask mode holds it), `desktop_wait` (a window or text, at most 60 s; it does
+  not replace the latest snapshot).
+- `[tools] desktop_driver` names the command run on the machine; without it
+  the tools are not offered. Like `integration_run`, they are not built-in,
+  so the configuration digest does not change.
+- Offered only to threads whose starter owns the machine (a `machine_grants`
+  owner row, `Thread::starter_owns_machine`): the desktop runs as the owner
+  (choice 2).
+- Every agent value is one quoted argument to the driver. The driver's JSON
+  reply is the result; an action whose reply is lost, unreadable or
+  `uncertain` needs reconciliation, never a retry; one refused before
+  anything was sent is a plain error.
+
+**Checks**, on hearthtest after rebasing onto `slice-2/control-plane`
+`31b1ebf`:
+- `desktop_tools` 8 passed (one runs the real script against a stand-in
+  guest: quotes, `$(id)`, backticks and `rm -rf ~` reach the driver as one
+  argument each); `integration_tools` 9, `configuration_reload` 7,
+  `thread_tools` 41, `eval_configuration` 1 passed.
+- `hearth-desktop`: 8 rule tests and 5 live tests, two runs, all passed after
+  the accessibility bus change (eight live runs in a row without a failure).
+- clippy `-D warnings` clean on both crates.
+
+**Red proofs**, each caught: `desktop-tools-only-for-machine-owner`,
+`desktop-lost-action-is-uncertain`, `desktop-act-waits-in-ask`;
+`integration-run-offered-only-with-a-factory` and
+`render-tool-offered-only-with-a-renderer` were remade for the new block in
+`Threads::specs`.
+
+**Not built:** a "this machine has a desktop" signal (the driver answers
+`NO_SESSION` until `desktop_act start`), the NixOS desktop module, the side
+panel and live view (phase 3), take over (phase 4), screenshots for the model
+(phase 5).
