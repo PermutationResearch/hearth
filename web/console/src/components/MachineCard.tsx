@@ -16,7 +16,7 @@ export function usedOf(used: number, total: number): string {
   return `${figure(used)} / ${figure(total)} ${unit === GIB ? "GiB" : "MiB"}`;
 }
 
-const BUILD: Record<MachineUsage["host_build"], string> = {
+export const BUILD: Record<MachineUsage["host_build"], string> = {
   same: "Same as the control plane",
   different: "Differs from the control plane",
   // Not reported, or a `-dirty` build label, which cannot prove equality.
@@ -128,7 +128,7 @@ export function MachineCard({ team, machine, usage, threads, trialOf }: { team: 
 }
 
 /** Used against total, as a bar; empty without a live figure. Amber past 75%. */
-function Meter({ used, total, label, live }: { used: number; total: number; label: string; live: boolean }) {
+export function Meter({ used, total, label, live }: { used: number; total: number; label: string; live: boolean }) {
   const share = live && total > 0 ? Math.min(1, used / total) : 0;
   return (
     <div
@@ -147,7 +147,7 @@ function Meter({ used, total, label, live }: { used: number; total: number; labe
 
 /** The last CPU readings, oldest first, on a fixed 0–100% scale so that a
  * quiet machine looks quiet. */
-function Spark({ values }: { values: number[] }) {
+export function Spark({ values }: { values: number[] }) {
   const top = Math.max(100, ...values);
   const last = values.length - 1;
   const points = values.map((v, i) => `${(i / last) * 100},${100 - (v / top) * 100}`).join(" ");

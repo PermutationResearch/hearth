@@ -1,0 +1,18 @@
+== vitest 05:04:37
+ Test Files  60 passed (60)
+      Tests  505 passed (505)
+== vite build 05:05:24
+✓ built in 3.69s
+== clippy 05:05:29
+    Finished `dev` profile [unoptimized] target(s) in 2m 56s
+baseline host-overview-is-for-instance-admins: PASS
+baseline host-cpu-point-needs-every-rate: PASS
+baseline host-pool-figure-goes-stale: PASS
+baseline console-host-card-no-bar-from-stale-pool: PASS
+host-overview-is-for-instance-admins: CAUGHT (exit 101)
+host-cpu-point-needs-every-rate: CAUGHT (exit 101)
+host-pool-figure-goes-stale: CAUGHT (exit 101)
+console-host-card-no-bar-from-stale-pool: CAUGHT (exit 1)
+== done 05:17:54
+exit=0
+/dev/disk3s1s1   228Gi    12Gi   6.3Gi    65%    459k   66M    1%   /

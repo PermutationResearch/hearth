@@ -119,6 +119,20 @@ older than three intervals shows "no recent sample", never a stale number.
   no recent sample, and gains a "Host build" fact.
 - **Polling.** `useMachineUsage` refetches every 15 seconds, the default
   interval. `useMachines` is unchanged.
+- **Host cards** (added 2026-10-31, `HostCard.tsx` on the Hosts page, for
+  instance admins; `GET /api/v1/hosts`). The same parts as a machine card,
+  for each host:
+  - its machines' CPU together, as a share of its vCPUs, with a sparkline;
+  - the memory they hold against the host's;
+  - the pool's free space from its last report, with no bar once the
+    figure is older than `machine_status` trusts (30 minutes);
+  - what it has given out against its capacity, its cordon state, and its
+    build.
+
+  The sparkline's points are kept per host at each report
+  (`hosts.cpu_recent`, migration 77), because machines' own histories carry
+  no time and are cleared when a machine stops. A report where a running
+  machine has no rate adds no point.
 
 ## Tests and red proofs
 

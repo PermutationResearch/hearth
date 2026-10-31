@@ -37,7 +37,8 @@ mod trials;
 mod usage;
 
 pub use usage::{
-    MachineUsage, RECENT as USAGE_RECENT, Reading, Sampled, cpu_permille, skew, with_reading,
+    HostOverview, MachineUsage, RECENT as USAGE_RECENT, Reading, Sampled, cpu_permille, skew,
+    with_reading,
 };
 
 pub(crate) use templates::TemplateHost;

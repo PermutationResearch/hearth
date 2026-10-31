@@ -1,6 +1,6 @@
 //! Live machine usage (docs/plans/live-machine-usage.md): a sampler that asks
-//! each host what its machines use now (`{"op":"usage"}`), and the team view
-//! the console shows.
+//! each host what its machines use now (`{"op":"usage"}`), the team view the
+//! console shows, and the instance admins' view of each host.
 //!
 //! A host reports counters (CPU time, resident memory, written space); the
 //! sampler keeps the previous reading and turns two into a rate. Instances
@@ -11,12 +11,14 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use super::Control;
+use super::{Control, Target};
 use crate::Result;
+use crate::authz::Action;
 use crate::db::GenericClient;
 use crate::hostrpc::HostRpc;
 use crate::principal::Principal;
 use crate::registry;
+use crate::tools::machine_status::POOL_STALE_SECS;
 
 /// How many CPU readings a machine keeps for its sparkline.
 pub const RECENT: usize = 40;
@@ -115,6 +117,44 @@ pub struct MachineUsage {
     pub host_build: &'static str,
 }
 
+/// One host as instance admins see it on the console's Hosts page: what it
+/// was given and what its machines hold, what they use now, its pool's free
+/// space as its last report gave it, and its build. Figures from machine
+/// samples are absent when none is recent, as in [`MachineUsage`].
+#[derive(Debug, Serialize, PartialEq)]
+pub struct HostOverview {
+    pub name: String,
+    pub schedulable: bool,
+    /// Its capacity: reported by the host, or set by hand (`capacity_source`).
+    pub vcpus: Option<i32>,
+    pub mem_mib: Option<i32>,
+    pub disk_gib: Option<i32>,
+    pub capacity_source: Option<String>,
+    pub machines: i64,
+    pub running: i64,
+    /// What its machines were given; a machine without a disk size counts
+    /// the assumed one, as placement does.
+    pub vcpus_allocated: i64,
+    pub mem_mib_allocated: i64,
+    pub disk_gib_allocated: i64,
+    /// Its running machines' CPU together, as a percentage of its vCPUs;
+    /// absent while one of them has no recent rate or the vCPUs are unknown.
+    pub cpu_percent: Option<f64>,
+    /// The same at each of its last reports, oldest first.
+    pub cpu_recent: Vec<f64>,
+    /// Memory its running machines hold; absent while one has no recent sample.
+    pub memory_bytes: Option<i64>,
+    pub pool_available_bytes: Option<i64>,
+    pub pool_sampled_at_unix: Option<i64>,
+    /// The pool figure is older than `machine_status` trusts, or there is none.
+    pub pool_stale: bool,
+    /// Its running machines' newest sample.
+    pub sampled_at_unix: Option<i64>,
+    pub build: Option<String>,
+    /// `same`, `different` or `unknown`, as [`skew`] decides.
+    pub host_build: &'static str,
+}
+
 impl<R: HostRpc> Control<R> {
     /// Sample each host due for it: one with a running machine whose last
     /// sample is older than the interval, or any host with machines not
@@ -159,7 +199,8 @@ impl<R: HostRpc> Control<R> {
     }
 
     /// Store one host's report: each of its machines' reading, with a rate
-    /// against the previous one, and the host's build.
+    /// against the previous one, the host's build, and what its machines used
+    /// together.
     async fn store_usage(&self, host: Uuid, report: &Value) -> Result<()> {
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
@@ -170,15 +211,21 @@ impl<R: HostRpc> Control<R> {
         // it keeps the last figure and its time, so the level can tell how old
         // it is.
         let pool_available = report["pool_available_bytes"].as_i64().filter(|b| *b >= 0);
-        tx.execute(
-            "UPDATE hosts SET build = $2,
-                    pool_available_bytes = coalesce($3, pool_available_bytes),
-                    pool_sampled_at = CASE WHEN $3::bigint IS NULL THEN pool_sampled_at
-                                           ELSE clock_timestamp() END
-              WHERE id = $1",
-            &[&host, &build, &pool_available],
-        )
-        .await?;
+        let host_history: Vec<i32> = tx
+            .query_one(
+                "UPDATE hosts SET build = $2,
+                        pool_available_bytes = coalesce($3, pool_available_bytes),
+                        pool_sampled_at = CASE WHEN $3::bigint IS NULL THEN pool_sampled_at
+                                               ELSE clock_timestamp() END
+                  WHERE id = $1
+              RETURNING cpu_recent",
+                &[&host, &build, &pool_available],
+            )
+            .await?
+            .get(0);
+        // The machines' CPU together, in thousandths of a vCPU; `None` once a
+        // running machine has no rate in this report, which adds no point.
+        let mut together = Some(0_i32);
         let host_ms = report["sampled_at_ms"].as_i64().unwrap_or_default();
         if host_ms <= 0 {
             return Err(crate::Error::Host("a usage report without its time".into()));
@@ -224,6 +271,12 @@ impl<R: HostRpc> Control<R> {
                 ),
                 _ => None,
             };
+            if running {
+                together = match permille {
+                    Some(p) => together.and_then(|t| t.checked_add(p.checked_mul(vcpus)?)),
+                    None => None,
+                };
+            }
             let recent = match (running, permille) {
                 (false, _) => Vec::new(),
                 (true, Some(p)) => with_reading(&history, p),
@@ -254,8 +307,114 @@ impl<R: HostRpc> Control<R> {
             )
             .await?;
         }
+        if let Some(together) = together {
+            tx.execute(
+                "UPDATE hosts SET cpu_recent = $2 WHERE id = $1",
+                &[&host, &with_reading(&host_history, together)],
+            )
+            .await?;
+        }
         tx.commit().await?;
         Ok(())
+    }
+
+    /// Every host, for instance admins (the Hosts page).
+    pub async fn host_overview(&self, who: &Principal) -> Result<Vec<HostOverview>> {
+        self.require(who, Action::ManageCapacity, Target::default())
+            .await?;
+        let stale_secs = self.usage_every.as_secs_f64() * f64::from(STALE_INTERVALS);
+        let client = self.pool.get().await?;
+        let hosts = client
+            .query(
+                "SELECT h.id, h.name, h.schedulable, h.vcpus_total, h.mem_mib_total,
+                        h.disk_gib_total, h.capacity_source, h.cpu_recent,
+                        h.pool_available_bytes, extract(epoch FROM h.pool_sampled_at)::bigint,
+                        coalesce(h.pool_sampled_at < clock_timestamp() - make_interval(secs => $1), true),
+                        h.build,
+                        count(m.id), count(m.id) FILTER (WHERE m.state = 'running'),
+                        coalesce(sum(m.vcpus), 0)::bigint, coalesce(sum(m.mem_mib), 0)::bigint,
+                        coalesce(sum(coalesce(m.disk_gib, $2)), 0)::bigint
+                   FROM hosts h LEFT JOIN machines m ON m.host_id = h.id
+                  GROUP BY h.id
+                  ORDER BY h.name",
+                &[
+                    &(POOL_STALE_SECS as f64),
+                    &i32::try_from(self.placement.assumed_disk_gib).unwrap_or(i32::MAX),
+                ],
+            )
+            .await?;
+        // Each running machine's latest sample, fresh or not.
+        let samples = client
+            .query(
+                "SELECT m.host_id, m.vcpus, u.cpu_permille, u.rss_bytes,
+                        extract(epoch FROM u.sampled_at)::bigint,
+                        coalesce(u.sampled_at < clock_timestamp() - make_interval(secs => $1), true)
+                   FROM machines m LEFT JOIN machine_usage u ON u.machine_id = m.id
+                  WHERE m.state = 'running'",
+                &[&stale_secs],
+            )
+            .await?;
+        Ok(hosts
+            .iter()
+            .map(|h| {
+                let id: Uuid = h.get(0);
+                let vcpus: Option<i32> = h.get(3);
+                let mine: Vec<_> = samples
+                    .iter()
+                    .filter(|s| s.get::<_, Uuid>(0) == id)
+                    .collect();
+                let fresh = |s: &&tokio_postgres::Row| !s.get::<_, bool>(5);
+                // Thousandths of a vCPU, as a share of the host's vCPUs.
+                let percent = |milli: i64| {
+                    vcpus
+                        .filter(|v| *v > 0)
+                        .map(|v| milli as f64 / f64::from(v) / 10.0)
+                };
+                let cpu_milli: Option<i64> = mine
+                    .iter()
+                    .map(|s| {
+                        let permille: Option<i32> = if fresh(s) { s.get(2) } else { None };
+                        permille.map(|p| i64::from(p) * i64::from(s.get::<_, i32>(1)))
+                    })
+                    .sum();
+                let memory: Option<i64> = mine
+                    .iter()
+                    .map(|s| {
+                        if fresh(s) {
+                            s.get::<_, Option<i64>>(3)
+                        } else {
+                            None
+                        }
+                    })
+                    .sum();
+                HostOverview {
+                    name: h.get(1),
+                    schedulable: h.get(2),
+                    vcpus,
+                    mem_mib: h.get(4),
+                    disk_gib: h.get(5),
+                    capacity_source: h.get(6),
+                    machines: h.get(12),
+                    running: h.get(13),
+                    vcpus_allocated: h.get(14),
+                    mem_mib_allocated: h.get(15),
+                    disk_gib_allocated: h.get(16),
+                    cpu_percent: cpu_milli.and_then(percent),
+                    cpu_recent: h
+                        .get::<_, Vec<i32>>(7)
+                        .into_iter()
+                        .filter_map(|milli| percent(i64::from(milli)))
+                        .collect(),
+                    memory_bytes: memory,
+                    pool_available_bytes: h.get(8),
+                    pool_sampled_at_unix: h.get(9),
+                    pool_stale: h.get(10),
+                    sampled_at_unix: mine.iter().filter_map(|s| s.get::<_, Option<i64>>(4)).max(),
+                    build: h.get(11),
+                    host_build: skew(crate::BUILD, h.get(11)),
+                }
+            })
+            .collect())
     }
 
     /// The team's machines the caller may see, with what each uses now.

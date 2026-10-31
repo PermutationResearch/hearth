@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/service/usage.rs b/crates/hearth-control/src/service/usage.rs
+index cb65451..c373968 100644
+--- a/crates/hearth-control/src/service/usage.rs
++++ b/crates/hearth-control/src/service/usage.rs
+@@ -274,7 +274,7 @@ impl<R: HostRpc> Control<R> {
+             if running {
+                 together = match permille {
+                     Some(p) => together.and_then(|t| t.checked_add(p.checked_mul(vcpus)?)),
+-                    None => None,
++                    None => together,
+                 };
+             }
+             let recent = match (running, permille) {

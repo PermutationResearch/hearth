@@ -147,6 +147,7 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             "/api/v1/teams/{team}/quota",
             get(team_quota::<R, P>).put(set_team_quota::<R, P>),
         )
+        .route("/api/v1/hosts", get(host_overview::<R, P>))
         .route("/api/v1/hosts/capacity", get(host_capacities::<R, P>))
         .route("/api/v1/teams/{team}/billing", get(team_billing::<R, P>))
         .route("/api/v1/billing", get(all_billing::<R, P>))
@@ -1807,6 +1808,14 @@ async fn change_redaction_run<R: HostRpc, P: IdentityProvider>(
         _ => return Err(Error::NotFound(format!("no run action {action}")).into()),
     };
     Ok(Json(json!(run)))
+}
+
+async fn host_overview<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(app.control.host_overview(&who).await?)))
 }
 
 async fn host_capacities<R: HostRpc, P: IdentityProvider>(

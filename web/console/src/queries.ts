@@ -54,7 +54,7 @@ export { keys } from "./queryKeys";
 export { useTeamNotes, useMyNotes, useNoteActions } from "./notes/queries";
 export { useInbox, useReadNotifications } from "./inbox/queries";
 import { keys } from "./queryKeys";
-export { useMachineUsage, useMachines, useMachine, useMachineActions, useCreateMachine } from "./machines/queries";
+export { useHosts, useMachineUsage, useMachines, useMachine, useMachineActions, useCreateMachine } from "./machines/queries";
 
 /** The audit endpoint for one page: filters left out when empty, `before`
  * from the previous page's `next_before`. */

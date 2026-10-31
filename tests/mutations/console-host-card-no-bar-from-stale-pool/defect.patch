@@ -1,0 +1,13 @@
+diff --git a/web/console/src/components/HostCard.tsx b/web/console/src/components/HostCard.tsx
+index 0b08724..d52f3eb 100644
+--- a/web/console/src/components/HostCard.tsx
++++ b/web/console/src/components/HostCard.tsx
+@@ -15,7 +15,7 @@ export function HostCard({ host }: { host: HostOverview }) {
+   const poolTotal = host.disk_gib != null ? host.disk_gib * GIB : null;
+   const poolFree = host.pool_available_bytes;
+   const poolUsed = poolFree != null && poolTotal != null ? Math.max(0, poolTotal - poolFree) : null;
+-  const poolLive = !host.pool_stale && poolUsed != null;
++  const poolLive = poolUsed != null;
+   const slots = Math.min(8, Math.max(3, host.machines));
+   return (
+     <article className="panel fleet-card" aria-labelledby={id}>

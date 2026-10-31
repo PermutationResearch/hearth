@@ -1022,6 +1022,7 @@ pre.code code span { color: var(--d, var(--text)); }
 .fleet-card-foot { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
 .fleet-card-foot > span > span { color: var(--text); margin-left: 4px; }
 .fleet-card-foot .fleet-warn { color: var(--attention); }
+.fleet-card-foot .host-build-label { font: 11px var(--mono); color: var(--muted); overflow-wrap: anywhere; }
 .fleet-card-foot button { height: 26px; padding: 0 10px; font-size: 12px; }
 @media (max-width: 640px) {
   .fleet-map { height: 320px; }

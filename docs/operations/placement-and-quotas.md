@@ -71,6 +71,10 @@ hearth-control team quota acme --vcpus none                      # remove one li
   - `PUT /api/v1/teams/{team}/quota`: instance admins; the body is the
     whole quota, and every limit left out is removed.
   - `GET /api/v1/hosts/capacity`: instance admins.
+  - `GET /api/v1/hosts`: instance admins; what the console's Hosts page
+    shows. Each host's capacity and what it has given out, its running
+    machines' CPU (with one point per usage report) and memory, its pool's
+    free space with `pool_stale` past 30 minutes, and its build.
 
   Every change is audited as `instance.capacity`.
 

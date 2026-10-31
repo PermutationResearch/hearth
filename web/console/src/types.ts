@@ -810,6 +810,36 @@ export interface MachineUsage {
   host_build: "same" | "different" | "unknown";
 }
 
+/** One host as instance admins see it (`GET /api/v1/hosts`): what it was
+ * given and what its machines hold and use, its pool's free space and its
+ * build. Figures from machine samples are null when none is recent. */
+export interface HostOverview {
+  name: string;
+  schedulable: boolean;
+  vcpus: number | null;
+  mem_mib: number | null;
+  disk_gib: number | null;
+  capacity_source: string | null;
+  machines: number;
+  running: number;
+  vcpus_allocated: number;
+  mem_mib_allocated: number;
+  disk_gib_allocated: number;
+  /** Its running machines' CPU together, % of its vCPUs. */
+  cpu_percent: number | null;
+  /** The same at each of its last usage reports, oldest first. */
+  cpu_recent: number[];
+  /** Memory its running machines hold. */
+  memory_bytes: number | null;
+  pool_available_bytes: number | null;
+  pool_sampled_at_unix: number | null;
+  /** The pool figure is too old to trust, or there is none. */
+  pool_stale: boolean;
+  sampled_at_unix: number | null;
+  build: string | null;
+  host_build: MachineUsage["host_build"];
+}
+
 /** A checkpoint the journal published for a machine, newest first
  * (`GET …/machines/{machine}/checkpoints`). */
 export type MachineCheckpoint = {

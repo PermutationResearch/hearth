@@ -17,6 +17,7 @@ import { Overview } from "./pages/Overview";
 import { Chat } from "./pages/Chat";
 import { Papercuts } from "./pages/Papercuts";
 import { Redaction } from "./pages/Redaction";
+import { Hosts } from "./pages/Hosts";
 import { TeamRules } from "./pages/Rules";
 import { RedactionRun } from "./pages/RedactionRun";
 import { Security } from "./pages/Security";
@@ -76,6 +77,7 @@ export const routes: RouteObject[] = [
       { path: "audit/:team", element: <Audit /> },
       { path: "inbox", element: <InboxPage /> },
       { path: "redaction", element: <Redaction /> },
+      { path: "hosts", element: <Hosts /> },
       { path: "redaction/runs/:id", element: <RedactionRun /> },
       { path: "account/wallet", element: <AccountWallet /> },
       { path: "account/security", element: <Security /> },
@@ -110,6 +112,7 @@ export const nav: { label: string; to: (team: string) => string; section?: strin
   { label: "Papercuts", to: (team) => `/papercuts${team ? `/${encodeURIComponent(team)}` : ""}`, show: () => true },
   { label: "Audit", to: (team) => `/audit${team ? `/${encodeURIComponent(team)}` : ""}`, show: (c) => c.team ? isTeamAdmin(c.teamRole) : !!c.instanceAdmin },
   { label: "Redaction", to: () => "/redaction", show: (c) => !!c.instanceAdmin },
+  { label: "Hosts", to: () => "/hosts", show: (c) => !!c.instanceAdmin },
 ];
 
 /** The account pages. Browser extension, field notes and HLDD wait for their data. */

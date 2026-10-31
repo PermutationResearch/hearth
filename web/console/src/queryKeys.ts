@@ -8,6 +8,7 @@ export const keys = {
   templates: (team: string) => ["templates", team] as const,
   machines: (team: string) => ["machines", team] as const,
   usage: (team: string) => ["usage", team] as const,
+  hosts: ["hosts"] as const,
   machine: (team: string, name: string) => ["machine", team, name] as const,
   /** A machine's checkpoints; a prefix of each restore preview's key. */
   checkpoints: (team: string, name: string) => ["checkpoints", team, name] as const,

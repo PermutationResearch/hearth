@@ -3,7 +3,18 @@ import { api, p } from "../api";
 import { machineListResponse, machineResponse } from "./response";
 import { machinePath, machinesPath, pollEvery } from "../queryPaths";
 import { keys } from "../queryKeys";
-import type { MachineRecord, MachineUsage } from "../types";
+import type { HostOverview, MachineRecord, MachineUsage } from "../types";
+
+/** Every host, for instance admins, refreshed as hosts are sampled. */
+export function useHosts(enabled: boolean) {
+  return useQuery({
+    queryKey: keys.hosts,
+    queryFn: () => api.get<HostOverview[]>("/api/v1/hosts"),
+    enabled,
+    retry: false,
+    refetchInterval: 15_000,
+  });
+}
 
 /** What each machine of the team uses now, refreshed as hosts are sampled
  * (every 15 s by default). A failure leaves the page on allocations. */

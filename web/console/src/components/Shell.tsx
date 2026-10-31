@@ -5,6 +5,7 @@ import {
   Gavel,
   House,
   Gauge,
+  HardDrive,
   Inbox as InboxIcon,
   KeyRound,
   ListChecks,
@@ -51,6 +52,7 @@ const NAV_ICON: Record<string, LucideIcon> = {
   Papercuts: Scissors,
   Audit: ScrollText,
   Redaction: EyeOff,
+  Hosts: HardDrive,
 };
 
 const ACCOUNT_ICON: Record<string, LucideIcon> = {

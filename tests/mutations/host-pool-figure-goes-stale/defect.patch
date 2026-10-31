@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/service/usage.rs b/crates/hearth-control/src/service/usage.rs
+index cb65451..4731d99 100644
+--- a/crates/hearth-control/src/service/usage.rs
++++ b/crates/hearth-control/src/service/usage.rs
+@@ -338,7 +338,7 @@ impl<R: HostRpc> Control<R> {
+                   GROUP BY h.id
+                   ORDER BY h.name",
+                 &[
+-                    &(POOL_STALE_SECS as f64),
++                    &(POOL_STALE_SECS as f64 * 1000.0),
+                     &i32::try_from(self.placement.assumed_disk_gib).unwrap_or(i32::MAX),
+                 ],
+             )
