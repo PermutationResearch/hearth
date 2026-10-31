@@ -22,6 +22,23 @@ The script refuses to patch a file with uncommitted changes. While Hearth's work
 is uncommitted, replay the mutations in a committed snapshot of the working tree
 instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 
+## Port previews — 2026-10-31
+
+Six proofs guard [`expose_port`](../../docs/plans/machine-aware-tools.md#slice-3-as-built-2026-10-31)
+(control, with a test database and sshd; `tests/previews.rs`):
+
+- `preview-never-forwards-hearth-cookies` (T9): the guest's server gets the
+  page's own cookies, never `hearth_session` or the preview cookie.
+- `preview-cookie-opens-only-its-preview` (T10): one preview's cookie opens
+  no other preview's host.
+- `preview-refused-after-expiry` (T10).
+- `preview-refused-after-revocation` (T10).
+- `preview-rechecks-access-per-request` (T11): someone removed from the team
+  is refused at their next request.
+- `preview-entry-code-works-once`.
+
+[Record](../../docs/verification/expose-port-2026-10-31/README.md).
+
 ## Remade replays — 2026-10-31
 
 Two patches no longer applied on slice-2 (`658810e`, still true at `87fae29`)

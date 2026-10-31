@@ -159,6 +159,9 @@ impl Threads {
                     if tool == tools::try_in_clone::NAME {
                         text.push_str(&self.end_lost_trial(thread, &call_id).await);
                     }
+                    if tool == tools::expose_port::NAME {
+                        text.push_str(&self.lost_preview(thread, &call_id).await);
+                    }
                     let seq = self
                         .call_result(
                             thread,
@@ -728,6 +731,8 @@ impl Threads {
         } else if tool == tools::try_in_clone::NAME {
             self.try_in_clone(thread, call_id, arguments, cancelled)
                 .await?
+        } else if tool == tools::expose_port::NAME {
+            self.expose_port(thread, call_id, arguments).await?
         } else {
             self.run_local(thread, tool, arguments, cancelled).await
         };

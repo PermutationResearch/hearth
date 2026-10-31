@@ -1,0 +1,14 @@
+diff --git a/crates/hearth-control/src/preview_proxy.rs b/crates/hearth-control/src/preview_proxy.rs
+--- a/crates/hearth-control/src/preview_proxy.rs
++++ b/crates/hearth-control/src/preview_proxy.rs
+@@ -164,9 +164,7 @@
+         Ok(None) => return to_console(&app, &token, request.method(), request.uri()),
+         Err(err) => return failed(&err),
+     };
+-    if let Err(why) = allowed(&app, &preview, session).await {
+-        return text(StatusCode::FORBIDDEN, why);
+-    }
++    let _ = session;
+     forward(app, site, preview, session, request).await
+ }
+ 

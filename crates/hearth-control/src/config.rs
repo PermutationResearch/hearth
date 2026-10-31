@@ -30,6 +30,9 @@ use crate::{Error, Result};
 /// socket = "/run/hearth-render/render.sock"         # hearth-render.socket; absent: html_render is not offered
 /// timeout_secs = 60                                 # one drawing, per scheme
 ///
+/// [preview]                                         # expose_port previews at <token>.<domain>
+/// domain = "preview.hearth.example.org"             # wildcard DNS and TLS; absent: expose_port is not offered
+///
 /// [tools]
 /// debug_adapter = "gdb -q -i=dap"                  # what `debug` runs (DAP on stdio)
 /// integration_factory = "node /opt/hearth/tools/hearth-integrations/bin/hearth-integrations.mjs" # optional, on the guest
@@ -173,6 +176,20 @@ pub struct Config {
     /// not offered.
     #[serde(default)]
     pub render: Option<RenderConfig>,
+    /// Where `expose_port` previews are served
+    /// (docs/plans/machine-aware-tools.md, slice 3). Absent: the tool is
+    /// not offered.
+    #[serde(default)]
+    pub preview: Option<PreviewConfig>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct PreviewConfig {
+    /// Previews are served at `<token>.<domain>`, with `public_url`'s
+    /// scheme: it needs wildcard DNS (and a wildcard certificate where TLS
+    /// ends) pointing at this control plane.
+    pub domain: String,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]

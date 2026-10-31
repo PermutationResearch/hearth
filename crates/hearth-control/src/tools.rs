@@ -29,6 +29,7 @@ use crate::sshexec::{
 
 mod dap;
 mod executor;
+pub mod expose_port;
 mod fleet;
 mod integration;
 mod lsp;

@@ -13,6 +13,7 @@ import { ConnectPanel } from "./ConnectPanel";
 import { DurableState } from "./DurableState";
 import { MachineActivity } from "./MachineActivity";
 import { MachineCheckpoints } from "./MachineCheckpoints";
+import { MachinePreviews } from "./MachinePreviews";
 import { Accounts, CloneDialog, DeleteDialog, IdleLimit, ResizeDialog } from "./MachineSettings";
 import { PowerButton } from "./PowerButton";
 import { ShareDialog } from "./ShareDialog";
@@ -139,6 +140,7 @@ function Loaded({ team, m, me, teamAdmin, open, setOpen }: {
       {can(m.my_role, "ssh") && <ConnectPanel team={team} name={m.name} />}
       <Accounts team={team} m={m} owner={owner} />
       <DurableState team={team} name={m.name} me={me} />
+      <MachinePreviews team={team} m={m} canRevoke={can(m.my_role, "ssh")} />
       {can(m.my_role, "restore") && <MachineCheckpoints team={team} m={m} />}
       {owner && (
         <section aria-labelledby="manage" className="card">

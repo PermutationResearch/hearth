@@ -179,6 +179,30 @@ pub async fn world_rendered(
     .await
 }
 
+/// Where [`world_previewed`] serves previews: `<token>.preview.localhost`.
+pub const PREVIEW_DOMAIN: &str = "preview.localhost";
+
+/// [`world`] whose threads are offered `expose_port`, with previews served
+/// at `<token>.`[`PREVIEW_DOMAIN`].
+pub async fn world_previewed(chat: Vec<Reply>, lease: Duration) -> World {
+    build(
+        chat,
+        vec![],
+        lease,
+        ModelKind::OpenaiCompatible,
+        false,
+        None,
+        Tuning {
+            previews: Some(
+                hearth_control::previews::Site::new(PREVIEW_DOMAIN, super::harness::ORIGIN)
+                    .unwrap(),
+            ),
+            ..Tuning::default()
+        },
+    )
+    .await
+}
+
 /// [`world`] whose code tools are configured with the scripted servers:
 /// `fixtures/fake_lsp.py` for `.txt` files and `fixtures/fake_dap.py` as the
 /// debug adapter. Both live outside the working directory, under
@@ -264,6 +288,7 @@ struct Tuning {
     checkpoints: Option<usize>,
     detached: bool,
     renderer: Option<hearth_control::renders::Renderer>,
+    previews: Option<hearth_control::previews::Site>,
 }
 
 /// Where [`world_tooled`] puts the scripted servers, under the sshd's
@@ -284,6 +309,7 @@ async fn build(
         checkpoints,
         detached,
         renderer,
+        previews,
     } = tuning;
     let chat = ScriptedModel::start(chat).await.unwrap();
     let compressor = ScriptedModel::start(small).await.unwrap();
@@ -341,6 +367,9 @@ async fn build(
             }
             if let Some(renderer) = renderer {
                 threads = threads.with_renderer(renderer);
+            }
+            if let Some(site) = previews {
+                threads = threads.with_previews(site);
             }
             *parts = Some((sshd, key));
             threads

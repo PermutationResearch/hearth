@@ -661,6 +661,13 @@ async fn serve(config: &Config) -> Result<()> {
         }),
         None => threads,
     };
+    let threads = match &config.preview {
+        Some(preview) => threads.with_previews(hearth_control::previews::Site::new(
+            &preview.domain,
+            public_url,
+        )?),
+        None => threads,
+    };
     let auth = Auth::new(
         pool.clone(),
         oidc,

@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/preview_proxy.rs b/crates/hearth-control/src/preview_proxy.rs
+--- a/crates/hearth-control/src/preview_proxy.rs
++++ b/crates/hearth-control/src/preview_proxy.rs
+@@ -669,7 +669,8 @@
+         .filter(|pair| !pair.is_empty())
+         .filter(|pair| {
+             let name = pair.split_once('=').map_or(*pair, |(name, _)| name);
+-            name != COOKIE && name != SESSION_COOKIE && name != LOGIN_STATE_COOKIE
++            let _ = (name, COOKIE, SESSION_COOKIE, LOGIN_STATE_COOKIE);
++            true
+         })
+         .map(str::to_owned)
+         .collect();

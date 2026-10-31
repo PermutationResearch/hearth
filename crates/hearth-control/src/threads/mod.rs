@@ -75,6 +75,7 @@ mod memory_check;
 mod native_runtime;
 mod note_tool;
 mod person_commands;
+mod previews;
 mod progress;
 mod providers;
 mod questions;
@@ -637,6 +638,9 @@ struct Inner {
     checkpointed: StdMutex<HashMap<Uuid, Uuid>>,
     /// The page renderer; `None`: `html_render` is not offered (`[render]`).
     renderer: Option<crate::renders::Renderer>,
+    /// Where previews are served; `None`: `expose_port` is not offered
+    /// (`[preview]`).
+    previews: Option<crate::previews::Site>,
     /// What placement counts for a machine created without a disk size
     /// (`[placement] assumed_disk_gib`): `machine_status` shows quota headroom
     /// the way placement decides it.
@@ -751,6 +755,7 @@ impl Threads {
                 checkpoint_keep: None,
                 checkpointed: StdMutex::new(HashMap::new()),
                 renderer: None,
+                previews: None,
                 assumed_disk_gib: crate::placement::Policy::default().assumed_disk_gib,
             }),
         }
@@ -868,6 +873,9 @@ impl Threads {
         let mut specs = tools::builtin();
         if self.inner.renderer.is_some() {
             specs.push(tools::html_render_spec());
+        }
+        if self.inner.previews.is_some() {
+            specs.push(tools::expose_port::spec());
         }
         specs.extend(self.inner.extras.iter().map(|e| e.spec.clone()));
         specs

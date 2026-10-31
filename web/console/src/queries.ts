@@ -4,6 +4,7 @@ import { accountResponse } from "./account/response";
 import { machinePath, pollEvery } from "./queryPaths";
 import type { Answer } from "./questions";
 import type {
+  MachinePreview,
   AuditFilter,
   AuditPage,
   Certificate,
@@ -126,6 +127,24 @@ export function useCheckpoints(team: string, name: string, enabled: boolean) {
     queryKey: keys.checkpoints(team, name),
     queryFn: () => api.get<MachineCheckpoint[]>(`${machinePath(team, name)}/checkpoints`),
     enabled,
+  });
+}
+
+/** A machine's open previews (docs/plans/machine-aware-tools.md, slice 3). */
+export function usePreviews(team: string, name: string) {
+  return useQuery({
+    queryKey: keys.previews(team, name),
+    queryFn: async () =>
+      (await api.get<{ previews: MachinePreview[] }>(`${machinePath(team, name)}/previews`)).previews,
+    refetchInterval: 60_000,
+  });
+}
+
+export function useRevokePreview(team: string, name: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.del(`${machinePath(team, name)}/previews/${p(id)}`),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.previews(team, name) }),
   });
 }
 

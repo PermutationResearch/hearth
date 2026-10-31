@@ -332,6 +332,64 @@ impl<P: IdentityProvider> Auth<P> {
         })
     }
 
+    /// The live browser session `token` stands for: its id and its person.
+    /// A preview's entry code binds to it (`previews::mint_entry`).
+    pub async fn web_session(&self, token: &str) -> Result<(Uuid, Principal)> {
+        let client = self.pool.get().await?;
+        let row = client
+            .query_opt(
+                "SELECT s.id, u.id, u.oidc_issuer, u.oidc_subject
+                 FROM sessions s JOIN users u ON u.id = s.user_id
+                 WHERE s.token_sha256 = $1 AND s.kind = 'web'
+                   AND s.revoked_at IS NULL AND s.expires_at > clock_timestamp()",
+                &[&sha256_hex(token)],
+            )
+            .await?
+            .ok_or_else(|| Error::Denied("not signed in, or the session expired".into()))?;
+        Ok((
+            row.get(0),
+            self.principal_of(row.get(1), row.get(2), row.get(3)),
+        ))
+    }
+
+    /// The person whose session `session` is, while it is live: what a
+    /// request carrying that session's token would be.
+    pub async fn session_principal(&self, session: Uuid) -> Result<Principal> {
+        let client = self.pool.get().await?;
+        let row = client
+            .query_opt(
+                "SELECT u.id, u.oidc_issuer, u.oidc_subject
+                 FROM sessions s JOIN users u ON u.id = s.user_id
+                 WHERE s.id = $1 AND s.revoked_at IS NULL AND s.expires_at > clock_timestamp()",
+                &[&session],
+            )
+            .await?
+            .ok_or_else(|| Error::Denied("the session ended".into()))?;
+        Ok(self.principal_of(row.get(0), row.get(1), row.get(2)))
+    }
+
+    /// A person, by id, as the principal their own sessions give: the
+    /// control plane acts as them (a preview's forwarding as its starter).
+    pub async fn user_principal(&self, user: Uuid) -> Result<Principal> {
+        let client = self.pool.get().await?;
+        let row = client
+            .query_opt(
+                "SELECT id, oidc_issuer, oidc_subject FROM users WHERE id = $1",
+                &[&user],
+            )
+            .await?
+            .ok_or_else(|| Error::NotFound("no such person".into()))?;
+        Ok(self.principal_of(row.get(0), row.get(1), row.get(2)))
+    }
+
+    fn principal_of(&self, id: Uuid, issuer: String, subject: String) -> Principal {
+        Principal::User {
+            id,
+            instance_admin: issuer.trim_end_matches('/') == self.issuer
+                && self.admins.iter().any(|a| a.subject == subject),
+        }
+    }
+
     /// The caller's live sessions, marking the one making this request.
     pub async fn sessions(&self, user: Uuid, current_token: &str) -> Result<Vec<SessionInfo>> {
         let client = self.pool.get().await?;

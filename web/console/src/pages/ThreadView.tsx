@@ -8,6 +8,7 @@ import {
   CircleAlert,
   CircleCheck,
   FileDiff,
+  Globe,
   PanelRight,
   Search,
   ShieldAlert,
@@ -44,7 +45,7 @@ import { RuleLine } from "../components/RuleLine";
 import { useWorkspace } from "../components/Shell";
 import { statusEntries } from "../diff";
 import { questionsFrom } from "../questions";
-import { ago, compactTokens } from "../format";
+import { ago, compactTokens, timestamp } from "../format";
 import {
   keys,
   useMe,
@@ -630,6 +631,28 @@ const COMMAND_STATE: Record<CommandState, string> = {
   failed: "Failed",
 };
 
+/** A port the agent opened to the machine's viewers: its link while it is
+ * open, and that it ended once it was revoked or expired. */
+function PreviewRow({ item }: { item: Extract<Item, { kind: "preview" }> }) {
+  const ended = item.revoked || item.expiresAt * 1000 <= Date.now();
+  return (
+    <li className={`j-note${ended ? " dim" : ""}`} data-search-key={itemKey(item)}>
+      <Globe size={15} strokeWidth={STROKE} aria-hidden="true" />
+      <span>
+        {ended ? (
+          <>Port {item.port} was open to people who may view this machine; {item.revoked ? "it was revoked" : "it has expired"}.</>
+        ) : (
+          <>
+            Port {item.port} is open to people who may view this machine:{" "}
+            <a href={item.url} target="_blank" rel="noopener noreferrer">{item.url}</a>{" "}
+            <span className="dim small">until {timestamp(item.expiresAt)}</span>
+          </>
+        )}
+      </span>
+    </li>
+  );
+}
+
 /** A command the person ran themselves: theirs, never one of the agent's calls. */
 function CommandRow({ item }: { item: Extract<Item, { kind: "command" }> }) {
   const exit = /^exit (\d+)\n/.exec(item.output)?.[1];
@@ -747,6 +770,8 @@ function JournalItem({ item, steer, team, onChanges }: { item: Item } & ItemProp
       );
     case "note":
       return <li className="j-note dim" data-search-key={itemKey(item)}>{item.text}</li>;
+    case "preview":
+      return <PreviewRow item={item} />;
     // Native providers report; only Hearth's own records verify (C13).
     case "native-tool":
       return (

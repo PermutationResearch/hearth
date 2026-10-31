@@ -70,7 +70,7 @@ impl Web {
 }
 
 pub const SESSION_COOKIE: &str = "hearth_session";
-const LOGIN_STATE_COOKIE: &str = "hearth_login_state";
+pub(crate) const LOGIN_STATE_COOKIE: &str = "hearth_login_state";
 pub const CSRF_HEADER: &str = "x-hearth-csrf";
 
 type Shared<R, P> = State<Arc<App<R, P>>>;
@@ -310,6 +310,15 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             get(terminal::<R, P>),
         )
         .route(
+            "/api/v1/teams/{team}/machines/{machine}/previews",
+            get(crate::preview_proxy::list::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/previews/{id}",
+            delete(crate::preview_proxy::revoke::<R, P>),
+        )
+        .route("/preview/{token}", get(crate::preview_proxy::open::<R, P>))
+        .route(
             "/api/v1/teams/{team}/machines/{machine}/durable",
             get(list_durable::<R, P>).post(record_durable::<R, P>),
         )
@@ -544,6 +553,12 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         .route("/api/v1/csrf", get(csrf::<R, P>))
         .fallback(console_or_404::<R, P>)
         .layer(middleware::from_fn_with_state(app.clone(), guard::<R, P>))
+        // Preview hosts are served before any console route or check, and
+        // never reach them (preview_proxy.rs).
+        .layer(middleware::from_fn_with_state(
+            app.clone(),
+            crate::preview_proxy::dispatch::<R, P>,
+        ))
         // Outermost, so refused requests have their span too.
         .layer(middleware::from_fn(crate::otel::http_span))
         .with_state(app)
@@ -593,7 +608,7 @@ fn refuse(message: &str) -> Response {
     (StatusCode::FORBIDDEN, Json(json!({ "error": message }))).into_response()
 }
 
-fn session_cookie(headers: &HeaderMap) -> Option<String> {
+pub(crate) fn session_cookie(headers: &HeaderMap) -> Option<String> {
     headers
         .get_all(header::COOKIE)
         .iter()

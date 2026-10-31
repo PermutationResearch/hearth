@@ -52,6 +52,10 @@ export type Item =
       sizes: RenderSize[];
     }
   | { kind: "note"; seq: number; text: string }
+  /** A guest port opened to the machine's viewers by `expose_port`
+   * (docs/plans/machine-aware-tools.md, slice 3), until it expires or is
+   * revoked. */
+  | { kind: "preview"; seq: number; id: string; port: number; url: string; expiresAt: number; revoked: boolean }
   | NativeTool
   | NativeStatus
   | NativePermissionItem;
@@ -402,6 +406,22 @@ export function timeline(events: ThreadEvent[]): Item[] {
         items.push(waiting);
         break;
       }
+      case "port.exposed":
+        items.push({
+          kind: "preview",
+          seq: e.seq,
+          id: str(p.preview),
+          port: typeof p.port === "number" ? p.port : 0,
+          url: str(p.url),
+          expiresAt: typeof p.expires_at_unix === "number" ? p.expires_at_unix : 0,
+          revoked: false,
+        });
+        break;
+      case "port.revoked": {
+        const opened = items.find((i): i is Extract<Item, { kind: "preview" }> => i.kind === "preview" && i.id === str(p.preview));
+        if (opened) opened.revoked = true;
+        break;
+      }
       case "render.shown":
         items.push({
           kind: "render",
@@ -697,6 +717,7 @@ export function conversationMatches(items: Item[], streaming: string, query: str
     let text = "";
     switch (item.kind) {
       case "user": case "agent": case "note": text = item.text; break;
+      case "preview": text = item.url; break;
       case "call": text = `${item.tool}\n${callDetail(item.tool, item.args)}\n${item.output ?? ""}`; break;
       case "verify": text = `${item.command}\n${item.output}`; break;
       case "mention": text = `${item.handle}\n${item.reason ?? ""}`; break;

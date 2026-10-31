@@ -13,6 +13,7 @@ export const keys = {
   /** A machine's checkpoints; a prefix of each restore preview's key. */
   checkpoints: (team: string, name: string) => ["checkpoints", team, name] as const,
   restorePreview: (team: string, name: string, id: string) => ["checkpoints", team, name, "preview", id] as const,
+  previews: (team: string, name: string) => ["previews", team, name] as const,
   grants: (team: string, name: string) => ["grants", team, name] as const,
   durable: (team: string, name: string) => ["durable", team, name] as const,
   accounts: (team: string, name: string) => ["accounts", team, name] as const,

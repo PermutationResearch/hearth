@@ -58,6 +58,8 @@ pub mod pact;
 pub mod papercuts;
 pub mod people;
 pub mod placement;
+pub mod preview_proxy;
+pub mod previews;
 pub mod principal;
 pub mod read_only;
 pub mod redaction;

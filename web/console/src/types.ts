@@ -842,6 +842,19 @@ export interface HostOverview {
 
 /** A checkpoint the journal published for a machine, newest first
  * (`GET …/machines/{machine}/checkpoints`). */
+/** A guest port opened to the machine's viewers by `expose_port`, while it is
+ * open (`GET .../machines/{machine}/previews`). */
+export type MachinePreview = {
+  id: string;
+  port: number;
+  /** Absent when this Hearth no longer serves previews. */
+  url: string | null;
+  thread_id: string;
+  started_by: string;
+  created_at_unix: number;
+  expires_at_unix: number;
+};
+
 export type MachineCheckpoint = {
   id: string;
   thread: string;

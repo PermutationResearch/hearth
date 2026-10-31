@@ -1192,6 +1192,8 @@ dependencies = [
  "hearth-render-sanitize",
  "hearth-testmodel",
  "http-body-util",
+ "hyper",
+ "hyper-util",
  "include_dir",
  "jiff",
  "jsonwebtoken",

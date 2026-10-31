@@ -342,6 +342,92 @@ pub async fn run(
     Ok(output)
 }
 
+/// A byte stream to `127.0.0.1:<port>` inside the machine: `ssh -W` as
+/// `target`'s user, the way a terminal logs in (its own key, a short
+/// certificate, the host key pinned). The forwarding is a channel of that
+/// login, so the guest's login shell never runs. Its stdin and stdout are the
+/// stream; it ends when either side closes, or when the [`Forward`] drops.
+pub fn forward(target: &Target, key: SessionKey, certificate: &str, port: u16) -> Result<Forward> {
+    let cert = key.dir.join("key-cert.pub");
+    std::fs::write(&cert, format!("{}\n", certificate.trim()))?;
+    let known_hosts = key.dir.join("known_hosts");
+    let host = if target.addr.port() == 22 {
+        target.addr.ip().to_string()
+    } else {
+        format!("[{}]:{}", target.addr.ip(), target.addr.port())
+    };
+    std::fs::write(&known_hosts, format!("{host} {}\n", target.host_key.trim()))?;
+    let mut command = Command::new("ssh");
+    command
+        .args(["-T", "-F", "/dev/null", "-i"])
+        .arg(key.key())
+        .arg("-o")
+        .arg(format!("CertificateFile={}", cert.display()))
+        .arg("-o")
+        .arg(format!("UserKnownHostsFile={}", known_hosts.display()))
+        .args([
+            "-o",
+            "IdentitiesOnly=yes",
+            "-o",
+            "StrictHostKeyChecking=yes",
+            "-o",
+            "GlobalKnownHostsFile=/dev/null",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=15",
+            "-o",
+            "ServerAliveInterval=15",
+            "-o",
+            "ServerAliveCountMax=3",
+            "-o",
+            "LogLevel=ERROR",
+            "-W",
+        ])
+        .arg(format!("127.0.0.1:{port}"))
+        .arg("-p")
+        .arg(target.addr.port().to_string())
+        .arg(format!("{}@{}", target.user, target.addr.ip()))
+        .env_clear()
+        .env(
+            "PATH",
+            std::env::var_os("PATH").unwrap_or_else(|| "/usr/bin:/bin".into()),
+        )
+        .env("HOME", &key.dir)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+    let mut child = command.spawn()?;
+    let stdin = child.stdin.take().expect("stdin is piped");
+    let stdout = child.stdout.take().expect("stdout is piped");
+    Ok(Forward {
+        stream: tokio::io::join(stdout, stdin),
+        process: ForwardProcess { child, _key: key },
+    })
+}
+
+/// An `ssh -W` forwarding ([`forward`]): the stream, and the process that
+/// carries it.
+pub struct Forward {
+    pub stream: tokio::io::Join<tokio::process::ChildStdout, tokio::process::ChildStdin>,
+    pub process: ForwardProcess,
+}
+
+/// The `ssh` behind a [`Forward`] and its key. Dropping it kills `ssh` and
+/// removes the key; [`ForwardProcess::close`] also waits for `ssh` to end.
+pub struct ForwardProcess {
+    child: Child,
+    _key: SessionKey,
+}
+
+impl ForwardProcess {
+    pub async fn close(mut self) {
+        let _ = self.child.start_kill();
+        let _ = self.child.wait().await;
+    }
+}
+
 /// `s` as one word for a POSIX shell.
 pub fn shell_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
