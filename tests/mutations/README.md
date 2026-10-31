@@ -22,6 +22,37 @@ The script refuses to patch a file with uncommitted changes. While Hearth's work
 is uncommitted, replay the mutations in a committed snapshot of the working tree
 instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 
+## Remade replays — 2026-10-31
+
+Two patches no longer applied on slice-2 (`658810e`, still true at `87fae29`)
+because the code around their guards had changed. Both guards still exist, so
+each patch was made again with `git diff` as the same defect against `87fae29`.
+The checks and `expect` files are unchanged. All 287 patches apply on `87fae29`.
+
+| Mutation | Defect | Why the old patch failed |
+| --- | --- | --- |
+| `restore-never-adopts-a-leftover-clone` | a leftover `.restoring` clone of any snapshot is adopted (`Some(_) => {}`) | the `None` arm above it now calls `clone_volume` instead of `zfs clone` |
+| `todo-text-counts-characters` | the task text limit counts bytes (`len()`) | `412f3fc` made the length test share its `if` with the line-break test |
+
+How each ran. Both ran on hearthtest (Ubuntu 26.04, aarch64) in a `git archive`
+of `87fae29` with the new patches, without `scripts/lima-dev.sh` (its default
+VM, `fcnest`, is retired): each check's own cargo arguments ran directly with
+`--release` and the shared `~/hearth-target`, because the Mac was short of disk
+for a cold debug build.
+
+- **`restore-never-adopts-a-leftover-clone`, caught.** The baseline ran one test
+  and passed. The defect failed with `restore … of alpha swapped in another
+  checkpoint than …; inspect it`.
+- **`todo-text-counts-characters`, caught** (`-j1`). The baseline ran one test
+  and passed. The defect failed at `progress.rs:205` with `the limit counts
+  characters, not bytes`.
+
+These commits were rebased onto slice-2 `13c4955` before merging. Both guarded
+files are unchanged between `87fae29` and `13c4955`, so the replays were not
+repeated. On `13c4955`, 290 of 291 patches apply: `usage-keeps-last-pool-figure`
+stopped applying when `f6a267c` rewrote `service/usage.rs`, and is not remade
+here.
+
 ## Remade replays — 2026-10-28
 
 Seven patches no longer applied on slice-2 (`c013de2`) because the code around
