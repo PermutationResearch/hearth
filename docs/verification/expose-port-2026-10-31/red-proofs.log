@@ -1,0 +1,34 @@
+# hearthtest, 2026-10-31: each defect applied in ~/hearth-expose-port, the guarding test run, the defect reverted.
+
+preview-never-forwards-hearth-cookies: CAUGHT
+preview-cookie-opens-only-its-preview: CAUGHT
+preview-refused-after-expiry: CAUGHT
+preview-refused-after-revocation: CAUGHT
+preview-rechecks-access-per-request: CAUGHT
+preview-entry-code-works-once: CAUGHT
+preview-rechecks-access-per-request (regenerated after the clippy fix): CAUGHT
+
+== preview-cookie-opens-only-its-preview
+test previews_are_refused_off_their_host_and_after_expiry_or_revocation ... FAILED
+thread 'previews_are_refused_off_their_host_and_after_expiry_or_revocation' (590054) panicked at crates/hearth-control/tests/previews.rs:365:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 1.09s
+== preview-entry-code-works-once
+test an_entry_code_works_once_and_only_on_its_own_preview ... FAILED
+thread 'an_entry_code_works_once_and_only_on_its_own_preview' (590991) panicked at crates/hearth-control/tests/previews.rs:503:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 1.01s
+== preview-never-forwards-hearth-cookies
+test a_preview_never_hands_the_guest_hearths_cookies ... FAILED
+thread 'a_preview_never_hands_the_guest_hearths_cookies' (589853) panicked at crates/hearth-control/tests/previews.rs:297:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 1.51s
+== preview-rechecks-access-per-request
+test a_removed_member_loses_their_previews_at_once ... FAILED
+thread 'a_removed_member_loses_their_previews_at_once' (603193) panicked at crates/hearth-control/tests/previews.rs:466:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 1.71s
+== preview-refused-after-expiry
+test previews_are_refused_off_their_host_and_after_expiry_or_revocation ... FAILED
+thread 'previews_are_refused_off_their_host_and_after_expiry_or_revocation' (590310) panicked at crates/hearth-control/tests/previews.rs:436:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 1.25s
+== preview-refused-after-revocation
+test previews_are_refused_off_their_host_and_after_expiry_or_revocation ... FAILED
+thread 'previews_are_refused_off_their_host_and_after_expiry_or_revocation' (590567) panicked at crates/hearth-control/tests/previews.rs:404:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 1.30s

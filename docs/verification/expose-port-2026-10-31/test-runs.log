@@ -1,0 +1,29 @@
+# hearthtest, 2026-10-31. Lines kept: each suite's result line (full logs stay in the VM's ~/ep-runs).
+
+## First batch
+lib previews:: exit=101 test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 86 filtered out; finished in 0.00s
+previews exit=0 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.92s
+migrations exit=0 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.14s
+approval_rules exit=0 test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.92s
+console_api exit=0 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.24s
+http_auth exit=0 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.74s
+tool_replay exit=0 test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+eval_configuration exit=0 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+thread_tools exit=0 test result: ok. 40 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 35.43s
+clippy exit=101
+tsc exit=0
+tsc e2e exit=0
+vitest exit=0  Test Files  61 passed (61)       Tests  511 passed (511) 
+
+## The failing unit test, before the Site fix
+previews::tests::a_site_keeps_its_port_and_refuses_what_a_browser_would: assertion failed: Site::new("example.org", &format!("https://{token}.example.org")).is_err()
+clippy: result_large_err at preview_proxy.rs (allowed returned a Response)
+
+## After the Site and clippy fixes
+lib previews:: exit=0 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 86 filtered out; finished in 0.00s
+previews exit=0 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.37s
+clippy exit=101
+preview-rechecks-access-per-request: CAUGHT
+rebuilt clean tree exit=0
+
+clippy (after needless_borrows fix in tests/previews.rs): Finished, no warnings

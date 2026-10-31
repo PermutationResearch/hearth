@@ -4,7 +4,9 @@ Status: approved, 2026-10-28, from `slice-2/control-plane` `f9a6a4c`.
 The owner accepted all seven recommended choices below without changes.
 Slice 1 (`machine_status`) built 2026-10-30 on `feat/machine-aware-tools`
 ([as built](#slice-1-as-built-2026-10-30)); slice 2 (`try_in_clone`) built
-the same day ([as built](#slice-2-as-built-2026-10-30)); slice 3 is not built.
+the same day ([as built](#slice-2-as-built-2026-10-30)); slice 3
+(`expose_port`) built 2026-10-31 on `feat/expose-port`, domain mode only
+([as built](#slice-3-as-built-2026-10-31)).
 
 ## Why
 
@@ -293,6 +295,54 @@ preview needs a signed-in person who may view the machine.
 dispatcher. If the guest's sshd refuses forwarding, the route changes to a
 host-side connection (the host can reach any guest port), and the plan comes
 back to the owner.
+
+### Slice 3 as built (2026-10-31)
+
+The spike ran first, on hearthtest (2026-10-31): `ssh -W 127.0.0.1:<port>` as
+a person's certificate login works under the managed login dispatcher. The
+guest's sshd keeps `AllowTcpForwarding` at its default, Hearth writes no
+`ForceCommand`, and `/etc/hearth/login-shell` wraps only commands, so a
+forwarding channel never passes through it. One first-run `ssh` hung for
+about 40 minutes and did not reproduce; the proxy bounds every step with a
+timeout.
+
+- **Config.** `[preview] domain` (`config.rs`). Previews are served at
+  `<token>.<domain>` with `public_url`'s scheme; plain HTTP is refused except
+  under `localhost`, because the preview cookie is `Secure`. With no domain
+  the tool is not offered.
+- **Migration 78** (`0078_machine_previews.sql`): `machine_previews` (token,
+  port, starter, expiry, revocation; one per call), `preview_entries`
+  (one-time codes, hashed, a minute, bound to the console session that minted
+  them) and `preview_sessions` (what the preview cookie stands for: one
+  console session on one preview, so signing out of the console ends it).
+- **Tool.** `tools/expose_port.rs` and `threads/previews.rs`: the preview
+  and its `port.exposed` event commit together. At most 20 live previews per
+  machine. Recovery of a lost call reports the preview it made, if any.
+- **Serving** (`preview_proxy.rs`). A middleware ahead of every console route
+  and check takes requests whose `Host` is a preview host. Without a usable
+  cookie a page load goes to the console's `GET /preview/{token}`, which signs
+  the person in if need be, checks `ViewMachine`, mints a code and sends the
+  browser to `/__hearth/enter`, which sets `__Host-hearth-preview` and goes to
+  the page asked for. Each request needs the preview live, the console session
+  live and `ViewMachine` now. Forwarding: per upstream connection, a tunnel
+  ticket as the starter (wakes the machine and keeps it up, as the terminal
+  does), a key and five-minute certificate of its own (`preview=<id>` in its
+  key id, recorded like every certificate), `ssh -W 127.0.0.1:<port>`
+  (`terminal::forward`), and HTTP/1.1 over it. Idle connections are kept 60 s,
+  at most 8 per preview and 256 in all. A WebSocket upgrade gets its own
+  connection, relayed until either side closes or the person's access ends
+  (checked every second). The guest gets `Host: localhost:<port>` and
+  `X-Forwarded-Host`; Hearth's cookies, and an `Authorization` that is a
+  Hearth session, are removed. The guest's `Set-Cookie` for the preview
+  cookie is dropped.
+- **Console.** `GET` and `DELETE /api/v1/teams/{team}/machines/{machine}/previews[/{id}]`.
+  Revoking needs the starter or `machine.ssh`, and records `port.revoked` in
+  the thread with the revocation. The thread shows the link
+  (`port.exposed`) and that it ended; the machine page lists open previews
+  with Revoke. Expiry is not journaled: `port.exposed` carries the expiry.
+- **Not built.** The tailnet mode of choice 6 (one preview host name, routed
+  by path); keep-alive opens per page (not measured); the real-host check (a
+  browser loading a Vite dev server with hot reload through a preview).
 
 ## Order and verification
 
