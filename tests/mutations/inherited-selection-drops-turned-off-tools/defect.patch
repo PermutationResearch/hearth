@@ -1,0 +1,10 @@
+--- a/crates/hearth-control/src/threads/configuration.rs
++++ b/crates/hearth-control/src/threads/configuration.rs
+@@ -68,7 +68,6 @@
+                     // An inherited selection only narrows: a tool the operator
+                     // has since turned off (`integration_run` without a factory)
+                     // drops out instead of refusing the successor.
+-                    names.retain(|name| registered.contains(&name.as_str()));
+                     names
+                 }
+                 None => registered.iter().map(|name| (*name).to_owned()).collect(),

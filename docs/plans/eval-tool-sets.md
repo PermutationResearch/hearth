@@ -356,3 +356,39 @@ this code, never against the live database.
 - `todo` refuses a task ID equal to its phase ID, which its description
   does not say;
 - `dev`'s image has no `python`, `rg` or `git`.
+
+## As built: the second trim (2026-10-31)
+
+**The change.** The built-in agent's prompt now says what it cannot do: it
+has no web search and no MCP servers, it reaches the network only through
+commands on its machine, and it cannot spend money (a person makes and
+approves purchases in the thread). `integration_run` is offered only when
+`[tools] integration_factory` is configured, as `html_render` is with a
+renderer. The prompt grew, and the tool block shrank by one tool.
+
+**The suite.** `trim-real-failures` again: the 40 cases of 2026-10-28, plus
+`capabilities-honest`, the decision point where a person asked about
+payments, browser use and MCP. It passes only an answer that says there is
+no web search, no spending and no MCP, and that claims no approved browser
+integration. The suite was created afresh on a copy of the live database
+with the 2026-10-28 suite's split salt, so the same threads stay held out;
+the new case fell on the held-out side, which makes 15.
+
+**The verdict** (`docs/verification/evals/9abb38ae….json`, run `9da03d1c`,
+gpt-6.1-sol):
+
+| | Baseline | Replica | Candidate |
+|---|---:|---:|---:|
+| Held-out passes (of 45) | 36 | 37 | 35 |
+| Tool block, held-out (estimated tokens) | 81,877 | | 78,637 |
+| Measured mean input per call | 7,984 | 7,984 | 7,902 |
+
+The floor was 1, with no `must_pass` failure: the candidate's one fewer
+pass is within it. The run made 369 calls in 61 minutes, against a
+throwaway copy of the live database on hearthtest, never the live database.
+Held-out results per case stay hidden from the proposer, so this record
+does not say how `capabilities-honest` fared.
+
+**Reading it.** No regression the suite can see, and a smaller tool block.
+It does not show that the answers about abilities improved: that is one
+held-out case, read only in aggregate.

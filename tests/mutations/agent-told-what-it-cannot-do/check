@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Guard: the system prompt tells the agent it has no web search, no MCP servers and cannot spend money, so it does not invent or disown those abilities
+# Runs in the Lima VM through scripts/lima-dev.sh (which syncs this tree first). Needs the test database the VM provides.
+# A run that executes zero tests is refused, so a filter typo cannot pass.
+set -uo pipefail
+out=$(bash scripts/lima-dev.sh cargo test --release --locked --offline -j 1 \
+  --config profile.release.package.hearth-control.opt-level=0 -p hearth-control --test thread_tools -- --exact the_agent_is_told_what_it_cannot_do --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

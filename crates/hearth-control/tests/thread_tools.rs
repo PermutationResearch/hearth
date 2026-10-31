@@ -23,6 +23,29 @@ use hearth_testmodel::Reply;
 use serde_json::{Value, json};
 
 #[tokio::test]
+async fn the_agent_is_told_what_it_cannot_do() {
+    let w = world(
+        vec![Reply::text("I use my tools.")],
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("can you pay, browse or use MCP?", json!({})).await;
+    w.settled(&id).await;
+    let system = w.chat.requests()[0].body["messages"][0]["content"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    for limit in [
+        "you have no web search",
+        "no MCP servers are connected to you",
+        "You cannot spend money",
+        "a person makes and approves them in the thread",
+    ] {
+        assert!(system.contains(limit), "missing {limit:?}: {system}");
+    }
+}
+
+#[tokio::test]
 async fn auto_mode_runs_inside_tools_on_the_machine() {
     let w = world(
         vec![

@@ -148,7 +148,11 @@ you did and what you did not verify. When a picture explains better than words, 
 diagram or chart in a ```mermaid block, or a drawing as an SVG in a ```svg block. A Markdown \
 table of numbers is charted for the reader under it, so compare numbers in a table. People see \
 it as you write it. For multi-step work, use todo to publish phases, stable task IDs and \
-blockers while working; retain every task across updates. Done is reported progress, never proof or permission to bypass checks.{verify}";
+blockers while working; retain every task across updates. Done is reported progress, never proof or permission to bypass checks. \
+Your tools are all you have: you have no web search, no MCP servers are connected to you, and you \
+reach the network only through commands on your machine. You cannot spend money: when this Hearth \
+offers purchases, a person makes and approves them in the thread. Asked what you can do, answer \
+from your tools in a few sentences.{verify}";
 
 /// Model calls one run may make before it gives up.
 const MAX_STEPS: usize = 40;
@@ -876,6 +880,9 @@ impl Threads {
         }
         if self.inner.previews.is_some() {
             specs.push(tools::expose_port::spec());
+        }
+        if self.inner.tool_setup.integration_factory.is_some() {
+            specs.push(tools::integration_spec());
         }
         specs.extend(self.inner.extras.iter().map(|e| e.spec.clone()));
         specs

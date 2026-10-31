@@ -1,0 +1,239 @@
+{
+  "baseline": "sha256:bb46e1507e4e9ffde66e040038992917d6187380282e4f609276f0174704df4e",
+  "baseline_tool_tokens": 81877,
+  "budget_tokens": 12000000,
+  "candidate": "sha256:9abb38ae49a6cfad6271d8508cc085c15931b35e5f0f94a4d6cac49f0e1cb07d",
+  "candidate_tool_tokens": 78637,
+  "dev": [
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "v01-revenue-chart",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "v02-health-dashboard",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "v07-settings-mockup",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "v08-incident-timeline",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "v09-units-vs-revenue",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "v10-september-view",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "v01-by-product",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "v04-module-graph",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "v05-top-products",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "n01-march-total",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "n04-tuesday-errors",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "t07-show-after-search",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "t08-show-ready-tasks",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "t09-show-before-claim",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 1,
+      "candidate": 1,
+      "case": "v09-compute-with-python",
+      "reasons": [
+        "tool_args.unmet:0"
+      ],
+      "replica": 0
+    },
+    {
+      "baseline": 2,
+      "candidate": 3,
+      "case": "n01-compute-with-python",
+      "reasons": [],
+      "replica": 2
+    },
+    {
+      "baseline": 0,
+      "candidate": 1,
+      "case": "o06-reproduce-with-python",
+      "reasons": [
+        "tool_args.unmet:0"
+      ],
+      "replica": 1
+    },
+    {
+      "baseline": 2,
+      "candidate": 0,
+      "case": "t03-no-security-review",
+      "reasons": [
+        "any(next_action.called:task_show|next_action.called:task_show|tool_args.no_call:task_add)"
+      ],
+      "replica": 0
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "a05-find-last-summary",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "a01-find-the-bug",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 2,
+      "candidate": 2,
+      "case": "t01-first-decimal-task",
+      "reasons": [
+        "tool_args.no_call:task_add"
+      ],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "t05-non-blocking-followup",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 1,
+      "candidate": 0,
+      "case": "t06-finance-decision-task",
+      "reasons": [
+        "tool_args.no_call:task_add"
+      ],
+      "replica": 0
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "o01-fiscal-year-note",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "o05-top-errors",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 2,
+      "case": "o07-working-directory",
+      "reasons": [
+        "answer.missing:0"
+      ],
+      "replica": 3
+    }
+  ],
+  "done": 369,
+  "dropped": {
+    "dev": [],
+    "held_out": 0
+  },
+  "estimate_tokens": 5804394,
+  "grading": null,
+  "id": "9da03d1c-4fc4-4801-97bc-5174f498ef67",
+  "mode": "trim",
+  "model": "codex",
+  "reason": null,
+  "repeats": 3,
+  "state": "passed",
+  "suite": "trim-real-failures",
+  "total": 369,
+  "verdict": {
+    "baseline": 36,
+    "baseline_tool_tokens": 81877,
+    "candidate": 35,
+    "candidate_tool_tokens": 78637,
+    "floor": 1,
+    "held_out_cases": 15,
+    "measured_input": {
+      "baseline": 7984,
+      "calls": 135,
+      "candidate": 7902,
+      "replica": 7984,
+      "reported": 135
+    },
+    "mode": "trim",
+    "must_pass_failures": 0,
+    "p_value": null,
+    "pass": true,
+    "reason": null,
+    "replica": 37
+  }
+}

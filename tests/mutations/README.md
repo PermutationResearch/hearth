@@ -94,6 +94,13 @@ On hearthtest the baseline ran its one test and passed, and the defect was
 caught (exit 101, `assertion \`left == right\` failed` in `machine_usage.rs`).
 All 291 patches apply on `c69d80e` with it.
 
+`render-tool-offered-only-with-a-renderer` was remade on `57d1212` when
+`integration_run` became offered only with a factory: the new `if` right after
+the renderer's broke the patch's trailing context. The defect is unchanged
+(`renderer.is_some() || renderer.is_none()`). On hearthtest the baseline passed
+and the defect was caught (exit 101, `no renderer is configured, so the tool is
+not offered`). All 295 patches apply with it and the three new proofs.
+
 ## Remade replays — 2026-10-28
 
 Seven patches no longer applied on slice-2 (`c013de2`) because the code around

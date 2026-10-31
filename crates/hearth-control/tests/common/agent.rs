@@ -203,6 +203,24 @@ pub async fn world_previewed(chat: Vec<Reply>, lease: Duration) -> World {
     .await
 }
 
+/// [`world`] whose operator configured an integration factory
+/// (`[tools] integration_factory`), so threads are offered `integration_run`.
+pub async fn world_integrated(chat: Vec<Reply>, lease: Duration) -> World {
+    build(
+        chat,
+        vec![],
+        lease,
+        ModelKind::OpenaiCompatible,
+        false,
+        None,
+        Tuning {
+            integration_factory: Some("node /operator/factory.mjs".into()),
+            ..Tuning::default()
+        },
+    )
+    .await
+}
+
 /// [`world`] whose code tools are configured with the scripted servers:
 /// `fixtures/fake_lsp.py` for `.txt` files and `fixtures/fake_dap.py` as the
 /// debug adapter. Both live outside the working directory, under
@@ -280,8 +298,8 @@ fn real_model(name: &str, base_url: &str, model: &str) -> ModelConfig {
 }
 
 /// Smaller settings some worlds change: the `chat` model's context window,
-/// how many turn checkpoints each machine keeps, detached bash, and the
-/// page renderer.
+/// how many turn checkpoints each machine keeps, detached bash, the page
+/// renderer, previews and the integration factory.
 #[derive(Default)]
 struct Tuning {
     window: Option<u64>,
@@ -289,6 +307,7 @@ struct Tuning {
     detached: bool,
     renderer: Option<hearth_control::renders::Renderer>,
     previews: Option<hearth_control::previews::Site>,
+    integration_factory: Option<String>,
 }
 
 /// Where [`world_tooled`] puts the scripted servers, under the sshd's
@@ -310,6 +329,7 @@ async fn build(
         detached,
         renderer,
         previews,
+        integration_factory,
     } = tuning;
     let chat = ScriptedModel::start(chat).await.unwrap();
     let compressor = ScriptedModel::start(small).await.unwrap();
@@ -358,6 +378,11 @@ async fn build(
             }
             if detached {
                 setup.get_or_insert_with(ToolSetup::default).detached_bash = true;
+            }
+            if let Some(factory) = integration_factory {
+                setup
+                    .get_or_insert_with(ToolSetup::default)
+                    .integration_factory = Some(factory);
             }
             if let Some(setup) = setup {
                 threads = threads.with_tool_setup(setup);

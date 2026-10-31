@@ -54,22 +54,30 @@ impl Threads {
                 .and_then(|r| r.get::<_, Option<Value>>(0)),
             None => None,
         };
+        let registered = self.tool_names();
         let mut names = match &row.origin.configuration_tools {
             Some(names) => names.clone(),
             None => match inherited {
-                Some(value) => serde_json::from_value(value["tools"].clone()).map_err(|_| {
-                    Error::Conflict(
-                        "the predecessor's configuration tool selection is invalid".into(),
-                    )
-                })?,
-                None => self.tool_names().into_iter().map(str::to_owned).collect(),
+                Some(value) => {
+                    let mut names: Vec<String> = serde_json::from_value(value["tools"].clone())
+                        .map_err(|_| {
+                            Error::Conflict(
+                                "the predecessor's configuration tool selection is invalid".into(),
+                            )
+                        })?;
+                    // An inherited selection only narrows: a tool the operator
+                    // has since turned off (`integration_run` without a factory)
+                    // drops out instead of refusing the successor.
+                    names.retain(|name| registered.contains(&name.as_str()));
+                    names
+                }
+                None => registered.iter().map(|name| (*name).to_owned()).collect(),
             },
         };
         // A goal run's thread is offered its board tools, and only it.
         if let Some(goal) = &row.origin.goal {
             names.extend(goal.tools().iter().map(|s| s.name.to_owned()));
         }
-        let registered = self.tool_names();
         let goal_tools = row
             .origin
             .goal

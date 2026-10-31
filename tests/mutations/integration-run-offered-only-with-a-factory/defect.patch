@@ -1,0 +1,11 @@
+--- a/crates/hearth-control/src/threads/mod.rs
++++ b/crates/hearth-control/src/threads/mod.rs
+@@ -881,7 +881,7 @@
+         if self.inner.previews.is_some() {
+             specs.push(tools::expose_port::spec());
+         }
+-        if self.inner.tool_setup.integration_factory.is_some() {
++        if self.inner.tool_setup.integration_factory.is_some() || self.inner.tool_setup.integration_factory.is_none() {
+             specs.push(tools::integration_spec());
+         }
+         specs.extend(self.inner.extras.iter().map(|e| e.spec.clone()));

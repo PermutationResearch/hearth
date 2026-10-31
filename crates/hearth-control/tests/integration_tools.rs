@@ -8,10 +8,14 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use common::TempDir;
+use common::agent::{world, world_integrated};
 use hearth_control::sshexec::{Output, SshTarget};
 use hearth_control::tools::{self, Class, MachineCommand, Replay, ToolSetup};
+use hearth_testmodel::Reply;
 use serde_json::{Value, json};
 use tokio::sync::watch;
+
+const LEASE: Duration = Duration::from_secs(30);
 
 #[derive(Debug)]
 struct Call {
@@ -109,10 +113,8 @@ async fn run(setup: &ToolSetup, transport: &Transport, arguments: Value) -> tool
 
 #[test]
 fn integration_call_requires_a_person_and_never_replays() {
-    let spec = tools::builtin()
-        .into_iter()
-        .find(|spec| spec.name == "integration_run")
-        .expect("approved integrations are a builtin machine tool");
+    let spec = tools::integration_spec();
+    assert_eq!(spec.name, "integration_run");
     assert_eq!(spec.class, Class::Outside);
     assert!(spec.changes);
     assert!(spec.machine);
@@ -132,6 +134,23 @@ fn factory_command_is_operator_configuration_and_disabled_by_default() {
         configured.integration_factory.as_deref(),
         Some("node /operator/factory.mjs")
     );
+}
+
+#[tokio::test]
+async fn integration_run_is_offered_only_with_a_factory() {
+    for (w, offered) in [
+        (world(vec![Reply::text("ok")], LEASE).await, false),
+        (world_integrated(vec![Reply::text("ok")], LEASE).await, true),
+    ] {
+        let id = w.start("what can you do?", json!({})).await;
+        w.settled(&id).await;
+        let tools = w.chat.requests()[0].body["tools"].to_string();
+        assert_eq!(
+            tools.contains("\"integration_run\""),
+            offered,
+            "integration_run is offered only when the operator configured a factory: {tools}"
+        );
+    }
 }
 
 #[tokio::test]

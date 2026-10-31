@@ -157,7 +157,8 @@ pub struct ToolSetup {
     /// the tool off.
     pub debug_adapter: Option<String>,
     /// Operator-owned integration factory command on the machine. `None`
-    /// disables `integration_run`; the agent never chooses this command.
+    /// turns `integration_run` off: it is not offered. The agent never
+    /// chooses this command.
     pub integration_factory: Option<String>,
     /// Run `bash` calls that change the machine detached from their SSH
     /// channel, so one cut short by a control-plane restart is collected
@@ -447,6 +448,13 @@ pub fn html_render_spec() -> Spec {
         machine: false,
         replay: Replay::Never,
     }
+}
+
+/// `integration_run` (docs/operations/integration-factory.md): offered only
+/// when the operator configures `[tools] integration_factory`, so it is not
+/// among [`builtin`]'s tools. Without one every call would fail.
+pub fn integration_spec() -> Spec {
+    integration::spec()
 }
 
 /// The board tools of a goal run's threads (docs/plans/boards-and-goal-waves.md,
@@ -969,7 +977,7 @@ pub fn builtin() -> Vec<Spec> {
     specs.push(try_in_clone::spec());
     specs.extend(fleet::specs());
     specs.extend(spec_catalog::definitions());
-    specs.push(integration::spec());
+    // integration_run is offered only with a factory: integration_spec.
     specs
 }
 

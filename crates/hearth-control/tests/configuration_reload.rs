@@ -3,7 +3,8 @@
 mod common;
 
 use axum::http::StatusCode;
-use common::agent::{World, world};
+use common::agent::{World, world, world_integrated};
+use hearth_control::threads::ReloadConfiguration;
 use hearth_testmodel::Reply;
 use serde_json::{Value, json};
 use std::sync::atomic::Ordering;
@@ -352,6 +353,63 @@ async fn a_new_runner_reads_the_recorded_tool_selection() {
     );
     assert_eq!(tools[0]["function"]["name"], "date");
     assert_eq!(w.thread(sid).await["configuration"], next["configuration"]);
+}
+
+#[tokio::test]
+async fn an_inherited_selection_drops_a_tool_the_operator_turned_off() {
+    let w = world_integrated(vec![Reply::text("ready"), Reply::text("reloaded")], LEASE).await;
+    let id = w.start("begin", json!({})).await;
+    w.settled(&id).await;
+    assert!(
+        w.thread(&id).await["configuration"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|name| name == "integration_run"),
+        "the thread was started while a factory was configured"
+    );
+    // The operator then removes `[tools] integration_factory`.
+    let runner = common::agent::service(
+        w.h.db.pool.clone(),
+        &[
+            common::agent::model("chat", &w.chat),
+            common::agent::model("small", &w.compressor),
+        ],
+        LEASE,
+        &w.key,
+        &w.sshd,
+        &w.deploys,
+    );
+    let person: uuid::Uuid =
+        w.h.db
+            .connect()
+            .await
+            .query_one("SELECT id FROM users WHERE oidc_subject='alice'", &[])
+            .await
+            .unwrap()
+            .get(0);
+    let next = runner
+        .reload_configuration(
+            &w.h.app.control,
+            &hearth_control::principal::Principal::User {
+                id: person,
+                instance_admin: false,
+            },
+            id.parse().unwrap(),
+            ReloadConfiguration {
+                message: "carry on".into(),
+                tools: None,
+                turn_id: None,
+            },
+        )
+        .await
+        .expect("a successor keeps the tools that are still offered");
+    runner.idle_for_tests().await;
+    let tools = next.configuration.as_ref().unwrap()["tools"].to_string();
+    assert!(tools.contains("\"read_file\""), "{tools}");
+    assert!(!tools.contains("integration_run"), "{tools}");
+    let offered = w.chat.requests().last().unwrap().body["tools"].to_string();
+    assert!(!offered.contains("integration_run"), "{offered}");
 }
 
 #[tokio::test]
