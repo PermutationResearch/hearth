@@ -630,8 +630,8 @@ td.detail { color: var(--muted); max-width: 28rem; overflow-wrap: anywhere; }
    is hovered or focused; always there where nothing hovers. */
 .j-user, .j-agent { position: relative; }
 .j-actions { display: flex; align-items: center; gap: 2px; margin-top: 2px; opacity: 0; pointer-events: none; transition: opacity 120ms; }
-.j-actions .icon-button.small { width: 28px; height: 28px; color: var(--muted); }
-.j-actions .icon-button svg { width: 16px; height: 16px; }
+.j-actions .icon-button.small { width: 24px; height: 24px; color: var(--muted); }
+.j-actions .icon-button svg { width: 12px; height: 12px; }
 .j-user:hover .j-actions, .j-agent:hover .j-actions, .j-actions:focus-within { opacity: 1; pointer-events: auto; }
 @media (hover: none) { .j-actions { opacity: 1; pointer-events: auto; } }
 @media (prefers-reduced-motion: reduce) { .j-actions { transition: none; } }
