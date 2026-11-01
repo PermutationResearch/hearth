@@ -3,9 +3,7 @@
    13–14 px medium text, icon controls; colour marks status only.
    Dark by default, light when the system asks for it. No gradients. */
 :root, body:has(.harness-chat[data-palette="graphite"]) {
-  /* Navy graphite: a calm, low-glare base with slate-tinted lines, a blue
-     for progress and the send button, violet only for what waits on the
-     person (docs/plans/in-machine-desktop.md, the session look). */
+  /* Ink-dark surfaces and Hearth purple, with status still labelled in words. */
   --bg: #10141a;
   --shell: #10151c;
   --card: #191f29;
@@ -15,17 +13,17 @@
   --border: rgb(148 163 184 / 0.13);
   --border-strong: rgb(148 163 184 / 0.22);
   --hover: rgb(148 163 184 / 0.10);
-  --selected: rgb(96 165 250 / 0.13);
+  --selected: rgb(139 124 246 / 0.16);
   --wash: rgb(148 163 184 / 0.10);
   --ink: rgb(148 163 184 / 0.04);
   --text: #e5e9f0;
   --muted: #8e97a8;
   --solid: #e8ecf2;
   --on-solid: #0b0e13;
-  --accent: #4167e8;
-  --on-accent: #fff;
-  --accent-wash: rgb(59 130 246 / 0.18);
-  --working: #6c99ff;
+  --accent: #8b7cf6;
+  --on-accent: #0b0e13;
+  --accent-wash: rgb(139 124 246 / 0.20);
+  --working: #a99bff;
   /* What waits on the person: violet, always with a glyph and words. */
   --waiting: #a78bfa;
   --waiting-wash: rgb(167 139 250 / 0.16);
@@ -34,7 +32,7 @@
   --attention-line: rgb(250 204 21 / 0.40);
   --danger: #f87171;
   --success: #34d399;
-  --focus: #60a5fa;
+  --focus: #a99bff;
   --frost: rgb(13 16 22 / 0.80);
   --shadow: none;
   --scrim: rgb(0 0 0 / 0.6);
@@ -122,7 +120,7 @@ svg { flex: none; }
 * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 
 /* Workspace: the sidebar and the page (C2-D1) */
-.workspace { display: grid; grid-template-columns: 16rem minmax(0, 1fr); min-height: 100dvh; }
+.workspace { display: grid; grid-template-columns: 19rem minmax(0, 1fr); min-height: 100dvh; }
 .sidebar {
   position: sticky; top: 0; height: 100dvh; overflow-y: auto;
   display: flex; flex-direction: column;
@@ -573,7 +571,7 @@ td.detail { color: var(--muted); max-width: 28rem; overflow-wrap: anywhere; }
 /* The side panel beside the chat (one tab at a time), a rail of tab icons
    when it is closed, and a sheet over the chat on narrower screens. */
 .workspace-panel {
-  flex: none; width: min(30rem, 42vw); min-width: 0; position: sticky; top: 0; height: 100dvh;
+  flex: none; width: min(23.5rem, 34vw); min-width: 0; position: sticky; top: 0; height: 100dvh;
   display: flex; flex-direction: column; border-left: 1px solid var(--border); background: var(--shell);
 }
 .workspace-panel-head { display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--border); }
@@ -1262,3 +1260,25 @@ details[open] > summary .learn-more { display: none; }
 .revert-editor { display: grid; flex-basis: 100%; gap: 8px; text-align: left; }
 .revert-editor label { display: grid; gap: 4px; }
 .revert-editor textarea { width: 100%; resize: vertical; }
+
+/* Session workspace: the conversation is the center; its work stays beside it. */
+@media (min-width: 1024px) {
+  .workspace:has(.harness-chat[data-palette="graphite"]) .sidebar > .side-top { order: 0; }
+  .workspace:has(.harness-chat[data-palette="graphite"]) .sidebar > .side-section { order: 1; margin-top: 4px; }
+  .workspace:has(.harness-chat[data-palette="graphite"]) .sidebar > .thread-nav { order: 2; }
+  .workspace:has(.harness-chat[data-palette="graphite"]) .sidebar > .side-nav { order: 3; margin-top: 16px; border-top: 1px solid var(--border); }
+  .workspace:has(.harness-chat[data-palette="graphite"]) .sidebar > .side-foot { order: 4; }
+}
+.harness-chat[data-palette="graphite"] .chat-head { border-bottom: 1px solid var(--border); background: var(--shell); }
+.harness-chat[data-palette="graphite"] .composer { border-radius: 9px; background: #181e28; border-color: rgb(139 124 246 / .34); box-shadow: inset 0 1px rgb(255 255 255 / .025); }
+.harness-chat[data-palette="graphite"] .j-user-bubble { border-radius: 7px; background: #1a202a; }
+.harness-chat[data-palette="graphite"] .workspace-panel { background: #10151c; }
+.harness-chat[data-palette="graphite"] .workspace-panel-head { min-height: 52px; }
+.harness-chat[data-palette="graphite"] .workspace-tabs [aria-selected="true"] { background: rgb(139 124 246 / .23); color: #e3ddff; }
+.workspace-tabs [role="tab"][aria-selected="false"] .workspace-tab-label { display: none; }
+.workspace-tabs [role="tab"][aria-selected="false"] { padding-inline: 8px; }
+.thread-link[aria-current="page"] { position: relative; box-shadow: inset 2px 0 var(--accent); }
+.agent-identity { display: flex; align-items: center; gap: 9px; margin: 0 0 10px; font-size: 12px; font-weight: 600; }
+.agent-identity-mark { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: #6657aa; color: #fff; font-size: 11px; }
+.task-panel-title { margin: 2px 0 14px; color: var(--muted); font: 600 10px var(--sans); letter-spacing: .08em; text-transform: uppercase; }
+.task-panel-empty { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }

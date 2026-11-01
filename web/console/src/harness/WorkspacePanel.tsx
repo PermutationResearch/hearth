@@ -108,11 +108,11 @@ export function WorkspacePanel({ id, tabs, open, onOpen, covers, sheet }: {
       <div className="workspace-panel-head">
         <div className="workspace-tabs" role="tablist" aria-label="Side panel">
           {tabs.map((t, i) => (
-            <button key={t.id} id={`${tabIds}-${t.id}`} type="button" role="tab" aria-selected={t.id === current.id}
+            <button key={t.id} id={`${tabIds}-${t.id}`} type="button" role="tab" aria-label={t.label} title={t.label} aria-selected={t.id === current.id}
               aria-controls={`${tabIds}-panel`} tabIndex={t.id === current.id ? 0 : -1}
               onClick={() => onOpen(t.id)} onKeyDown={(e) => onTabKey(e, i)}>
               <t.icon size={14} strokeWidth={STROKE} aria-hidden="true" />
-              {t.label}
+              <span className="workspace-tab-label">{t.label}</span>
               {!!t.count && <span className="count" aria-hidden="true">{t.count}</span>}
             </button>
           ))}

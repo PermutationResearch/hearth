@@ -250,14 +250,17 @@ function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: { 
   };
   const panelKey = secondary ? "compareChanges" : "changes";
   // `changes=1`, from links made before the side panel had tabs, opens Files.
-  const panelTab = tabFromParam(params.get(panelKey));
+  const [defaultPanel, setDefaultPanel] = useState<PanelTab | null>(() =>
+    !secondary && typeof window.matchMedia === "function" && window.matchMedia("(min-width: 1280px)").matches ? "tasks" : null);
+  const panelTab = tabFromParam(params.get(panelKey)) ?? (params.has(panelKey) || !window.matchMedia?.("(min-width: 1280px)").matches ? null : defaultPanel);
   const panel = panelTab !== null;
   const lastTab = useRef<PanelTab>("files");
   if (panelTab) lastTab.current = panelTab;
   const panelId = useId();
   const changesHeading = useId();
   const findButton = useRef<HTMLButtonElement>(null);
-  const showPanel = useCallback((open: boolean | PanelTab) =>
+  const showPanel = useCallback((open: boolean | PanelTab) => {
+    setDefaultPanel(null);
     setParams(
       (q) => {
         const tab = open === true ? lastTab.current : open;
@@ -266,7 +269,8 @@ function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: { 
         return q;
       },
       { replace: true },
-    ), [panelKey, setParams]);
+    );
+  }, [panelKey, setParams]);
   // Below 1024px the panel covers the thread: modal while open (A20).
   const sheet = useRef<HTMLElement>(null);
   const chatMain = useRef<HTMLDivElement>(null);
@@ -430,7 +434,7 @@ function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: { 
           complete={connected && newest >= t.last_seq} error={historyError} query={query} onQuery={setQuery}
           onClose={() => { setFinding(false); setQuery(""); findButton.current?.focus(); }} />}
 
-        <ThreadProgress events={live.events} connected={connected && newest >= t.last_seq} error={historyError} />
+        {panelTab !== "tasks" && <ThreadProgress events={live.events} connected={connected && newest >= t.last_seq} error={historyError} />}
         <div className="timeline" ref={scroll} tabIndex={0} role="region" aria-label="Conversation history">
           <Intro t={t} />
           {failed?.error && <ErrorNote error={failed.error} what="that change" />}
@@ -450,6 +454,7 @@ function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: { 
             ))}
             {live.streaming && (
               <li className="j-agent streaming" aria-live="polite" data-search-key="streaming">
+                <div className="agent-identity"><span className="agent-identity-mark" aria-hidden="true">H</span><span>Hearth</span></div>
                 <AgentText text={live.streaming} streaming />
               </li>
             )}
@@ -495,8 +500,9 @@ function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: { 
         { id: "agents", label: "Agents", icon: Bot, count: waitingChildren || undefined,
           content: t.machine ? <Subagents t={t} onCompare={onCompare} /> : <p className="dim small">The machine was deleted, so there are no agents to show.</p> },
         { id: "tasks", label: "Tasks", icon: ListChecks,
-          content: hasProgress ? <ThreadProgress events={live.events} connected={connected && newest >= t.last_seq} error={historyError} />
-            : <p className="dim small">No tasks yet. The agent lists its phases here when work has several steps.</p> },
+          content: <><h2 className="task-panel-title">Task graph</h2>{hasProgress
+            ? <ThreadProgress events={live.events} connected={connected && newest >= t.last_seq} error={historyError} />
+            : <p className="task-panel-empty">No tasks reported in this thread yet.</p>}</> },
         { id: "artifacts", label: "Artifacts", icon: Image, count: renders.length || undefined,
           content: renders.length ? renders.map(item => <HtmlRenderFrame key={item.id} id={item.id} title={item.title} height={item.height} isStatic={item.static} sizes={item.sizes} />)
             : <p className="dim small">No pages or drawings yet. What the agent shows appears here and in the conversation.</p> },
@@ -781,6 +787,7 @@ function JournalItem({ item, steer, team, onChanges, revertThread }: { item: Ite
     case "agent":
       return (
         <li className="j-agent" data-search-key={itemKey(item)}>
+          <div className="agent-identity"><span className="agent-identity-mark" aria-hidden="true">H</span><span>Hearth</span></div>
           <AgentText text={item.text} />
           <div className="j-actions">
             <CopyButton text={item.text} label="Copy this reply" />

@@ -49,7 +49,9 @@ const profile = (id: string, name: string, layout: LayoutNode, override: Partial
   renderers: { tool: "compact", messages: "plain", artifact: "inline" }, ...override,
 });
 export const BUNDLED_PROFILES: readonly UiProfile[] = [
-  profile("hearth", "Hearth", column(slot("conversation", 8), slot("composer", 2))),
+  profile("hearth", "Hearth", column(slot("conversation", 8), slot("composer", 2)), {
+    appearance: { palette: "graphite", density: "comfortable", replyWidth: 720 },
+  }),
   profile("chatgpt-style", "ChatGPT style", column(slot("conversation", 8), slot("composer", 2)), {
     appearance: { palette: "graphite", density: "comfortable", replyWidth: 768 },
     renderers: { tool: "compact", messages: "bubbles", artifact: "inline" },

@@ -31,6 +31,10 @@ try {
     return route.fulfill({contentType:'application/json',body:JSON.stringify(body)});
   });
   await page.goto(`${base}/chat/th1`);
+  await expect(page.getByRole('tab', {name:'Tasks', selected:true})).toBeVisible();
+  await expect(page.getByRole('heading', {name:'Task graph'})).toBeVisible();
+  await expect(page.locator('.sidebar')).toBeVisible();
+  await expect(page.locator('.agent-identity').first()).toContainText('Hearth');
   const prompt = page.locator('.j-user').first();
   await expect(prompt).toContainText('A prompt to revisit');
   await prompt.hover();
@@ -71,11 +75,17 @@ try {
   expect(Math.abs(replyActions.x - paragraphBox.x)).toBeLessThan(2);
   const palette = await page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--bg').trim());
   expect(palette).toBe('#10141a');
-  const accent = await page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--accent').trim());
-  const channels = accent.match(/[0-9a-f]{2}/gi).map(hex => parseInt(hex, 16) / 255);
-  const luminance = channels.map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+  const [accent, foreground] = await page.evaluate(() => {
+    const style = getComputedStyle(document.body);
+    return ['--accent', '--on-accent'].map(name => style.getPropertyValue(name).trim());
+  });
+  expect(accent).toBe('#8b7cf6');
+  const luminance = color => color.match(/[0-9a-f]{2}/gi).map(hex => parseInt(hex, 16) / 255)
+    .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
     .reduce((sum, value, i) => sum + value * [0.2126, 0.7152, 0.0722][i], 0);
-  expect(1.05 / (luminance + 0.05), 'white text contrast on accent').toBeGreaterThanOrEqual(4.5);
+  const light = Math.max(luminance(accent), luminance(foreground));
+  const dark = Math.min(luminance(accent), luminance(foreground));
+  expect((light + 0.05) / (dark + 0.05), 'text contrast on accent').toBeGreaterThanOrEqual(4.5);
   if (process.env.HEARTH_UI_SMOKE_OUT) await page.screenshot({path:`${process.env.HEARTH_UI_SMOKE_OUT}/message-actions.png`});
   await page.getByRole('button', {name:'Appearance', exact:true}).click();
   await page.getByRole('combobox', {name:'Interface', exact:true}).selectOption('claude-style');
