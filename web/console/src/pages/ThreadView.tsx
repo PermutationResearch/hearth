@@ -658,6 +658,7 @@ function CallRow({ item, steer, team }: { item: CallItem; steer: boolean; team: 
       ) : (
         <div className="work-row">{head}</div>
       )}
+      {item.status === "running" && <div className="tool-activity" role="progressbar" aria-label={`${verb}: running, completion not reported`}><span /></div>}
       {item.rule && (item.status === "pending" || item.status === "denied") && (
         <RuleLine rule={item.rule} verb={item.rule.decision === "deny" ? "Refused" : "Held"} team={team} />
       )}

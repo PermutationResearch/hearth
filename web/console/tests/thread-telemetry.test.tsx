@@ -70,6 +70,10 @@ it("counts only work left to do, names dropped and added tasks, and folds detail
     ] },
   ] })]} connected={true} error={null} />);
   expect(screen.getByText("Tasks · 1/2 reported done · 1 added · 1 dropped")).toBeTruthy();
+  const bar = screen.getByRole("progressbar", { name: "Agent-reported tasks done" }) as HTMLProgressElement;
+  expect(bar.value).toBe(1);
+  expect(bar.max).toBe(2);
+  expect(screen.getByText("50% of tasks")).toBeTruthy();
   const fix = screen.getByRole("region", { name: "Fix" });
   expect(fix.querySelector("details")?.open, "a finished phase folds").toBe(false);
   const verify = screen.getByRole("region", { name: "Verify" });
@@ -94,4 +98,12 @@ it("lets a keyboard user focus and scroll the context disclosure", async () => {
   const details = screen.getByRole("region", { name: "Request context details" });
   await user.tab();
   expect(document.activeElement).toBe(details);
+});
+
+it("does not claim a percentage when every reported task was dropped", () => {
+  render(<ThreadProgress events={[event(1, "todo.updated", { source: "agent_report", phases: [
+    { id: "phase", title: "Plan", tasks: [{ id: "task", text: "Old task", state: "dropped", reason: "No longer needed" }] },
+  ] })]} connected={true} error={null} />);
+  expect(screen.getByText("Tasks · 0/0 reported done · 1 dropped")).toBeTruthy();
+  expect(screen.queryByRole("progressbar")).toBeNull();
 });

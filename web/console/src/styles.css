@@ -1399,3 +1399,23 @@ details[open] > summary .learn-more { display: none; }
 .compact-select-check { visibility: hidden; color: var(--accent); }
 .compact-select-option[data-selected] .compact-select-check { visibility: visible; }
 @media (max-width: 767px) { .home-composer .composer-foot { row-gap: 4px; } .home-composer .compact-select-trigger { min-height: 32px; } }
+
+/* Reported task progress and indeterminate tool activity. */
+.task-progress-overview { display: flex; align-items: center; gap: 10px; margin: 10px 0 8px; }
+.task-progress-overview > span { flex: none; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.task-progress-meter { appearance: none; flex: 1; min-width: 0; width: 100%; height: 6px; border: 0; border-radius: 99px; background: var(--track); overflow: hidden; }
+.task-progress-meter::-webkit-progress-bar { background: var(--track); border-radius: 99px; }
+.task-progress-meter::-webkit-progress-value { background: linear-gradient(90deg, #8b7cf6, #43c9b2); border-radius: 99px; }
+.task-progress-meter::-moz-progress-bar { background: linear-gradient(90deg, #8b7cf6, #43c9b2); border-radius: 99px; }
+.workspace-panel-body .thread-progress { max-height: none; padding: 0; overflow: visible; border: 0; }
+.workspace-panel-body .thread-progress li { grid-template-columns: 1fr; gap: 3px; padding: 7px 0; }
+.workspace-panel-body .thread-progress .progress-state { font-size: 11px; }
+.thread-progress [data-task-state="done"] .progress-task > span:first-child { color: var(--muted); text-decoration: line-through; }
+.context-content meter { height: 8px; appearance: none; background: var(--track); border-radius: 99px; }
+.context-content meter::-webkit-meter-bar { height: 8px; border: 0; border-radius: 99px; background: var(--track); }
+.context-content meter::-webkit-meter-optimum-value { border-radius: 99px; background: linear-gradient(90deg, #8b7cf6, #43c9b2); }
+.context-content meter::-moz-meter-bar { border-radius: 99px; background: linear-gradient(90deg, #8b7cf6, #43c9b2); }
+.tool-activity { height: 3px; margin: 0 8px 5px 30px; border-radius: 99px; background: var(--track); overflow: hidden; }
+.tool-activity > span { display: block; width: 25%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #8b7cf6, #43c9b2); animation: tool-activity-slide 1.8s ease-in-out infinite alternate; }
+@keyframes tool-activity-slide { from { transform: translateX(0); } to { transform: translateX(300%); } }
+@media (prefers-reduced-motion: reduce) { .tool-activity > span { width: 100%; animation: none; opacity: .55; } }

@@ -27,6 +27,10 @@ export function ThreadProgress({ events, connected, error }: { events: ThreadEve
   const changes = `${p.added.length ? ` · ${p.added.length} added` : ""}${dropped ? ` · ${dropped} dropped` : ""}`;
   return <details className="thread-progress" open>
     <summary>{`Tasks · ${done}/${work.length} reported done${changes}`}</summary>
+    {work.length > 0 && <div className="task-progress-overview">
+      <progress className="task-progress-meter" value={done} max={work.length} aria-label="Agent-reported tasks done" />
+      <span>{Math.round(done / work.length * 100)}% of tasks</span>
+    </div>}
     <p className="small dim">Agent-reported progress, not verified completion. Updated {ago(p.at)}.</p>
     {(!connected || error) && <p className="small error" role="status">Progress may be stale. {error ?? "Reconnecting to the journal…"}</p>}
     {p.phases.map(phase => {
