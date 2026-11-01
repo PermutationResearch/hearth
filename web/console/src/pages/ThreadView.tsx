@@ -16,6 +16,7 @@ import {
   ListChecks,
   Monitor,
   PanelRight,
+  RotateCcw,
   Search,
   ShieldAlert,
   SquareTerminal,
@@ -724,7 +725,7 @@ function RevertMessage({ thread, seq, text }: { thread: string; seq: number; tex
       setBusy(false);
     }
   }
-  if (!editing) return <button type="button" className="quiet small" onClick={() => setEditing(true)}>Revert</button>;
+  if (!editing) return <button type="button" className="icon-button small" aria-label="Revert" title="Revert this message" onClick={() => setEditing(true)}><RotateCcw size={15} strokeWidth={STROKE} aria-hidden="true" /></button>;
   return <span className="revert-editor">
     <label>Revert and edit this message<textarea value={message} onChange={e => setMessage(e.target.value)} rows={4} /></label>
     <span className="small">A new thread starts here. This thread stays unchanged.</span>
@@ -739,14 +740,14 @@ function JournalItem({ item, steer, team, onChanges, revertThread }: { item: Ite
     case "user":
       return (
         <li className="j-user" data-search-key={itemKey(item)}>
-          {item.to && item.to.length > 0 && (
-            <span className="j-to small">To {item.to.map((h) => `@${h}`).join(", ")} · </span>
-          )}
-          {item.text}
           <span className="j-actions">
             <CopyButton text={item.text} label="Copy this message" />
             {revertThread && !item.to && <RevertMessage thread={revertThread} seq={item.seq} text={item.text} />}
           </span>
+          {item.to && item.to.length > 0 && (
+            <span className="j-to small">To {item.to.map((h) => `@${h}`).join(", ")} · </span>
+          )}
+          {item.text}
         </li>
       );
     case "mention": {
@@ -778,10 +779,10 @@ function JournalItem({ item, steer, team, onChanges, revertThread }: { item: Ite
     case "agent":
       return (
         <li className="j-agent" data-search-key={itemKey(item)}>
-          <AgentText text={item.text} />
           <span className="j-actions">
             <CopyButton text={item.text} label="Copy this reply" />
           </span>
+          <AgentText text={item.text} />
         </li>
       );
     case "call":
