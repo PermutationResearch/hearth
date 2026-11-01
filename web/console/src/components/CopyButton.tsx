@@ -22,7 +22,7 @@ export function CopyButton({ text, label, visible }: { text: string; label: stri
         )
       }
     >
-      {copied ? <Check size={13} strokeWidth={STROKE} aria-hidden="true" /> : <Copy size={13} strokeWidth={STROKE} aria-hidden="true" />}
+      {copied ? <Check size={13} strokeWidth={STROKE} aria-hidden="true" /> : <Copy size={13} strokeWidth={STROKE} className="copy-symbol" aria-hidden="true" />}
       {visible && (copied ? "Copied" : visible)}
     </button>
   );

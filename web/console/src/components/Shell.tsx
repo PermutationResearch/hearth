@@ -344,7 +344,7 @@ function ThreadList({ team, current }: { team: string; current: string }) {
                     <span className="thread-status">
                       <StatusGlyph state={t.state} />
                     </span>
-                    <span className="thread-title">{t.title}</span>
+                    <span className="thread-title" title={t.title}>{t.title}</span>
                     {pill ? (
                       <span className={`pill pill-${pill.tone}`}>{pill.label}</span>
                     ) : (

@@ -162,17 +162,18 @@ function ThreadWorkspace({ id }: { id: string }) {
       <nav className="thread-tabs" aria-label="Open threads">
         <div className="thread-tab-list">
         {tabs.map((tab) => <div key={tab.id} className="thread-tab" data-active={tab.id === id || undefined}>
-          <button type="button" className="quiet small" aria-current={tab.id === id ? "page" : undefined} onClick={() => choose(tab.id)}>
-            {tab.title}{tab.id === compare && <span className="dim"> · side view</span>}
+          <button type="button" className="quiet small" title={tab.title} aria-current={tab.id === id ? "page" : undefined} onClick={() => choose(tab.id)}>
+            <span className="thread-tab-title">{tab.title}{tab.id === compare && <span className="dim"> · side view</span>}</span>
           </button>
           <button type="button" className="icon-button" aria-label={`Close ${tab.title}`} onClick={() => close(tab.id)}>
             <X size={13} strokeWidth={STROKE} aria-hidden="true" />
           </button>
         </div>)}
         </div>
-        {tabs.length > 1 && <label className="compare-picker small">
+        {tabs.length > 1 && <label className="compare-picker small" data-active={!!compare || undefined} title={compare ? `Comparing with ${tabs.find(t => t.id === compare)?.title ?? "thread"}` : "Compare with another thread"}>
           <Columns2 size={14} strokeWidth={STROKE} aria-hidden="true" />
-          <span className="visually-hidden">Compare with thread</span>
+          <span aria-hidden="true">{compare ? "Comparing" : "Compare"}</span>
+          <ChevronDown size={12} strokeWidth={STROKE} aria-hidden="true" />
           <select aria-label="Compare with thread" value={compare ?? ""} onChange={(e) => {
             if (e.target.value) compareWith(e.target.value);
             else { setParams((q) => { q.delete("compare"); q.delete("compareChanges"); return q; }); setShowSide(false); }
@@ -307,7 +308,7 @@ function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: { 
       <div ref={chatMain} className="chat-main">
         <header className="chat-head">
           <div className="chat-title">
-            <h1>{t.title}</h1>
+            <h1 title={t.title}>{t.title}</h1>
             <div className="chat-meta">
               <span className={`state state-${s.tone}`}>
                 <StatusGlyph state={t.state} />

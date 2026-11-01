@@ -258,6 +258,7 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .icon-button[aria-expanded="true"] { background: var(--selected); color: var(--text); }
 .icon-button.small { min-width: 24px; height: 24px; padding: 0 4px; border-radius: 6px; }
 .icon-button .count { margin-left: 2px; }
+.copy-symbol { transform: scaleX(-1); }
 button.round { width: 32px; height: 32px; padding: 0; border-radius: 50%; }
 button.round.send { background: var(--solid); color: var(--on-solid); }
 button.round.send:disabled { opacity: 0.3; }
@@ -816,10 +817,13 @@ pre.code code span { color: var(--d, var(--text)); }
 .thread-tab-list { display: flex; flex: 1; gap: 4px; min-width: 0; overflow-x: auto; }
 .thread-tab { display: flex; flex: none; align-items: center; max-width: 18rem; border-radius: 6px; }
 .thread-tab[data-active] { background: var(--selected); }
-.thread-tab > .quiet { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.thread-tab > .quiet { min-width: 0; justify-content: flex-start; text-align: left; }
+.thread-tab-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thread-tab .icon-button { width: 30px; height: 32px; flex: none; }
-.compare-picker { position: relative; display: flex; flex: none; gap: 6px; align-items: center; margin-left: auto; }
-.compare-picker select { max-width: 14rem; min-height: 32px; font-size: 12px; }
+.compare-picker { position: relative; display: flex; flex: none; gap: 5px; align-items: center; height: 30px; padding: 0 8px; margin-left: auto; border-radius: 6px; color: var(--muted); cursor: pointer; }
+.compare-picker:hover, .compare-picker[data-active] { background: var(--selected); color: var(--text); }
+.compare-picker:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.compare-picker select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .phone-pane-toggle { display: none; }
 .thread-panes { display: flex; flex: 1; min-height: 0; min-width: 0; overflow: hidden; }
 .thread-pane { display: flex; flex: 1 1 0; min-width: 0; min-height: 0; overflow: hidden; }
