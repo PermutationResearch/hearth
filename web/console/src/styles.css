@@ -2,7 +2,7 @@
    type with T3 Code's web details. Near-black canvas, white-alpha hairlines,
    13–14 px medium text, icon controls; colour marks status only.
    Dark by default, light when the system asks for it. No gradients. */
-:root, body:has(.harness-chat[data-palette="graphite"]), body:has(.machine-threads-list) {
+:root, body:has(.harness-chat[data-palette="graphite"]), body:has(.machine-threads-list), body:has(.home-composer) {
   /* Ink-dark surfaces and Hearth purple, with status still labelled in words. */
   --bg: #10141a;
   --shell: #10151c;
@@ -1376,3 +1376,26 @@ details[open] > summary .learn-more { display: none; }
   .machine-threads-toolbar { padding-left: 14px; padding-right: 14px; }
   .machine-threads-search { width: 100%; }
 }
+
+/* The start composer keeps its choices together and uses the same palette as the session. */
+.console-page .home { margin: 36px auto 28px; }
+.home-composer { border-radius: 10px; padding: 14px 14px 10px; background: #181e28; border-color: rgb(139 124 246 / .28); }
+.home-composer:focus-within { border-color: rgb(139 124 246 / .65); }
+.home-composer textarea { min-height: 78px; padding: 2px 2px 8px; }
+.home-composer .composer-foot { gap: 3px; margin: 0 -4px; }
+.home-composer .round.send { background: var(--accent); color: var(--on-accent); border-radius: 7px; }
+.home-composer .options { margin-top: 6px; }
+.compact-provider { min-width: 0; }
+.compact-select-trigger { display: inline-flex; align-items: center; gap: 6px; max-width: 190px; height: 30px; padding: 0 8px; background: transparent; color: var(--muted); border-radius: 6px; font-size: 12px; }
+.compact-select-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compact-select-trigger:hover, .compact-select-trigger[data-open] { background: var(--hover); color: var(--text); opacity: 1; }
+.compact-select-trigger svg:last-child { color: var(--muted); }
+.compact-select-menu { z-index: 100; min-width: max(160px, var(--button-width)); max-width: min(320px, calc(100vw - 24px)); max-height: min(260px, 50vh); overflow: auto; padding: 4px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--dialog); color: var(--text); box-shadow: 0 12px 28px rgb(0 0 0 / .35); --anchor-gap: 5px; }
+.compact-select-menu:focus-visible { outline: none; }
+.compact-select-option { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 7px 9px; border-radius: 5px; font-size: 12px; cursor: pointer; outline: none; }
+.compact-select-option[data-focus] { background: var(--selected); }
+.compact-select-option[data-disabled] { opacity: .45; cursor: not-allowed; }
+.compact-select-option span { overflow-wrap: anywhere; }
+.compact-select-check { visibility: hidden; color: var(--accent); }
+.compact-select-option[data-selected] .compact-select-check { visibility: visible; }
+@media (max-width: 767px) { .home-composer .composer-foot { row-gap: 4px; } .home-composer .compact-select-trigger { min-height: 32px; } }

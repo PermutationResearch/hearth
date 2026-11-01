@@ -12,6 +12,7 @@
     "test:purchase-mutations": "node tests/purchase-mutation-check.mjs"
   },
   "dependencies": {
+    "@headlessui/react": "2.2.10",
     "@privy-io/react-auth": "3.51.0",
     "@privy-io/chains": "0.6.1",
     "viem": "2.56.5",

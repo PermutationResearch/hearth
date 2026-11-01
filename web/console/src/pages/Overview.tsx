@@ -1,11 +1,11 @@
-import { ArrowUp, ArrowUpRight, Box, ChevronDown, House, ListChecks, Server, SlidersHorizontal, Users } from "lucide-react";
+import { ArrowUp, ArrowUpRight, Box, House, ListChecks, Lock, Server, SlidersHorizontal, Sparkles, Users } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
 import { TeamSetupNotice } from "../components/TeamSetupNotice";
 import { ConsolePage } from "../components/ConsolePage";
 import { STROKE } from "../components/Glyphs";
-import { ModeControl } from "../components/ModeControl";
+import { CompactSelect } from "../components/CompactSelect";
 import { useWorkspace } from "../components/Shell";
 import { StateBadge } from "../components/StateBadge";
 import { ProviderField } from "../components/ProviderField";
@@ -173,38 +173,13 @@ export function StartThread({ fallback, threadBase = "/threads", headingLevel = 
             onChange={(e) => setMessage(e.target.value)}
             onKeyDown={onKey}
           />
-          <ProviderField team={team} machine={on} value={provider} onChange={setProvider} />
           <div className="composer-foot">
-            <label className="control">
-              <Server size={15} strokeWidth={STROKE} aria-hidden="true" />
-              <span className="visually-hidden">Machine</span>
-              <select value={on} onChange={(e) => { setMachine(e.target.value); setProvider("builtin"); }}>
-                {steerable.map((m) => (
-                  <option key={m.id} value={m.name}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={14} strokeWidth={STROKE} aria-hidden="true" />
-            </label>
-            <ModeControl mode={mode} onChange={setMode} />
-            {models.data && models.data.models.length > 1 && (
-              <label className="control">
-                <Box size={15} strokeWidth={STROKE} aria-hidden="true" />
-                <span className="visually-hidden">Model</span>
-                <select value={model} onChange={(e) => setModel(e.target.value)}>
-                  <option value="">{models.data.default}</option>
-                  {models.data.models
-                    .filter((m) => m !== models.data.default)
-                    .map((m) => (
-                      <option key={m} value={m}>
-                        {m}
-                      </option>
-                    ))}
-                </select>
-                <ChevronDown size={14} strokeWidth={STROKE} aria-hidden="true" />
-              </label>
-            )}
+            <ProviderField team={team} machine={on} value={provider} onChange={setProvider} compact />
+            <CompactSelect label="Machine" icon={Server} value={on} onChange={value => { setMachine(value); setProvider("builtin"); }} disabled={!on} options={steerable.map(m => ({ value: m.name, label: m.name }))} />
+            <CompactSelect label="Mode" icon={mode === "auto" ? Sparkles : Lock} value={mode} onChange={value => setMode(value as ThreadMode)} options={[{ value: "ask", label: "Ask" }, { value: "auto", label: "Auto" }]} />
+            {models.data && models.data.models.length > 1 && <CompactSelect label="Model" icon={Box} value={model} onChange={setModel} options={[
+              { value: "", label: models.data.default }, ...models.data.models.filter(m => m !== models.data?.default).map(m => ({ value: m, label: m })),
+            ]} />}
             <span className="composer-status" />
             <button
               type="submit"
@@ -219,7 +194,7 @@ export function StartThread({ fallback, threadBase = "/threads", headingLevel = 
           <details className="options" open={tried && badDir}>
             <summary>
               <SlidersHorizontal size={13} strokeWidth={STROKE} aria-hidden="true" />
-              Where it starts, and how it checks its work
+              More options
             </summary>
             <div className="row">
               <div className="field">

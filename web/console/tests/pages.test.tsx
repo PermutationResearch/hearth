@@ -79,7 +79,12 @@ function show(path: string) {
   );
 }
 
-beforeEach(() => { vi.unstubAllGlobals(); localStorage.removeItem("hearth.ui-profile.v1.u1"); });
+beforeEach(() => {
+  vi.unstubAllGlobals();
+  // jsdom has no layout observer; the real-browser checks cover menu placement.
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  localStorage.removeItem("hearth.ui-profile.v1.u1");
+});
 afterEach(cleanup);
 
 const members: Member[] = [
@@ -854,10 +859,11 @@ describe("home", () => {
       "POST /api/v1/teams/acme/machines/dev/threads": () => ({ status: 201, body: { ...thread("running"), id: "new-provider", provider: "codex" } }),
     });
     show("/");
-    await screen.findByRole("option", { name: "Codex" });
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Model" }), "small");
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Provider" }), "codex");
-    expect(screen.getByRole("combobox", { name: "Model" })).toBeTruthy();
+    await userEvent.click(await screen.findByRole("button", { name: "Model: chat" }));
+    await userEvent.click(screen.getByRole("option", { name: "small" }));
+    await userEvent.click(screen.getByRole("button", { name: "Provider: Built-in" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Codex" }));
+    expect(screen.getByRole("button", { name: "Model: small" })).toBeTruthy();
     await userEvent.type(screen.getByRole("textbox", { name: "Task" }), "run with codex{Enter}");
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/threads/new-provider"));
     expect(requests.find((r) => r.method === "POST")?.body).toEqual({ message: "run with codex", mode: "ask", workdir: "~", provider: "codex", model: "small" });
@@ -875,7 +881,7 @@ describe("home", () => {
     });
     show("/");
     const task = await screen.findByRole("textbox", { name: "Task" });
-    await waitFor(() => expect((screen.getByRole("combobox", { name: "Machine" }) as HTMLSelectElement).value).toBe("dev"));
+    await screen.findByRole("button", { name: "Machine: dev" });
     let count = 0;
     try {
       await userEvent.type(task, "do this once{Enter}{Enter}");
@@ -908,12 +914,11 @@ describe("home", () => {
     });
     show("/");
     expect(await screen.findByRole("heading", { name: "What should your agents work on?" })).toBeTruthy();
-    const machine = await screen.findByRole("combobox", { name: "Machine" });
-    await waitFor(() =>
-      expect([...(machine as HTMLSelectElement).options].map((o) => o.value), "only machines you steer").toEqual(["dev", "ci"]),
-    );
-    await userEvent.selectOptions(machine, "ci");
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Model" }), "small");
+    await userEvent.click(await screen.findByRole("button", { name: "Machine: dev" }));
+    expect(screen.queryByRole("option", { name: "watched" }), "only machines you steer").toBeNull();
+    await userEvent.click(screen.getByRole("option", { name: "ci" }));
+    await userEvent.click(screen.getByRole("button", { name: "Model: chat" }));
+    await userEvent.click(screen.getByRole("option", { name: "small" }));
     await userEvent.type(screen.getByRole("textbox", { name: "Task" }), "run the nightly report{Enter}");
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/threads/new1"));
     expect(requests.find((r) => r.method === "POST")?.body).toEqual({
