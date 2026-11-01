@@ -1292,7 +1292,6 @@ details[open] > summary .learn-more { display: none; }
 .harness-chat[data-palette="graphite"] .workspace-tabs [aria-selected="true"] { background: rgb(139 124 246 / .23); color: #e3ddff; }
 .workspace-tabs [role="tab"][aria-selected="false"] .workspace-tab-label { display: none; }
 .workspace-tabs [role="tab"][aria-selected="false"] { padding-inline: 8px; }
-.thread-link[aria-current="page"] { position: relative; box-shadow: inset 2px 0 var(--accent); }
 .agent-identity { display: flex; align-items: center; gap: 9px; margin: 0 0 10px; font-size: 12px; font-weight: 600; }
 .agent-identity-mark { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: #6657aa; color: #fff; font-size: 11px; }
 .task-panel-title { margin: 2px 0 14px; color: var(--muted); font: 600 10px var(--sans); letter-spacing: .08em; text-transform: uppercase; }
