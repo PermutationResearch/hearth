@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Guard: hearth-desktop vnc relays the desktop's bytes (plain reads and writes; io::copy's splice path delivered nothing)
+# Runs in the Lima VM through scripts/lima-dev.sh. Needs Xvnc, openbox, at-spi and gtk3-widget-factory there (the test is ignored by default).
+# A run that executes zero tests is refused, so a filter typo cannot pass.
+set -uo pipefail
+out=$(bash scripts/lima-dev.sh cargo test --locked --offline -j 1 -p hearth-desktop --test live_desktop -- --ignored --exact vnc_relays_the_desktops_own_vnc_greeting 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

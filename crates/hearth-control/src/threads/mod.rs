@@ -899,6 +899,34 @@ impl Threads {
         specs
     }
 
+    /// The thread whose desktop `who` may watch, and the configured driver
+    /// command: `who` may view the thread, its starter owns the machine (the
+    /// desktop runs as them), and the thread is offered the desktop tools.
+    pub async fn desktop_view<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        id: Uuid,
+    ) -> Result<(Thread, String)> {
+        let thread = self
+            .authorized(control, who, id, Action::ViewThread)
+            .await?;
+        let driver = self
+            .inner
+            .tool_setup
+            .desktop_driver
+            .clone()
+            .ok_or_else(|| Error::NotFound("this Hearth has no desktop driver".into()))?;
+        let offered = self
+            .specs_for(&thread)
+            .iter()
+            .any(|s| s.name == tools::desktop::LOOK);
+        if !thread.starter_owns_machine || !offered || thread.machine.is_none() {
+            return Err(Error::NotFound("this thread has no desktop".into()));
+        }
+        Ok((thread, driver))
+    }
+
     /// Every tool a thread may be offered ([`Self::specs`] and `skill`): the
     /// names a team's approval rule may name.
     pub fn tool_names(&self) -> Vec<&'static str> {

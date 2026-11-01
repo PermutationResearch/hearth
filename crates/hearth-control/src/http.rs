@@ -359,6 +359,7 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             post(create_successor::<R, P>),
         )
         .route("/api/v1/threads/{id}/events", get(thread_events::<R, P>))
+        .route("/api/v1/threads/{id}/desktop", get(desktop_view::<R, P>))
         .route(
             "/api/v1/threads/{id}/model-calls",
             get(thread_model_calls::<R, P>),
@@ -1574,6 +1575,152 @@ async fn relay_terminal<R: HostRpc, P: IdentityProvider>(
         _ = authority => {}
     }
     session.close().await;
+}
+
+/// At most this many desktop views at once across the control plane.
+static DESKTOP_VIEWS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(16);
+
+/// A live, view-only picture of a thread's machine desktop
+/// (docs/plans/in-machine-desktop.md, phase 3): the browser speaks VNC over
+/// this WebSocket; the relay runs the desktop driver's `vnc` command on the
+/// machine as the thread's starter, whose desktop it is, and passes on only
+/// what [`crate::desktop_view::ViewOnly`] allows.
+async fn desktop_view<R: HostRpc + 'static, P: IdentityProvider + 'static>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(id): Path<uuid::Uuid>,
+    ws: WebSocketUpgrade,
+) -> ApiResult<Response> {
+    let who = principal(&app, &headers).await?;
+    let (thread, driver) = app.threads.desktop_view(&app.control, &who, id).await?;
+    let permit = DESKTOP_VIEWS.try_acquire().map_err(|_| {
+        Error::Conflict("too many desktop views are open; try again shortly".into())
+    })?;
+    let machine = thread.machine.clone().unwrap_or_default();
+    let starter = app.auth.user_principal(thread.started_by).await?;
+    let ticket = app
+        .control
+        .open_tunnel(&starter, &thread.team, &machine)
+        .await?;
+    let key = crate::terminal::SessionKey::generate().await?;
+    let issued = app
+        .control
+        .issue_noted_certificate(
+            &starter,
+            &thread.team,
+            &machine,
+            &key.public_key,
+            &format!("desktop-view={id}"),
+        )
+        .await?;
+    let target = app.threads.login_target(
+        ticket.guest_addr,
+        &issued.login,
+        issued.host_key.as_deref().unwrap_or_default(),
+    );
+    let forward = crate::terminal::exec(
+        &target,
+        key,
+        &issued.certificate,
+        &format!("exec {driver} vnc"),
+    )?;
+    // Waking and signing may have awaited other services: the upgrade still
+    // needs a live session and the right to view.
+    let who = principal(&app, &headers).await?;
+    app.threads.desktop_view(&app.control, &who, id).await?;
+    Ok(ws.on_upgrade(move |socket| async move {
+        let _permit = permit;
+        desktop_relay(app, headers, id, socket, forward).await;
+        ticket.close().await;
+    }))
+}
+
+async fn desktop_view_allowed<R: HostRpc, P: IdentityProvider>(
+    app: &App<R, P>,
+    headers: &HeaderMap,
+    id: uuid::Uuid,
+) -> bool {
+    let Ok(who) = principal(app, headers).await else {
+        return false;
+    };
+    app.threads
+        .desktop_view(&app.control, &who, id)
+        .await
+        .is_ok()
+}
+
+async fn desktop_relay<R: HostRpc, P: IdentityProvider>(
+    app: Arc<App<R, P>>,
+    headers: HeaderMap,
+    id: uuid::Uuid,
+    socket: WebSocket,
+    forward: crate::terminal::Forward,
+) {
+    let crate::terminal::Forward { stream, process } = forward;
+    let (mut from_desktop, mut to_desktop) = tokio::io::split(stream);
+    let (mut ws_tx, mut ws_rx) = socket.split();
+    let mut view = crate::desktop_view::ViewOnly::default();
+    let to_machine = async {
+        while let Some(Ok(message)) = ws_rx.next().await {
+            match message {
+                Message::Binary(bytes) => match view.feed(&bytes) {
+                    Ok(allowed) => {
+                        if !allowed.is_empty() && to_desktop.write_all(&allowed).await.is_err() {
+                            break;
+                        }
+                    }
+                    Err(_) => break,
+                },
+                Message::Close(_) => break,
+                _ => {}
+            }
+        }
+        let _ = to_desktop.shutdown().await;
+    };
+    let to_client = async {
+        let mut buf = vec![0u8; 64 * 1024];
+        let mut seen = false;
+        loop {
+            match from_desktop.read(&mut buf).await {
+                Ok(0) | Err(_) => break,
+                Ok(n) => {
+                    seen = true;
+                    if ws_tx
+                        .send(Message::Binary(Bytes::copy_from_slice(&buf[..n])))
+                        .await
+                        .is_err()
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+        let reason = if seen {
+            "the desktop closed"
+        } else {
+            "no desktop is running on the machine"
+        };
+        let _ = ws_tx
+            .send(Message::Close(Some(axum::extract::ws::CloseFrame {
+                code: if seen { 1000 } else { 4004 },
+                reason: reason.into(),
+            })))
+            .await;
+    };
+    let authority = async {
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+            if !desktop_view_allowed(&app, &headers, id).await {
+                break;
+            }
+        }
+    };
+    tokio::select! {
+        _ = to_machine => {}
+        _ = to_client => {}
+        _ = authority => {}
+    }
+    process.close().await;
 }
 
 async fn tunnel_authorized<R: HostRpc, P: IdentityProvider>(

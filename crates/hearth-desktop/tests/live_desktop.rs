@@ -194,3 +194,54 @@ fn a_screenshot_is_a_png_of_the_whole_screen() {
     let bytes = std::fs::read(shot["path"].as_str().unwrap()).unwrap();
     assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
 }
+
+#[test]
+#[ignore = "needs Xvnc, openbox, at-spi and gtk3-widget-factory"]
+fn vnc_relays_the_desktops_own_vnc_greeting() {
+    use std::io::Read;
+    let d = Desktop::start("vnc");
+    let mut relay = Command::new(env!("CARGO_BIN_EXE_hearth-desktop"))
+        .arg("vnc")
+        .env("HEARTH_DESKTOP_HOME", &d.home)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    // Read with a limit: a relay that delivers nothing must fail the test,
+    // not hang it (io::copy's splice path did exactly that).
+    let mut stdout = relay.stdout.take().unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut greeting = [0u8; 12];
+        let _ = tx.send(stdout.read_exact(&mut greeting).map(|_| greeting));
+    });
+    let greeting = rx.recv_timeout(std::time::Duration::from_secs(10));
+    let _ = relay.kill();
+    let _ = relay.wait();
+    let greeting = greeting
+        .expect("the relay delivered the desktop's first bytes within 10 s")
+        .unwrap();
+    assert_eq!(&greeting, b"RFB 003.008\n");
+    drop(relay.stdin.take());
+}
+
+#[test]
+fn vnc_without_a_desktop_says_so_on_stderr_and_nothing_on_stdout() {
+    let home =
+        std::env::temp_dir().join(format!("hearth-desktop-test-novnc-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&home);
+    std::fs::DirBuilder::new()
+        .mode(0o700)
+        .create(&home)
+        .unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_hearth-desktop"))
+        .arg("vnc")
+        .env("HEARTH_DESKTOP_HOME", &home)
+        .output()
+        .unwrap();
+    let _ = std::fs::remove_dir_all(&home);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(out.stdout.is_empty(), "stdout carries only desktop bytes");
+    let error: Value = serde_json::from_slice(&out.stderr).unwrap();
+    assert_eq!(error["error"]["code"], "NO_SESSION", "{error}");
+}

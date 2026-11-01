@@ -1866,6 +1866,29 @@ describe("sheets on a small screen (A20)", () => {
     expect(document.activeElement, "focus is back on the toggle").toBe(screen.getByRole("button", { name: "Side panel" }));
   });
 
+  it("offers the Desktop tab only to a thread that has the desktop tools", async () => {
+    vi.stubGlobal("EventSource", FakeEventSource);
+    const desktop = { ...thread("idle"), configuration: { tools: ["bash", "desktop_look", "desktop_act", "desktop_wait"] } };
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/threads/th1": () => ({ body: desktop }),
+      "GET /api/v1/teams/acme/machines/dev": () => ({ body: machineAs("owner") }),
+      "GET /api/v1/teams/acme/machines/dev/threads": () => ({ body: [desktop] }),
+    });
+    show("/threads/th1");
+    expect(await screen.findByRole("button", { name: "Open Desktop" })).toBeTruthy();
+    cleanup();
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/threads/th1": () => ({ body: thread("idle") }),
+      "GET /api/v1/teams/acme/machines/dev": () => ({ body: machineAs("owner") }),
+      "GET /api/v1/teams/acme/machines/dev/threads": () => ({ body: [thread("idle")] }),
+    });
+    show("/threads/th1");
+    await screen.findByRole("button", { name: "Open Files" });
+    expect(screen.queryByRole("button", { name: "Open Desktop" })).toBeNull();
+  });
+
   it("leaves a wide screen alone: the panel sits beside the thread", async () => {
     vi.stubGlobal("EventSource", FakeEventSource);
     serve({

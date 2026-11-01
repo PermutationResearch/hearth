@@ -31,6 +31,7 @@ pub mod commerce;
 pub mod config;
 pub mod console;
 pub mod db;
+pub mod desktop_view;
 pub mod durable;
 pub mod error;
 pub mod eval;

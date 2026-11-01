@@ -1,0 +1,11 @@
+--- a/crates/hearth-control/src/desktop_view.rs
++++ b/crates/hearth-control/src/desktop_view.rs
+@@ -134,7 +134,7 @@
+                         break;
+                     }
+                     let message: Vec<u8> = self.buffered.drain(..length).collect();
+-                    if !matches!(kind, 4..=6) {
++                    if !matches!(kind, 4..=6) || true {
+                         out.extend(message);
+                     }
+                 }

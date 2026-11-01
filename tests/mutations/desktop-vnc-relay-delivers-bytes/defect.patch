@@ -1,0 +1,11 @@
+--- a/crates/hearth-desktop/src/main.rs
++++ b/crates/hearth-desktop/src/main.rs
+@@ -398,7 +398,7 @@
+         let _ = up.shutdown(std::net::Shutdown::Write);
+     });
+     let mut down = socket;
+-    pump(&mut down, &mut output);
++    let _ = std::io::copy(&mut down, &mut output);
+     ExitCode::SUCCESS
+ }
+ 

@@ -348,6 +348,33 @@ pub async fn run(
 /// login, so the guest's login shell never runs. Its stdin and stdout are the
 /// stream; it ends when either side closes, or when the [`Forward`] drops.
 pub fn forward(target: &Target, key: SessionKey, certificate: &str, port: u16) -> Result<Forward> {
+    let mut command = ssh_to(target, &key, certificate)?;
+    command
+        .arg("-W")
+        .arg(format!("127.0.0.1:{port}"))
+        .arg("-p")
+        .arg(target.addr.port().to_string())
+        .arg(format!("{}@{}", target.user, target.addr.ip()));
+    spawn_stream(command, key)
+}
+
+/// One command on the machine as `target`'s person, its stdin and stdout the
+/// stream (no terminal): the same identity and pinning as [`forward`]. The
+/// command goes through the machine's login dispatcher like any other.
+pub fn exec(target: &Target, key: SessionKey, certificate: &str, remote: &str) -> Result<Forward> {
+    let mut command = ssh_to(target, &key, certificate)?;
+    command
+        .arg("-p")
+        .arg(target.addr.port().to_string())
+        .arg(format!("{}@{}", target.user, target.addr.ip()))
+        .arg("--")
+        .arg(remote);
+    spawn_stream(command, key)
+}
+
+/// `ssh` with `key`'s certificate and `target`'s pinned host key, and
+/// nothing else from the control plane's environment.
+fn ssh_to(target: &Target, key: &SessionKey, certificate: &str) -> Result<Command> {
     let cert = key.dir.join("key-cert.pub");
     std::fs::write(&cert, format!("{}\n", certificate.trim()))?;
     let known_hosts = key.dir.join("known_hosts");
@@ -382,12 +409,7 @@ pub fn forward(target: &Target, key: SessionKey, certificate: &str, port: u16) -
             "ServerAliveCountMax=3",
             "-o",
             "LogLevel=ERROR",
-            "-W",
         ])
-        .arg(format!("127.0.0.1:{port}"))
-        .arg("-p")
-        .arg(target.addr.port().to_string())
-        .arg(format!("{}@{}", target.user, target.addr.ip()))
         .env_clear()
         .env(
             "PATH",
@@ -398,6 +420,10 @@ pub fn forward(target: &Target, key: SessionKey, certificate: &str, port: u16) -
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .kill_on_drop(true);
+    Ok(command)
+}
+
+fn spawn_stream(mut command: Command, key: SessionKey) -> Result<Forward> {
     let mut child = command.spawn()?;
     let stdin = child.stdin.take().expect("stdin is piped");
     let stdout = child.stdout.take().expect("stdout is piped");

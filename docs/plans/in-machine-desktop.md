@@ -3,10 +3,10 @@
 Status: approved, 2026-10-31, from `slice-2/control-plane` `57d1212`. The
 owner fixed two decisions (below) and accepted all four recommended
 [choices](#choices-the-owner-made) without changes. Phase 0 (both spikes),
-phase 1 (the driver) and phase 2 (the agent's tools) are built
-([phase 1](#as-built-phase-1-2026-10-31),
-[phase 2](#as-built-phase-2-and-spike-2-2026-10-31)); nothing reaches the
-console yet.
+phase 1 (the driver), phase 2 (the agent's tools) and phase 3 (the side
+panel and the live view) are built ([phase 1](#as-built-phase-1-2026-10-31),
+[phase 2](#as-built-phase-2-and-spike-2-2026-10-31),
+[phase 3](#as-built-phase-3-2026-10-31)). Take over is not.
 
 ## Why
 
@@ -306,3 +306,60 @@ Unix socket directly, without a TCP port open to every local user.
 `NO_SESSION` until `desktop_act start`), the NixOS desktop module, the side
 panel and live view (phase 3), take over (phase 4), screenshots for the model
 (phase 5).
+
+## As built: phase 3 (2026-10-31)
+
+**3a, the side panel** (`da097f2`, record in
+`docs/verification/side-panel-2026-10-31/`): Files, Agents, Tasks and
+Artifacts tabs, a rail of tab icons when closed, a resizable width kept per
+browser, and a wider conversation (the Hearth profile's reply width 880 px).
+
+**3b, the live view:**
+- `hearth-desktop vnc` copies stdin and stdout to the session's 0600 VNC
+  socket, unbuffered, with plain reads and writes; with no desktop it writes
+  the usual JSON error to stderr and nothing to stdout. It first used
+  `std::io::copy`, which on Linux splices between a pipe and the socket:
+  reading the AF_UNIX socket that way delivered nothing, and the live test
+  hung for an hour until its processes were killed. The test now reads the
+  greeting with a 10 s limit, and red proof `desktop-vnc-relay-delivers-bytes`
+  (the `io::copy` back) fails in 12 s.
+- `GET /api/v1/threads/{id}/desktop` (WebSocket): the viewer must be allowed
+  to view the thread, the thread's starter must own the machine, and the
+  thread must be offered the desktop tools. The relay runs
+  `exec <desktop_driver> vnc` on the machine as the starter (a noted
+  certificate, `desktop-view=<thread>`, through `terminal::exec`, which shares
+  `ssh_to` with `terminal::forward`), at most 16 views at once, rechecking the
+  viewer's right every second.
+- View-only is enforced by the relay (`desktop_view::ViewOnly`): it accepts
+  RFB 3.8 with security `None`, forces the shared flag, passes pixel format,
+  encodings and update requests, drops key, pointer and clipboard messages,
+  and closes on anything else. A machine with no running desktop closes the
+  view with code 4004, "no desktop is running on the machine".
+- The Desktop tab (shown only when the thread is offered `desktop_look`)
+  draws with Hearth's own view-only RFB client (`src/desktop/rfb.ts`: Raw,
+  CopyRect and desktop resize, 32-bit pixels), with Reconnect. No VNC
+  library was added. Raw encoding is heavy (about 4 MB for a full
+  1280×800 frame); a compressed encoding is later work.
+
+**Checks** on hearthtest: `desktop_view` 6 passed (the filter byte by byte;
+refusals; a stand-in driver on the test machine receives the handshake and
+an update request but not a key; someone outside the team is refused 403; a
+thread without the desktop tools is 404; no desktop closes with 4004),
+`desktop_tools` 8, `previews` 8 (after the `ssh_to` split), `thread_tools`
+41; clippy clean on both crates. Console: tsc clean, vitest 63 files, 522
+tests (`tests/rfb.test.ts` 5 new; the Desktop tab appears only with the
+desktop tools), oxlint clean on the changed files, `vite build`.
+
+Driver: 8 rule tests and 7 live tests (the two new: `vnc` relays Xvnc's own
+greeting; with no desktop, stderr says `NO_SESSION` and stdout stays empty)
+passed; clippy clean.
+
+**Red proofs**, each caught: `desktop-view-drops-input`,
+`desktop-view-needs-the-right-to-view`, `desktop-vnc-relay-delivers-bytes`;
+`console-question-replaces-approval` was remade for the new lines in
+`ThreadView`.
+
+**Not covered:** a live view of a real desktop through a real control plane
+(the parts were each checked: the driver's `vnc` against Xvnc, the relay
+against a stand-in, the client against recorded bytes); the live view's
+look was not screenshotted.

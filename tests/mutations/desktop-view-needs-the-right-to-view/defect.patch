@@ -1,0 +1,14 @@
+--- a/crates/hearth-control/src/threads/mod.rs
++++ b/crates/hearth-control/src/threads/mod.rs
+@@ -908,9 +908,8 @@
+         who: &Principal,
+         id: Uuid,
+     ) -> Result<(Thread, String)> {
+-        let thread = self
+-            .authorized(control, who, id, Action::ViewThread)
+-            .await?;
++        let _ = who;
++        let thread = self.thread(id).await?;
+         let driver = self
+             .inner
+             .tool_setup

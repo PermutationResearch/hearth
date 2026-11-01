@@ -13,6 +13,7 @@ import {
   Globe,
   Image,
   ListChecks,
+  Monitor,
   PanelRight,
   Search,
   ShieldAlert,
@@ -45,6 +46,7 @@ import { useMedia, useOverlay } from "../components/useOverlay";
 import { PixelSpinner, STROKE, StatusGlyph, ToolIcon } from "../components/Glyphs";
 import { HtmlRenderFrame } from "../components/HtmlRenderFrame";
 import { type PanelTab, type PanelTabSpec, WorkspacePanel } from "../harness/WorkspacePanel";
+import { DesktopView } from "../desktop/DesktopView";
 import { progressFrom } from "../telemetry";
 import { QuestionCard } from "../components/QuestionCard";
 import { RuleLine } from "../components/RuleLine";
@@ -475,6 +477,9 @@ function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: { 
       </div>
 
       <WorkspacePanel id={panelId} sheet={sheet} covers={covers} open={panelTab} onOpen={(tab) => showPanel(tab ?? false)} tabs={[
+        ...(t.configuration?.tools?.includes("desktop_look")
+          ? [{ id: "desktop", label: "Desktop", icon: Monitor, content: <DesktopView thread={t.id} /> } satisfies PanelTabSpec]
+          : []),
         { id: "files", label: "Files", icon: FileDiff, count: files || undefined,
           content: <Changes id={t.id} heading={changesHeading} changes={changes} steer={edit && !t.requires_workspace_migration && !t.requires_verify_review} workspace={reviewControls} /> },
         { id: "agents", label: "Agents", icon: Bot,

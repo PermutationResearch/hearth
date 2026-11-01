@@ -26,7 +26,8 @@ const USAGE: &str = "usage: hearth-desktop <command> [options]
   act click|select|toggle|type|set-value|focus|scroll-to REF [--text T] [--physical]
   press KEYS                             e.g. ctrl+s, Return, shift+Tab
   wait (--window T | --text T) [--app A] [--timeout-ms 10000]
-  screenshot [--out FILE]                the whole screen as a PNG";
+  screenshot [--out FILE]                the whole screen as a PNG
+  vnc                                    relay stdin and stdout to the desktop's VNC socket (raw bytes; errors on stderr)";
 
 /// Flags that take no value.
 const SWITCHES: &[&str] = &["bounds", "all", "physical"];
@@ -333,6 +334,9 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     }
     let command = raw.remove(0);
+    if command == "vnc" {
+        return vnc();
+    }
     let result = Args::parse(raw).and_then(|args| run(&command, &args));
     match result {
         Ok(data) => {
@@ -346,6 +350,73 @@ fn main() -> ExitCode {
             } else {
                 1
             })
+        }
+    }
+}
+
+/// `vnc`: the live view's end on the machine. Copies stdin to the session's
+/// VNC socket and the socket to stdout, unbuffered, until either side ends.
+/// stdout carries only the desktop's bytes, so a failure goes to stderr as
+/// the usual JSON object.
+fn vnc() -> ExitCode {
+    use std::os::fd::AsFd;
+    let fail = |failure: Failure| {
+        eprintln!("{}", envelope::error("vnc", &failure));
+        ExitCode::from(1)
+    };
+    let session = match session::require() {
+        Ok(session) => session,
+        Err(failure) => return fail(failure),
+    };
+    let socket = match std::os::unix::net::UnixStream::connect(&session.vnc_socket) {
+        Ok(socket) => socket,
+        Err(e) => {
+            return fail(Failure::refused(
+                Code::NoSession,
+                format!("the desktop's VNC socket: {e}"),
+            ));
+        }
+    };
+    let raw = |fd: std::io::Result<std::os::fd::OwnedFd>| fd.map(std::fs::File::from);
+    let (Ok(mut input), Ok(mut output)) = (
+        raw(std::io::stdin().as_fd().try_clone_to_owned()),
+        raw(std::io::stdout().as_fd().try_clone_to_owned()),
+    ) else {
+        return fail(Failure::refused(
+            Code::Internal,
+            "cannot use stdin or stdout",
+        ));
+    };
+    let Ok(mut up) = socket.try_clone() else {
+        return fail(Failure::refused(
+            Code::Internal,
+            "cannot share the VNC socket",
+        ));
+    };
+    std::thread::spawn(move || {
+        pump(&mut input, &mut up);
+        let _ = up.shutdown(std::net::Shutdown::Write);
+    });
+    let mut down = socket;
+    pump(&mut down, &mut output);
+    ExitCode::SUCCESS
+}
+
+/// Copies until the reader ends, with plain reads and writes. `io::copy`
+/// would use `splice` between a pipe and the socket, and reading the VNC
+/// socket that way delivered nothing: the view's first bytes never arrived.
+fn pump(from: &mut impl std::io::Read, to: &mut impl std::io::Write) {
+    let mut buf = vec![0u8; 64 * 1024];
+    loop {
+        match from.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => {
+                if to.write_all(&buf[..n]).is_err() {
+                    break;
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(_) => break,
         }
     }
 }

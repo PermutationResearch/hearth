@@ -584,6 +584,10 @@ td.detail { color: var(--muted); max-width: 28rem; overflow-wrap: anywhere; }
   align-items: center; gap: 4px; padding: 8px 0; border-left: 1px solid var(--border); background: var(--shell);
 }
 .workspace-rail .icon-button { position: relative; }
+.desktop-view { display: grid; gap: 8px; }
+.desktop-view-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.desktop-view-head p { margin: 0; }
+.desktop-canvas { width: 100%; height: auto; border: 1px solid var(--border); border-radius: 8px; background: #000; image-rendering: auto; }
 @media (max-width: 1023px) {
   .workspace-rail, .workspace-resize { display: none; }
   .workspace-panel { position: fixed; inset: 0 0 0 auto; z-index: 30; width: min(100vw, 32rem); box-shadow: -12px 0 32px rgb(0 0 0 / 0.3); }

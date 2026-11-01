@@ -281,6 +281,8 @@ export interface Thread {
   teammate_id: string | null;
   teammate_handle: string | null;
   preamble: string | null;
+  /** What it was configured with as it started: the tools it is offered. */
+  configuration?: { tools?: string[] } | null;
 }
 
 /** One entry of a thread's journal. */
