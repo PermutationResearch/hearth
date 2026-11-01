@@ -819,6 +819,17 @@ pre.code code span { color: var(--d, var(--text)); }
 .thread-tab[data-active] { background: var(--selected); }
 .thread-tab > .quiet { min-width: 0; justify-content: flex-start; text-align: left; }
 .thread-tab-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thread-tab-title-text { display: inline-block; white-space: nowrap; }
+@media (prefers-reduced-motion: no-preference) {
+  .thread-tab > .quiet:hover .thread-tab-title[data-scroll],
+  .thread-tab > .quiet:focus-visible .thread-tab-title[data-scroll] { text-overflow: clip; }
+  .thread-tab > .quiet:hover .thread-tab-title[data-scroll] .thread-tab-title-text,
+  .thread-tab > .quiet:focus-visible .thread-tab-title[data-scroll] .thread-tab-title-text { animation: thread-title-scroll 5s ease-in-out infinite alternate; }
+  @keyframes thread-title-scroll {
+    0%, 15% { transform: translateX(0); }
+    85%, 100% { transform: translateX(calc(-1 * var(--title-overflow))); }
+  }
+}
 .thread-tab .icon-button { width: 30px; height: 32px; flex: none; }
 .compare-picker { position: relative; display: flex; flex: none; gap: 5px; align-items: center; height: 30px; padding: 0 8px; margin-left: auto; border-radius: 6px; color: var(--muted); cursor: pointer; }
 .compare-picker:hover, .compare-picker[data-active] { background: var(--selected); color: var(--text); }

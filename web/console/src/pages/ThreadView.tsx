@@ -157,13 +157,21 @@ function ThreadWorkspace({ id }: { id: string }) {
       setShowSide(false);
     }
   };
+  const measureTitle = (button: HTMLButtonElement) => {
+    const frame = button.querySelector<HTMLElement>(".thread-tab-title");
+    const text = frame?.querySelector<HTMLElement>(".thread-tab-title-text");
+    if (!frame || !text) return;
+    const overflow = Math.max(0, text.offsetWidth - frame.clientWidth);
+    frame.style.setProperty("--title-overflow", `${overflow}px`);
+    frame.toggleAttribute("data-scroll", overflow > 1);
+  };
   return (
     <div className="thread-workspace" data-phone-pane={compare && showSide ? "side" : "main"}>
       <nav className="thread-tabs" aria-label="Open threads">
         <div className="thread-tab-list">
         {tabs.map((tab) => <div key={tab.id} className="thread-tab" data-active={tab.id === id || undefined}>
-          <button type="button" className="quiet small" title={tab.title} aria-current={tab.id === id ? "page" : undefined} onClick={() => choose(tab.id)}>
-            <span className="thread-tab-title">{tab.title}{tab.id === compare && <span className="dim"> · side view</span>}</span>
+          <button type="button" className="quiet small" aria-current={tab.id === id ? "page" : undefined} onMouseEnter={e => measureTitle(e.currentTarget)} onFocus={e => measureTitle(e.currentTarget)} onClick={() => choose(tab.id)}>
+            <span className="thread-tab-title"><span className="thread-tab-title-text">{tab.title}{tab.id === compare && <span className="dim"> · side view</span>}</span></span>
           </button>
           <button type="button" className="icon-button" aria-label={`Close ${tab.title}`} onClick={() => close(tab.id)}>
             <X size={13} strokeWidth={STROKE} aria-hidden="true" />
