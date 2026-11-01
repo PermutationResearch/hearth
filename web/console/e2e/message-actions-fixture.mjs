@@ -51,6 +51,11 @@ try {
   await expect.poll(() => reply.locator('.j-actions').evaluate(el => getComputedStyle(el).opacity)).toBe('1');
   const palette = await page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--bg').trim());
   expect(palette).toBe('#10141a');
+  const accent = await page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--accent').trim());
+  const channels = accent.match(/[0-9a-f]{2}/gi).map(hex => parseInt(hex, 16) / 255);
+  const luminance = channels.map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+    .reduce((sum, value, i) => sum + value * [0.2126, 0.7152, 0.0722][i], 0);
+  expect(1.05 / (luminance + 0.05), 'white text contrast on accent').toBeGreaterThanOrEqual(4.5);
   if (process.env.HEARTH_UI_SMOKE_OUT) await page.screenshot({path:`${process.env.HEARTH_UI_SMOKE_OUT}/message-actions.png`});
   await page.getByRole('button', {name:'Appearance', exact:true}).click();
   await page.getByRole('combobox', {name:'Interface', exact:true}).selectOption('claude-style');
