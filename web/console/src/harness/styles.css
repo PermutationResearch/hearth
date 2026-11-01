@@ -39,7 +39,8 @@
 .harness-chat .timeline > *, .harness-chat .composer-dock > * { max-width: var(--reply-width); }
 .harness-chat .harness-composer .composer-dock { position: static; max-height: none; height: auto; overflow: visible; padding-top: 8px; }
 .harness-chat .timeline { padding-top: 20px; }
-.harness-chat[data-messages="bubbles"] .j-user { align-self: end; width: fit-content; max-width: min(var(--reply-width), 85%); margin-left: auto; padding: 12px 18px; border-radius: 20px; background: var(--hover); }
+.harness-chat[data-messages="bubbles"] .j-user { align-self: end; width: fit-content; max-width: min(var(--reply-width), 85%); margin-left: auto; }
+.harness-chat[data-messages="bubbles"] .j-user-bubble { padding: 12px 18px; border-radius: 20px; background: var(--hover); }
 .harness-chat[data-messages="bubbles"] .composer { border-radius: 28px; }
 .harness-chat[data-tools="compact"] .j-work { font-size: 12px; }
 .harness-chat[data-density="compact"] .timeline { padding: 12px 20px; }

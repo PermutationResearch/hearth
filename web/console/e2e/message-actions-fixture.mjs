@@ -37,18 +37,38 @@ try {
   await expect(prompt.getByRole('button', {name:'Copy this message'})).toBeVisible();
   await expect(prompt.getByRole('button', {name:'Revert'})).toBeVisible();
   await expect.poll(() => prompt.locator('.j-actions').evaluate(el => getComputedStyle(el).opacity)).toBe('1');
+  const promptBox = await prompt.boundingBox();
+  const promptText = await prompt.evaluate(el => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) if (walker.currentNode.textContent.includes('A prompt to revisit')) {
+      const range = document.createRange(); range.selectNodeContents(walker.currentNode);
+      const rect = range.getBoundingClientRect(); return {bottom: rect.bottom};
+    }
+    throw new Error('Prompt text not found');
+  });
+  const promptActions = await prompt.locator('.j-actions').boundingBox();
+  expect(promptActions.y).toBeGreaterThanOrEqual(promptText.bottom);
+  expect(Math.abs(promptActions.x - promptBox.x)).toBeLessThan(2);
   if (process.env.HEARTH_UI_SMOKE_OUT) await page.screenshot({path:`${process.env.HEARTH_UI_SMOKE_OUT}/prompt-actions.png`});
   await page.mouse.move(10, 10);
   await prompt.getByRole('button', {name:'Copy this message'}).focus();
   await expect.poll(() => prompt.locator('.j-actions').evaluate(el => getComputedStyle(el).opacity)).toBe('1');
   const reply = page.locator('.j-agent').first();
   await expect(reply).toContainText('Paragraph 69');
-  await reply.locator('p').nth(35).scrollIntoViewIfNeeded();
-  await reply.locator('p').nth(35).hover();
+  const lastParagraph = reply.locator('p').last();
   const copy = reply.getByRole('button', {name:'Copy this reply'});
+  const scrollEnd = page.getByRole('button', {name:'Scroll to end'});
+  await scrollEnd.click();
+  await expect(scrollEnd).toHaveCount(0);
+  await expect.poll(() => page.locator('.timeline').evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(1);
+  await lastParagraph.hover();
   await expect(copy).toBeInViewport();
   await expect(copy).toBeVisible();
   await expect.poll(() => reply.locator('.j-actions').evaluate(el => getComputedStyle(el).opacity)).toBe('1');
+  const paragraphBox = await lastParagraph.boundingBox();
+  const replyActions = await reply.locator('.j-actions').boundingBox();
+  expect(replyActions.y).toBeGreaterThanOrEqual(paragraphBox.y + paragraphBox.height);
+  expect(Math.abs(replyActions.x - paragraphBox.x)).toBeLessThan(2);
   const palette = await page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--bg').trim());
   expect(palette).toBe('#10141a');
   const accent = await page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--accent').trim());
@@ -60,6 +80,6 @@ try {
   await page.getByRole('button', {name:'Appearance', exact:true}).click();
   await page.getByRole('combobox', {name:'Interface', exact:true}).selectOption('claude-style');
   expect(await page.locator('.harness-chat').evaluate(el => getComputedStyle(el).getPropertyValue('--bg').trim())).toBe('#f7f5ee');
-  console.log('PASS hover and keyboard actions, long-reply copy, graphite and paper palettes');
+  console.log('PASS bottom message actions, keyboard focus, graphite and paper palettes');
   await context.close();
 } finally { await browser.close(); }

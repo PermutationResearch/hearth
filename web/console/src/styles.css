@@ -629,8 +629,8 @@ td.detail { color: var(--muted); max-width: 28rem; overflow-wrap: anywhere; }
 /* A message's own actions (Copy, Revert): out of the way until the message
    is hovered or focused; always there where nothing hovers. */
 .j-user, .j-agent { position: relative; }
-.j-actions { position: sticky; top: 8px; z-index: 2; float: right; display: flex; gap: 2px; margin: 0 0 4px 8px; padding: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); opacity: 0; pointer-events: none; transition: opacity 120ms; }
-.j-actions .icon-button.small { width: 30px; height: 30px; color: var(--text); }
+.j-actions { display: flex; align-items: center; gap: 2px; margin-top: 2px; opacity: 0; pointer-events: none; transition: opacity 120ms; }
+.j-actions .icon-button.small { width: 28px; height: 28px; color: var(--muted); }
 .j-actions .icon-button svg { width: 16px; height: 16px; }
 .j-user:hover .j-actions, .j-agent:hover .j-actions, .j-actions:focus-within { opacity: 1; pointer-events: auto; }
 @media (hover: none) { .j-actions { opacity: 1; pointer-events: auto; } }
@@ -652,10 +652,8 @@ td.detail { color: var(--muted); max-width: 28rem; overflow-wrap: anywhere; }
 /* The timeline */
 .journal { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-direction: column; gap: 16px; }
 .journal > li { overflow-wrap: anywhere; }
-.j-user {
-  align-self: flex-end; max-width: 80%; white-space: pre-wrap; background: var(--wash);
-  border-radius: 16px; padding: 10px 16px; line-height: 22px;
-}
+.j-user { align-self: flex-end; width: fit-content; max-width: 80%; }
+.j-user-bubble { white-space: pre-wrap; background: var(--wash); border-radius: 16px; padding: 10px 16px; line-height: 22px; }
 .j-agent { line-height: 22px; }
 /* Work (Zeron's): a summary that opens into one row per call. */
 .j-work > details > summary {
@@ -1260,7 +1258,7 @@ details[open] > summary .learn-more { display: none; }
 .restore-done { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
 .restore-effects { margin: 6px 0 12px; padding-left: 18px; }
 .restore-effects li { margin: 4px 0; overflow-wrap: anywhere; }
-.j-actions:has(.revert-editor) { position: static; float: none; width: 100%; margin: 0 0 8px; opacity: 1; pointer-events: auto; flex-wrap: wrap; }
+.j-actions:has(.revert-editor) { width: 100%; opacity: 1; pointer-events: auto; flex-wrap: wrap; }
 .revert-editor { display: grid; flex-basis: 100%; gap: 8px; text-align: left; }
 .revert-editor label { display: grid; gap: 4px; }
 .revert-editor textarea { width: 100%; resize: vertical; }

@@ -599,7 +599,7 @@ describe("the chat", () => {
     await userEvent.click(within(tabs).getByRole("button", { name: /^Second task/ }));
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/threads/th2?compare=th1"));
     expect(within(second).queryByRole("button", { name: "Approve" })).toBeNull();
-    expect(within(second).queryByText("ship it", { selector: ".j-user" })).toBeNull();
+    expect(within(within(second).getByRole("list", { name: "Thread" })).queryByText("ship it")).toBeNull();
     expect((within(second).getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement).value).toBe("Second draft");
     await userEvent.click(within(tabs).getByRole("button", { name: /^ship it/ }));
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/threads/th1?compare=th2"));
@@ -724,7 +724,7 @@ describe("the chat", () => {
     expect(screen.getByText(/create a new thread there/)).toBeTruthy();
     expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
-    expect(await screen.findByText("ship it", { selector: ".j-user" })).toBeTruthy();
+    expect(await within(screen.getByRole("list", { name: "Thread" })).findByText("ship it")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Stop" }));
     await waitFor(() => expect(requests.some((r) => r.method === "POST" && r.url === "/api/v1/threads/th1/cancel")).toBe(true));
     expect(sent()).toEqual([]);

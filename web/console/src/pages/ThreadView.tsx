@@ -740,14 +740,16 @@ function JournalItem({ item, steer, team, onChanges, revertThread }: { item: Ite
     case "user":
       return (
         <li className="j-user" data-search-key={itemKey(item)}>
-          <span className="j-actions">
+          <div className="j-user-bubble">
+            {item.to && item.to.length > 0 && (
+              <span className="j-to small">To {item.to.map((h) => `@${h}`).join(", ")} · </span>
+            )}
+            {item.text}
+          </div>
+          <div className="j-actions">
             <CopyButton text={item.text} label="Copy this message" />
             {revertThread && !item.to && <RevertMessage thread={revertThread} seq={item.seq} text={item.text} />}
-          </span>
-          {item.to && item.to.length > 0 && (
-            <span className="j-to small">To {item.to.map((h) => `@${h}`).join(", ")} · </span>
-          )}
-          {item.text}
+          </div>
         </li>
       );
     case "mention": {
@@ -779,10 +781,10 @@ function JournalItem({ item, steer, team, onChanges, revertThread }: { item: Ite
     case "agent":
       return (
         <li className="j-agent" data-search-key={itemKey(item)}>
-          <span className="j-actions">
-            <CopyButton text={item.text} label="Copy this reply" />
-          </span>
           <AgentText text={item.text} />
+          <div className="j-actions">
+            <CopyButton text={item.text} label="Copy this reply" />
+          </div>
         </li>
       );
     case "call":
