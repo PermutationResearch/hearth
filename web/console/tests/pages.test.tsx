@@ -472,6 +472,36 @@ describe("the chat", () => {
   }
   const sent = () => requests.filter((r) => r.method === "POST" && r.url === "/api/v1/threads/th1/messages");
 
+  it("copies sent and received messages", async () => {
+    await chat("idle", "editor", {
+      "GET /api/v1/threads/th1": () => ({ body: { ...thread("idle"), provider: "builtin" } }),
+    });
+    FakeEventSource.last?.emit("event", journal[0]);
+    FakeEventSource.last?.emit("event", { seq: 2, at_unix: 2, actor_kind: "assistant", actor_user: null, kind: "assistant.message", payload: { text: "The reply", tool_calls: [] } });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Copy this message" }));
+    expect(await navigator.clipboard.readText()).toBe("ship it");
+    await user.click(screen.getByRole("button", { name: "Copy this reply" }));
+    expect(await navigator.clipboard.readText()).toBe("The reply");
+  });
+
+  it("forks from an edited prompt", async () => {
+    await chat("idle", "editor", {
+      "GET /api/v1/threads/th1": () => ({ body: { ...thread("idle"), provider: "builtin" } }),
+      "POST /api/v1/threads/th1/revert": () => ({ status: 201, body: { ...thread("idle"), id: "th2" } }),
+      "GET /api/v1/threads/th2": () => ({ body: { ...thread("idle"), id: "th2", provider: "builtin" } }),
+    });
+    FakeEventSource.last?.emit("event", journal[0]);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Revert" }));
+    const editor = screen.getByRole("textbox", { name: "Revert and edit this message" });
+    await user.clear(editor);
+    await user.type(editor, "ship safely");
+    await user.click(screen.getByRole("button", { name: "Start new thread" }));
+    await waitFor(() => expect(requests.find(r => r.url === "/api/v1/threads/th1/revert")?.body).toEqual({ before_seq: 1, message: "ship safely" }));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/threads/th2"));
+  });
+
   it("projects the immutable provider without exposing native binding details", async () => {
     await chat("idle", "editor", {
       "GET /api/v1/threads/th1": () => ({ body: { ...thread("idle"), provider: "codex", provider_binding: {

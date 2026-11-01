@@ -339,6 +339,44 @@ pub fn most_due_pair(view: &[Part], total: u64, built: impl Fn(Part) -> bool) ->
     best
 }
 
+/// The view as it holds for the log's first `cut` messages: each line that
+/// ends by `cut` stays as it is, and a line that runs past `cut` gives way
+/// to the lines below it that end by `cut`, as summaries where `built`
+/// reports them and as messages where not. The result tiles `[0, cut)` when
+/// `view` tiles a log at least `cut` long, and every merged line in it is
+/// built, so it restores over the first `cut` messages and their nodes.
+#[must_use]
+pub fn view_before(view: &[Part], cut: u64, built: impl Fn(Part) -> bool) -> Vec<Part> {
+    fn below(part: Part, cut: u64, built: &impl Fn(Part) -> bool, out: &mut Vec<Part>) {
+        if part.start() >= cut {
+            return;
+        }
+        if part.end() <= cut && (part.level == 0 || built(part)) {
+            out.push(part);
+            return;
+        }
+        let left = Part {
+            level: part.level - 1,
+            index: part.index * 2,
+        };
+        below(left, cut, built, out);
+        below(
+            Part {
+                index: left.index + 1,
+                ..left
+            },
+            cut,
+            built,
+            out,
+        );
+    }
+    let mut out = Vec::new();
+    for &part in view {
+        below(part, cut, &built, &mut out);
+    }
+    out
+}
+
 impl Tree {
     /// An empty thread.
     #[must_use]

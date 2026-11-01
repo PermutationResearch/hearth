@@ -119,8 +119,19 @@ pub(super) async fn implied_entries(
     client: &impl GenericClient,
     id: Uuid,
 ) -> Result<Vec<LogEntry>> {
+    implied_entries_through(client, id, i64::MAX).await
+}
+
+/// The memory log `id`'s journal implies as of its seq `through`.
+pub(super) async fn implied_entries_through(
+    client: &impl GenericClient,
+    id: Uuid,
+    through: i64,
+) -> Result<Vec<LogEntry>> {
     // Walk up to the first thread, then rebuild from there down.
-    let mut chain = vec![(id, events_after(client, id, 0).await?)];
+    let mut own = events_after(client, id, 0).await?;
+    own.retain(|e| e.seq <= through);
+    let mut chain = vec![(id, own)];
     loop {
         let events = &chain[chain.len() - 1].1;
         let Some(link) = events

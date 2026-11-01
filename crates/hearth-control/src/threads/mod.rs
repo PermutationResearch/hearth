@@ -130,7 +130,7 @@ pub use loops::NewLoop;
 pub use memory_check::MemoryCheck;
 pub(crate) use redaction::redact_chain;
 pub use routines::{NewRoutine, RoutineChange};
-pub use successors::Successor;
+pub use successors::{Revert, Successor};
 pub use teammates::{NewAsk, NewTeammate, TeammateChange};
 
 use calls::*;
@@ -457,6 +457,8 @@ pub(super) struct Origin {
     /// The thread it continues on another model, whose memory it starts
     /// with ([`successors`]).
     pub predecessor: Option<Uuid>,
+    /// A revert: the predecessor's message its memory stops before.
+    pub revert_before: Option<i64>,
     /// The loop it is an iteration of, and its number ([`loops`]).
     pub loop_iteration: Option<(Uuid, i32)>,
     /// The goal run it is a wave or a review of ([`goals`]).
@@ -1200,7 +1202,7 @@ impl Threads {
         let tx = client.transaction().await?;
         lock_current_run(&tx).await?;
         let handover = match row.origin.predecessor {
-            Some(from) => Some(successors::prepare(&tx, from).await?),
+            Some(from) => Some(successors::prepare(&tx, from, row.origin.revert_before).await?),
             None => None,
         };
         if tx
@@ -1292,7 +1294,7 @@ impl Threads {
             goals::bind_thread(&tx, row.id, goal).await?;
         }
         if let Some(handover) = &handover {
-            successors::copy_memory(&tx, handover.from, row.id).await?;
+            successors::copy_memory(&tx, handover, row.id).await?;
         }
         // A thread started on a task holds its claim from the start (TS-D2).
         // A task that is no longer ready refuses the claim, and with it the
@@ -1375,6 +1377,7 @@ impl Threads {
                     actor,
                     "thread.succeeded",
                     json!({"thread": row.id, "model": row.model, "through_seq": handover.through_seq,
+                           "before_seq": handover.before_seq,
                            "configuration_version": row.id, "configuration_sha256": configuration.as_ref().map(|c| &c["sha256"]),
                            "configuration_reload": row.origin.configuration_reload}),
                 )

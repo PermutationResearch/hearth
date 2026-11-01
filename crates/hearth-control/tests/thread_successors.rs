@@ -399,3 +399,87 @@ async fn the_link_is_fixed_and_shaped_at_the_storage_boundary() {
         "{err:?}"
     );
 }
+
+#[tokio::test]
+async fn reverting_a_prompt_forks_before_it_and_leaves_the_original_usable() {
+    let w = two_models(
+        vec![
+            Reply::text("first answer"),
+            Reply::text("discarded answer"),
+            Reply::text("new answer"),
+        ],
+        vec![],
+    )
+    .await;
+    let id = w.start("first prompt", json!({})).await;
+    w.settled(&id).await;
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            &format!("/api/v1/threads/{id}/messages"),
+            Some(json!({"text": "discarded prompt"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    w.settled(&id).await;
+    let db = w.h.db.connect().await;
+    let before: i64 = db.query_one("SELECT seq FROM thread_events WHERE thread_id = $1::text::uuid AND kind = 'user.message' AND payload ->> 'text' = 'discarded prompt'", &[&id]).await.unwrap().get(0);
+    let path = format!("/api/v1/threads/{id}/revert");
+    let (status, denied) = w
+        .call(
+            &w.bob,
+            "POST",
+            &path,
+            Some(json!({"before_seq": before, "message": "replacement"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{denied}");
+    let (status, invalid) = w
+        .call(
+            &w.alice,
+            "POST",
+            &path,
+            Some(json!({"before_seq": before - 1, "message": "replacement"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{invalid}");
+    let (status, next) = w
+        .call(
+            &w.alice,
+            "POST",
+            &path,
+            Some(json!({"before_seq": before, "message": "replacement"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{next}");
+    let successor = next["id"].as_str().unwrap();
+    assert_ne!(successor, id);
+    let settled = w.settled(successor).await;
+    assert_eq!(settled["state"], "idle", "{settled}");
+    let requests = w.chat.requests();
+    let seen = prompt(asked_with(&requests, "replacement"));
+    assert!(
+        seen.contains("first prompt") && seen.contains("first answer"),
+        "{seen}"
+    );
+    assert!(
+        !seen.contains("discarded prompt") && !seen.contains("discarded answer"),
+        "{seen}"
+    );
+    let old = w.events(&id).await;
+    assert!(
+        payload(&old, "user.message")
+            .iter()
+            .any(|p| p["text"] == "discarded prompt")
+    );
+    let events = w.events(successor).await;
+    assert_eq!(events[0].1["predecessor"]["before_seq"], before);
+    let check =
+        w.h.app
+            .threads
+            .check_memory(successor.parse().unwrap())
+            .await
+            .unwrap();
+    assert!(check.ok(), "{check:?}");
+}

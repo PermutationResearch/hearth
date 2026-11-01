@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { api } from "../api";
 import { jumpToSourceEvent } from "../eventJump";
 import {
   ArrowDown,
@@ -45,6 +46,7 @@ import { ErrorNote } from "../components/ErrorNote";
 import { useMedia, useOverlay } from "../components/useOverlay";
 import { PixelSpinner, STROKE, StatusGlyph, ToolIcon } from "../components/Glyphs";
 import { HtmlRenderFrame } from "../components/HtmlRenderFrame";
+import { CopyButton } from "../components/CopyButton";
 import { type PanelTab, type PanelTabSpec, WorkspacePanel } from "../harness/WorkspacePanel";
 import { DesktopView } from "../desktop/DesktopView";
 import { Chip, chipTone, WaitsOnYou } from "../session/chips";
@@ -442,6 +444,7 @@ function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: { 
                 team={t.team}
                 onChanges={() => showPanel("files")}
                 all={all}
+                revertThread={steer && t.provider === "builtin" && t.state === "idle" && !t.requires_verify_review && !t.requires_workspace_migration ? t.id : undefined}
               />
             ))}
             {live.streaming && (
@@ -584,7 +587,7 @@ function Intro({ t }: { t: Thread }) {
   );
 }
 
-type ItemProps = { steer: boolean; team: string; onChanges: () => void; all?: Item[] };
+type ItemProps = { steer: boolean; team: string; onChanges: () => void; all?: Item[]; revertThread?: string };
 
 /** Finished tool calls fold into one work summary (Zeron's "Ran 2
  * commands · Edited 1 file"); opened, each is a row. The rest show as they
@@ -703,7 +706,35 @@ function CommandRow({ item }: { item: Extract<Item, { kind: "command" }> }) {
   );
 }
 
-function JournalItem({ item, steer, team, onChanges }: { item: Item } & ItemProps) {
+function RevertMessage({ thread, seq, text }: { thread: string; seq: number; text: string }) {
+  const navigate = useNavigate();
+  const [editing, setEditing] = useState(false);
+  const [message, setMessage] = useState(text);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  async function submit() {
+    if (busy || !message.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const next = await api.post<Thread>(`/api/v1/threads/${encodeURIComponent(thread)}/revert`, { before_seq: seq, message });
+      navigate(`/threads/${encodeURIComponent(next.id)}`);
+    } catch (e) {
+      setError(e);
+      setBusy(false);
+    }
+  }
+  if (!editing) return <button type="button" className="quiet small" onClick={() => setEditing(true)}>Revert</button>;
+  return <span className="revert-editor">
+    <label>Revert and edit this message<textarea value={message} onChange={e => setMessage(e.target.value)} rows={4} /></label>
+    <span className="small">A new thread starts here. This thread stays unchanged.</span>
+    {error != null && <ErrorNote error={error} what="reverting this message" />}
+    <button type="button" className="secondary" disabled={busy} onClick={() => setEditing(false)}>Cancel</button>
+    <button type="button" disabled={busy || !message.trim()} onClick={() => void submit()}>{busy ? "Starting…" : "Start new thread"}</button>
+  </span>;
+}
+
+function JournalItem({ item, steer, team, onChanges, revertThread }: { item: Item } & ItemProps) {
   switch (item.kind) {
     case "user":
       return (
@@ -712,6 +743,10 @@ function JournalItem({ item, steer, team, onChanges }: { item: Item } & ItemProp
             <span className="j-to small">To {item.to.map((h) => `@${h}`).join(", ")} · </span>
           )}
           {item.text}
+          <span className="j-actions">
+            <CopyButton text={item.text} label="Copy this message" />
+            {revertThread && !item.to && <RevertMessage thread={revertThread} seq={item.seq} text={item.text} />}
+          </span>
         </li>
       );
     case "mention": {
@@ -744,6 +779,9 @@ function JournalItem({ item, steer, team, onChanges }: { item: Item } & ItemProp
       return (
         <li className="j-agent" data-search-key={itemKey(item)}>
           <AgentText text={item.text} />
+          <span className="j-actions">
+            <CopyButton text={item.text} label="Copy this reply" />
+          </span>
         </li>
       );
     case "call":

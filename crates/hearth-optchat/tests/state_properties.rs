@@ -2,7 +2,7 @@
 use std::collections::{HashMap, HashSet};
 
 use hearth_optchat::{
-    Limits, LogEntry, MessageKind, Node, NodeSource, Part, Tree, ViewState, Zoom,
+    Limits, LogEntry, MessageKind, Node, NodeSource, Part, Tree, ViewState, Zoom, view_before,
 };
 use proptest::prelude::*;
 
@@ -91,5 +91,61 @@ proptest! {
             prop_assert_eq!(restored.state(), tree.state());
             prop_assert_eq!(restored.render(), tree.render());
         }
+    }
+
+    #[test]
+    fn a_view_cut_before_any_message_restores_over_that_prefix_and_keeps_its_summaries(
+        operations in prop::collection::vec((0_u8..2, 0_usize..200, any::<bool>()), 1..65),
+        cut_at in any::<prop::sample::Index>(),
+    ) {
+        let mut tree = Tree::new(Limits { node_bytes: 64, view_bytes: 240, context_bytes: 512 });
+        let mut log = Vec::new();
+        let mut nodes = HashMap::new();
+        for (step, &(operation, size, fallback)) in operations.iter().enumerate() {
+            if operation == 0 {
+                let entry = LogEntry::new(MessageKind::User, "x".repeat(size), step as i64);
+                log.push(entry.clone());
+                tree.push(entry);
+            } else {
+                let plan = tree.plan(4, &HashSet::new());
+                for resolved in plan.verbatim {
+                    nodes.insert(resolved.part, resolved.node);
+                }
+                for part in plan.build {
+                    let resolved = if fallback {
+                        tree.give_up(part)
+                    } else {
+                        tree.resolve(part, format!("summary {}+{}", part.start(), part.span()), NodeSource::Compressor)
+                    };
+                    nodes.insert(part, resolved.node);
+                }
+            }
+        }
+        let cut = cut_at.index(log.len() + 1) as u64;
+        let view = view_before(tree.view(), cut, |part| nodes.contains_key(&part));
+        // Independent model: the parts tile [0, cut) in order.
+        let mut next = 0_u64;
+        for part in &view {
+            prop_assert_eq!(part.index << part.level, next, "cut {} of {:?}", cut, tree.view());
+            next += 1_u64 << part.level;
+        }
+        prop_assert_eq!(next, cut, "cut {} of {:?}", cut, tree.view());
+        // Every built line of the old view that ends by the cut is still there.
+        for part in tree
+            .view()
+            .iter()
+            .filter(|p| (p.index + 1) << p.level <= cut && (p.level == 0 || nodes.contains_key(p)))
+        {
+            prop_assert!(view.contains(part), "{:?} lost at cut {}", part, cut);
+        }
+        let kept: HashMap<Part, Node> = nodes
+            .iter()
+            .filter(|(p, _)| (p.index + 1) << p.level <= cut)
+            .map(|(p, n)| (*p, n.clone()))
+            .collect();
+        let restored = Tree::restore(
+            log[..cut as usize].to_vec(), kept, ViewState { parts: view.clone(), target: None }, tree.limits(),
+        );
+        prop_assert!(restored.is_ok(), "cut {} of {:?}: {:?}", cut, tree.view(), restored.err());
     }
 }

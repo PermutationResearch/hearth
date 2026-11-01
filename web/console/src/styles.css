@@ -626,6 +626,13 @@ td.detail { color: var(--muted); max-width: 28rem; overflow-wrap: anywhere; }
 .session-status .status-end { margin-left: auto; }
 .status-meter { display: inline-block; width: 44px; height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; }
 .status-meter > span { display: block; height: 100%; background: var(--working); }
+/* A message's own actions (Copy, Revert): out of the way until the message
+   is hovered or focused; always there where nothing hovers. */
+.j-user, .j-agent { position: relative; }
+.j-actions { display: flex; gap: 2px; justify-content: flex-end; margin-top: 4px; opacity: 0; transition: opacity 120ms; }
+.j-user:hover .j-actions, .j-agent:hover .j-actions, .j-actions:focus-within { opacity: 1; }
+@media (hover: none) { .j-actions { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .j-actions { transition: none; } }
 .desktop-view { display: grid; gap: 8px; }
 .desktop-view-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .desktop-view-head p { margin: 0; }
@@ -1251,3 +1258,7 @@ details[open] > summary .learn-more { display: none; }
 .restore-done { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
 .restore-effects { margin: 6px 0 12px; padding-left: 18px; }
 .restore-effects li { margin: 4px 0; overflow-wrap: anywhere; }
+.j-actions:has(.revert-editor) { opacity: 1; flex-wrap: wrap; }
+.revert-editor { display: grid; flex-basis: 100%; gap: 8px; text-align: left; }
+.revert-editor label { display: grid; gap: 4px; }
+.revert-editor textarea { width: 100%; resize: vertical; }

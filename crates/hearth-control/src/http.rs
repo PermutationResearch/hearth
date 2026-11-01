@@ -34,7 +34,8 @@ use crate::service::{AuditFilter, Control, EmailScope, MachineResize, NewMachine
 use crate::service::{IssuedCertificate, TunnelTicket};
 use crate::threads::{
     Live, MachineAccess, NewAsk, NewBoard, NewGoal, NewGoalRun, NewLoop, NewPost, NewRoutine,
-    NewRun, NewTeammate, NewThread, RoutineChange, StartTask, Successor, TeammateChange, Threads,
+    NewRun, NewTeammate, NewThread, Revert, RoutineChange, StartTask, Successor, TeammateChange,
+    Threads,
 };
 
 pub struct App<R: HostRpc, P: IdentityProvider> {
@@ -358,6 +359,7 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             "/api/v1/threads/{id}/successor",
             post(create_successor::<R, P>),
         )
+        .route("/api/v1/threads/{id}/revert", post(revert_thread::<R, P>))
         .route("/api/v1/threads/{id}/events", get(thread_events::<R, P>))
         .route("/api/v1/threads/{id}/desktop", get(desktop_view::<R, P>))
         .route(
@@ -2389,6 +2391,42 @@ async fn create_successor<R: HostRpc, P: IdentityProvider>(
                 model: req.model,
                 message: req.message,
                 turn_id: None,
+            },
+        )
+        .await?;
+    Ok((StatusCode::CREATED, Json(json!(thread))))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RevertBody {
+    /// The journal seq of the person's message to go back to.
+    before_seq: i64,
+    /// What to send in its place.
+    message: String,
+    #[serde(default)]
+    turn_id: Option<String>,
+}
+
+/// Go back to a message the person sent, in a new thread whose memory stops
+/// just before it (`Threads::revert`).
+async fn revert_thread<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(id): Path<uuid::Uuid>,
+    Json(req): Json<RevertBody>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let thread = app
+        .threads
+        .revert(
+            &app.control,
+            &who,
+            id,
+            Revert {
+                before_seq: req.before_seq,
+                message: req.message,
+                turn_id: req.turn_id,
             },
         )
         .await?;

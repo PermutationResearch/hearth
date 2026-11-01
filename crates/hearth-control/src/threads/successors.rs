@@ -20,8 +20,21 @@
 //! - **Reversible.** The predecessor keeps its binding. Messaging it again
 //!   continues on the old model; switching the successor back carries what
 //!   the new model did.
+//!
+//! A revert is a successor on the same model whose memory stops just before
+//! a message the person sent: they edit that message and send it again, and
+//! the old thread stays as it was. Its link records the cut (`before_seq`,
+//! and `through_seq` one below it), so the copy is checked against the
+//! journal as of the cut. Summaries that end before the cut are kept; a
+//! summary that runs past it gives way to the summaries or messages below it
+//! ([`hearth_optchat::view_before`]), so the memory is exact wherever the
+//! cut falls.
 
-use super::memory_check::{Redactions, implied_entries, matches, stored_log};
+use std::collections::HashSet;
+
+use super::memory_check::{
+    Redactions, implied_entries, implied_entries_through, matches, stored_log,
+};
 use super::*;
 
 /// What a person asks for: the model to continue on, and what to say to it.
@@ -33,10 +46,21 @@ pub struct Successor {
     pub turn_id: Option<String>,
 }
 
-/// Both continuations use the same authorization, locking and memory transfer.
+/// What a person asks for when reverting: the message to go back to, and
+/// what to send in its place.
+#[derive(Clone, Debug)]
+pub struct Revert {
+    /// The journal seq of the `user.message` to go back to.
+    pub before_seq: i64,
+    pub message: String,
+    pub turn_id: Option<String>,
+}
+
+/// All continuations use the same authorization, locking and memory transfer.
 pub(super) enum Continuation {
     Model(Successor),
     Reload(ReloadConfiguration),
+    Revert(Revert),
 }
 
 /// What a successor takes over from its predecessor, checked under the
@@ -44,8 +68,11 @@ pub(super) enum Continuation {
 pub(super) struct Handover {
     pub from: Uuid,
     pub model: String,
-    /// The predecessor's last journal seq before the switch.
+    /// The predecessor's last journal seq the successor takes over: its
+    /// last before the switch, or the one before a revert's message.
     pub through_seq: i64,
+    /// A revert's message, which the successor's memory stops before.
+    pub before_seq: Option<i64>,
     pub messages: usize,
     pub memory_sha256: String,
 }
@@ -53,10 +80,14 @@ pub(super) struct Handover {
 impl Handover {
     /// The successor's `thread.created` `predecessor` field.
     pub fn record(&self) -> Value {
-        json!({
+        let mut record = json!({
             "thread": self.from, "model": self.model, "through_seq": self.through_seq,
             "memory_messages": self.messages, "memory_sha256": self.memory_sha256,
-        })
+        });
+        if let Some(before) = self.before_seq {
+            record["before_seq"] = json!(before);
+        }
+        record
     }
 }
 
@@ -77,6 +108,23 @@ impl Threads {
             .await
     }
 
+    /// Go back to a message the person sent in thread `id`: a new thread on
+    /// the same model whose memory stops just before it, started with
+    /// `revert.message` in its place (see the module documentation).
+    pub async fn revert<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        id: Uuid,
+        revert: Revert,
+    ) -> Result<Thread> {
+        let from = self
+            .authorized(control, who, id, Action::SetThreadMode)
+            .await?;
+        self.continue_with_configuration(control, who, from, Continuation::Revert(revert))
+            .await
+    }
+
     /// A reload is a same-model successor; ordinary model changes retain their
     /// original validation. All admission and transfer checks remain shared.
     pub(super) async fn continue_with_configuration<R: HostRpc>(
@@ -88,8 +136,8 @@ impl Threads {
     ) -> Result<Thread> {
         from.require_workspace()?;
         let id = from.id;
-        let (next, reload, tools) = match continuation {
-            Continuation::Model(next) => (next, false, None),
+        let (next, reload, tools, revert_before) = match continuation {
+            Continuation::Model(next) => (next, false, None, None),
             Continuation::Reload(request) => (
                 Successor {
                     model: from.model.clone(),
@@ -98,6 +146,17 @@ impl Threads {
                 },
                 true,
                 request.tools,
+                None,
+            ),
+            Continuation::Revert(revert) => (
+                Successor {
+                    model: from.model.clone(),
+                    message: revert.message,
+                    turn_id: revert.turn_id,
+                },
+                false,
+                None,
+                Some(revert.before_seq),
             ),
         };
         if from.provider != "builtin" {
@@ -119,7 +178,7 @@ impl Threads {
         if self.inner.models.get(&next.model).is_none() {
             return Err(Error::Invalid(format!("no model named {}", next.model)));
         }
-        if !reload && next.model == from.model {
+        if !reload && revert_before.is_none() && next.model == from.model {
             return Err(Error::Invalid(format!(
                 "this thread already runs on {}",
                 next.model
@@ -147,6 +206,7 @@ impl Threads {
             },
             Origin {
                 predecessor: Some(id),
+                revert_before,
                 configuration_reload: reload,
                 configuration_tools: tools,
                 ..Origin::default()
@@ -158,8 +218,14 @@ impl Threads {
 }
 
 /// Lock the predecessor and check that it can hand over: no turn open, budget
-/// left, and a memory log that is what its journal implies.
-pub(super) async fn prepare(tx: &impl GenericClient, from: Uuid) -> Result<Handover> {
+/// left, and a memory log that is what its journal implies. A revert hands
+/// over the memory as of just before `before`, which must be a message a
+/// person sent in it.
+pub(super) async fn prepare(
+    tx: &impl GenericClient,
+    from: Uuid,
+    before: Option<i64>,
+) -> Result<Handover> {
     lock(tx, from).await?;
     let row = tx
         .query_one(
@@ -168,7 +234,7 @@ pub(super) async fn prepare(tx: &impl GenericClient, from: Uuid) -> Result<Hando
             &[&from],
         )
         .await?;
-    let (state, model, through_seq): (String, String, i64) = (row.get(0), row.get(1), row.get(2));
+    let (state, model, last_seq): (String, String, i64) = (row.get(0), row.get(1), row.get(2));
     match state.as_str() {
         "running" | "waiting_approval" => {
             return Err(Error::Conflict(
@@ -197,13 +263,47 @@ pub(super) async fn prepare(tx: &impl GenericClient, from: Uuid) -> Result<Hando
                 .into(),
         ));
     }
+    let (through_seq, messages) = match before {
+        None => (last_seq, log.len()),
+        Some(before) => {
+            let kind = tx
+                .query_opt(
+                    "SELECT kind FROM thread_events WHERE thread_id = $1 AND seq = $2",
+                    &[&from, &before],
+                )
+                .await?
+                .map(|row| row.get::<_, String>(0));
+            if kind.as_deref() != Some("user.message") {
+                return Err(Error::Invalid(
+                    "revert to a message a person sent in this thread".into(),
+                ));
+            }
+            let through = before - 1;
+            let kept = implied_entries_through(tx, from, through).await?;
+            // The memory before a message is a prefix of the whole memory,
+            // which matched above.
+            if kept.len() > log.len()
+                || log
+                    .iter()
+                    .zip(&kept)
+                    .any(|(row, want)| !matches(row, want, &redactions))
+            {
+                return Err(Error::Conflict(
+                    "this thread's memory before that message does not match its journal".into(),
+                ));
+            }
+            (through, kept.len())
+        }
+    };
     Ok(Handover {
         from,
         model,
         through_seq,
-        messages: log.len(),
+        before_seq: before,
+        messages,
         memory_sha256: memory::log_digest(
-            log.iter()
+            log[..messages]
+                .iter()
                 .map(|row| (row.kind.as_str(), row.text.as_str(), row.at)),
         ),
     })
@@ -212,13 +312,20 @@ pub(super) async fn prepare(tx: &impl GenericClient, from: Uuid) -> Result<Hando
 /// Copy the predecessor's memory to the new thread, as it is: the log in
 /// order, the summaries with their provenance, and the view. The summaries'
 /// digests stay valid, since they cover only their place, their sources and
-/// their line.
-pub(super) async fn copy_memory(tx: &impl GenericClient, from: Uuid, to: Uuid) -> Result<()> {
+/// their line. A revert copies the first `handover.messages` messages, the
+/// summaries that end by then, and the view cut there.
+pub(super) async fn copy_memory(
+    tx: &impl GenericClient,
+    handover: &Handover,
+    to: Uuid,
+) -> Result<()> {
+    let from = handover.from;
+    let cut = handover.messages as i64;
     // One row at a time, in order: the log stays dense (migration 0006).
     for row in tx
         .query(
-            "SELECT seq FROM thread_memory_log WHERE thread_id = $1 ORDER BY seq",
-            &[&from],
+            "SELECT seq FROM thread_memory_log WHERE thread_id = $1 AND seq < $2 ORDER BY seq",
+            &[&from, &cut],
         )
         .await?
     {
@@ -230,18 +337,50 @@ pub(super) async fn copy_memory(tx: &impl GenericClient, from: Uuid, to: Uuid) -
         )
         .await?;
     }
+    let built: HashSet<hearth_optchat::Part> = tx
+        .query(
+            "INSERT INTO thread_memory_nodes
+                    (thread_id, level, idx, text, oldest_at, source, digest, model_call, prompt_sha256, made_at)
+             SELECT $2, level, idx, text, oldest_at, source, digest, model_call, prompt_sha256, made_at
+               FROM thread_memory_nodes
+              WHERE thread_id = $1 AND (idx + 1) * (1::bigint << level) <= $3
+             RETURNING level, idx",
+            &[&from, &to, &cut],
+        )
+        .await?
+        .iter()
+        .map(|row| hearth_optchat::Part {
+            level: row.get::<_, i32>(0) as u32,
+            index: row.get::<_, i64>(1) as u64,
+        })
+        .collect();
+    if handover.before_seq.is_none() {
+        tx.execute(
+            "INSERT INTO thread_memory_view (thread_id, parts, target)
+             SELECT $2, parts, target FROM thread_memory_view WHERE thread_id = $1",
+            &[&from, &to],
+        )
+        .await?;
+        return Ok(());
+    }
+    let Some(view) = tx
+        .query_opt(
+            "SELECT parts, target FROM thread_memory_view WHERE thread_id = $1",
+            &[&from],
+        )
+        .await?
+    else {
+        return Ok(());
+    };
+    let parts = memory::parts_from_json(&view.get::<_, Value>(0))?;
+    let kept = hearth_optchat::view_before(&parts, cut as u64, |part| built.contains(&part));
     tx.execute(
-        "INSERT INTO thread_memory_nodes
-                (thread_id, level, idx, text, oldest_at, source, digest, model_call, prompt_sha256, made_at)
-         SELECT $2, level, idx, text, oldest_at, source, digest, model_call, prompt_sha256, made_at
-           FROM thread_memory_nodes WHERE thread_id = $1",
-        &[&from, &to],
-    )
-    .await?;
-    tx.execute(
-        "INSERT INTO thread_memory_view (thread_id, parts, target)
-         SELECT $2, parts, target FROM thread_memory_view WHERE thread_id = $1",
-        &[&from, &to],
+        "INSERT INTO thread_memory_view (thread_id, parts, target) VALUES ($1, $2, $3)",
+        &[
+            &to,
+            &memory::parts_to_json(&kept),
+            &view.get::<_, Option<i32>>(1),
+        ],
     )
     .await?;
     Ok(())
