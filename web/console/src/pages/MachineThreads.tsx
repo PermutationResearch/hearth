@@ -1,11 +1,11 @@
 import { type FormEvent, useState } from "react";
+import { ArrowUpRight, Plus, Search } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ApiError } from "../api";
 import { Dialog } from "../components/Dialog";
 import { ErrorNote } from "../components/ErrorNote";
 import { Field } from "../components/Field";
 import { ProviderField } from "../components/ProviderField";
-import { TableWrap } from "../components/TableWrap";
 import { ago, isWorkdir, WORKDIR_HINT } from "../format";
 import {
   useCreateRoutine,
@@ -40,6 +40,7 @@ export function MachineThreads() {
   const machine = useMachine(team, name);
   const threads = useThreads(team, name);
   const m = machine.data;
+  const [creating, setCreating] = useState(false);
   return (
     <>
       <p className="crumbs">
@@ -49,22 +50,17 @@ export function MachineThreads() {
         </Link>{" "}
         <span aria-hidden="true">/</span> Threads
       </p>
-      <div className="page-head">
-        <div>
-          <h1>Threads</h1>
-          <p className="sub">
-            The agent works in <span className="mono">{name}</span> as the person who started the thread.
-          </p>
-        </div>
-      </div>
+      <header className="machine-threads-head">
+        <div><p className="machine-threads-eyebrow">{team} / {name}</p><h1>Threads</h1><p className="sub">Work and conversations on this machine.</p></div>
+        {m && can(m.my_role, "steer") && <button type="button" className="machine-new-thread" aria-expanded={creating} aria-controls="new-thread-form" onClick={() => setCreating(value => !value)}><Plus size={15} aria-hidden="true" />{creating ? "Close" : "New thread"}</button>}
+      </header>
       {machine.error && <ErrorNote error={machine.error} what={`${team}/${name}`} />}
-      {m && can(m.my_role, "steer") && <NewThreadForm team={team} m={m} />}
-      <section aria-labelledby="threads-list" className="card">
-        <h2 id="threads-list">Threads on this machine</h2>
+      {m && can(m.my_role, "steer") && <NewThreadForm team={team} m={m} open={creating} />}
+      <section aria-labelledby="threads-list" className="machine-threads-list">
+        <div className="machine-threads-list-head"><div><h2 id="threads-list">Threads on this machine</h2><p>Find work, check its status, and pick up where you left off.</p></div>{threads.data && <span className="machine-thread-total">{threads.data.length} total</span>}</div>
         {threads.error && <ErrorNote error={threads.error} what="the threads" />}
-        {threads.isPending && <p role="status">Loading…</p>}
-        {threads.data && threads.data.length === 0 && <p className="dim">No threads yet.</p>}
-        {threads.data && threads.data.length > 0 && <ThreadTable threads={threads.data} />}
+        {threads.isPending && <p role="status" className="machine-threads-message">Loading threads…</p>}
+        {threads.data && <ThreadTable threads={threads.data} />}
       </section>
       {m && <Routines team={team} m={m} />}
       {m && <Loops team={team} m={m} />}
@@ -74,55 +70,53 @@ export function MachineThreads() {
   );
 }
 
+type ThreadFilter = "all" | "working" | "attention" | "idle" | "finished";
+const FILTERS: { id: ThreadFilter; label: string }[] = [
+  { id: "all", label: "All" }, { id: "working", label: "Working" },
+  { id: "attention", label: "Needs attention" }, { id: "idle", label: "Idle" },
+  { id: "finished", label: "Stopped or failed" },
+];
+function threadMatchesFilter(t: Thread, filter: ThreadFilter) {
+  if (filter === "all") return true;
+  if (filter === "working") return t.state === "running";
+  if (filter === "attention") return ["waiting_approval", "waiting_budget", "paused_access"].includes(t.state);
+  if (filter === "idle") return t.state === "idle";
+  return t.state === "stopped" || t.state === "failed";
+}
 function ThreadTable({ threads }: { threads: Thread[] }) {
-  const byId = new Map(threads.map((t) => [t.id, t]));
-  return (
-    <TableWrap label="Threads">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Thread</th>
-            <th scope="col">State</th>
-            <th scope="col">Mode</th>
-            <th scope="col">Tokens</th>
-            <th scope="col">Updated</th>
-          </tr>
-        </thead>
-        <tbody>
-          {threads.map((t) => {
-            const parent = t.parent_thread_id ? byId.get(t.parent_thread_id) : undefined;
-            const s = THREAD_STATE[t.state];
-            return (
-              <tr key={t.id}>
-                <td>
-                  <Link to={`/threads/${encodeURIComponent(t.id)}`}>{t.title}</Link>
-                  {t.parent_thread_id && (
-                    <span className="dim small"> · subagent of {parent ? parent.title : "another thread"}</span>
-                  )}
-                  {t.teammate_handle && <span className="dim small"> · @{t.teammate_handle}'s work</span>}
-                </td>
-                <td>
-                  <span className={`badge badge-${s.tone}`}>
-                    <span className="dot" aria-hidden="true" />
-                    {s.label}
-                  </span>
-                </td>
-                <td>{t.mode}</td>
-                <td className="nowrap">
-                  {t.tokens_used.toLocaleString()}
-                  {t.token_budget != null && <span className="dim"> / {t.token_budget.toLocaleString()}</span>}
-                </td>
-                <td className="nowrap">{ago(t.updated_at_unix)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </TableWrap>
-  );
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<ThreadFilter>("all");
+  const search = query.trim().toLocaleLowerCase();
+  const byId = new Map(threads.map(t => [t.id, t]));
+  const visible = threads.filter(t => threadMatchesFilter(t, filter) && [t.title, t.teammate_handle, t.workdir].some(value => value?.toLocaleLowerCase().includes(search)))
+    .slice().sort((a, b) => b.updated_at_unix - a.updated_at_unix);
+  return <>
+    <div className="machine-threads-toolbar">
+      <label className="machine-threads-search"><Search size={15} aria-hidden="true" /><span className="visually-hidden">Search threads</span><input type="search" placeholder="Search threads…" value={query} onChange={event => setQuery(event.target.value)} /></label>
+      <div className="machine-threads-filters" role="group" aria-label="Filter threads by status">
+        {FILTERS.map(item => <button key={item.id} type="button" aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>{item.label}<span>{threads.filter(t => threadMatchesFilter(t, item.id)).length}</span></button>)}
+      </div>
+    </div>
+    {threads.length === 0 ? <p className="machine-threads-empty">No threads yet. Start one when you’re ready.</p> : visible.length === 0 ? <p className="machine-threads-empty">No threads match these filters.</p> :
+      <ul className="machine-thread-rows" aria-label="Threads">
+        {visible.map(t => {
+          const parent = t.parent_thread_id ? byId.get(t.parent_thread_id) : undefined;
+          const state = THREAD_STATE[t.state];
+          return <li key={t.id} className="machine-thread-row">
+            <div className="machine-thread-main"><Link to={`/threads/${encodeURIComponent(t.id)}`} title={t.title}>{t.title}</Link>
+              <div className="machine-thread-details"><span>{t.mode === "ask" ? "Ask" : "Auto"}</span>{t.teammate_handle && <span>@{t.teammate_handle}</span>}{t.parent_thread_id && <span>Subagent of {parent?.title ?? "another thread"}</span>}</div>
+            </div>
+            <span className={`badge badge-${state.tone}`}><span className="dot" aria-hidden="true" />{state.label}</span>
+            <span className="machine-thread-tokens">{t.tokens_used.toLocaleString()}{t.token_budget != null && ` / ${t.token_budget.toLocaleString()}`} <span>tokens</span></span>
+            <span className="machine-thread-updated">{ago(t.updated_at_unix)}</span>
+            <Link className="machine-thread-open" to={`/threads/${encodeURIComponent(t.id)}`} aria-label={`Open ${t.title}`}><ArrowUpRight size={15} aria-hidden="true" /></Link>
+          </li>;
+        })}
+      </ul>}
+  </>;
 }
 
-function NewThreadForm({ team, m }: { team: string; m: Machine }) {
+function NewThreadForm({ team, m, open }: { team: string; m: Machine; open: boolean }) {
   const create = useCreateThread(team, m.name);
   const navigate = useNavigate();
   const [message, setMessage] = useState("");
@@ -145,7 +139,7 @@ function NewThreadForm({ team, m }: { team: string; m: Machine }) {
   }
 
   return (
-    <section aria-labelledby="new-thread" className="card">
+    <section id="new-thread-form" aria-labelledby="new-thread" className="card machine-thread-create" hidden={!open}>
       <h2 id="new-thread">Start a thread</h2>
       <form onSubmit={submit} noValidate>
         <Field label="Task" error={tried && empty && "Say what the agent should do."}>

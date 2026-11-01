@@ -204,6 +204,7 @@ test("only the starter approves a thread while other editors watch", async ({ br
   await alice.getByRole("link", { name: "Threads" }).click();
   await expect(alice.getByRole("heading", { name: "Threads", exact: true })).toBeVisible();
   await check(alice, "machine-threads");
+  await alice.getByRole("button", { name: "New thread" }).click();
   await alice.getByRole("textbox", { name: "Task", exact: true }).fill("say hello from the machine");
   await alice.getByRole("combobox", { name: "Mode", exact: true }).selectOption("ask");
   await alice.getByRole("button", { name: "Start", exact: true }).click();

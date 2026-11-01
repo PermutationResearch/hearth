@@ -2,7 +2,7 @@
    type with T3 Code's web details. Near-black canvas, white-alpha hairlines,
    13–14 px medium text, icon controls; colour marks status only.
    Dark by default, light when the system asks for it. No gradients. */
-:root, body:has(.harness-chat[data-palette="graphite"]) {
+:root, body:has(.harness-chat[data-palette="graphite"]), body:has(.machine-threads-list) {
   /* Ink-dark surfaces and Hearth purple, with status still labelled in words. */
   --bg: #10141a;
   --shell: #10151c;
@@ -1326,3 +1326,53 @@ details[open] > summary .learn-more { display: none; }
 .agents-manage:hover { color: var(--text); text-decoration: underline; }
 .agents-compare { font-size: 11px !important; padding: 0 5px !important; }
 .agents-empty { margin: 16px 2px; color: var(--muted); line-height: 1.5; }
+
+/* Machine thread workspace */
+.machine-threads-head { display: flex; align-items: end; justify-content: space-between; gap: 18px; margin: 30px 0 24px; }
+.machine-threads-head h1 { margin: 3px 0 5px; font-size: 27px; letter-spacing: -.035em; }
+.machine-threads-eyebrow { margin: 0; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.machine-new-thread { flex: none; height: 36px; background: var(--accent); color: var(--on-accent); }
+.machine-thread-create { margin-bottom: 18px; }
+.machine-threads-list { margin-bottom: 22px; border: 1px solid var(--border); border-radius: 10px; background: var(--shell); overflow: hidden; }
+.machine-threads-list-head { display: flex; justify-content: space-between; align-items: start; gap: 14px; padding: 19px 20px 16px; }
+.machine-threads-list-head h2 { margin: 0; font-size: 14px; }
+.machine-threads-list-head p { margin: 5px 0 0; font-size: 12px; color: var(--muted); }
+.machine-thread-total { flex: none; color: var(--muted); font-size: 11px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 5px; }
+.machine-threads-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 0 20px 15px; border-bottom: 1px solid var(--border); }
+.machine-threads-search { display: flex; align-items: center; gap: 7px; width: min(100%, 230px); padding: 0 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--input); color: var(--muted); }
+.machine-threads-search:focus-within { border-color: var(--focus); }
+.machine-threads-search input { flex: 1; width: 100%; height: 32px; padding: 0; border: 0; outline: 0; background: transparent; font-size: 12px; }
+.machine-threads-filters { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; }
+.machine-threads-filters button { height: 28px; padding: 0 8px; color: var(--muted); background: transparent; font-size: 11px; gap: 5px; }
+.machine-threads-filters button:hover { background: var(--hover); color: var(--text); }
+.machine-threads-filters button[aria-pressed="true"] { background: var(--selected); color: var(--text); }
+.machine-threads-filters button span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.machine-threads-message, .machine-threads-empty { margin: 0; padding: 30px 20px; color: var(--muted); font-size: 12px; }
+.machine-thread-rows { list-style: none; padding: 0; margin: 0; }
+.machine-thread-row { display: grid; grid-template-columns: minmax(0, 1fr) 120px 130px 100px 26px; align-items: center; gap: 14px; padding: 13px 20px; border-bottom: 1px solid var(--border); }
+.machine-thread-row:last-child { border-bottom: 0; }
+.machine-thread-row:hover { background: var(--hover); }
+.machine-thread-main { min-width: 0; display: grid; gap: 5px; }
+.machine-thread-main > a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); text-decoration: none; font-size: 13px; font-weight: 550; }
+.machine-thread-main > a:hover { text-decoration: underline; }
+.machine-thread-details { display: flex; gap: 8px; min-width: 0; overflow: hidden; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.machine-thread-details span + span::before { content: "·"; margin-right: 8px; }
+.machine-thread-row .badge { font-size: 11px; }
+.machine-thread-tokens, .machine-thread-updated { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.machine-thread-open { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 5px; color: var(--muted); }
+.machine-thread-open:hover { background: var(--selected); color: var(--text); }
+@media (max-width: 800px) {
+  .machine-thread-row { grid-template-columns: minmax(0, 1fr) auto 26px; gap: 8px; }
+  .machine-thread-main { grid-column: 1 / 2; }
+  .machine-thread-row .badge { grid-column: 2 / 3; }
+  .machine-thread-open { grid-column: 3 / 4; grid-row: 1 / 3; }
+  .machine-thread-tokens { grid-column: 1 / 2; }
+  .machine-thread-updated { grid-column: 2 / 3; text-align: right; }
+}
+@media (max-width: 480px) {
+  .machine-threads-head { align-items: start; margin-top: 22px; }
+  .machine-threads-head h1 { font-size: 24px; }
+  .machine-threads-list-head, .machine-thread-row { padding-left: 14px; padding-right: 14px; }
+  .machine-threads-toolbar { padding-left: 14px; padding-right: 14px; }
+  .machine-threads-search { width: 100%; }
+}

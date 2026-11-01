@@ -1047,6 +1047,7 @@ describe("changes and worktrees", () => {
       "POST /api/v1/teams/acme/machines/dev/threads": () => ({ status: 201, body: { ...thread("running"), id: "from-machine" } }),
     });
     show("/machines/acme/dev/threads");
+    await userEvent.click(await screen.findByRole("button", { name: "New thread" }));
     const form = (await screen.findByRole("heading", { name: "Start a thread" })).closest("section") as HTMLElement;
     expect((within(form).getByRole("combobox", { name: "Mode" }) as HTMLSelectElement).value, "a new thread asks first").toBe("ask");
     await userEvent.type(within(form).getByRole("textbox", { name: "Task" }), "tidy the logs");
