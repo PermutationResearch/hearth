@@ -1296,3 +1296,33 @@ details[open] > summary .learn-more { display: none; }
 .agent-identity-mark { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: #6657aa; color: #fff; font-size: 11px; }
 .task-panel-title { margin: 2px 0 14px; color: var(--muted); font: 600 10px var(--sans); letter-spacing: .08em; text-transform: uppercase; }
 .task-panel-empty { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+
+/* Session agents: a compact, searchable view of real work and teammates. */
+.agents-panel { font-size: 12px; }
+.agents-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.agents-panel-heading h2 { margin: 0; font-size: 13px; }
+.agents-panel-actions { display: flex; align-items: center; gap: 6px; }
+.agents-panel-heading a { color: var(--muted); text-decoration: none; }
+.agents-panel-heading a:hover { color: var(--text); text-decoration: underline; }
+.agents-search { display: flex; align-items: center; gap: 7px; padding: 0 9px; color: var(--muted); background: var(--input); border: 1px solid var(--border); border-radius: 6px; }
+.agents-search:focus-within { border-color: var(--focus); }
+.agents-search input { width: 100%; height: 31px; padding: 0; background: transparent; border: 0; outline: 0; }
+.agents-group { margin-top: 16px; }
+.agents-group h3 { margin: 0; padding: 6px 8px; border-radius: 4px; background: var(--wash); color: var(--text); font-size: 11px; font-weight: 600; }
+.agents-group h3 span { margin-left: 4px; color: var(--muted); font-weight: 400; }
+.agents-group ul { list-style: none; padding: 0; margin: 3px 0 0; }
+.agents-entry { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 9px 7px; border-radius: 6px; }
+.agents-entry:hover { background: var(--hover); }
+.agents-entry > svg, .agents-entry > .status-dot, .agents-entry > .agents-status { margin-top: 3px; }
+.agents-entry-main { min-width: 0; display: grid; gap: 3px; }
+.agents-entry-main > a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); text-decoration: none; }
+.agents-entry-main > a:hover { text-decoration: underline; }
+.agents-entry-main > span { color: var(--muted); font-size: 11px; }
+.agents-entry-main > .agents-current { color: var(--muted); font-size: 11px; }
+.agents-status { width: 8px; height: 8px; margin-left: 3px; border-radius: 50%; background: var(--muted); }
+.agents-status-working { background: var(--working); }
+.agents-status-waiting { background: var(--waiting); }
+.agents-manage { align-self: start; padding: 6px 5px; color: var(--muted); font-size: 11px; text-decoration: none; }
+.agents-manage:hover { color: var(--text); text-decoration: underline; }
+.agents-compare { font-size: 11px !important; padding: 0 5px !important; }
+.agents-empty { margin: 16px 2px; color: var(--muted); line-height: 1.5; }

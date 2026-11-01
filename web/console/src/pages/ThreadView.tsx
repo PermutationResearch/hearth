@@ -35,6 +35,7 @@ import {
 } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { AgentText } from "../components/AgentText";
+import { AgentsPanel } from "../components/AgentsPanel";
 import { ConversationFind } from "../components/ConversationFind";
 import { DiffReview } from "../components/DiffReview";
 import { ReviewWorkbench } from "../components/ReviewFeedback";
@@ -50,7 +51,6 @@ import { HtmlRenderFrame } from "../components/HtmlRenderFrame";
 import { CopyButton } from "../components/CopyButton";
 import { type PanelTab, type PanelTabSpec, WorkspacePanel } from "../harness/WorkspacePanel";
 import { DesktopView } from "../desktop/DesktopView";
-import { Chip, chipTone, WaitsOnYou } from "../session/chips";
 import { StatusBar } from "../session/StatusBar";
 import { progressFrom } from "../telemetry";
 import { QuestionCard } from "../components/QuestionCard";
@@ -507,7 +507,7 @@ function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: { 
         { id: "files", label: "Files", icon: FileDiff, count: files || undefined,
           content: <Changes id={t.id} heading={changesHeading} changes={changes} steer={edit && !t.requires_workspace_migration && !t.requires_verify_review} workspace={reviewControls} /> },
         { id: "agents", label: "Agents", icon: Bot, count: waitingChildren || undefined,
-          content: t.machine ? <Subagents t={t} onCompare={onCompare} /> : <p className="dim small">The machine was deleted, so there are no agents to show.</p> },
+          content: <AgentsPanel thread={t} onCompare={onCompare} /> },
         { id: "tasks", label: "Tasks", icon: ListChecks,
           content: <><h2 className="task-panel-title">Task graph</h2>{hasProgress
             ? <ThreadProgress events={live.events} connected={connected && newest >= t.last_seq} error={historyError} />
@@ -1158,38 +1158,6 @@ const END_LABEL = {
   cancelled: "Turn cancelled",
   stopped: "Turn stopped",
 } as const;
-
-function Subagents({ t, onCompare }: { t: Thread; onCompare: (id: string) => void }) {
-  const threads = useThreads(t.team, t.machine ?? "");
-  const heading = useId();
-  const children = (threads.data ?? []).filter((c) => c.parent_thread_id === t.id);
-  if (children.length === 0) return <p className="dim small">No subagents yet. The agent starts them for work it splits off.</p>;
-  return (
-    <section aria-labelledby={heading} className="subagents">
-      <h2 id={heading} className="small">
-        Subagents
-      </h2>
-      <ul className="agent-rows">
-        {children.map((c) => (
-          <li key={c.id} className="agent-row">
-            <StatusGlyph state={c.state} />
-            <div className="agent-main">
-              <Link to={`/threads/${encodeURIComponent(c.id)}`} className="agent-title">
-                <Chip tone={chipTone(c.id)}>{c.title}</Chip>
-              </Link>
-              <div className="agent-meta">
-                {c.state === "waiting_approval" ? <WaitsOnYou /> : <span>{THREAD_STATE[c.state].label}</span>}
-                <span>{compactTokens(c.tokens_used)} tokens</span>
-              </div>
-            </div>
-            <button type="button" className="quiet small" onClick={() => onCompare(c.id)} aria-label={`Compare ${c.title}`}>Compare</button>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 
 /** The thread's accounted tokens and budget, for the session menu. */
 function Usage({ t }: { t: Thread }) {
