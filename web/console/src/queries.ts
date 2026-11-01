@@ -334,6 +334,8 @@ export function useThreads(team: string, machine: string) {
   return useQuery({
     queryKey: keys.threads(team, machine),
     queryFn: () => api.get<Thread[]>(threadsPath(team, machine)),
+    // A deleted machine has no name and no threads to list.
+    enabled: machine !== "",
     refetchInterval: (q) => pollEvery(q.state.data?.some((t) => t.state === "running") ?? false),
   });
 }

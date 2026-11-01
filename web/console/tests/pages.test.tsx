@@ -1866,6 +1866,24 @@ describe("sheets on a small screen (A20)", () => {
     expect(document.activeElement, "focus is back on the toggle").toBe(screen.getByRole("button", { name: "Side panel" }));
   });
 
+  it("counts a subagent that waits on the person and says so in Agents", async () => {
+    vi.stubGlobal("EventSource", FakeEventSource);
+    const child = { ...thread("waiting_approval"), id: "th2", title: "Check the console tests", parent_thread_id: "th1" };
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/threads/th1": () => ({ body: thread("idle") }),
+      "GET /api/v1/teams/acme/machines/dev": () => ({ body: machineAs("owner") }),
+      "GET /api/v1/teams/acme/machines/dev/threads": () => ({ body: [thread("idle"), child] }),
+    });
+    show("/threads/th1");
+    const agents = await screen.findByRole("button", { name: "Open Agents" });
+    await waitFor(() => expect(agents.textContent, "the rail counts what waits on you").toBe("1"));
+    expect(screen.getByLabelText("Thread status").textContent).toContain("1 waits on you");
+    await userEvent.click(agents);
+    const row = (await screen.findByRole("link", { name: "Check the console tests" })).closest("li") as HTMLElement;
+    expect(within(row).getByText("waits on you")).toBeTruthy();
+  });
+
   it("offers the Desktop tab only to a thread that has the desktop tools", async () => {
     vi.stubGlobal("EventSource", FakeEventSource);
     const desktop = { ...thread("idle"), configuration: { tools: ["bash", "desktop_look", "desktop_act", "desktop_wait"] } };

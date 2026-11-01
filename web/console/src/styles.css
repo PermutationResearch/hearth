@@ -3,33 +3,39 @@
    13–14 px medium text, icon controls; colour marks status only.
    Dark by default, light when the system asks for it. No gradients. */
 :root {
-  --bg: #121314;
-  --shell: #18191b;
-  --card: #181a1c;
-  --dialog: #151516;
-  --raised: #343438;
-  --input: rgb(52 52 56 / 0.72);
-  --border: rgb(255 255 255 / 0.10);
-  --border-strong: rgb(255 255 255 / 0.18);
-  --hover: rgb(255 255 255 / 0.08);
-  --selected: rgb(255 255 255 / 0.11);
-  --wash: rgb(235 235 235 / 0.08);
-  --ink: rgb(255 255 255 / 0.035);
-  --text: #e8e8ea;
-  --muted: #a9a9ae;
-  --solid: #ebebef;
-  --on-solid: #000;
-  --accent: #8b7cf6;
-  --on-accent: #000;
-  --accent-wash: rgb(139 124 246 / 0.20);
-  --working: #8b7cf6;
+  /* Navy graphite: a calm, low-glare base with slate-tinted lines, a blue
+     for progress and the send button, violet only for what waits on the
+     person (docs/plans/in-machine-desktop.md, the session look). */
+  --bg: #0f1218;
+  --shell: #13171e;
+  --card: #161b23;
+  --dialog: #12161c;
+  --raised: #2a3140;
+  --input: rgb(42 49 64 / 0.72);
+  --border: rgb(148 163 184 / 0.13);
+  --border-strong: rgb(148 163 184 / 0.22);
+  --hover: rgb(148 163 184 / 0.10);
+  --selected: rgb(96 165 250 / 0.13);
+  --wash: rgb(148 163 184 / 0.10);
+  --ink: rgb(148 163 184 / 0.04);
+  --text: #e5e9f0;
+  --muted: #8e97a8;
+  --solid: #e8ecf2;
+  --on-solid: #0b0e13;
+  --accent: #3b82f6;
+  --on-accent: #fff;
+  --accent-wash: rgb(59 130 246 / 0.18);
+  --working: #60a5fa;
+  /* What waits on the person: violet, always with a glyph and words. */
+  --waiting: #a78bfa;
+  --waiting-wash: rgb(167 139 250 / 0.16);
   --attention: #facc15;
   --attention-wash: rgb(250 204 21 / 0.08);
   --attention-line: rgb(250 204 21 / 0.40);
   --danger: #f87171;
   --success: #34d399;
-  --focus: #8b7cf6;
-  --frost: rgb(14 14 14 / 0.80);
+  --focus: #60a5fa;
+  --frost: rgb(13 16 22 / 0.80);
   --shadow: none;
   --scrim: rgb(0 0 0 / 0.6);
   /* Series colours (the dataviz reference palette, validated on these
@@ -63,17 +69,19 @@
     --muted: #62626a;
     --solid: #232328;
     --on-solid: #fff;
-    --accent: #5b43e8;
+    --accent: #2563eb;
     --on-accent: #fff;
-    --accent-wash: rgb(91 67 232 / 0.12);
-    --working: #5b43e8;
+    --accent-wash: rgb(37 99 235 / 0.10);
+    --working: #2563eb;
+    --waiting: #6d28d9;
+    --waiting-wash: rgb(109 40 217 / 0.09);
     /* Zeron's light amber and red fall below AA on the shell: darker steps. */
     --attention: #855613;
     --attention-wash: rgb(161 98 7 / 0.07);
     --attention-line: rgb(161 98 7 / 0.40);
     --danger: #b91c1c;
     --success: #15803d;
-    --focus: #5b43e8;
+    --focus: #2563eb;
     --frost: rgb(255 255 255 / 0.82);
     --shadow: 0 12px 28px -18px rgb(0 0 0 / 0.4);
     --scrim: rgb(0 0 0 / 0.35);
@@ -584,6 +592,40 @@ td.detail { color: var(--muted); max-width: 28rem; overflow-wrap: anywhere; }
   align-items: center; gap: 4px; padding: 8px 0; border-left: 1px solid var(--border); background: var(--shell);
 }
 .workspace-rail .icon-button { position: relative; }
+/* Session look: workstream chips tinted by a stable tone, the one violet
+   "waits on you", agent rows, and the quiet status line under the composer. */
+.chip {
+  --tone: var(--chart-1);
+  display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 1px 7px; border-radius: 6px;
+  font-size: 11.5px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: color-mix(in srgb, var(--tone) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tone) 30%, transparent);
+  color: color-mix(in srgb, var(--tone) 55%, var(--text));
+}
+.chip.tone-1 { --tone: var(--chart-1); } .chip.tone-2 { --tone: var(--chart-2); }
+.chip.tone-3 { --tone: var(--chart-3); } .chip.tone-4 { --tone: var(--chart-4); }
+.chip.tone-5 { --tone: var(--chart-5); } .chip.tone-6 { --tone: var(--chart-6); }
+.chip.tone-7 { --tone: var(--chart-7); } .chip.tone-8 { --tone: var(--chart-8); }
+.waits-on-you {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 6px; font-size: 11.5px;
+  color: var(--waiting); background: var(--waiting-wash); border: 1px solid color-mix(in srgb, var(--waiting) 35%, transparent);
+}
+.agent-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.agent-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 8px 6px; border-radius: 8px; }
+.agent-row:hover { background: var(--hover); }
+.agent-row > .status-dot, .agent-row > svg, .agent-row > span:first-child { margin-top: 4px; }
+.agent-main { display: grid; gap: 4px; min-width: 0; }
+.agent-title { text-decoration: none; min-width: 0; display: flex; }
+.agent-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--muted); font-size: 12px; }
+.session-status {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 6px; padding: 4px 6px;
+  color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums;
+}
+.session-status .status-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.session-status .status-item.waiting { color: var(--waiting); }
+.session-status .status-end { margin-left: auto; }
+.status-meter { display: inline-block; width: 44px; height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; }
+.status-meter > span { display: block; height: 100%; background: var(--working); }
 .desktop-view { display: grid; gap: 8px; }
 .desktop-view-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .desktop-view-head p { margin: 0; }

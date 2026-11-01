@@ -60,6 +60,7 @@ try {
         await (tab === 'Files' ? page.getByRole('button', { name: 'Open Files', exact: true }) : page.getByRole('tab', { name: tab, exact: true })).click();
         await expect(page.getByRole('tab', { name: new RegExp(`^${tab}`) })).toHaveAttribute('aria-selected', 'true');
         if (tab === 'Agents' && !(await page.getByRole('link', { name: 'Check the console tests' }).count())) problems.push(`${name}: subagent not listed`);
+        if (!(await page.getByLabel('Thread status').count())) problems.push(`${name}: no status bar`);
         await page.screenshot({ path: `${out}/${tab.toLowerCase()}-${name}.png` });
         await noOverflow(page, `${name} ${tab}`);
       }
@@ -67,7 +68,9 @@ try {
       if (panel < 300) problems.push(`${name}: panel only ${Math.round(panel)}px`);
     } else {
       if (await page.getByRole('navigation', { name: 'Side panel' }).count()) problems.push(`${name}: rail shown on a phone`);
-      await page.getByRole('button', { name: 'Side panel', exact: true }).click();
+      // On a phone the header keeps only the session menu: the panel opens from it.
+      await page.getByRole('button', { name: 'Session details', exact: true }).click();
+      await page.getByRole('button', { name: /^Side panel/ }).click();
       await expect(page.getByRole('tab', { name: /^Files/ })).toBeVisible();
       await page.screenshot({ path: `${out}/files-${name}.png` });
       await page.getByRole('tab', { name: 'Agents', exact: true }).click();

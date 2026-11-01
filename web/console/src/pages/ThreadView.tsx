@@ -47,6 +47,8 @@ import { PixelSpinner, STROKE, StatusGlyph, ToolIcon } from "../components/Glyph
 import { HtmlRenderFrame } from "../components/HtmlRenderFrame";
 import { type PanelTab, type PanelTabSpec, WorkspacePanel } from "../harness/WorkspacePanel";
 import { DesktopView } from "../desktop/DesktopView";
+import { Chip, chipTone, WaitsOnYou } from "../session/chips";
+import { StatusBar } from "../session/StatusBar";
 import { progressFrom } from "../telemetry";
 import { QuestionCard } from "../components/QuestionCard";
 import { RuleLine } from "../components/RuleLine";
@@ -284,6 +286,9 @@ function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: { 
   const questions = waiting[0]?.tool === "ask" ? questionsFrom(waiting[0].args) : null;
   const files = changes?.snapshot.repo ? (changes.snapshot.status ?? []).length : 0;
   const renders = all.filter((item): item is Extract<Item, { kind: "render" }> => item.kind === "render");
+  const machineThreads = useThreads(t.team, t.machine ?? "");
+  // Subagents waiting on the person count with this thread's own approvals.
+  const waitingChildren = (machineThreads.data ?? []).filter((c) => c.parent_thread_id === t.id && c.state === "waiting_approval").length;
   const hasProgress = useMemo(() => { const r = progressFrom(live.events); return !!(r.progress || r.error); }, [live.events]);
 
   return (
@@ -468,6 +473,7 @@ function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: { 
               modeBusy={actions.mode.isPending}
             />
 )}
+          <StatusBar t={t} events={live.events} waiting={waiting.length + waitingChildren} connected={connected} />
         </div>,
           changes: <Changes id={t.id} heading={`${changesHeading}-workspace`} changes={changes} steer={edit && !t.requires_workspace_migration && !t.requires_verify_review} workspace={reviewControls} />,
           artifacts: profile.renderers.artifact === "panel" ? <>{all.filter((item): item is Extract<Item, {kind: "render"}> => item.kind === "render").map(item => <HtmlRenderFrame key={item.id} id={item.id} title={item.title} height={item.height} isStatic={item.static} sizes={item.sizes} />)}{!all.some(item => item.kind === "render") && <p className="dim small">No recorded artifacts. Generated content remains available in the conversation.</p>}</> : <p className="dim small">This profile shows artifacts inline. Choose panel rendering to move them here.</p>,
@@ -482,7 +488,7 @@ function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: { 
           : []),
         { id: "files", label: "Files", icon: FileDiff, count: files || undefined,
           content: <Changes id={t.id} heading={changesHeading} changes={changes} steer={edit && !t.requires_workspace_migration && !t.requires_verify_review} workspace={reviewControls} /> },
-        { id: "agents", label: "Agents", icon: Bot,
+        { id: "agents", label: "Agents", icon: Bot, count: waitingChildren || undefined,
           content: t.machine ? <Subagents t={t} onCompare={onCompare} /> : <p className="dim small">The machine was deleted, so there are no agents to show.</p> },
         { id: "tasks", label: "Tasks", icon: ListChecks,
           content: hasProgress ? <ThreadProgress events={live.events} connected={connected && newest >= t.last_seq} error={historyError} />
@@ -1106,12 +1112,19 @@ function Subagents({ t, onCompare }: { t: Thread; onCompare: (id: string) => voi
       <h2 id={heading} className="small">
         Subagents
       </h2>
-      <ul className="task-list">
+      <ul className="agent-rows">
         {children.map((c) => (
-          <li key={c.id}>
-            <Link to={`/threads/${encodeURIComponent(c.id)}`}>{c.title}</Link>{" "}
-            <span className="tag">{THREAD_STATE[c.state].label}</span>{" "}
-            <span className="dim small">{c.tokens_used.toLocaleString()} tokens</span>
+          <li key={c.id} className="agent-row">
+            <StatusGlyph state={c.state} />
+            <div className="agent-main">
+              <Link to={`/threads/${encodeURIComponent(c.id)}`} className="agent-title">
+                <Chip tone={chipTone(c.id)}>{c.title}</Chip>
+              </Link>
+              <div className="agent-meta">
+                {c.state === "waiting_approval" ? <WaitsOnYou /> : <span>{THREAD_STATE[c.state].label}</span>}
+                <span>{compactTokens(c.tokens_used)} tokens</span>
+              </div>
+            </div>
             <button type="button" className="quiet small" onClick={() => onCompare(c.id)} aria-label={`Compare ${c.title}`}>Compare</button>
           </li>
         ))}
