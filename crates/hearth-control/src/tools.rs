@@ -341,6 +341,9 @@ pub struct Outcome {
     pub text: String,
     pub is_error: bool,
     pub cancelled: bool,
+    /// Why it failed, classified from a structured reason (never by matching
+    /// arbitrary output). `None` means unknown; recorded on `tool.result`.
+    pub failure_class: Option<crate::improvement::FailureClass>,
     /// Remote effects may have completed; stop automatic continuation/retry.
     pub reconciliation_required: bool,
     pub friction: Vec<Friction>,
@@ -378,6 +381,7 @@ impl Outcome {
             text: text.into(),
             is_error: false,
             cancelled: false,
+            failure_class: None,
             reconciliation_required: false,
             friction: Vec::new(),
             changes: Vec::new(),
@@ -390,6 +394,7 @@ impl Outcome {
             text: text.into(),
             is_error: true,
             cancelled: false,
+            failure_class: None,
             reconciliation_required: false,
             friction: Vec::new(),
             changes: Vec::new(),
@@ -406,6 +411,13 @@ impl Outcome {
 
     fn with(mut self, friction: Friction) -> Self {
         self.friction.push(friction);
+        self
+    }
+
+    /// Mark the structured reason this call failed, for the journal's
+    /// `failure_class` (the improvement loop's signal).
+    pub fn with_failure_class(mut self, class: crate::improvement::FailureClass) -> Self {
+        self.failure_class = Some(class);
         self
     }
 }
@@ -1348,6 +1360,11 @@ async fn bash_outcome(
         text: describe(&output, timeout),
         is_error: output.status != Some(0),
         cancelled: output.cancelled,
+        failure_class: if output.timed_out && !output.cancelled {
+            Some(crate::improvement::FailureClass::Timeout)
+        } else {
+            None
+        },
         reconciliation_required: uncertain,
         friction: Vec::new(),
         changes,

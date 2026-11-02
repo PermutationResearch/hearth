@@ -44,6 +44,7 @@ pub mod gateway_proxy;
 pub mod heartbox;
 pub mod hostrpc;
 pub mod http;
+pub mod improvement;
 pub mod instances;
 pub mod integrity;
 pub mod ledger;
