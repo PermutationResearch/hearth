@@ -1,6 +1,6 @@
 -- Weekly self-improvement report queries (docs/plans/self-improvement.md).
 -- Read-only, against the non-materialized view improvement_signal_observations
--- (migration 79). Run each in a REPEATABLE READ READ ONLY transaction after
+-- (migration 85). Run each in a REPEATABLE READ READ ONLY transaction after
 -- authorizing the team and repo scope. Bind:
 --   $1 = team UUID, $2 = repo UUID,
 --   $3 = the reporting week's UTC Monday (run after its end).
