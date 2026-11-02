@@ -19,6 +19,7 @@ mod tasks;
 mod teammates;
 mod threads;
 mod warfare;
+mod watch;
 
 use std::process::ExitCode;
 
@@ -80,6 +81,7 @@ THREADS (the machine's agent; a thread is named by its id)
                                         A provider change requires a new thread.
   thread list <team>/<machine>
   thread show <id>
+  watch <id> [--after SEQ]              print journal events and follow until interrupted
   thread attach <id> [--follow]         print the thread and follow its turn (--follow: keep
                                         following later turns)
   thread send <id> '<message>' [--attach]
@@ -368,6 +370,7 @@ async fn run(mut args: Vec<String>) -> Result<()> {
         "machine" => machine(args).await,
         "app" => apps::app(args).await,
         "thread" => threads::thread(args).await,
+        "watch" => watch::watch(args).await,
         "provider" => providers::provider(args).await,
         "warfare" => warfare::run(args).await,
         "routine" => routines::routine(args).await,
