@@ -118,6 +118,7 @@ type ApiResult<T> = Result<T, ApiError>;
 
 pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<R, P>>) -> Router {
     Router::new()
+        .merge(crate::threads::app_ingest::routes::<R, P>())
         .merge(crate::pact::http::routes::<R, P>())
         .merge(crate::fleet::http::router::<R, P>())
         .merge(crate::upstream::http::routes::<R, P>())
@@ -647,7 +648,7 @@ fn credential(headers: &HeaderMap) -> Option<(String, SessionKind)> {
     }
 }
 
-fn bearer(headers: &HeaderMap) -> Option<&str> {
+pub(crate) fn bearer(headers: &HeaderMap) -> Option<&str> {
     headers
         .get(header::AUTHORIZATION)?
         .to_str()
