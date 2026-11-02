@@ -325,7 +325,10 @@ async fn migration_upgrades_once_and_guards_observations() {
     let mut c = db.connect().await;
     assert_eq!(
         migrate(&mut c).await.unwrap(),
-        vec![MIGRATIONS[before].version]
+        MIGRATIONS[before..]
+            .iter()
+            .map(|migration| migration.version)
+            .collect::<Vec<_>>()
     );
     assert!(migrate(&mut c).await.unwrap().is_empty());
     assert!(c.execute("INSERT INTO thread_triage_scans(thread_id,terminal_seq,turn_seq,detector_version,status) VALUES ($1,1,1,1,'scanned')", &[&Uuid::new_v4()]).await.is_err());
