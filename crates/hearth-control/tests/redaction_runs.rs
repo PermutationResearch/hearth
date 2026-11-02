@@ -287,65 +287,91 @@ async fn a_run_redacts_everything_then_what_was_written_during_it() {
 }
 
 #[tokio::test]
-async fn a_crash_after_a_claim_is_recovered_by_another_worker() {
-    let key = aws(3);
-    let w = world(replies(&key), LEASE).await;
-    let id = said(&w, &key).await;
-    let (_, run) = publish(&w).await;
-    let a = runner(&w, "a");
-    a.start_queued().await.unwrap();
-    // A claims a shard and dies holding it.
-    let claim = a.claim().await.unwrap().expect("a shard");
-    drop(claim);
-
-    let b = runner(&w, "b");
-    b.drain_for_tests().await.unwrap();
-    assert_eq!(
-        state(&w, run).await.0,
-        "running",
-        "a live lease is nobody else's"
-    );
-    expire_leases(&w).await;
-    b.drain_for_tests().await.unwrap();
-    assert_eq!(state(&w, run).await.0, "completed");
-    assert_eq!(
-        holding(&w, &key).await,
-        Vec::<String>::new(),
-        "a secret is left"
-    );
-    memory_ok(&w, &id).await;
-    each_item_once(&w).await;
-}
-
-#[tokio::test]
-async fn a_crash_after_a_batchs_writes_writes_nothing_twice() {
+async fn expired_redaction_claim_is_uncertain_and_never_replayed() {
     let key = aws(4);
     let w = world(replies(&key), LEASE).await;
-    let id = said(&w, &key).await;
+    said(&w, &key).await;
     let (_, run) = publish(&w).await;
-    // A writes a batch and dies before its cursor moves.
     let a = runner(&w, "a").crash_at(Crash::AfterBatch);
     a.start_queued().await.unwrap();
     let claim = a.claim().await.unwrap().expect("a shard");
-    assert!(a.work(&claim).await.is_err(), "it crashed");
+    assert!(
+        a.work(&claim).await.is_err(),
+        "the worker stopped after writes"
+    );
     let written = each_item_once(&w).await;
     assert!(written > 0, "the batch wrote before the crash");
-
     expire_leases(&w).await;
     let b = runner(&w, "b");
     b.drain_for_tests().await.unwrap();
-    assert_eq!(state(&w, run).await.0, "completed");
+    let db = w.h.db.connect().await;
+    let shard: String = db
+        .query_one(
+            "SELECT state FROM redaction_shards WHERE run_id = $1 AND pass = $2 AND idx = $3",
+            &[&run, &claim.pass, &claim.idx],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(shard, "uncertain", "expired work must remain visible");
+    let (denied, _) = w.call(&w.bob, "POST", "/api/v1/job-reconciliations", Some(json!({"job":{"type":"redaction_shard", "run_id":run, "pass":claim.pass, "idx":claim.idx}, "disposition":"partially_completed", "evidence":"Inspected the batch writes."}))).await;
     assert_eq!(
-        holding(&w, &key).await,
-        Vec::<String>::new(),
-        "a secret is left"
+        denied,
+        StatusCode::FORBIDDEN,
+        "only an instance administrator may reconcile redaction"
     );
-    memory_ok(&w, &id).await;
+    let (status, body) = w.call(&w.admin, "POST", "/api/v1/job-reconciliations", Some(json!({"job":{"type":"redaction_shard", "run_id":run, "pass":claim.pass, "idx":claim.idx}, "disposition":"partially_completed", "evidence":"Inspected the batch writes."}))).await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    let path = format!(
+        "/api/v1/job-reconciliations?job_type=redaction_shard&job_key={run}:{}:{}",
+        claim.pass, claim.idx
+    );
+    let (status, finding) = w.call(&w.admin, "GET", &path, None).await;
+    assert_eq!(status, StatusCode::OK, "{finding}");
+    assert_eq!(finding["evidence"], "Inspected the batch writes.");
     assert_eq!(
-        each_item_once(&w).await,
-        written,
-        "doing the batch again wrote nothing"
+        w.call(&w.bob, "GET", &path, None).await.0,
+        StatusCode::FORBIDDEN
     );
+
+    runner(&w, "c").drain_for_tests().await.unwrap();
+    assert_eq!(each_item_once(&w).await, written, "the batch was replayed");
+}
+
+#[tokio::test]
+async fn a_crashed_deferred_sweep_is_uncertain_and_not_replayed() {
+    let key = aws(15);
+    let w = world(replies(&key), LEASE).await;
+    let (_, run) = publish(&w).await;
+    let worker = runner(&w, "a");
+    worker.drain_for_tests().await.unwrap();
+    let thread: Uuid = said(&w, &key).await.parse().unwrap();
+    let db = w.h.db.connect().await;
+    db.execute(
+        "INSERT INTO redaction_deferred (run_id, thread_id) VALUES ($1, $2)",
+        &[&run, &thread],
+    )
+    .await
+    .unwrap();
+    let stopped = runner(&w, "a").crash_at(Crash::AfterBatch);
+    assert!(
+        stopped.sweep().await.is_err(),
+        "sweep stopped after writing"
+    );
+    let before = each_item_once(&w).await;
+    assert!(before > 0, "sweep wrote before it stopped");
+    db.execute("UPDATE redaction_deferred SET sweep_started_at = clock_timestamp() - interval '1 hour' WHERE run_id = $1 AND thread_id = $2", &[&run, &thread]).await.unwrap();
+    runner(&w, "b").sweep().await.unwrap();
+    let detail = runs::detail(&db, &ADMIN, run).await.unwrap();
+    assert_eq!(detail.deferred_threads[0].state, "uncertain");
+    assert_eq!(
+        detail.run.deferred, 1,
+        "the interrupted sweep must not be marked complete by replay"
+    );
+    let (status, body) = w.call(&w.admin, "POST", "/api/v1/job-reconciliations", Some(json!({"job":{"type":"redaction_sweep", "run_id":run, "thread_id":thread}, "disposition":"partially_completed", "evidence":"Inspected the sweep writes."}))).await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    runner(&w, "c").sweep().await.unwrap();
+    assert_eq!(each_item_once(&w).await, before);
 }
 
 #[tokio::test]

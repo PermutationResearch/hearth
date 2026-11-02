@@ -611,7 +611,7 @@ async fn a_verdict_is_reused_only_while_its_suite_model_and_graders_hold() {
 }
 
 #[tokio::test]
-async fn a_run_carries_on_from_what_another_control_plane_recorded() {
+async fn an_expired_run_is_uncertain_and_never_replayed() {
     // The judge is scripted from the second call on: the first was answered
     // before the other control plane stopped.
     let (w, id, alice) = decisive(1).await;
@@ -638,14 +638,71 @@ async fn a_run_carries_on_from_what_another_control_plane_recorded() {
         )
         .await
         .unwrap();
-    assert_eq!(w.advance().await, 11, "only what was not recorded");
+    assert_eq!(
+        w.advance().await,
+        0,
+        "an expired run must not issue new calls"
+    );
     let run = w.run(&alice, id).await;
-    assert_eq!((run.state.as_str(), run.done), ("passed", 12), "{run:?}");
-    assert_eq!(w.judge.requests().len(), 11);
+    assert_eq!((run.state.as_str(), run.done), ("uncertain", 1), "{run:?}");
+    let decision = json!({"job":{"type":"evaluation", "run_id":id}, "disposition":"partially_completed", "evidence":"Reviewed the recorded results."});
+    let (denied, _) = w
+        .call(
+            &w.bob,
+            "POST",
+            "/api/v1/job-reconciliations",
+            Some(decision.clone()),
+        )
+        .await;
+    assert_eq!(
+        denied,
+        StatusCode::FORBIDDEN,
+        "only the evaluation starter can record a finding"
+    );
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            "/api/v1/job-reconciliations",
+            Some(decision.clone()),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    let (duplicate, _) = w
+        .call(
+            &w.alice,
+            "POST",
+            "/api/v1/job-reconciliations",
+            Some(decision),
+        )
+        .await;
+    assert_eq!(
+        duplicate,
+        StatusCode::CONFLICT,
+        "a finding cannot be overwritten"
+    );
+    let path = format!("/api/v1/job-reconciliations?job_type=evaluation&job_key={id}");
+    let (status, finding) = w.call(&w.alice, "GET", &path, None).await;
+    assert_eq!(status, StatusCode::OK, "{finding}");
+    assert_eq!(finding["evidence"], "Reviewed the recorded results.");
+    assert_eq!(
+        w.call(&w.bob, "GET", &path, None).await.0,
+        StatusCode::FORBIDDEN
+    );
+
+    assert_eq!(
+        w.advance().await,
+        0,
+        "reconciliation must not replay the evaluation"
+    );
+    assert!(
+        w.judge.requests().is_empty(),
+        "an uncertain evaluation was replayed"
+    );
 }
 
 #[tokio::test]
-async fn provider_errors_stop_a_run_as_incomplete_never_as_a_worse_candidate() {
+async fn an_ambiguous_provider_error_is_uncertain_and_not_retried() {
     let w = World::new(
         vec![answers()],
         vec![
@@ -684,15 +741,22 @@ async fn provider_errors_stop_a_run_as_incomplete_never_as_a_worse_candidate() {
         )
         .await
         .unwrap();
-    assert_eq!(w.advance().await, 1);
+    assert_eq!(w.advance().await, 0);
     let run = w.run(&alice, run.id).await;
-    assert_eq!(run.state, "stopped", "{run:?}");
+    assert_eq!(run.state, "uncertain", "{run:?}");
     assert_eq!(
         run.reason.as_deref(),
-        Some("the provider failed 1 of 3 calls")
+        Some("model outcome is uncertain and requires reconciliation")
     );
-    assert_eq!(run.verdict.unwrap().reason.as_deref(), Some("incomplete"));
-    assert_eq!(w.judge.requests().len(), 2, "one call, asked twice");
+    assert!(
+        run.verdict.is_none(),
+        "an uncertain call cannot produce a verdict"
+    );
+    assert_eq!(
+        w.judge.requests().len(),
+        1,
+        "an ambiguous call must not be retried"
+    );
 }
 
 /// One held-out case on a fresh thread and a run started on it, the judge

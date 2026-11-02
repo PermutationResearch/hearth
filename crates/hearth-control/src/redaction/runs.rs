@@ -14,8 +14,8 @@
 //! - **Workers** ([`Runner`]) run in every control plane. Each claims a
 //!   shard through a lease, does one batch (scans write each item in its own
 //!   transaction, behind the run's [`Fence`]), then moves the shard's cursor.
-//!   A batch cut short by a crash is done again once its lease expires;
-//!   receipts and digests make the second time write nothing.
+//!   A batch cut short by a crash remains uncertain; its run is fenced and
+//!   paused for reconciliation.
 //! - **Threads that are running** or waiting for an approval are recorded
 //!   (`redaction_deferred`) and a sweep scans each once it is idle.
 
@@ -47,14 +47,13 @@ pub struct Settings {
     pub shard_threads: u32,
     /// Items in a batch: thread chains, or a store's items.
     pub batch: u32,
-    /// How long a worker holds a shard for one batch before another may
-    /// take it over.
+    /// How long a batch may run before its outcome is treated as uncertain.
     pub lease_secs: u64,
     /// How often an idle worker looks for work.
     pub poll_secs: u64,
     /// How often deferred threads are tried again.
     pub sweep_secs: u64,
-    /// How many batches of one shard may fail before the shard fails.
+    /// Retained for existing configuration; uncertain batches are not retried.
     pub max_failures: u32,
 }
 
@@ -126,6 +125,7 @@ pub struct Progress {
     pub completed: i64,
     pub failed: i64,
     pub cancelled: i64,
+    pub uncertain: i64,
 }
 
 /// One shard, as a run's page shows it.
@@ -147,6 +147,7 @@ pub struct Deferred {
     pub thread_id: Uuid,
     pub deferred_at_unix: i64,
     pub swept_at_unix: Option<i64>,
+    pub state: String,
 }
 
 /// A run with its shards and deferred threads.
@@ -171,7 +172,8 @@ const RUN_COLUMNS: &str =
      (SELECT count(*) FROM redaction_shards s WHERE s.run_id = r.id AND s.state = 'cancelled'),
      (SELECT count(*) FROM redaction_deferred d WHERE d.run_id = r.id AND d.swept_at IS NULL),
      (SELECT coalesce(jsonb_agg(s.counts), '[]') FROM redaction_shards s WHERE s.run_id = r.id),
-     (SELECT coalesce(jsonb_agg(d.counts), '[]') FROM redaction_deferred d WHERE d.run_id = r.id)";
+     (SELECT coalesce(jsonb_agg(d.counts), '[]') FROM redaction_deferred d WHERE d.run_id = r.id),
+     (SELECT count(*) FROM redaction_shards s WHERE s.run_id = r.id AND s.state = 'uncertain')";
 
 fn report(value: Value) -> Result<Report> {
     serde_json::from_value(value).map_err(|e| Error::Internal(format!("stored counts: {e}")))
@@ -206,6 +208,7 @@ fn run(row: &tokio_postgres::Row) -> Result<Run> {
             completed: row.get(16),
             failed: row.get(17),
             cancelled: row.get(18),
+            uncertain: row.get(22),
         },
         deferred: row.get(19),
     })
@@ -271,7 +274,7 @@ pub async fn detail(client: &impl GenericClient, who: &Principal, id: Uuid) -> R
     let deferred_threads = client
         .query(
             "SELECT thread_id, extract(epoch FROM deferred_at)::bigint,
-                    extract(epoch FROM swept_at)::bigint
+                    extract(epoch FROM swept_at)::bigint, sweep_state
                FROM redaction_deferred WHERE run_id = $1 ORDER BY deferred_at, thread_id",
             &[&id],
         )
@@ -281,6 +284,7 @@ pub async fn detail(client: &impl GenericClient, who: &Principal, id: Uuid) -> R
             thread_id: row.get(0),
             deferred_at_unix: row.get(1),
             swept_at_unix: row.get(2),
+            state: row.get(3),
         })
         .collect();
     Ok(Detail {
@@ -389,7 +393,9 @@ async fn change(
     let moved = tx
         .execute(
             "UPDATE redaction_runs SET state = $3, generation = generation + 1
-              WHERE id = $1 AND state = ANY($2)",
+              WHERE id = $1 AND state = ANY($2)
+                AND ($3 <> 'running' OR NOT EXISTS (
+                    SELECT 1 FROM redaction_shards WHERE run_id = $1 AND state = 'uncertain'))",
             &[&id, &from, &to],
         )
         .await?;
@@ -491,12 +497,11 @@ pub enum Tick {
 pub enum Worked {
     /// The shard moved on, or finished.
     Done { run: Uuid, finished: bool },
-    /// The fence stopped the batch; the shard was handed back.
+    /// The fence stopped the batch; it is unstarted or uncertain.
     Fenced(Uuid),
-    /// The lease was lost before the cursor moved: another worker does the
-    /// batch again.
+    /// The claim was lost before the cursor could move.
     Lost(Uuid),
-    /// The batch failed; the shard is handed back, or failed.
+    /// The batch failed and its outcome is uncertain.
     Failed(Uuid),
 }
 
@@ -669,7 +674,7 @@ impl Runner {
                      OR (r.state = 'running' AND (p.status <> 'published' OR NOT EXISTS (
                              SELECT 1 FROM redaction_shards s
                               WHERE s.run_id = r.id AND s.pass = r.pass
-                                AND s.state IN ('queued', 'running'))))
+                                AND s.state IN ('queued', 'running', 'uncertain'))))
                   ORDER BY r.created_at, r.id
                   LIMIT 1 FOR UPDATE OF r SKIP LOCKED",
                 &[],
@@ -725,9 +730,10 @@ impl Runner {
         Ok(Some(id))
     }
 
-    /// Claim a shard of a running run's current pass: one nobody holds, one
-    /// whose lease expired, or one claimed before the run's generation moved.
+    /// Claim only work that has never begun. Interrupted claims are fenced
+    /// and made uncertain before another batch is selected.
     pub async fn claim(&self) -> Result<Option<Claim>> {
+        self.quarantine_expired().await?;
         let client = self.pool.get().await?;
         let row = client
             .query_opt(
@@ -736,10 +742,7 @@ impl Runner {
                        JOIN redaction_runs r ON r.id = s.run_id
                        JOIN redaction_profiles p ON p.id = r.profile_id
                       WHERE r.state = 'running' AND p.status = 'published' AND s.pass = r.pass
-                        AND (s.state = 'queued'
-                             OR (s.state = 'running'
-                                 AND (s.lease_expires_at < clock_timestamp()
-                                      OR s.claimed_generation < r.generation)))
+                        AND s.state = 'queued'
                       ORDER BY r.created_at, s.pass, s.idx
                       LIMIT 1 FOR UPDATE OF s SKIP LOCKED
                  )
@@ -827,7 +830,17 @@ impl Runner {
                     return Err(Error::Internal("crashed after a batch (tests)".into()));
                 }
                 if report.fenced {
-                    self.hand_back(claim, None).await?;
+                    if report.wrote() {
+                        self.hand_back(claim, None).await?;
+                    } else {
+                        // The fence refused this batch before it wrote. Its
+                        // current cursor still identifies unstarted work.
+                        let client = self.pool.get().await?;
+                        client.execute(
+                            "UPDATE redaction_shards SET state = 'queued', lease_owner = NULL, lease_expires_at = NULL WHERE run_id = $1 AND pass = $2 AND idx = $3 AND state = 'running' AND lease_owner = $4 AND claimed_generation = $5",
+                            &[&claim.run, &claim.pass, &claim.idx, &self.owner, &claim.generation],
+                        ).await?;
+                    }
                     return Ok(Worked::Fenced(claim.run));
                 }
                 self.advance(claim, report, next, finished).await
@@ -969,46 +982,83 @@ impl Runner {
         })
     }
 
-    /// Hand a shard back: queued again, or failed after too many failures.
-    async fn hand_back(&self, claim: &Claim, failure: Option<&str>) -> Result<()> {
-        let client = self.pool.get().await?;
-        let error = failure.map(|why| why.chars().take(2000).collect::<String>());
-        client
-            .execute(
-                "UPDATE redaction_shards
-                    SET failures = failures + $6::int,
-                        error = coalesce($7, error),
-                        state = CASE WHEN failures + $6::int >= $8 THEN 'failed' ELSE 'queued' END,
-                        lease_owner = NULL, lease_expires_at = NULL
-                  WHERE run_id = $1 AND pass = $2 AND idx = $3 AND state = 'running'
-                    AND lease_owner = $4 AND claimed_generation = $5",
-                &[
-                    &claim.run,
-                    &claim.pass,
-                    &claim.idx,
-                    &self.owner,
-                    &claim.generation,
-                    &i32::from(failure.is_some()),
-                    &error,
-                    &(self.settings.max_failures as i32),
-                ],
+    /// Fence the run and retain all in-flight shards as uncertain. The run
+    /// lock waits for writes already inside their fence to finish.
+    async fn quarantine(&self, run: Uuid, reason: &str) -> Result<u64> {
+        let mut client = self.pool.get().await?;
+        let tx = client.transaction().await?;
+        let Some(row) = tx
+            .query_opt(
+                "SELECT state FROM redaction_runs WHERE id = $1 FOR UPDATE",
+                &[&run],
             )
+            .await?
+        else {
+            return Ok(0);
+        };
+        let state: String = row.get(0);
+        if !matches!(
+            state.as_str(),
+            "running" | "paused" | "completed" | "cancelled" | "failed"
+        ) {
+            return Ok(0);
+        }
+        tx.execute(
+            "UPDATE redaction_runs SET state = CASE WHEN state = 'running' THEN 'paused' ELSE state END, generation = generation + 1 WHERE id = $1",
+            &[&run],
+        )
+        .await?;
+        let count = tx.execute(
+            "UPDATE redaction_shards SET state = 'uncertain', error = $2, lease_owner = NULL, lease_expires_at = NULL WHERE run_id = $1 AND state = 'running'",
+            &[&run, &reason],
+        ).await?;
+        let deferred = tx.execute(
+            "UPDATE redaction_deferred SET sweep_state = 'uncertain', sweep_owner = NULL WHERE run_id = $1 AND sweep_state = 'running'",
+            &[&run],
+        ).await?;
+        tx.commit().await?;
+        Ok(count + deferred)
+    }
+
+    async fn quarantine_expired(&self) -> Result<()> {
+        let client = self.pool.get().await?;
+        let rows = client.query(
+            "SELECT s.run_id FROM redaction_shards s JOIN redaction_runs r ON r.id = s.run_id WHERE s.state = 'running' AND r.state IN ('running', 'paused') AND (s.lease_expires_at < clock_timestamp() OR s.claimed_generation < r.generation)
+             UNION SELECT d.run_id FROM redaction_deferred d JOIN redaction_runs r ON r.id = d.run_id WHERE d.sweep_state = 'running' AND r.state IN ('running', 'paused', 'completed', 'cancelled', 'failed') AND d.sweep_started_at < clock_timestamp() - make_interval(secs => $1)",
+            &[&(self.settings.lease_secs as f64)],
+        ).await?;
+        drop(client);
+        for row in rows {
+            self.quarantine(
+                row.get(0),
+                "redaction batch outcome is uncertain; reconciliation required",
+            )
+            .await?;
+        }
+        Ok(())
+    }
+
+    async fn hand_back(&self, claim: &Claim, failure: Option<&str>) -> Result<()> {
+        let reason = failure.unwrap_or("redaction batch was interrupted; reconciliation required");
+        let reason: String = reason.chars().take(1900).collect();
+        self.quarantine(claim.run, &format!("batch outcome is uncertain: {reason}"))
             .await?;
         Ok(())
     }
 
-    /// Scan threads a run left for later that are now idle, while the run
-    /// is running or completed and its profile published. Returns what the
-    /// sweep did.
+    /// Claim each deferred sweep before it can write. An interrupted claim
+    /// is never picked up again; expiry fences it as uncertain.
     pub async fn sweep(&self) -> Result<Report> {
+        self.quarantine_expired().await?;
         let rows = {
             let client = self.pool.get().await?;
             client
                 .query(
                     "SELECT d.run_id, d.thread_id, r.profile_id, r.generation
-                       FROM redaction_deferred d JOIN redaction_runs r ON r.id = d.run_id
-                      WHERE d.swept_at IS NULL AND r.state IN ('running', 'completed')
-                      ORDER BY d.deferred_at, d.thread_id LIMIT $1",
+                   FROM redaction_deferred d JOIN redaction_runs r ON r.id = d.run_id
+                  WHERE d.sweep_state = 'pending' AND r.state IN ('running', 'completed')
+                    AND NOT EXISTS (SELECT 1 FROM threads t WHERE t.id = d.thread_id AND t.state IN ('running', 'waiting_approval', 'waiting_budget'))
+                  ORDER BY d.deferred_at, d.thread_id LIMIT $1",
                     &[&i64::from(self.settings.batch)],
                 )
                 .await?
@@ -1017,45 +1067,97 @@ impl Runner {
         for row in rows {
             let (run, thread, profile, generation): (Uuid, Uuid, Uuid, i32) =
                 (row.get(0), row.get(1), row.get(2), row.get(3));
-            let loaded = self.profile(profile).await?;
+            let mut client = self.pool.get().await?;
+            let claimed = client.execute(
+                "UPDATE redaction_deferred SET sweep_state = 'running', sweep_owner = $3, sweep_started_at = clock_timestamp() WHERE run_id = $1 AND thread_id = $2 AND sweep_state = 'pending'",
+                &[&run, &thread, &self.owner],
+            ).await?;
+            if claimed == 0 {
+                continue;
+            }
+            let loaded = match self.profile(profile).await {
+                Ok(loaded) => loaded,
+                Err(error) => {
+                    self.quarantine(
+                        run,
+                        "deferred sweep outcome is uncertain; reconciliation required",
+                    )
+                    .await?;
+                    return Err(error);
+                }
+            };
             let fence = Fence {
                 run,
                 generation,
                 states: &["running", "completed"],
             };
-            let mut client = self.pool.get().await?;
-            let mut done =
-                scan::scan_thread(&mut client, &loaded.0, &loaded.1, run, Some(&fence), thread)
+            let mut done = match scan::scan_thread(
+                &mut client,
+                &loaded.0,
+                &loaded.1,
+                run,
+                Some(&fence),
+                thread,
+            )
+            .await
+            {
+                Ok(done) => done,
+                Err(error) => {
+                    self.quarantine(
+                        run,
+                        "deferred sweep outcome is uncertain; reconciliation required",
+                    )
                     .await?;
+                    return Err(error);
+                }
+            };
+            if self.crash == Some(Crash::AfterBatch) {
+                return Err(Error::Internal(
+                    "crashed after a sweep batch (tests)".into(),
+                ));
+            }
             if done.fenced || !done.busy.is_empty() {
+                if done.wrote() {
+                    self.quarantine(
+                        run,
+                        "deferred sweep was interrupted; reconciliation required",
+                    )
+                    .await?;
+                } else {
+                    client.execute(
+                        "UPDATE redaction_deferred SET sweep_state = 'pending', sweep_owner = NULL, sweep_started_at = NULL WHERE run_id = $1 AND thread_id = $2 AND sweep_state = 'running' AND sweep_owner = $3",
+                        &[&run, &thread, &self.owner],
+                    ).await?;
+                }
                 continue;
             }
             done.busy.clear();
             let counts =
                 serde_json::to_value(&done).map_err(|e| Error::Internal(format!("counts: {e}")))?;
-            client
-                .execute(
-                    "UPDATE redaction_deferred SET swept_at = clock_timestamp(), counts = $3
-                      WHERE run_id = $1 AND thread_id = $2 AND swept_at IS NULL",
-                    &[&run, &thread, &counts],
-                )
-                .await?;
+            client.execute(
+                "WITH held AS (SELECT id FROM redaction_runs WHERE id = $1 AND generation = $4 AND state IN ('running', 'completed') FOR UPDATE) UPDATE redaction_deferred SET swept_at = clock_timestamp(), counts = $3, sweep_state = 'completed', sweep_owner = NULL FROM held WHERE run_id = $1 AND thread_id = $2 AND sweep_state = 'running' AND sweep_owner = $5",
+                &[&run, &thread, &counts, &generation, &self.owner],
+            ).await?;
             swept.add(&done);
         }
         Ok(swept)
     }
 
-    /// Hand back every shard this control plane holds (at shutdown).
+    /// Mark this control plane's interrupted shards uncertain at shutdown.
     pub async fn release(&self) -> Result<u64> {
         let client = self.pool.get().await?;
-        Ok(client
-            .execute(
-                "UPDATE redaction_shards SET state = 'queued', lease_owner = NULL,
-                        lease_expires_at = NULL
-                  WHERE state = 'running' AND lease_owner = $1",
-                &[&self.owner],
-            )
-            .await?)
+        let rows = client.query("SELECT run_id FROM redaction_shards WHERE state = 'running' AND lease_owner = $1 UNION SELECT run_id FROM redaction_deferred WHERE sweep_state = 'running' AND sweep_owner = $1", &[&self.owner]).await?;
+        drop(client);
+        let mut changed = 0;
+        for row in rows {
+            changed += self
+                .quarantine(
+                    row.get(0),
+                    "worker stopped; batch outcome uncertain; reconciliation required",
+                )
+                .await?;
+        }
+        Ok(changed)
     }
 
     /// Tick until there is nothing to do, then sweep (tests). Bounded.

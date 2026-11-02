@@ -351,3 +351,72 @@ fn serving_refuses_configs_that_would_leak_sessions() {
             .is_ok()
     );
 }
+
+#[tokio::test]
+async fn creation_recovery_endpoint_is_authorized_and_reports_host_observation() {
+    let h = Harness::new().await;
+    let admin = h.login("root-admin").await;
+    let alice = h.login("alice").await;
+    let bob = h.login("bob").await;
+    assert_eq!(
+        h.call(
+            "POST",
+            "/api/v1/teams",
+            Some(&admin),
+            Some(json!({"slug":"acme", "name":"Acme"}))
+        )
+        .await
+        .0,
+        StatusCode::CREATED
+    );
+    assert_eq!(
+        h.call(
+            "POST",
+            "/api/v1/teams/acme/members",
+            Some(&admin),
+            Some(json!({"email":"alice@example.test", "role":"member"}))
+        )
+        .await
+        .0,
+        StatusCode::NO_CONTENT
+    );
+    let (status, machine, _) = h
+        .call(
+            "POST",
+            "/api/v1/teams/acme/machines",
+            Some(&alice),
+            Some(json!({"name":"dev", "image":"ubuntu"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{machine}");
+    let launch = "/api/v1/teams/acme/machines/dev/launch-recovery";
+    let (status, launch_view, _) = h.call("GET", launch, Some(&alice), None).await;
+    assert_eq!(status, StatusCode::OK, "{launch_view}");
+    assert_eq!(launch_view["incomplete"], false);
+    assert_eq!(
+        h.call("POST", launch, Some(&bob), None).await.0,
+        StatusCode::FORBIDDEN
+    );
+    let owners = "/api/v1/teams/acme/machines/dev/owners";
+    let (status, contacts, _) = h.call("GET", owners, Some(&alice), None).await;
+    assert_eq!(status, StatusCode::OK, "{contacts}");
+    assert_eq!(contacts[0]["email"], "alice@example.test");
+    assert_eq!(
+        h.call("GET", owners, Some(&bob), None).await.0,
+        StatusCode::FORBIDDEN
+    );
+    h.db.connect()
+        .await
+        .execute("UPDATE machines SET state='creating' WHERE name='dev'", &[])
+        .await
+        .unwrap();
+    let path = "/api/v1/teams/acme/machines/dev/creation-recovery";
+    let (status, body, _) = h.call("GET", path, Some(&alice), None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["status"], "recovering");
+    assert_eq!(body["host_machine_name"], machine["host_machine_name"]);
+    assert_eq!(
+        h.call("GET", path, Some(&bob), None).await.0,
+        StatusCode::FORBIDDEN
+    );
+}

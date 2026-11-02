@@ -665,7 +665,7 @@ impl Threads {
                 let (outcome, pauses) = match &e {
                     Error::Denied(_) | Error::NotFound(_) => ("skipped_access", true),
                     Error::Invalid(_) => ("failed", true),
-                    _ => ("failed", false),
+                    _ => ("uncertain", false),
                 };
                 let detail = clip(&e.to_string());
                 settle(&self.inner.pool, firing, outcome, Some(&detail)).await?;
@@ -771,29 +771,40 @@ impl Threads {
         Ok(thread.id)
     }
 
-    /// Firings a restart cut off while their thread was being started.
+    /// Settle interrupted starts after locking out a late thread insertion.
     async fn settle_cut_off_firings(&self) -> Result<()> {
-        let client = self.inner.pool.get().await?;
-        client
-            .execute(
-                &format!(
-                    "UPDATE routine_firings f
-                        SET outcome = CASE WHEN EXISTS (
-                            SELECT 1 FROM threads t JOIN thread_events e ON e.thread_id = t.id
-                             WHERE t.routine_firing_id = f.id AND e.kind = 'user.message')
-                            THEN 'started' ELSE 'failed' END,
-                            detail = CASE WHEN EXISTS (
-                                SELECT 1 FROM threads t JOIN thread_events e ON e.thread_id = t.id
-                                 WHERE t.routine_firing_id = f.id AND e.kind = 'user.message') THEN NULL
-                            WHEN EXISTS (SELECT 1 FROM threads t WHERE t.routine_firing_id = f.id)
-                            THEN 'reconciliation required: historical thread has no accepted initial message; original firing and history preserved'
-                            ELSE 'the control plane stopped while starting it' END
-                      WHERE f.outcome IS NULL
-                        AND f.fired_at < clock_timestamp() - interval '{STARTING_TIMEOUT_SECS} seconds'"
-                ),
-                &[],
-            )
-            .await?;
+        let ids: Vec<i64> = self.inner.pool.get().await?.query(
+            &format!("SELECT id FROM routine_firings WHERE outcome IS NULL AND fired_at < clock_timestamp() - interval '{STARTING_TIMEOUT_SECS} seconds'"),
+            &[],
+        ).await?.iter().map(|row| row.get(0)).collect();
+        for id in ids {
+            let mut client = self.inner.pool.get().await?;
+            let tx = client.transaction().await?;
+            if tx
+                .query_opt(
+                    "SELECT id FROM routine_firings WHERE id = $1 AND outcome IS NULL FOR UPDATE",
+                    &[&id],
+                )
+                .await?
+                .is_none()
+            {
+                continue;
+            }
+            let accepted: bool = tx.query_one(
+                "SELECT EXISTS (SELECT 1 FROM threads t JOIN thread_events e ON e.thread_id = t.id WHERE t.routine_firing_id = $1 AND e.kind = 'user.message')",
+                &[&id],
+            ).await?.get(0);
+            let (outcome, detail) = if accepted {
+                ("started", None)
+            } else {
+                (
+                    "uncertain",
+                    Some("start outcome is uncertain; reconciliation required"),
+                )
+            };
+            tx.execute("UPDATE routine_firings SET outcome = $2, detail = $3 WHERE id = $1 AND outcome IS NULL", &[&id, &outcome, &detail]).await?;
+            tx.commit().await?;
+        }
         Ok(())
     }
 
@@ -975,7 +986,7 @@ async fn settle(
     pool.get()
         .await?
         .execute(
-            "UPDATE routine_firings SET outcome = $2, detail = $3 WHERE id = $1",
+            "UPDATE routine_firings SET outcome = $2, detail = $3 WHERE id = $1 AND outcome IS NULL",
             &[&firing, &outcome, &detail],
         )
         .await?;

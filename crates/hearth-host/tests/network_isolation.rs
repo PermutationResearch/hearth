@@ -44,8 +44,6 @@ fn refused_filter_installation_never_starts_an_unprotected_guest() {
         "failed launch left an unprotected TAP"
     );
     assert!(tables(host.sys()).is_empty());
-    assert!(host.start("alpha").is_err());
-    host.reconcile_launch("alpha").unwrap();
     host.start("alpha")
         .expect("proven-quiescent failed setup must be retryable");
 }

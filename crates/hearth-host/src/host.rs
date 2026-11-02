@@ -9,6 +9,7 @@ mod jail;
 mod network;
 mod presence;
 mod recovery;
+mod timings;
 mod usage;
 
 use std::fs::{self, File, OpenOptions};
@@ -108,6 +109,7 @@ pub struct Host<S: Sys> {
     launch: LaunchMode,
     filesystem: Option<FilesystemConfig>,
     discard: firecracker::BlockDiscard,
+    block_cache: firecracker::BlockCache,
 }
 
 impl<S: Sys> Host<S> {
@@ -121,7 +123,27 @@ impl<S: Sys> Host<S> {
             launch,
             filesystem: None,
             discard: firecracker::BlockDiscard::Off,
+            block_cache: firecracker::BlockCache::Unsafe,
         }
+    }
+    /// The drive cache mode a start requests; the default stays Firecracker's
+    /// own (`Unsafe`) unless a measurement run sets another.
+    pub fn with_block_cache(mut self, cache: firecracker::BlockCache) -> Self {
+        self.block_cache = cache;
+        self
+    }
+
+    /// Where this machine's create/start phase timings live.
+    fn timings_dir(&self, name: &str) -> PathBuf {
+        self.layout.machine_dir(name).join("timings")
+    }
+
+    /// The last `create` and `start` phase timings for `name`; `null` for an
+    /// operation that has not run. Read-only; never changes a machine.
+    pub fn timings(&self, name: &str) -> Result<serde_json::Value> {
+        names::validate("machine", name)?;
+        self.load(name)?;
+        Ok(timings::read(&self.timings_dir(name)))
     }
 
     pub fn with_filesystem(mut self, config: FilesystemConfig) -> Self {
@@ -150,6 +172,10 @@ impl<S: Sys> Host<S> {
 
     pub fn sys(&self) -> &S {
         &self.sys
+    }
+    /// The drive cache mode this host will request (read-only).
+    pub fn block_cache(&self) -> firecracker::BlockCache {
+        self.block_cache
     }
 
     pub fn layout(&self) -> &Layout {
@@ -231,19 +257,28 @@ impl<S: Sys> Host<S> {
         let state = self.layout.machine_dir(&req.name);
         fs::create_dir(&state)
             .map_err(|err| Error::msg(format!("cannot reserve {}: {err}", state.display())))?;
+        let timings = timings::Timings::start(self.timings_dir(&req.name), &req.name, "create");
+        timings.mark("request");
         let mut cloned = false;
         let built = (|| {
+            timings.mark("clone_start");
             self.clone_volume(&origin, &dataset)?;
             cloned = true;
+            timings.mark("clone_done");
             if disk_gib > image.size_gib {
                 self.grow_disk(&dataset, disk_gib)?;
+                timings.mark("grown");
             }
             self.stage_identity(&machine)?;
             self.save(&machine)
         })();
         if let Err(err) = built {
+            // Flush best-effort timing before rollback removes the state tree;
+            // its drop must not recreate a directory after cleanup succeeds.
+            drop(timings);
             return Err(self.rollback_create(&req.name, cloned, err));
         }
+        timings.finish_ok();
         Ok(machine)
     }
 
@@ -262,8 +297,16 @@ impl<S: Sys> Host<S> {
     ) -> Result<(Machine, Option<accounts::Applied>)> {
         let _lock = self.lock()?;
         let mut machine = self.refresh(self.load(name)?)?;
+        let timings = timings::Timings::start(self.timings_dir(name), name, "start");
+        timings.mark("request");
         if machine.is_running() {
             bail!("machine {name} is already running");
+        }
+        let launch = self.layout.machine_dir(name).join("launch-incomplete");
+        match fs::symlink_metadata(&launch) {
+            Ok(_) => machine = self.reconcile_launch_locked(machine)?,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
         }
         self.require_complete_filesystem()?;
         let jail_config = self.validate_launch()?;
@@ -293,6 +336,7 @@ impl<S: Sys> Host<S> {
                         operator: self.operator_public_key()?,
                     },
                 };
+                timings.mark("appliance_start");
                 let reply = self.apply_filesystem(
                     &self.device(&self.machine_dataset(name)),
                     operation,
@@ -306,6 +350,7 @@ impl<S: Sys> Host<S> {
                 }
                 fs::remove_file(&marker)?;
                 File::open(self.layout.machine_dir(name))?.sync_all()?;
+                timings.mark("appliance_end");
                 Some(applied)
             }
             None => {
@@ -317,6 +362,7 @@ impl<S: Sys> Host<S> {
         self.require_idle_disk(&machine)?;
         let dataset = self.machine_dataset(name);
         self.catch_up_volume(&dataset)?;
+        timings.mark("volume_ready");
         let vsock = self.layout.vsock_socket(name);
         let _ = fs::remove_file(&vsock);
         let config = firecracker::vm_config(
@@ -325,6 +371,7 @@ impl<S: Sys> Host<S> {
             &self.device(&dataset),
             &vsock,
             self.discard,
+            self.block_cache,
         );
         write_json_atomic(&self.layout.vm_config(name), &config)?;
         let api = self.layout.api_socket(name);
@@ -372,6 +419,7 @@ impl<S: Sys> Host<S> {
             }
         };
         self.sys.checkpoint("launch-spawned");
+        timings.mark("vmm_spawned");
         // Record the pid before waiting, so a crash during boot is reconciled
         // by the next command instead of leaving an orphan VMM.
         machine.power = Power::Running { pid };
@@ -409,6 +457,8 @@ impl<S: Sys> Host<S> {
                 self.layout.serial_log(name).display()
             );
         }
+        timings.mark("ssh_ready");
+        timings.finish_ok();
         Ok((machine, applied))
     }
 
@@ -426,8 +476,17 @@ impl<S: Sys> Host<S> {
         let _lock = self.lock()?;
         let mut machine = self.refresh(self.load(name)?)?;
         let Power::Running { pid } = machine.power else {
-            self.require_idle_disk(&machine)?;
-            self.cleanup_jail(name)?;
+            let marker = self.layout.machine_dir(name).join("launch-incomplete");
+            match fs::symlink_metadata(marker) {
+                Ok(_) => {
+                    self.reconcile_launch_locked(machine)?;
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    self.require_idle_disk(&machine)?;
+                    self.cleanup_jail(name)?;
+                }
+                Err(error) => return Err(error.into()),
+            }
             return Ok(StopOutcome::AlreadyStopped);
         };
         let marker = self.marker(name);
@@ -707,6 +766,21 @@ impl<S: Sys> Host<S> {
     }
 
     pub fn view<'a>(&self, machine: &'a Machine) -> MachineView<'a> {
+        let marker = self
+            .layout
+            .machine_dir(&machine.name)
+            .join("launch-incomplete");
+        let metadata = fs::symlink_metadata(marker).ok();
+        let launch_recovery_reason = metadata.as_ref().and_then(|metadata| {
+            if !metadata.is_file() || metadata.file_type().is_symlink() {
+                Some("invalid interrupted launch marker".to_string())
+            } else {
+                self.require_complete_filesystem()
+                    .and_then(|_| self.require_quiescent_disk(machine))
+                    .err()
+                    .map(|error| error.message().to_string())
+            }
+        });
         MachineView {
             machine,
             guest_ip: machine.slot.guest_ip().to_string(),
@@ -714,6 +788,8 @@ impl<S: Sys> Host<S> {
             mac: machine.slot.mac(),
             tap: machine.slot.tap(),
             dataset: self.machine_dataset(&machine.name),
+            launch_incomplete: metadata.is_some(),
+            launch_recovery_reason,
             host_key: fs::read_to_string(self.layout.known_hosts(&machine.name))
                 .ok()
                 .and_then(|line| {
@@ -851,6 +927,12 @@ impl<S: Sys> Host<S> {
     }
 
     fn ensure_new_machine(&self, name: &str) -> Result<()> {
+        let retired = self.layout.root().join("retired-machines").join(name);
+        match fs::symlink_metadata(retired) {
+            Ok(_) => bail!("machine {name} was retired after an incomplete creation"),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
         if self.layout.machine_json(name).exists() {
             bail!("machine {name} already exists");
         }

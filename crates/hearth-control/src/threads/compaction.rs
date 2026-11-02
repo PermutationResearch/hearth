@@ -52,6 +52,30 @@ pub(super) async fn memory_version(
     Ok((row.get(0), row.get(1)))
 }
 
+/// A background model call without a known outcome cannot be issued again.
+pub(super) async fn unresolved(
+    client: &impl GenericClient,
+    id: Uuid,
+    live_local: Option<&str>,
+) -> Result<bool> {
+    Ok(client
+        .query_one(
+            "SELECT EXISTS (
+  SELECT 1 FROM model_calls c
+  WHERE c.thread_id = $1 AND c.purpose = 'compress' AND strpos(c.owner, $2) > 0
+    AND ((c.outcome IS NULL AND ($3::text IS NULL OR left(c.owner, length($3 || $2)) <> $3 || $2))
+      OR ((c.outcome = 'abandoned' OR EXISTS (
+            SELECT 1 FROM thread_events e WHERE e.thread_id = c.thread_id
+              AND e.kind = 'context.compaction' AND e.payload->>'model_call' = c.id::text
+              AND e.payload->>'reconciliation_required' = 'true'))
+          AND NOT EXISTS (SELECT 1 FROM compaction_authorizations a WHERE a.model_call_id = c.id)))
+)",
+            &[&id, &COMPACT_OWNER, &live_local],
+        )
+        .await?
+        .get(0))
+}
+
 /// Idle and leased to no one: no turn runs or waits.
 async fn idle(client: &impl GenericClient, id: Uuid) -> Result<bool> {
     Ok(client
@@ -101,6 +125,9 @@ impl Threads {
                 let mut client = self.inner.pool.get().await?;
                 let tx = client.transaction().await?;
                 lock(&tx, id).await?;
+                if unresolved(&tx, id, None).await? {
+                    return Ok(CompactionEnd::Stopped);
+                }
                 if !idle(&tx, id).await? {
                     return Ok(CompactionEnd::Stopped);
                 }
@@ -283,7 +310,7 @@ impl Threads {
                     "context.compaction",
                     json!({"state": "failed", "model_call": call, "scope": "memory_part",
                            "background": true, "reason": "control_plane_restart",
-                           "outcome": "abandoned",
+                           "outcome": "abandoned", "reconciliation_required": true,
                            "error": "The control plane stopped during background compaction; the model outcome is unknown."}),
                 )
                 .await?;
