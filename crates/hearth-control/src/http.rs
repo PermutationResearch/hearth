@@ -260,6 +260,15 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             "/api/v1/teams/{team}/skills/{id}/{verb}",
             post(move_skill::<R, P>),
         )
+        .route("/api/v1/teams/{team}/repos", post(register_repo::<R, P>))
+        .route(
+            "/api/v1/teams/{team}/threads/{thread}/repo",
+            post(associate_thread_repo::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/repos/{repo}/report",
+            get(weekly_report::<R, P>),
+        )
         .route("/api/v1/images", get(images::<R, P>))
         .route(
             "/api/v1/teams/{team}/templates",
@@ -3935,6 +3944,65 @@ async fn move_skill<R: HostRpc, P: IdentityProvider>(
         _ => return Err(Error::NotFound(format!("no skill action {verb}")).into()),
     };
     Ok(Json(view))
+}
+
+/// A repository registration (docs/plans/self-improvement.md).
+#[derive(Deserialize)]
+struct RepoBody {
+    repo_key: String,
+    default_ref: String,
+}
+
+async fn register_repo<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+    Json(body): Json<RepoBody>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let made = app
+        .control
+        .register_repo(&who, &team, &body.repo_key, &body.default_ref)
+        .await?;
+    Ok((StatusCode::CREATED, Json(made)))
+}
+
+#[derive(Deserialize)]
+struct AssociateRepoBody {
+    repo: uuid::Uuid,
+}
+
+async fn associate_thread_repo<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, thread)): Path<(String, uuid::Uuid)>,
+    Json(body): Json<AssociateRepoBody>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(
+        app.control
+            .associate_thread_repo(&who, &team, thread, body.repo)
+            .await?,
+    ))
+}
+
+#[derive(Deserialize)]
+struct ReportQuery {
+    week: String,
+}
+
+async fn weekly_report<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, repo)): Path<(String, uuid::Uuid)>,
+    Query(q): Query<ReportQuery>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(
+        app.control
+            .weekly_report(&who, &team, repo, &q.week)
+            .await?,
+    ))
 }
 
 /// A team's approval rules (docs/plans/approval-rules.md): members list

@@ -29,6 +29,7 @@ use crate::{Error, Result};
 mod approval_rules;
 mod billing;
 mod heartbox;
+mod improvement;
 mod notes;
 mod skills;
 pub mod task_evidence;

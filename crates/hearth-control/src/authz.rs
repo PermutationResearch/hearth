@@ -85,6 +85,9 @@ pub enum Action {
     /// Add or remove the team's curated notes (docs/plans/notes.md), which
     /// every new thread of the team starts with.
     ManageNotes,
+    /// Register a repository or associate a thread with one, for the
+    /// improvement loop's attribution (docs/plans/self-improvement.md).
+    ManageImprovement,
     /// Write a draft of a team skill (docs/plans/skills.md): any member may.
     DraftSkill,
     /// Publish or retire a team skill version, which every new thread of the
@@ -100,7 +103,7 @@ pub enum Action {
 }
 
 impl Action {
-    pub const ALL: [Action; 46] = [
+    pub const ALL: [Action; 47] = [
         Action::CreateTeam,
         Action::EnrollHost,
         Action::ViewTeam,
@@ -143,6 +146,7 @@ impl Action {
         Action::RepairMemory,
         Action::ManageTemplates,
         Action::ManageNotes,
+        Action::ManageImprovement,
         Action::DraftSkill,
         Action::ManageSkills,
         Action::ManageApprovalRules,
@@ -193,6 +197,7 @@ impl Action {
             Action::RepairMemory => "thread.memory_repair",
             Action::ManageTemplates => "image.template",
             Action::ManageNotes => "team.notes",
+            Action::ManageImprovement => "improvement.manage",
             Action::DraftSkill => "skill.draft",
             Action::ManageSkills => "skill.manage",
             Action::ManageApprovalRules => "team.rules",
@@ -234,6 +239,7 @@ pub fn authorize(subject: &Subject, action: Action) -> Decision {
         Action::ViewAudit
         | Action::ResolvePapercut
         | Action::ManageNotes
+        | Action::ManageImprovement
         | Action::ManageSkills
         | Action::ManageApprovalRules => team_admin(subject),
         Action::DraftSkill => subject.team_role.is_some(),

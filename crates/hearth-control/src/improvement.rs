@@ -61,8 +61,9 @@ pub enum ToolFailure {
 /// baseline groups instead of silently shifting a baseline.
 pub const DETECTOR_VERSION: i64 = 1;
 
-/// The four weekly report statements, run read-only against migration 85's
-/// `improvement_signal_observations` view. `$1` = team, `$2` = repo,
+/// The four weekly report statements, run read-only against the
+/// `improvement_signal_observations` view (the improvement signals
+/// migration). `$1` = team, `$2` = repo,
 /// `$3` = the reporting week's UTC Monday. Split on `;` and bind the three
 /// parameters. Kept beside this module so the report and its SQL cannot drift.
 pub const WEEKLY_QUERIES: &str = include_str!("improvement/weekly.sql");

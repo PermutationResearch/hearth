@@ -1583,6 +1583,16 @@ impl Threads {
             payload["failure_class"] = json!(class);
         }
         payload["detector_version"] = json!(crate::improvement::DETECTOR_VERSION);
+        // Exact binding captured at the call: the resolved provider binding,
+        // never the thread's model name, and unknown (absent) when there is
+        // no binding. The repo is the thread's declared association, absent
+        // when unassociated.
+        if !thread.provider_binding.is_null() {
+            payload["model_binding"] = json!(thread.provider_binding.to_string());
+        }
+        if let Some(repo) = thread.repo_id {
+            payload["repo_id"] = json!(repo);
+        }
         // The files it wrote, with their hashes before and after, as the
         // machine read them: the journal's proof of what the call did.
         if !outcome.changes.is_empty() {

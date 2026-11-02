@@ -328,10 +328,10 @@ async fn legacy_root_threads_are_classified_without_rewriting_their_workspace_or
     );
     for (id, workdir, snapshot) in before {
         let row = client.query_one(
-            "SELECT to_jsonb(t) - ARRAY['requires_workspace_migration', 'requires_verify_review', 'provider', 'provider_binding', 'predecessor_thread_id', 'loop_id', 'loop_iteration'], requires_workspace_migration,
+            "SELECT to_jsonb(t) - ARRAY['requires_workspace_migration', 'requires_verify_review', 'provider', 'provider_binding', 'predecessor_thread_id', 'loop_id', 'loop_iteration', 'repo_id'], requires_workspace_migration,
                 (SELECT text FROM thread_memory_log WHERE thread_id = t.id),
                 (SELECT payload->>'workdir' FROM thread_events WHERE thread_id = t.id), provider, provider_binding,
-                predecessor_thread_id, loop_id
+                predecessor_thread_id, loop_id, repo_id
              FROM threads t WHERE id = $1", &[&id],
         ).await.unwrap();
         assert_eq!(row.get::<_, serde_json::Value>(0), snapshot);
@@ -356,6 +356,11 @@ async fn legacy_root_threads_are_classified_without_rewriting_their_workspace_or
             row.get::<_, Option<Uuid>>(7),
             None,
             "no old thread became a loop's iteration"
+        );
+        assert_eq!(
+            row.get::<_, Option<Uuid>>(8),
+            None,
+            "an old thread has no declared repository association"
         );
     }
     // An explicit root directory chosen after cutover is not a legacy thread.

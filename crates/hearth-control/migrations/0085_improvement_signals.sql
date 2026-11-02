@@ -5,6 +5,16 @@
 --
 -- PR 1 of two. Lessons, proposals, the eval gate and the critic are PR 2.
 
+-- PROVISIONAL NUMBER, not for a shared or production database. This file is
+-- numbered 0085 only so it can be tested in an isolated candidate built on
+-- commit 66e8730 (which ends at 0078). The shared checkout's migrations
+-- 0079-0084 are uncommitted and may still change; their content and final
+-- numbers are not fixed. At integration, renumber this file after those, and
+-- verify a fresh database and an upgrade from the deployed schema with the
+-- actual final migration sequence. This migration depends only on migrations
+-- 0001 (teams, users), 0006 (threads, thread_events) and 0034
+-- (threads_append_only), not on 0079-0084.
+
 -- A team's stable opaque repository identity. Not a path, not a credential.
 -- Uniqueness within a team is enforced by serialized owner-managed
 -- registration in the application, not an unmeasured secondary index.
@@ -16,6 +26,14 @@ CREATE TABLE improvement_repositories (
     created_by uuid NOT NULL REFERENCES users (id) ON DELETE RESTRICT,
     created_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
+
+-- A thread's repository association, declared by a team admin and checked only
+-- for team ownership of both rows. NULL until the application records it; it
+-- is never inferred from a working-directory path, and it does not inspect the
+-- machine's repository contents. A repository deleted later clears it.
+-- hearth:mutable-column threads.repo_id: team administrators can update the repository association.
+ALTER TABLE threads
+    ADD COLUMN repo_id uuid REFERENCES improvement_repositories (id) ON DELETE SET NULL;
 
 -- One delayed signal for a source event, kind and detector version. A
 -- contemporaneous signal (a `tool.result` carrying its own failure_class)
@@ -46,14 +64,15 @@ CREATE TRIGGER improvement_signal_keys_no_truncate
 -- report. It is neither a table nor a cache: it re-reads the journal every
 -- time, and the report must run it in a REPEATABLE READ READ ONLY snapshot
 -- with an explicit, pre-authorized team and repo scope. Columns:
---   team_id, repo_id, observed_at, signal_kind, thread_id, run_seq, tool,
+--   team_id, machine_id, repo_id, observed_at, signal_kind, thread_id, run_seq, tool,
 --   model_binding, detector_version, failure_class, tool_failed, pattern_key,
 --   kept, eligible_lines, unavailable_reason.
--- A row with a NULL repo_id (no verified repository association) or a NULL
+-- A row with a NULL repo_id (no declared repository association) or a NULL
 -- failure_class (unclassified) is shown as unknown, never attributed.
 CREATE VIEW improvement_signal_observations AS
 SELECT
     t.team_id,
+    t.machine_id AS machine_id,
     (e.payload->>'repo_id')::uuid AS repo_id,
     e.at AS observed_at,
     e.kind AS signal_kind,
@@ -64,7 +83,7 @@ SELECT
           WHERE se.thread_id = e.thread_id AND se.seq <= e.seq AND se.kind = 'turn.started')
     ) AS run_seq,
     e.payload->>'tool' AS tool,
-    COALESCE(e.payload->>'model_binding', t.model) AS model_binding,
+    e.payload->>'model_binding' AS model_binding,
     (e.payload->>'detector_version')::integer AS detector_version,
     e.payload->>'failure_class' AS failure_class,
     COALESCE((e.payload->>'is_error')::boolean, false) AS tool_failed,

@@ -287,6 +287,9 @@ pub struct Thread {
     /// (docs/plans/in-machine-desktop.md, choice 2).
     #[serde(skip)]
     pub starter_owns_machine: bool,
+    /// The team administrator's repository association for attribution;
+    /// `None` means unassociated. This does not verify the guest's Git state.
+    pub repo_id: Option<Uuid>,
 }
 
 const THREAD_COLUMNS: &str = "id, team_id, machine_id, started_by, title, model, mode, state, \
@@ -308,7 +311,7 @@ const THREAD_COLUMNS: &str = "id, team_id, machine_id, started_by, title, model,
     (SELECT g.wave FROM goal_threads g WHERE g.thread_id = threads.id), \
     (SELECT g.role FROM goal_threads g WHERE g.thread_id = threads.id), \
     EXISTS (SELECT 1 FROM machine_grants mg WHERE mg.machine_id = threads.machine_id \
-            AND mg.user_id = threads.started_by AND mg.role = 'owner')";
+            AND mg.user_id = threads.started_by AND mg.role = 'owner'), threads.repo_id";
 
 impl Thread {
     fn from_row(row: &tokio_postgres::Row) -> Thread {
@@ -350,6 +353,7 @@ impl Thread {
             goal_wave: row.get(34),
             goal_role: row.get(35),
             starter_owns_machine: row.get(36),
+            repo_id: row.get(37),
         }
     }
 
