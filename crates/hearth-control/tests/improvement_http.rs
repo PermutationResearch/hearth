@@ -45,28 +45,6 @@ async fn dev_machine(w: &World, team: Uuid) -> (Uuid, Uuid) {
     (row.get(0), row.get(1))
 }
 
-/// A real team machine with no grant to alice: its threads must not appear in
-/// her report.
-async fn insert_machine(w: &World, team: Uuid, host: Uuid, name: &str) -> Uuid {
-    let id = Uuid::new_v4();
-    let client = w.h.db.connect().await;
-    client
-        .execute(
-            "INSERT INTO machines (id, team_id, name, host_id, host_machine_name, image, vcpus, mem_mib, state)
-             VALUES ($1, $2, $3, $4, $5, 'ubuntu', 2, 1024, 'stopped')",
-            &[
-                &id,
-                &team,
-                &name,
-                &host,
-                &format!("m-{}", &id.simple().to_string()[..12]),
-            ],
-        )
-        .await
-        .unwrap();
-    id
-}
-
 /// Insert a thread and one attributed `tool.result` event on `machine`.
 async fn insert_attributed_event(
     w: &World,
@@ -119,6 +97,35 @@ async fn insert_attributed_event(
         .await
         .unwrap();
     thread
+}
+
+async fn publish_and_associate(
+    w: &World,
+    team: Uuid,
+    machine: Uuid,
+    user: Uuid,
+    thread: Uuid,
+    repo: Uuid,
+) {
+    common::published_fleet(
+        &w.h.db,
+        team,
+        machine,
+        user,
+        thread,
+        "/repo",
+        "refs/heads/main",
+    )
+    .await;
+    let (status, body) = w
+        .call(
+            &w.carol,
+            "POST",
+            &format!("/api/v1/teams/acme/threads/{thread}/repo"),
+            Some(json!({"repo": repo})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
 }
 
 fn repo_body() -> Value {
@@ -205,11 +212,25 @@ async fn association_is_team_checked_and_admin_only() {
     let thread = insert_attributed_event(&w, dev, team, alice, repo, "InvalidArguments").await;
     let uri = format!("/api/v1/teams/acme/threads/{thread}/repo");
 
-    // A member cannot associate; an admin can.
+    // A member cannot associate, and an admin cannot attach an ordinary thread.
     let (status, body) = w
         .call(&w.alice, "POST", &uri, Some(json!({"repo": repo})))
         .await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    let (status, body) = w
+        .call(&w.carol, "POST", &uri, Some(json!({"repo": repo})))
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    common::published_fleet(
+        &w.h.db,
+        team,
+        dev,
+        alice,
+        thread,
+        "/repo",
+        "refs/heads/main",
+    )
+    .await;
     let (status, body) = w
         .call(&w.carol, "POST", &uri, Some(json!({"repo": repo})))
         .await;
@@ -261,7 +282,8 @@ async fn report_is_readable_by_members_and_scoped_to_their_repository() {
     let team = team_id(&w, "acme").await;
     let alice = alice_id(&w).await;
     let (dev, _) = dev_machine(&w, team).await;
-    insert_attributed_event(&w, dev, team, alice, repo, "InvalidArguments").await;
+    let thread = insert_attributed_event(&w, dev, team, alice, repo, "InvalidArguments").await;
+    publish_and_associate(&w, team, dev, alice, thread, repo).await;
 
     // A member reads the report for the team's repository.
     let (status, body) = w
@@ -309,13 +331,9 @@ async fn report_is_scoped_to_the_machines_the_caller_can_view() {
 
     let team = team_id(&w, "acme").await;
     let alice = alice_id(&w).await;
-    let (dev, host) = dev_machine(&w, team).await;
-    // A real team machine with no grant to alice.
-    let secret = insert_machine(&w, team, host, "secret").await;
-
-    // One visible failure on `dev`, one hidden failure on `secret`, same repo.
-    insert_attributed_event(&w, dev, team, alice, repo, "InvalidArguments").await;
-    insert_attributed_event(&w, secret, team, alice, repo, "Timeout").await;
+    let (dev, _) = dev_machine(&w, team).await;
+    let thread = insert_attributed_event(&w, dev, team, alice, repo, "InvalidArguments").await;
+    publish_and_associate(&w, team, dev, alice, thread, repo).await;
 
     let (status, body) = w
         .call(
@@ -327,10 +345,20 @@ async fn report_is_scoped_to_the_machines_the_caller_can_view() {
         .await;
     assert_eq!(status, StatusCode::OK, "{body}");
     let baseline = body["baseline"].as_array().unwrap();
-    // Only the `dev` machine's event is visible; `secret` is excluded, so the
-    // report still has one eligible, one error.
+    // Alice can view dev, so the report contains its verified Fleet event.
     assert_eq!(baseline.len(), 1, "{body}");
     assert_eq!(baseline[0]["errors"], 1, "{body}");
     assert_eq!(baseline[0]["eligible"], 1, "{body}");
     assert_eq!(baseline[0]["unclassified_errors"], 0, "{body}");
+    // Carol is a team admin but has no grant to dev: thread data stays hidden.
+    let (status, body) = w
+        .call(
+            &w.carol,
+            "GET",
+            &format!("/api/v1/teams/acme/repos/{repo}/report?week=2026-10-05T00:00:00Z"),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body["baseline"].as_array().unwrap().is_empty(), "{body}");
 }

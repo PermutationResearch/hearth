@@ -70,6 +70,7 @@ mod fleet_wakeup;
 mod goals;
 mod heartbox;
 mod history_search;
+mod improvement_observer;
 mod journal;
 mod loops;
 mod memory_check;
@@ -287,8 +288,8 @@ pub struct Thread {
     /// (docs/plans/in-machine-desktop.md, choice 2).
     #[serde(skip)]
     pub starter_owns_machine: bool,
-    /// The team administrator's repository association for attribution;
-    /// `None` means unassociated. This does not verify the guest's Git state.
+    /// A published Fleet worker's configured checkout association; `None`
+    /// means unassociated. It does not verify a remote repository identity.
     pub repo_id: Option<Uuid>,
 }
 

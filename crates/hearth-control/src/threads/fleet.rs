@@ -13,6 +13,14 @@ pub trait FleetTools: Send + Sync {
     /// None means an ordinary persistent-machine thread. Missing/expired
     /// authority for a managed worker is an error, never None.
     async fn command_for(&self, thread: Uuid) -> Result<Option<BoundFleetCommand>>;
+
+    /// Recheck that a repository remains configured for Fleet observation.
+    /// Providers that cannot establish this must reject the observation.
+    fn authorize_observation(&self, _machine: Uuid, _repository: &str) -> Result<()> {
+        Err(Error::Conflict(
+            "fleet observation is not configured".into(),
+        ))
+    }
 }
 
 impl Threads {

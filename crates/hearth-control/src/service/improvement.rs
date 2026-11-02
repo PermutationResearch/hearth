@@ -25,8 +25,8 @@ fn scope(team: &Team) -> Target {
 const REPORT_KEYS: [&str; 4] = ["baseline", "spikes", "patterns", "keep_rate"];
 
 impl<R: HostRpc> Control<R> {
-    /// Register a repository for the team (team admin). The key is an opaque,
-    /// owner-managed identifier, never a path or credential.
+    /// Declare a repository label. It is not evidence until a published Fleet
+    /// worker anchors the configured machine, path and target ref.
     pub async fn register_repo(
         &self,
         who: &Principal,
@@ -89,11 +89,8 @@ impl<R: HostRpc> Control<R> {
         Ok(json!({"id": id}))
     }
 
-    /// Record that a thread works on a repository registered for the same
-    /// team (team admin). This is a team admin's declaration, checked only
-    /// for team ownership of both rows — it never inspects the machine's
-    /// repository, and it is not inferred from a working-directory path.
-    /// Clearing it re-records the thread as unknown.
+    /// Bind a published Fleet worker to the registered machine/path/ref.
+    /// Ordinary threads and unverified or differently scoped runs are refused.
     pub async fn associate_thread_repo(
         &self,
         who: &Principal,
@@ -106,26 +103,49 @@ impl<R: HostRpc> Control<R> {
             .await?;
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
-        // The thread and the repository must both belong to this team.
-        let owned = tx
+        // Serializes first anchoring and keeps a label from being reanchored.
+        let registered = tx
             .query_opt(
-                "SELECT 1 FROM threads t
-                  JOIN improvement_repositories r ON r.id = $2 AND r.team_id = $1
-                 WHERE t.id = $3 AND t.team_id = $1",
-                &[&team.id, &repo, &thread],
+                "SELECT fleet_run_id, default_ref FROM improvement_repositories
+                 WHERE id = $1 AND team_id = $2 FOR UPDATE",
+                &[&repo, &team.id],
             )
             .await?
-            .is_some();
-        if !owned {
-            return Err(Error::Denied(
-                "the thread and repository must belong to this team".into(),
-            ));
+            .ok_or_else(|| Error::Denied("repository does not belong to this team".into()))?;
+        let anchor: Option<Uuid> = registered.get(0);
+        let default_ref: String = registered.get(1);
+        // Published Fleet evidence, not a caller-supplied path or commit,
+        // binds the worker to the configured machine, path and target ref.
+        let published = tx
+            .query_opt(
+                "SELECT p.run_id FROM improvement_fleet_publications p
+                 WHERE p.worker_thread = $1 AND p.team_id = $2 AND p.target_ref = $3
+                   AND ($4::uuid IS NULL OR EXISTS (
+                     SELECT 1 FROM fleet_runs anchor WHERE anchor.id = $4 AND anchor.team_id = p.team_id
+                       AND anchor.machine_id = p.machine_id AND anchor.repo = p.repo
+                       AND anchor.target_ref = p.target_ref)) LIMIT 1",
+                &[&thread, &team.id, &default_ref, &anchor],
+            )
+            .await?
+            .ok_or_else(|| Error::Denied("published Fleet evidence must bind this thread to this repository".into()))?;
+        let run: Uuid = published.get(0);
+        if anchor.is_none() {
+            tx.execute(
+                "UPDATE improvement_repositories SET fleet_run_id = $2 WHERE id = $1",
+                &[&repo, &run],
+            )
+            .await?;
         }
-        tx.execute(
-            "UPDATE threads SET repo_id = $2 WHERE id = $1",
+        let updated = tx.execute(
+            "UPDATE threads SET repo_id = $2 WHERE id = $1 AND (repo_id IS NULL OR repo_id = $2)",
             &[&thread, &repo],
         )
         .await?;
+        if updated != 1 {
+            return Err(Error::Conflict(
+                "thread repository binding is immutable".into(),
+            ));
+        }
         self.audit_in(
             &tx,
             who,

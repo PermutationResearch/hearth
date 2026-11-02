@@ -89,3 +89,6 @@ pub mod wallets;
 pub mod warfare;
 
 pub use error::{Error, Result};
+
+#[cfg(test)]
+extern crate self as hearth_control;

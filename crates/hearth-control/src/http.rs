@@ -269,6 +269,10 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             "/api/v1/teams/{team}/repos/{repo}/report",
             get(weekly_report::<R, P>),
         )
+        .route(
+            "/api/v1/teams/{team}/improvement/integrations/{integration}/keep-rate",
+            post(observe_fleet_keep_rate::<R, P>),
+        )
         .route("/api/v1/images", get(images::<R, P>))
         .route(
             "/api/v1/teams/{team}/templates",
@@ -4001,6 +4005,20 @@ async fn weekly_report<R: HostRpc, P: IdentityProvider>(
     Ok(Json(
         app.control
             .weekly_report(&who, &team, repo, &q.week)
+            .await?,
+    ))
+}
+
+/// Observe one eligible published Fleet integration through its home machine.
+async fn observe_fleet_keep_rate<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, integration)): Path<(String, uuid::Uuid)>,
+) -> ApiResult<Json<crate::threads::StoredEvent>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(
+        app.threads
+            .observe_fleet_keep_rate(&app.control, &who, &team, integration)
             .await?,
     ))
 }
