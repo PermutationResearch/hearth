@@ -1,18 +1,17 @@
-import { ArrowUp, ArrowUpRight, Box, House, ListChecks, Lock, Server, SlidersHorizontal, Sparkles, Users } from "lucide-react";
+import { ArrowUp, ArrowUpRight, Box, House, ListChecks, Server, Users } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { ErrorNote } from "../components/ErrorNote";
 import { TeamSetupNotice } from "../components/TeamSetupNotice";
 import { ConsolePage } from "../components/ConsolePage";
-import { STROKE } from "../components/Glyphs";
 import { CompactSelect } from "../components/CompactSelect";
 import { useWorkspace } from "../components/Shell";
 import { StateBadge } from "../components/StateBadge";
 import { ProviderField } from "../components/ProviderField";
-import { isWorkdir, sshHost, WORKDIR_HINT } from "../format";
+import { sshHost, stateBadge } from "../format";
 import { useMachines, useMe, useModels, useRecentAudit, useStartThread } from "../queries";
 import { can, isTeamAdmin } from "../roles";
-import type { Me, ThreadMode } from "../types";
+import type { Me } from "../types";
 import { AuditTable } from "./AuditTable";
 
 /** Home: a composer to start a thread on one of the team's machines
@@ -24,6 +23,7 @@ export function Overview() {
   if (teams.length === 0) {
     return (
       <ConsolePage title="Overview" description="A home for your agents and the work ahead." icon={House}>
+        <CapabilityNotice />
         <TeamSetupNotice />
         <div className="workspace-overview-links">{[
           { name: "Machines", to: "/machines", icon: Server, text: "Persistent environments for your code and agents." },
@@ -35,12 +35,20 @@ export function Overview() {
   }
   return (
     <ConsolePage title="Overview" description="Your machines, agents and recent work, together." icon={House}>
+      <CapabilityNotice />
       <StartThread fallback={teams[0].slug} headingLevel={2} />
       {teams.map((t) => (
         <TeamSummary key={t.slug} team={t} />
       ))}
     </ConsolePage>
   );
+}
+
+function CapabilityNotice() {
+  return <aside className="card" aria-label="Current capabilities">
+    <strong>Current capabilities</strong>
+    <p>Native providers, the keyless gateway, and repository launch are not available in this version. Use the built-in provider and an existing machine workspace.</p>
+  </aside>;
 }
 
 function TeamSummary({ team }: { team: Me["teams"][number] }) {
@@ -98,7 +106,7 @@ function TeamSummary({ team }: { team: Me["teams"][number] }) {
 }
 
 /** "What should your agents work on?": the task, the machine it runs on
- * (one the person can steer), its mode and model, and where it starts. */
+ * (one the person can steer), its provider and model. */
 export function StartThread({ fallback, threadBase = "/threads", headingLevel = 1 }: { fallback: string; threadBase?: "/threads" | "/chat"; headingLevel?: 1 | 2 }) {
   const { team = fallback } = useWorkspace();
   const machines = useMachines(team);
@@ -106,35 +114,30 @@ export function StartThread({ fallback, threadBase = "/threads", headingLevel = 
   const start = useStartThread(team);
   const pending = useRef(false);
   const navigate = useNavigate();
-  const ids = { task: useId(), dir: useId(), check: useId() };
+  const taskId = useId();
   const [message, setMessage] = useState("");
   const [machine, setMachine] = useState("");
-  const [mode, setMode] = useState<ThreadMode>("ask");
   const [model, setModel] = useState("");
   const [provider, setProvider] = useState("builtin");
-  const [workdir, setWorkdir] = useState("~");
-  const [verify, setVerify] = useState("");
   const [tried, setTried] = useState(false);
   const steerable = (machines.data ?? []).filter((m) => can(m.my_role, "steer"));
   const on = steerable.find((m) => m.name === machine)?.name ?? steerable[0]?.name ?? "";
-  const badDir = !isWorkdir(workdir);
   const Heading = headingLevel === 1 ? "h1" : "h2";
   useEffect(() => { setProvider("builtin"); }, [team, on]);
 
   function submit(e?: FormEvent) {
     e?.preventDefault();
     setTried(true);
-    if (!message.trim() || !on || badDir || pending.current) return;
+    if (!message.trim() || !on || pending.current) return;
     pending.current = true;
     start.mutate(
       {
         machine: on,
         message,
-        mode,
-        workdir,
+        mode: "ask",
+        workdir: "~",
         ...(model ? { model } : {}),
         ...(provider !== "builtin" ? { provider } : {}),
-        ...(verify.trim() ? { verify: verify.trim() } : {}),
       },
       {
         onSuccess: (t) => navigate(`${threadBase}/${encodeURIComponent(t.id)}`),
@@ -160,11 +163,11 @@ export function StartThread({ fallback, threadBase = "/threads", headingLevel = 
         </p>
       ) : (
         <form className="composer home-composer" aria-busy={start.isPending} onSubmit={submit} noValidate>
-          <label htmlFor={ids.task} className="visually-hidden">
+          <label htmlFor={taskId} className="visually-hidden">
             Task
           </label>
           <textarea
-            id={ids.task}
+            id={taskId}
             rows={3}
             value={message}
             disabled={start.isPending}
@@ -175,8 +178,7 @@ export function StartThread({ fallback, threadBase = "/threads", headingLevel = 
           />
           <div className="composer-foot">
             <ProviderField team={team} machine={on} value={provider} onChange={setProvider} compact />
-            <CompactSelect label="Machine" icon={Server} value={on} onChange={value => { setMachine(value); setProvider("builtin"); }} disabled={!on} options={steerable.map(m => ({ value: m.name, label: m.name }))} />
-            <CompactSelect label="Mode" icon={mode === "auto" ? Sparkles : Lock} value={mode} onChange={value => setMode(value as ThreadMode)} options={[{ value: "ask", label: "Ask" }, { value: "auto", label: "Auto" }]} />
+            <CompactSelect label="Machine" prefix="Run on" menuHeading="Choose a machine" icon={Server} value={on} onChange={value => { setMachine(value); setProvider("builtin"); }} disabled={!on} options={steerable.map(m => ({ value: m.name, label: m.name, description: stateBadge(m).label }))} />
             {models.data && models.data.models.length > 1 && <CompactSelect label="Model" icon={Box} value={model} onChange={setModel} options={[
               { value: "", label: models.data.default }, ...models.data.models.filter(m => m !== models.data?.default).map(m => ({ value: m, label: m })),
             ]} />}
@@ -191,39 +193,6 @@ export function StartThread({ fallback, threadBase = "/threads", headingLevel = 
               <ArrowUp size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <details className="options" open={tried && badDir}>
-            <summary>
-              <SlidersHorizontal size={13} strokeWidth={STROKE} aria-hidden="true" />
-              More options
-            </summary>
-            <div className="row">
-              <div className="field">
-                <label htmlFor={ids.dir} className="label">
-                  Working directory
-                </label>
-                <input
-                  id={ids.dir}
-                  className="mono"
-                  value={workdir}
-                  aria-invalid={tried && badDir ? true : undefined}
-                  onChange={(e) => setWorkdir(e.target.value)}
-                />
-                {tried && badDir && <span className="field-error">{WORKDIR_HINT}</span>}
-              </div>
-              <div className="field">
-                <label htmlFor={ids.check} className="label">
-                  Check when done (optional)
-                </label>
-                <input
-                  id={ids.check}
-                  className="mono"
-                  value={verify}
-                  placeholder="cargo test"
-                  onChange={(e) => setVerify(e.target.value)}
-                />
-              </div>
-            </div>
-          </details>
           {tried && !message.trim() && <p className="field-error small">Say what the agent should do.</p>}
           {start.error && <ErrorNote error={start.error} what="the new thread" />}
         </form>

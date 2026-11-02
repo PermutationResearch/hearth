@@ -54,6 +54,7 @@ use crate::{Error, Result};
 
 mod agent_wakeup;
 mod agents;
+pub mod app_ingest;
 mod boards;
 pub mod bus;
 mod calls;
@@ -69,7 +70,7 @@ mod fleet_wakeup;
 mod goals;
 mod heartbox;
 mod history_search;
-mod journal;
+pub(crate) mod journal;
 mod loops;
 mod memory_check;
 mod native_runtime;
@@ -286,6 +287,9 @@ pub struct Thread {
     /// (docs/plans/in-machine-desktop.md, choice 2).
     #[serde(skip)]
     pub starter_owns_machine: bool,
+    /// The repository this thread is verified to work on, for the improvement
+    /// loop's attribution; `None` means unassociated, never guessed.
+    pub repo_id: Option<Uuid>,
 }
 
 const THREAD_COLUMNS: &str = "id, team_id, machine_id, started_by, title, model, mode, state, \
@@ -307,7 +311,7 @@ const THREAD_COLUMNS: &str = "id, team_id, machine_id, started_by, title, model,
     (SELECT g.wave FROM goal_threads g WHERE g.thread_id = threads.id), \
     (SELECT g.role FROM goal_threads g WHERE g.thread_id = threads.id), \
     EXISTS (SELECT 1 FROM machine_grants mg WHERE mg.machine_id = threads.machine_id \
-            AND mg.user_id = threads.started_by AND mg.role = 'owner')";
+            AND mg.user_id = threads.started_by AND mg.role = 'owner'), threads.repo_id";
 
 impl Thread {
     fn from_row(row: &tokio_postgres::Row) -> Thread {
@@ -349,6 +353,7 @@ impl Thread {
             goal_wave: row.get(34),
             goal_role: row.get(35),
             starter_owns_machine: row.get(36),
+            repo_id: row.get(37),
         }
     }
 
@@ -607,6 +612,7 @@ pub struct Threads {
 
 struct Inner {
     pool: deadpool_postgres::Pool,
+    github_issue_trigger: Option<crate::github_issue_trigger::Trigger>,
     models: Models,
     providers: hearth_provider_registry::ProviderRegistry,
     native: Option<NativeRuntime>,
@@ -741,6 +747,7 @@ impl Threads {
         Self {
             inner: Arc::new(Inner {
                 pool,
+                github_issue_trigger: None,
                 models,
                 providers: hearth_provider_registry::ProviderRegistry::production(),
                 native: None,
@@ -805,6 +812,10 @@ impl Threads {
     /// The same, with smaller memory limits (tests).
     pub fn with_limits(self, limits: Limits) -> Self {
         self.configure(|i| i.limits = limits)
+    }
+
+    pub fn with_github_issue_trigger(self, trigger: crate::github_issue_trigger::Trigger) -> Self {
+        self.configure(|i| i.github_issue_trigger = Some(trigger))
     }
 
     /// The programs machine tools may start (`[tools]` in the config).
@@ -1201,6 +1212,36 @@ impl Threads {
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
         lock_current_run(&tx).await?;
+        // Recovery locks the same ask before settling it. A late starter may
+        // not create a thread after recovery has made its outcome uncertain.
+        if let Some(ask) = row.origin.teammate_ask {
+            let state: Option<String> = tx
+                .query_opt(
+                    "SELECT state FROM teammate_asks WHERE id = $1 FOR UPDATE",
+                    &[&ask],
+                )
+                .await?
+                .map(|row| row.get(0));
+            if state.as_deref() != Some("starting") {
+                return Err(Error::Conflict(format!(
+                    "teammate ask {ask} is no longer starting"
+                )));
+            }
+        }
+        if let Some(firing) = row.origin.routine_firing {
+            let pending: Option<bool> = tx
+                .query_opt(
+                    "SELECT outcome IS NULL FROM routine_firings WHERE id = $1 FOR UPDATE",
+                    &[&firing],
+                )
+                .await?
+                .map(|row| row.get(0));
+            if pending != Some(true) {
+                return Err(Error::Conflict(format!(
+                    "routine firing {firing} is no longer starting"
+                )));
+            }
+        }
         let handover = match row.origin.predecessor {
             Some(from) => Some(successors::prepare(&tx, from, row.origin.revert_before).await?),
             None => None,
@@ -2028,6 +2069,28 @@ impl Threads {
             for (_, task) in compactions.into_iter().chain(late) {
                 let _ = task.await;
             }
+        }
+    }
+
+    /// Abort a background pass while retaining its finished handle (tests).
+    #[doc(hidden)]
+    pub async fn abort_compaction_for_tests(&self, id: Uuid) {
+        {
+            let passes = self.inner.compactions.lock().unwrap();
+            passes.get(&id).expect("background pass must exist").abort();
+        }
+        loop {
+            let finished = self
+                .inner
+                .compactions
+                .lock()
+                .unwrap()
+                .get(&id)
+                .is_some_and(|task| task.is_finished());
+            if finished {
+                break;
+            }
+            tokio::task::yield_now().await;
         }
     }
 

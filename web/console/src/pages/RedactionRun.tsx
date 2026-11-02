@@ -131,7 +131,7 @@ function Detail({ run }: { run: RedactionRunDetail }) {
                   {t.thread_id}
                 </Link>{" "}
                 <span className="dim small">
-                  {t.swept_at_unix === null ? "waiting" : <>scanned {when(t.swept_at_unix)}</>}
+                  {t.state === "uncertain" ? "sweep uncertain; reconciliation required" : t.swept_at_unix === null ? "waiting" : <>scanned {when(t.swept_at_unix)}</>}
                 </span>
               </li>
             ))}

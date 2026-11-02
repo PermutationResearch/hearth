@@ -42,7 +42,7 @@ pub(super) async fn lock_ancestry(tx: &impl GenericClient, id: Uuid) -> Result<(
 
 /// Local tools may mutate a descendant or parent. Lock both chains together
 /// before validating the caller, rather than holding a leaf while awaiting it.
-pub(super) async fn lock(tx: &impl GenericClient, id: Uuid) -> Result<()> {
+pub(crate) async fn lock(tx: &impl GenericClient, id: Uuid) -> Result<()> {
     let caller = RUN_OWNER.try_with(Clone::clone).ok();
     let mut ids = vec![id];
     if let Some((caller, _)) = &caller {
@@ -69,7 +69,7 @@ pub(super) async fn lock_current_run(tx: &impl GenericClient) -> Result<()> {
 /// (migration 0008). One transaction appends to one thread only, or to a
 /// thread and the successor it starts on the same machine (one counter), so
 /// two transactions never wait on each other's counters in opposite orders.
-pub(super) async fn insert_event(
+pub(crate) async fn insert_event(
     client: &impl GenericClient,
     thread: Uuid,
     actor: &Principal,

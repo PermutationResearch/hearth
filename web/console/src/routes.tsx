@@ -30,6 +30,7 @@ import { TeammatePage } from "./pages/TeammatePage";
 import { Teammates } from "./pages/Teammates";
 import { ThreadView } from "./pages/ThreadView";
 import { UsagePage } from "./pages/UsagePage";
+import { BenchmarksPage } from "./pages/Benchmarks";
 import { isTeamAdmin } from "./roles";
 import type { TeamRole } from "./types";
 
@@ -66,6 +67,7 @@ export const routes: RouteObject[] = [
       { path: "chat", element: <Chat /> },
       { path: "chat/:id", element: <ThreadView /> },
       { path: "usage", element: <UsagePage /> },
+      { path: "benchmarks", element: <BenchmarksPage /> },
       { path: "teammates/:team", element: <Teammates /> },
       { path: "notes/:team", element: <TeamNotes /> },
       { path: "skills/:team", element: <TeamSkills /> },
@@ -102,6 +104,7 @@ export interface NavContext {
 export const nav: { label: string; to: (team: string) => string; section?: string; show: (c: NavContext) => boolean }[] = [
   { label: "Overview", to: () => "/", show: () => true },
   { label: "Usage", to: (team) => `/usage${team ? `?team=${encodeURIComponent(team)}` : ""}`, show: () => true },
+  { label: "Benchmarks", to: (team) => `/benchmarks${team ? `?team=${encodeURIComponent(team)}` : ""}`, show: () => true },
   { label: "Machines", section: "Build", to: (team) => `/machines${team ? `/${encodeURIComponent(team)}` : ""}`, show: () => true },
   { label: "Tasks", to: (team) => `/tasks${team ? `/${encodeURIComponent(team)}` : ""}`, show: () => true },
   { label: "Teammates", to: (team) => `/teammates${team ? `/${encodeURIComponent(team)}` : ""}`, show: () => true },

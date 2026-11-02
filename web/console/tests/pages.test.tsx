@@ -915,8 +915,8 @@ describe("home", () => {
     show("/");
     expect(await screen.findByRole("heading", { name: "What should your agents work on?" })).toBeTruthy();
     await userEvent.click(await screen.findByRole("button", { name: "Machine: dev" }));
-    expect(screen.queryByRole("option", { name: "watched" }), "only machines you steer").toBeNull();
-    await userEvent.click(screen.getByRole("option", { name: "ci" }));
+    expect(screen.queryByRole("option", { name: /^watched\b/ }), "only machines you steer").toBeNull();
+    await userEvent.click(screen.getByRole("option", { name: /^ci\b/ }));
     await userEvent.click(screen.getByRole("button", { name: "Model: chat" }));
     await userEvent.click(screen.getByRole("option", { name: "small" }));
     await userEvent.type(screen.getByRole("textbox", { name: "Task" }), "run the nightly report{Enter}");
@@ -1540,6 +1540,18 @@ describe("teammates", () => {
     await waitFor(() => expect(requests.some((r) => r.url.endsWith("/asks/9/cancel"))).toBe(true));
     const work = screen.getByRole("heading", { name: "Recent work" }).closest("section") as HTMLElement;
     expect(within(work).getByText(/routine nightly/)).toBeTruthy();
+  });
+
+  it("shows an uncertain teammate ask for reconciliation", async () => {
+    const m = mateDetail();
+    const uncertain = { ...m.asks[0], state: "uncertain", detail: "start outcome is uncertain; reconciliation required" };
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/teams/acme/teammates/reviewer": () => ({ body: { ...m, asks: [uncertain] } }),
+      "GET /api/v1/teams/acme/machines/dev": () => ({ body: machineAs("editor") }),
+    });
+    show("/teammates/acme/reviewer");
+    expect(await screen.findByText(/start outcome is uncertain; reconciliation required/)).toBeTruthy();
   });
 
   it.each(["editor", "owner"] as const)("limits shared verification editing and revalidation as %s", async (role) => {

@@ -72,6 +72,10 @@ pub struct MachineView<'a> {
     pub mac: String,
     pub tap: String,
     pub dataset: String,
+    /// Durable launch intent needs quiescence-checked reconciliation.
+    pub launch_incomplete: bool,
+    /// A point-in-time obstruction; reconciliation always rechecks it.
+    pub launch_recovery_reason: Option<String>,
     /// The guest's SSH host key (`<type> <key>`), for clients to pin.
     pub host_key: Option<String>,
 }

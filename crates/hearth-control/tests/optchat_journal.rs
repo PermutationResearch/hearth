@@ -1299,10 +1299,14 @@ async fn a_turn_that_starts_during_background_compaction_wins() {
 /// A background call whose process stopped holds no lease; recovery settles
 /// it once it is older than the compressor's timeout and the lease.
 #[tokio::test]
-async fn a_stopped_background_call_is_settled_by_recovery() {
+async fn a_stopped_background_call_is_uncertain_and_not_retried() {
     let w = World::with_options(
         vec![Reply::text("first answer")],
-        vec![Reply::text("user: never finished ".repeat(30)).slow(1_000)],
+        std::iter::once(Reply::text("user: never finished ".repeat(30)).slow(1_000))
+            .chain(
+                (0..16).map(|_| Reply::text("user: independently summarized evidence ".repeat(30))),
+            )
+            .collect(),
         Options {
             background: true,
             compressor_timeout_secs: 1,
@@ -1338,6 +1342,37 @@ async fn a_stopped_background_call_is_settled_by_recovery() {
         open, 1,
         "too young to settle: the call may still be running somewhere"
     );
+    let pending: i64 =
+        w.h.db
+            .connect()
+            .await
+            .query_one(
+                "SELECT id FROM model_calls WHERE thread_id=$1 AND outcome IS NULL",
+                &[&id],
+            )
+            .await
+            .unwrap()
+            .get(0);
+    let request = json!({"model_call_id": pending, "confirm_future_automatic_compaction": true});
+    let (status, _, _) =
+        w.h.call(
+            "POST",
+            "/api/v1/compaction-authorizations",
+            Some(&w.alice),
+            Some(request.clone()),
+        )
+        .await;
+    assert_eq!(
+        status,
+        StatusCode::CONFLICT,
+        "a possibly live call cannot be authorized"
+    );
+    let (status, _, _) = w.h.call("POST", "/api/v1/job-reconciliations", Some(&w.alice), Some(json!({"job":{"type":"compaction", "model_call_id":pending}, "disposition":"not_started", "evidence":"Checked the provider."}))).await;
+    assert_eq!(
+        status,
+        StatusCode::CONFLICT,
+        "a possibly live call cannot be reconciled"
+    );
     tokio::time::sleep(Duration::from_secs(1) + LEASE + Duration::from_millis(500)).await;
     next.recover().await.unwrap();
     assert_eq!(w.outcomes(id, "compress").await, ["abandoned"]);
@@ -1350,7 +1385,204 @@ async fn a_stopped_background_call_is_settled_by_recovery() {
         2,
         "settling is idempotent"
     );
+    let before = w.compressor.requests().len();
+    let call: i64 = w.h.db.connect().await.query_one("SELECT id FROM model_calls WHERE thread_id=$1 AND purpose='compress' AND outcome='abandoned'", &[&id]).await.unwrap().get(0);
+    let (status, _, _) =
+        w.h.call(
+            "POST",
+            "/api/v1/compaction-authorizations",
+            Some(&w.alice),
+            Some(request.clone()),
+        )
+        .await;
+    assert_eq!(
+        status,
+        StatusCode::CONFLICT,
+        "authorization needs an existing finding"
+    );
+    let (status, body, _) = w.h.call("POST", "/api/v1/job-reconciliations", Some(&w.alice), Some(json!({"job":{"type":"compaction", "model_call_id":call}, "disposition":"not_started", "evidence":"Reviewed the provider history."}))).await;
+    assert_eq!(status, axum::http::StatusCode::CREATED, "{body}");
+    assert_eq!(
+        w.compressor.requests().len(),
+        before,
+        "recording a finding must not issue a provider call"
+    );
+    assert_eq!(
+        next.compact_idle(id).await.unwrap(),
+        hearth_control::threads::CompactionEnd::Stopped,
+        "an uncertain background compression must not be retried"
+    );
+    assert_eq!(
+        w.compressor.requests().len(),
+        before,
+        "no replacement request was issued"
+    );
+    let bob = w.h.login("bob").await;
+    let admin = w.h.login("root-admin").await;
+    let (status, body, _) =
+        w.h.call(
+            "POST",
+            "/api/v1/teams/acme/members",
+            Some(&admin),
+            Some(json!({"email":"bob@example.test","role":"member"})),
+        )
+        .await;
+    assert!(status.is_success(), "{body}");
+    let (status, body, _) =
+        w.h.call(
+            "PUT",
+            "/api/v1/teams/acme/machines/dev/grants/bob@example.test",
+            Some(&w.alice),
+            Some(json!({"role":"editor"})),
+        )
+        .await;
+    assert!(status.is_success(), "{body}");
+    let (status, _, _) =
+        w.h.call(
+            "POST",
+            "/api/v1/compaction-authorizations",
+            Some(&bob),
+            Some(request.clone()),
+        )
+        .await;
+    assert_eq!(
+        status,
+        StatusCode::FORBIDDEN,
+        "only the thread starter can authorize compaction"
+    );
+    let (status, _, _) =
+        w.h.call(
+            "POST",
+            "/api/v1/compaction-authorizations",
+            Some(&w.alice),
+            Some(json!({"model_call_id": call, "confirm_future_automatic_compaction": false})),
+        )
+        .await;
+    assert_eq!(
+        status,
+        StatusCode::BAD_REQUEST,
+        "automatic future calls require explicit acknowledgment"
+    );
+    let (status, body, _) =
+        w.h.call(
+            "POST",
+            "/api/v1/compaction-authorizations",
+            Some(&w.alice),
+            Some(request.clone()),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    assert_eq!(
+        w.compressor.requests().len(),
+        before,
+        "authorization must not send a model request"
+    );
+    let (status, _, _) =
+        w.h.call(
+            "POST",
+            "/api/v1/compaction-authorizations",
+            Some(&w.alice),
+            Some(request),
+        )
+        .await;
+    assert_eq!(
+        status,
+        StatusCode::CONFLICT,
+        "authorization cannot be silently replaced"
+    );
+    assert_eq!(w.compressor.requests().len(), before);
+    let path = format!("/api/v1/job-reconciliations?job_type=compaction&job_key={call}");
+    let (status, finding, _) = w.h.call("GET", &path, Some(&w.alice), None).await;
+    assert_eq!(status, StatusCode::OK, "{finding}");
+    assert!(
+        finding["future_compaction_authorization"]["authorized_by"].is_string(),
+        "{finding}"
+    );
+    let db = w.h.db.connect().await;
+    assert!(db.execute("UPDATE compaction_authorizations SET authorized_at=clock_timestamp() WHERE model_call_id=$1", &[&call]).await.is_err(), "authorization is append-only");
+    let audit_count: i64 = db
+        .query_one(
+            "SELECT count(*) FROM audit_events WHERE action='compaction.future_authorized'",
+            &[],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(audit_count, 1);
+    let other: i64 = db.query_one("INSERT INTO model_calls (started_at,finished_at,thread_id,team_id,machine_id,user_id,purpose,model,owner,outcome) SELECT started_at,finished_at,thread_id,team_id,machine_id,user_id,purpose,model,owner || ':other','abandoned' FROM model_calls WHERE id=$1 RETURNING id", &[&call]).await.unwrap().get(0);
+    assert_eq!(
+        next.compact_idle(id).await.unwrap(),
+        hearth_control::threads::CompactionEnd::Stopped,
+        "a different uncertain call remains blocked"
+    );
+    assert_eq!(w.compressor.requests().len(), before);
+    let (status, body, _) = w.h.call("POST", "/api/v1/job-reconciliations", Some(&w.alice), Some(json!({"job":{"type":"compaction","model_call_id":other},"disposition":"not_started","evidence":"Reviewed the second provider call."}))).await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    let (status, body, _) =
+        w.h.call(
+            "POST",
+            "/api/v1/compaction-authorizations",
+            Some(&w.alice),
+            Some(json!({"model_call_id":other,"confirm_future_automatic_compaction":true})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    assert_eq!(
+        w.compressor.requests().len(),
+        before,
+        "neither authorization may issue a provider request"
+    );
+    next.compact_idle(id).await.unwrap();
+    assert!(
+        w.compressor.requests().len() > before,
+        "a later explicitly invoked compaction may start a new provider call"
+    );
+    assert_eq!(
+        w.outcomes(id, "compress").await[0],
+        "abandoned",
+        "the uncertain call remains unchanged"
+    );
     assert_journal_authority(&w.check(id).await);
+}
+
+#[tokio::test]
+async fn an_aborted_local_compaction_handle_is_not_treated_as_live() {
+    let w = World::with_options(
+        vec![Reply::text("first answer"), Reply::text("second answer")],
+        vec![
+            Reply::text("user: original summary ".repeat(30)).slow(1_000),
+            Reply::text("user: repeated summary ".repeat(30)),
+        ],
+        background(),
+    )
+    .await;
+    let id = w
+        .start_only(&format!(
+            "a long message {}",
+            "detailed evidence ".repeat(120)
+        ))
+        .await;
+    w.wait_for("background request", async |w: &World| {
+        !w.compressor.requests().is_empty()
+    })
+    .await;
+    w.h.app.threads.abort_compaction_for_tests(id).await;
+    w.send(id, "go on").await;
+    w.wait_for("the next turn to end", async |w: &World| {
+        w.kinds(id, "turn.failed").await > 0 || w.kinds(id, "turn.completed").await > 1
+    })
+    .await;
+    assert_eq!(
+        w.compressor.requests().len(),
+        1,
+        "an aborted task's pending call was reissued"
+    );
+    assert_eq!(
+        w.kinds(id, "turn.failed").await,
+        1,
+        "the new turn must ask for reconciliation"
+    );
+    w.h.app.threads.crash_for_tests().await;
 }
 
 /// Turn recovery settles the stopped turn's own calls and leaves a

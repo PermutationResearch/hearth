@@ -4,6 +4,7 @@
 #[macro_use]
 mod output;
 
+mod apps;
 mod attach;
 mod evals;
 mod fleet;
@@ -36,6 +37,9 @@ SIGN-IN
                                         provider; prints a link if no browser opens
   logout                                end this session on the server and forget it here
   whoami                                who you are and which teams you are in
+
+APPS
+  app new <name> --team <team> --thread <id>  create a journal-bound app and ingest grant
 
 TEAMS
   team list
@@ -362,6 +366,7 @@ async fn run(mut args: Vec<String>) -> Result<()> {
         }
         "team" => team(args).await,
         "machine" => machine(args).await,
+        "app" => apps::app(args).await,
         "thread" => threads::thread(args).await,
         "provider" => providers::provider(args).await,
         "warfare" => warfare::run(args).await,

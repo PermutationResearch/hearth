@@ -132,6 +132,8 @@ def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--self-check", action="store_true")
     parser.add_argument("--summarize", metavar="DIR")
+    parser.add_argument("--phases", metavar="DIR",
+                        help="summarize phases.csv beside samples.csv")
     parser.add_argument("--compare", nargs="+", metavar="SAMPLES.csv")
     parser.add_argument("--out", metavar="PATH")
     parser.add_argument("--systems", default=",".join(SYSTEMS))
@@ -165,8 +167,66 @@ def main(argv):
             Path(args.out).write_text(report + "\n")
         return 0
 
+    if args.phases:
+        text = phases_table(Path(args.phases) / "phases.csv")
+        print(text)
+        if args.out:
+            Path(args.out).write_text(text + "\n")
+        return 0
+
     parser.print_help()
     return 2
+
+
+PHASE_ROWS = [
+    ("before the appliance", "appliance_start_ms", "request_ms"),
+    ("appliance session", "appliance_end_ms", "appliance_start_ms"),
+    ("appliance end to VMM spawn", "vmm_spawned_ms", "appliance_end_ms"),
+    ("VMM spawn to SSH ready", "ssh_ready_ms", "vmm_spawned_ms"),
+    ("total to SSH ready", "ssh_ready_ms", "request_ms"),
+]
+
+
+def phases(path):
+    """kind -> phase label -> [ms], from the host's own start timeline."""
+    out = defaultdict(lambda: defaultdict(list))
+    uptime = defaultdict(list)
+    failed = defaultdict(int)
+    with open(path, newline="") as handle:
+        for row in csv.DictReader(handle):
+            kind = row.get("kind") or "start"
+            if (row.get("ok") or "").strip().lower() not in ("1", "true", "yes"):
+                failed[kind] += 1
+                continue
+            for label, end, start in PHASE_ROWS:
+                try:
+                    out[kind][label].append(float(row[end]) - float(row[start]))
+                except (KeyError, TypeError, ValueError):
+                    continue
+            try:
+                uptime[kind].append(float(row["guest_uptime_ms"]))
+            except (KeyError, TypeError, ValueError):
+                continue
+    return out, uptime, failed
+
+
+def phases_table(path):
+    values, uptime, failed = phases(path)
+    kinds = [k for k in ("cold", "wake") if k in values]
+    if not kinds:
+        return "not measured: no successful start timeline in " + str(path)
+    lines = ["| phase | " + " | ".join(kinds) + " |", "|---|" + "---|" * len(kinds)]
+    for label, _, _ in PHASE_ROWS:
+        lines.append(
+            "| " + label + " | "
+            + " | ".join(cell(values[k][label]) for k in kinds)
+            + " |"
+        )
+    lines.append("| guest uptime at first command | "
+                 + " | ".join(cell(uptime[k]) for k in kinds) + " |")
+    for kind in sorted(failed):
+        lines.append(f"\n{kind}: {failed[kind]} failed start(s) excluded")
+    return "\n".join(lines)
 
 
 def self_check():

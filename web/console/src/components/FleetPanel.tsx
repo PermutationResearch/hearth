@@ -114,6 +114,8 @@ function Attempt({ attempt, runId, canEdit, onChange }: { attempt: FleetAttempt;
   const error = attempt.error ?? attempt.integration?.error ?? environment?.error;
   return <div className="small">
     <p>Attempt {attempt.epoch} · {stateName(attempt.state)}</p>
+    {attempt.state === "uncertain" && <p className="state-warn">Worker outcome is unknown. Inspect the attempt and its evidence before requesting new work.</p>}
+    {cleanup === "uncertain" && <p className="state-warn">Worker cleanup is uncertain. Inspect the worker before taking further action.</p>}
     <dl className="telemetry-facts">
       <dt>Worker</dt><dd className="mono">{environment?.resource_id ?? "Not assigned"}</dd>
       <dt>Proposal</dt><dd>{attempt.proposal_head ? <code title={attempt.proposal_head}>{attempt.proposal_head.slice(0, 12)}</code> : "Not submitted"}</dd>

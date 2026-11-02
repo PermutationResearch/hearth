@@ -1,5 +1,7 @@
 # Render snapshots: the renderer has no network (P1) — 2026-10-28
 
+Historical checkpoint: the following branch and disabled-tool statements describe this proof, not the later `66e8730` source, where the renderer is wired. Deployment of that later source is not established.
+
 Source: branch `feat/render-snapshots`. The renderer and units are commit
 `8afd833`; the colour-scheme fix and this proof come in the commit that adds
 this record. This is step 2 of

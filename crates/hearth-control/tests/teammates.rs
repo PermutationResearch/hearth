@@ -524,7 +524,7 @@ async fn a_routine_can_be_a_teammates_work() {
 }
 
 #[tokio::test]
-async fn a_start_cut_off_by_a_restart_goes_back_in_the_queue() {
+async fn a_start_cut_off_by_a_restart_is_uncertain_and_not_replayed() {
     let w = world(
         vec![Reply::text("picked it up").expecting("survive")],
         Duration::from_secs(30),
@@ -542,10 +542,14 @@ async fn a_start_cut_off_by_a_restart_goes_back_in_the_queue() {
         .await
         .unwrap();
     assert_eq!(show(&w).await["status"], "idle");
-    assert_eq!(dispatch(&w).await, 1, "requeued, then started");
+    assert_eq!(
+        dispatch(&w).await,
+        0,
+        "an interrupted start must not be replayed"
+    );
     let a = &show(&w).await["asks"][0];
-    assert_eq!(a["state"], "started", "{a}");
-    assert_eq!(w.thread(&thread_of(a)).await["state"], "idle");
+    assert_eq!(a["state"], "uncertain", "{a}");
+    assert_eq!(dispatch(&w).await, 0, "uncertainty survives later dispatch");
 }
 
 #[tokio::test]
@@ -836,7 +840,7 @@ async fn a_historical_bare_ask_thread_requires_reconciliation_without_replay() {
         .find(|a| a["id"] == ask)
         .unwrap();
     assert_eq!(
-        recovered["state"], "failed",
+        recovered["state"], "uncertain",
         "a bare thread is not evidence that accepted work started: {recovered}"
     );
     assert!(

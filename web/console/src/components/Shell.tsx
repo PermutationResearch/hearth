@@ -1,6 +1,7 @@
 import {
   Building2,
   ChevronDown,
+  ChartNoAxesCombined,
   EyeOff,
   Gavel,
   House,
@@ -37,11 +38,13 @@ import { threadPill } from "../threads";
 import type { Inbox, Thread } from "../types";
 import { ErrorNote } from "./ErrorNote";
 import { useMedia, useOverlay } from "./useOverlay";
+import { useSidebarResize } from "./useSidebarResize";
 import { STROKE, StatusGlyph } from "./Glyphs";
 
 const NAV_ICON: Record<string, LucideIcon> = {
   Overview: House,
   Usage: Gauge,
+  Benchmarks: ChartNoAxesCombined,
   Machines: Server,
   Tasks: ListChecks,
   Teammates: Users,
@@ -130,6 +133,7 @@ export function Shell() {
   const focusReopen = useRef(false);
   const focusSidebar = useRef(false);
   const closeSidebar = useRef<HTMLButtonElement>(null);
+  const resize = useSidebarResize(keyboard => { if (keyboard) focusReopen.current = true; setCollapsed(true); });
   useEffect(() => {
     if (collapsed && focusReopen.current) { reopen.current?.focus(); focusReopen.current = false; }
     if (!collapsed && focusSidebar.current) { closeSidebar.current?.focus(); focusSidebar.current = false; }
@@ -174,7 +178,7 @@ export function Shell() {
     if (item.show(context)) groups[groups.length - 1].items.push(item);
   }
   return (
-    <div className="workspace" data-sidebar={collapsed ? "closed" : undefined} data-drawer={drawer ? "open" : undefined}>
+    <div ref={resize.workspace} className="workspace" style={{ "--sidebar-width": `${resize.width}px` } as React.CSSProperties} data-sidebar={collapsed ? "closed" : undefined} data-drawer={drawer ? "open" : undefined}>
       <aside ref={sidebar} className="sidebar" id="sidebar" aria-label="Sidebar" tabIndex={-1} hidden={!small && collapsed}>
         <div className="side-top">
           <Link to="/" className="brand" aria-label="Hearth home">
@@ -266,6 +270,10 @@ export function Shell() {
           </div>
         </div>
       </aside>
+      {!small && !collapsed && <div className="sidebar-resize" role="separator" aria-label="Resize sidebar" aria-orientation="vertical"
+        aria-controls="sidebar" aria-valuemin={0} aria-valuemax={Math.min(480, Math.round(window.innerWidth * .45))} aria-valuenow={resize.width} tabIndex={0}
+        onPointerDown={resize.onPointerDown} onPointerMove={resize.onPointerMove} onPointerUp={resize.onPointerUp}
+        onPointerCancel={resize.onPointerCancel} onKeyDown={resize.onKeyDown} />}
       {drawer && <div className="scrim" aria-hidden="true" onClick={() => setDrawer(false)} />}
       <div ref={mainCol} className="main-col">
         <header className="desktopbar" hidden={!collapsed}>
