@@ -54,6 +54,7 @@ use crate::{Error, Result};
 
 mod agent_wakeup;
 mod agents;
+pub mod app_ingest;
 mod boards;
 pub mod bus;
 mod calls;
