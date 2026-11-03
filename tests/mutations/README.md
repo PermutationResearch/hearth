@@ -464,7 +464,7 @@ The [combined Linux receipt](../../docs/verification/combined-native-2026-10-24/
 
 ## Guest egress proxy — 2026-11-03
 
-Seventeen proofs guard guest egress (`crates/hearth-egress` and hearth-host's TAP rules) ([spec](../../docs/plans/guest-egress.md),
+Twenty-five proofs guard guest egress (`crates/hearth-egress`, hearth-host and the control plane's ingest) ([spec](../../docs/plans/guest-egress.md),
 [decisions](../../docs/decisions/guest-egress.md)). Their checks run cargo in
 the Lima VM by default; `HEARTH_EGRESS_CARGO` names another cargo, because the
 crate builds on any host. `scripts/gate-egress.sh` replays them all.
@@ -486,3 +486,11 @@ crate builds on any host. `scripts/gate-egress.sh` replays them all.
 - `egress-boot-flag-only-when-opted-in`: without the egress config a guest boots without `hearth.egress=1`.
 - `egress-dispatcher-checks-proxy-address`: agent commands get proxy variables only for a machine's own proxy address.
 - `egress-dispatcher-refuses-links`: a proxy file that is a symbolic link is ignored.
+- `egress-log-leaves-a-partial-line`: a line still being written waits for the next read.
+- `egress-log-reads-only-day-files`: a link named like a day file is not read.
+- `egress-log-identity-is-the-first-line`: a growing file keeps its identity.
+- `egress-ingest-rows-and-cursor-together`: a read's rows and cursor commit in one transaction.
+- `egress-ingest-re-read-dedupes`: a re-read line is dropped by the unique key.
+- `egress-ingest-events-only-from-new-rows`: a re-read repeats no audit row or papercut.
+- `egress-ingest-caps-denials`: endless names cannot write endless audit rows.
+- `egress-list-refusals-by-default`: the list shows refusals unless everything is asked for.

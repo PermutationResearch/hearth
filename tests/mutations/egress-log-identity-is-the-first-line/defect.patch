@@ -1,0 +1,14 @@
+diff --git a/crates/hearth-host/src/host/egress_log.rs b/crates/hearth-host/src/host/egress_log.rs
+index 12c7d02..87a5446 100644
+--- a/crates/hearth-host/src/host/egress_log.rs
++++ b/crates/hearth-host/src/host/egress_log.rs
+@@ -86,7 +86,8 @@ fn identity(path: &Path) -> Result<Option<String>> {
+     let Some(end) = head.iter().position(|byte| *byte == b'\n') else {
+         return Ok(None);
+     };
+-    let digest = Sha256::digest(&head[..=end]);
++    let _ = end;
++    let digest = Sha256::digest(&head);
+     Ok(Some(digest.iter().map(|b| format!("{b:02x}")).collect()))
+ }
+ 

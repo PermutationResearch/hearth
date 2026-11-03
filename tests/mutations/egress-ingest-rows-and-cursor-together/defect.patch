@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/service/egress.rs b/crates/hearth-control/src/service/egress.rs
+index b16328a..ca808f5 100644
+--- a/crates/hearth-control/src/service/egress.rs
++++ b/crates/hearth-control/src/service/egress.rs
+@@ -325,7 +325,7 @@ impl<R: HostRpc> Control<R> {
+                 denials.add(owner, &row.host, reason);
+             }
+         }
+-        write_cursor(&tx, host.id, name, identity, read.next).await?;
++        self.move_cursor(host, name, identity, read.next).await?;
+         record_denials(&tx, host.id, &denials).await?;
+         tx.commit().await?;
+         Ok((rows, skipped))

@@ -397,6 +397,41 @@ Branch `feat/egress-guest`, stacked on 2a.
   needs its policy when the browser item (agent reach 3) lands.
 
 
+### As built: PR 2c, 2026-11-03
+
+Branch `feat/egress-ingest`, stacked on 2b. Decisions are in the
+[decision log](../decisions/guest-egress.md).
+
+- **hearth-host:** `{"op":"egress_log","file":…,"from":…}` returns complete
+  lines with their exact byte offsets from one day file, at most 64 KiB, the
+  next offset, the next day's file once this one is finished, and each slot's
+  machine name. The named file is only ever matched against the directory's
+  listing. A host without the config answers `{"enabled":false}`.
+- **Migration 0089:** `egress_requests` (append-only; ids as plain values, as
+  in `audit_events`) and `egress_log_cursors`. No index beyond the unique key
+  until a measured query needs one.
+- **Ingest** (`service/egress.rs`): beside the usage sample, up to 32 reads per
+  host per tick. Each read's rows, cursor and events are one transaction. A
+  re-read inserts nothing and repeats no event. A line that is not a row is
+  skipped; text is bounded and cleaned first, so no line can stop a host's log.
+- **Denials:** `allowlist`, `port`, `private_range`, `bytes`, `tunnels` and
+  `dns_rate` become `egress.denied` audit rows, one per machine, name and
+  reason per read, 32 at most and one more saying how many were dropped.
+  `allowlist` also becomes a papercut naming `/etc/hearth/egress.toml`.
+- **Console:** "Recent outbound" on the machine page, from `GET
+  …/machines/{machine}/egress`: refusals by default, everything when asked,
+  nothing at all on a machine with no rows.
+- **Not in this PR:** turning a denial into an approval request. Approving has
+  to change what the proxy allows, so it needs a live allowlist and the
+  revocation rules; that is PR 2d.
+- **Red proofs**, 25 in all, caught; eight are new. **Checks run** on macOS with
+  a private PostgreSQL 16: the egress and host suites, the control plane's
+  `egress_ingest` (13), `egress_api` (1), `machine_usage`, `host_overview`,
+  `runtime_role` and `migrations`, the console's typecheck and outbound tests.
+  **Not run:** the whole control-plane suite, a real host's log over SSH, a
+  guest generating any of it. The acceptance list below still needs a Linux
+  KVM host.
+
 ## Acceptance
 
 Run on a Linux host with KVM and a real machine.

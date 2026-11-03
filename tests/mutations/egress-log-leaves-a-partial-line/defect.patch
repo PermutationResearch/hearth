@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-host/src/host/egress_log.rs b/crates/hearth-host/src/host/egress_log.rs
+index 12c7d02..cbfbfd1 100644
+--- a/crates/hearth-host/src/host/egress_log.rs
++++ b/crates/hearth-host/src/host/egress_log.rs
+@@ -119,7 +119,7 @@ pub fn read_log(dir: &Path, file: Option<&str>, from: u64) -> Result<EgressLog>
+     let complete = chunk
+         .iter()
+         .rposition(|byte| *byte == b'\n')
+-        .map_or(0, |end| end + 1);
++        .map_or(0, |_| chunk.len());
+     let mut lines = Vec::new();
+     let mut offset = from;
+     for raw in chunk[..complete].split_inclusive(|byte| *byte == b'\n') {

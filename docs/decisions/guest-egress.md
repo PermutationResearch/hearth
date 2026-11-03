@@ -166,3 +166,52 @@ nix-daemon, get the variables from `systemctl set-environment`. Ubuntu
 guests run no `hearth-net`, so they get none of this until their image has
 an equivalent; the dispatcher simply finds no file.
 
+## 2026-11-03 — Migration 0089, after reading the real histories
+
+The spec held the number until `schema_migrations` was reconciled. The live
+database (`hearth_live`) has 78 migrations, highest 78, so nothing above 78 is
+applied anywhere that can be read: `fcnest` is stopped and `hearthtest` did not
+list. Claims on branches and checkouts run to 0088: #4 and #5 hold 0079-0086,
+the self-improvement branch 0087-0088, the script-recovery worktree 0079-0083
+under other names, and the shared checkout `0085_model_first_delta`. 0089
+collides with none. The runner allows gaps and applies any unapplied version
+in list order, so the gap costs nothing. Whoever lands those keeps their
+numbers; this one does not move.
+
+## 2026-11-03 — File identity is the first line, not the first 4 KiB
+
+The spec identified a log file by the SHA-256 of its first 4 KiB. A file under
+4 KiB changes that hash with every line, and the unique key includes the
+identity, so every young file would have been ingested repeatedly. The first
+complete line never changes once written and differs between a file and its
+recreation (it carries a millisecond timestamp), so it does the same job.
+A line written to yesterday's file after the reader has moved on, in the
+milliseconds around midnight, is not read. That is accepted.
+
+## 2026-11-03 — Denials go to the audit chain, not a thread's journal
+
+E-7 says a proxy cannot see a thread, and `thread_events` is per thread, so "the
+journal gets a denial" cannot mean a thread's journal. The tamper-evident record
+that is not per thread is `audit_events`. Each read records one row per
+(machine, name, reason), with a count, 32 at most. A guest chooses the names it
+asks for, and audit rows take the chain's global lock, so an uncapped row per
+refusal would let one guest slow every audit write on the instance. The table
+keeps every line regardless. Only refusals of policy are events: `busy`,
+`upstream`, `unresolvable` and `malformed` are shortages or failures and stay
+rows.
+
+## 2026-11-03 — No index on egress_requests beyond the unique key
+
+The spec asked for an index by machine and time. The owner's rule is indexes
+only when a measured query is slow. The list scans until then. It is the first
+thing to measure once a real host is producing rows; the table also has no
+retention yet.
+
+## 2026-11-03 — Approval of a refused name is PR 2d
+
+The owner's plan has a denial able to become an approval request. In this PR it
+becomes a papercut naming the config file, and an operator edits that file. An
+approval that changes nothing would be false, so a real one has to change what
+the proxy allows: a live allowlist on the host, plus what a removal does to open
+tunnels and cached answers. Those belong together.
+

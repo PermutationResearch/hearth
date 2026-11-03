@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # The gate for guest egress (docs/plans/guest-egress.md): crates/hearth-egress,
-# hearth-host's TAP rules and slot events, and the NixOS module's egress
-# option. What must hold before an egress PR is reviewed. Each step prints PASS or FAIL; the exit status
-# is the number of failed steps, capped at 1.
+# hearth-host's TAP rules, slot events and log RPC, the control plane's ingest
+# and route, the console's list, and the NixOS modules' egress settings.
+# The control-plane tests need HEARTH_TEST_DATABASE_URL; the Lima VM sets it.
+# What must hold before an egress PR is reviewed. Each step prints PASS or
+# FAIL; the exit status is the number of failed steps, capped at 1.
 #
 #   scripts/gate-egress.sh            format, clippy, tests, NixOS eval, every egress red proof
 #   scripts/gate-egress.sh --quick    format, clippy, tests and NixOS eval; no red proofs
@@ -45,11 +47,21 @@ step() { # step <name> <command...>
   fi
 }
 
-step "format" "${cargo[@]}" fmt -p hearth-egress -p hearth-host --check
-step "clippy" "${cargo[@]}" clippy --locked --offline -p hearth-egress -p hearth-host --all-targets -- -D warnings
+step "format" "${cargo[@]}" fmt -p hearth-egress -p hearth-host -p hearth-control --check
+step "clippy" "${cargo[@]}" clippy --locked --offline -p hearth-egress -p hearth-host -p hearth-control --all-targets -- -D warnings
 step "egress tests" "${cargo[@]}" test --locked --offline -p hearth-egress -- --include-ignored
 step "host network tests" "${cargo[@]}" test --locked --offline -p hearth-host --test network_isolation
 step "dispatcher proxy tests" "${cargo[@]}" test --locked --offline -p hearth-host --test egress_env
+step "host log tests" "${cargo[@]}" test --locked --offline -p hearth-host --test egress_log
+step "control ingest tests" "${cargo[@]}" test --locked --offline -p hearth-control --test egress_ingest
+step "control route tests" "${cargo[@]}" test --locked --offline -p hearth-control --test egress_api
+
+if [[ -d web/console/node_modules/.bin ]]; then
+  console_tests() { (cd web/console && npx vitest run tests/machine-outbound.test.tsx); }
+  step "console outbound tests" console_tests
+else
+  echo "SKIP  console outbound tests: web/console has no node_modules"
+fi
 
 nixos_eval() {
   local system out
