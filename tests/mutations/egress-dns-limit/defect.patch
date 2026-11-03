@@ -1,0 +1,16 @@
+diff --git a/crates/hearth-egress/src/dns.rs b/crates/hearth-egress/src/dns.rs
+index b9d4e12..29eaa23 100644
+--- a/crates/hearth-egress/src/dns.rs
++++ b/crates/hearth-egress/src/dns.rs
+@@ -332,7 +332,10 @@ impl Forwarder {
+         let name = question
+             .as_ref()
+             .map_or_else(|| "invalid".to_owned(), |question| question.name.clone());
+-        if let Query::Refused { first } = self.limits.query() {
++        if let Query::Refused { first } = {
++            let _ = self.limits.query();
++            Query::Allowed
++        } {
+             return Decision {
+                 reply: question.as_ref().map(|q| reply(query, q, REFUSED)),
+                 name,

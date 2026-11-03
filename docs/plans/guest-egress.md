@@ -239,6 +239,37 @@ way are in the [egress decision log](../decisions/guest-egress.md).
   `egress-dns-tcp-answer` (a truncated UDP answer is retried over TCP and
   succeeds).
 
+### As built: PR 1b, 2026-11-03
+
+Branch `feat/egress-dns`, stacked on PR 1. Decisions are in the
+[decision log](../decisions/guest-egress.md).
+
+- `src/dns.rs`: one UDP and one TCP listener per machine on its host-side
+  address, port 53. Queries are forwarded unchanged to the host's upstream:
+  `resolver` in the config, or else the first `nameserver` in
+  `/etc/resolv.conf`, read once at start. A query that came over TCP is
+  forwarded over TCP, so a truncated UDP answer can be retried whole.
+- **The parser is hand-written, not `hickory-proto`.** It reads the header,
+  checks it is a standard query, and reads the first question's name. A
+  compression pointer, a label over 63 bytes or a name over 255 is refused.
+  Unit tests and two property tests cover it.
+- **One budget per machine**, shared by its proxy and its resolver.
+  `dns_per_minute` (default 1000) counts UDP and TCP together, malformed
+  packets included. A query over it is answered `REFUSED` and never reaches
+  upstream. A flood writes one log line a minute, not one per packet.
+- **Log line**, in the same file as the proxy's:
+  `{"at":"…","kind":"dns","slot":7,"transport":"udp","name":"registry.npmjs.org","status":0,"ms":3}`.
+  `status` is the response code. `denied` is `dns_rate`, `malformed` (no
+  reply is sent) or `upstream` (answered `SERVFAIL`).
+- **Red proofs**, all caught by the gate: `egress-dns-logged`,
+  `egress-dns-limit`, `egress-dns-tcp-answer`.
+- **Checks run** on macOS with a plain cargo, as for PR 1: format, clippy
+  `-D warnings`, 61 tests with the loopback ones included (59 library, 2
+  binary), run five times without a failure, and all ten egress red proofs.
+  Not run: binding port 53 on a real host address (it needs root, and an
+  address only a Linux host with a machine has), a real upstream, the host
+  rules or the guest's resolver.
+
 ## PR 2 — the host, the guest image, and the console
 
 **`hearth-host`**

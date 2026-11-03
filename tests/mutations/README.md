@@ -464,7 +464,7 @@ The [combined Linux receipt](../../docs/verification/combined-native-2026-10-24/
 
 ## Guest egress proxy — 2026-11-03
 
-Seven proofs guard `crates/hearth-egress` ([spec](../../docs/plans/guest-egress.md),
+Ten proofs guard `crates/hearth-egress` ([spec](../../docs/plans/guest-egress.md),
 [decisions](../../docs/decisions/guest-egress.md)). Their checks run cargo in
 the Lima VM by default; `HEARTH_EGRESS_CARGO` names another cargo, because the
 crate builds on any host. `scripts/gate-egress.sh` replays them all.
@@ -476,3 +476,6 @@ crate builds on any host. `scripts/gate-egress.sh` replays them all.
 - `egress-log-every-tunnel`: a refused request still writes its one line.
 - `egress-tunnel-limit`: a request above the machine's tunnel limit is refused.
 - `egress-head-bytes-charged`: header bytes count against the minute's budget.
+- `egress-dns-logged`: an answered DNS query writes its one line.
+- `egress-dns-limit`: a query over the minute's budget is refused and never reaches upstream.
+- `egress-dns-tcp-answer`: a TCP query is forwarded over TCP, so a truncated UDP answer can be retried whole.

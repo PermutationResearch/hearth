@@ -62,3 +62,41 @@ Six proxy tests bind `127.0.0.1` and are `#[ignore]`d because the sandbox the
 draft was written in refused `bind`. They pass on a normal host. The gate and
 every red proof run with `--include-ignored`, so ignoring them never hides a
 failure there.
+
+## 2026-11-03 — The DNS parser is hand-written; no `hickory-proto`
+
+PR 1b's spec named `hickory-proto` for wire parsing. The forwarder sends
+every packet on unchanged and needs only the id, the QR, opcode, TC and
+RCODE bits, and the first question's name: about seventy lines with the reply builder. It
+refuses compression pointers, labels over 63 bytes and names over 255.
+`hickory-proto` was not in the local registry, and it would have brought a
+dependency tree into a process that runs as root. The parser has unit tests
+for each refusal and property tests: arbitrary bytes never panic, and a
+query built from labels parses back to the same name and id. Revisit if the
+forwarder ever has to read answers' records.
+
+## 2026-11-03 — DNS shares the machine's budget; a flood logs once a minute
+
+The proxy and the resolver of one machine hold the same `Limits`.
+`dns_per_minute` counts every packet, malformed or not, over both
+transports. A query over it is answered `REFUSED` without reaching upstream.
+Only the first refusal of each minute is logged, so a guest cannot turn a
+packet flood into one disk write per packet. The rows written per minute
+are bounded by `dns_per_minute + 1`.
+
+## 2026-11-03 — The resolver is the host's, unless the operator names one
+
+`resolver` in `egress.toml` names the upstream explicitly. Without it, the
+first `nameserver` in the host's `/etc/resolv.conf` is used, read once at
+start. A machine's own address (`172.30.0.0/16`) or the unspecified
+address is refused as the resolver.
+
+## 2026-11-03 — DNS remains a channel out, by design (E-8)
+
+A guest can encode data in the names it looks up, and the host's resolver
+will carry those lookups to whoever serves the domain. E-8 accepts this: the
+allowlist is the proxy's, and every name is logged, so the channel is
+visible. It is also rate-limited. Closing it would mean answering only
+allowlisted names. That is a separate decision, because `apt`, `nix` and
+language toolchains look up names the allowlist covers only by suffix.
+

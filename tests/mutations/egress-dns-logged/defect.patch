@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-egress/src/dns.rs b/crates/hearth-egress/src/dns.rs
+index b9d4e12..354d21e 100644
+--- a/crates/hearth-egress/src/dns.rs
++++ b/crates/hearth-egress/src/dns.rs
+@@ -379,7 +379,7 @@ impl Forwarder {
+         decision: &Decision,
+         elapsed: Duration,
+     ) {
+-        if !decision.logged {
++        if !decision.logged || decision.denied.is_none() {
+             return;
+         }
+         let name = truncate(&decision.name, MAX_LOGGED_NAME);
