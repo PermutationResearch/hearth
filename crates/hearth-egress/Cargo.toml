@@ -1,0 +1,17 @@
+[package]
+name = "hearth-egress"
+description = "The per-machine HTTP(S) proxy and resolver for Hearth guests: allowlist by name, pinned addresses, one log line per request. No forwarding, no NAT."
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+jiff.workspace = true
+tokio = { workspace = true, features = ["sync", "signal"] }
+
+[lints]
+workspace = true

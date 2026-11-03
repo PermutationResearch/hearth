@@ -1473,6 +1473,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "hearth-egress"
+version = "0.1.0"
+dependencies = [
+ "jiff",
+ "serde",
+ "serde_json",
+ "tokio",
+ "toml",
+]
+
+[[package]]
 name = "hearth-guest-session"
 version = "0.1.0"
 dependencies = [
