@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/service/egress.rs b/crates/hearth-control/src/service/egress.rs
+index a5dd572d..101475da 100644
+--- a/crates/hearth-control/src/service/egress.rs
++++ b/crates/hearth-control/src/service/egress.rs
+@@ -883,7 +883,7 @@ impl<R: HostRpc> Control<R> {
+         let client = self.pool.get().await?;
+         let names = approved_names(&*client, host.id).await?;
+         drop(client);
+-        if reported != Some(names_digest(&names).as_str()) {
++        if reported.is_none() {
+             self.send_approved(host, &names).await?;
+         }
+         Ok(())

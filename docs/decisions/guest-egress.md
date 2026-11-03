@@ -215,3 +215,37 @@ approval that changes nothing would be false, so a real one has to change what
 the proxy allows: a live allowlist on the host, plus what a removal does to open
 tunnels and cached answers. Those belong together.
 
+## 2026-11-03 — A removed name closes its open tunnels
+
+A removal that left connections open would not be a removal: a long-lived tunnel
+could outlast the decision indefinitely. So a tunnel ends as soon as its name
+leaves the list, and the row keeps its bytes and logs `revoked`. This is the
+semantic the Vibemon review asked the spec to define. The operator's own
+`egress.toml` is not live: it changes on a unit restart, which also closes
+tunnels. `revoked` is not an audit event, because the removal itself is one.
+
+## 2026-11-03 — The operator's config and approved names stay apart
+
+Approved names live in their own file and only add to `egress.toml`, which NixOS
+owns and the control plane must never write. That file is exact names only and
+is refused whole if anything else is in it: a wildcard or address there would
+widen policy past what someone looked at. A bad file keeps the last good list,
+at start falling back to the config alone. The file is checked in three places
+(control plane, hearth-host, hearth-egress) because each is a boundary: hearth-
+egress cannot assume who wrote it.
+
+## 2026-11-03 — Only a refused name can be asked for
+
+A team member can ask, but only about a name their machine was refused with
+reason `allowlist`. A guest can already choose what it gets refused, so this
+does not stop a determined one; it does keep the operator's list to things that
+happened, with no free-text field, and one open question per name per host
+bounds it.
+
+## 2026-11-03 — An approval is per host
+
+The owner's plan and E-11 make the allowlist operator-only, and the proxy holds
+one list per host. So allowing a name applies to every machine on that host,
+whoever asked, and the operator's page says so. Per-machine lists within an
+operator's cap remain later work (E-11).
+

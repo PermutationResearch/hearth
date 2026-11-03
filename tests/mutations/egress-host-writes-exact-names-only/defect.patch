@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-host/src/host/egress_log.rs b/crates/hearth-host/src/host/egress_log.rs
+index f3b82df7..45b336a8 100644
+--- a/crates/hearth-host/src/host/egress_log.rs
++++ b/crates/hearth-host/src/host/egress_log.rs
+@@ -242,7 +242,7 @@ impl<S: Sys> Host<S> {
+         if names.len() > MAX_APPROVED {
+             bail!("more than {MAX_APPROVED} approved names");
+         }
+-        if let Some(bad) = names.iter().find(|name| !valid_name(name)) {
++        if let Some(bad) = names.iter().find(|name| name.is_empty()) {
+             bail!("{bad:?} is not one exact host name");
+         }
+         let body = serde_json::to_string(&Approved {

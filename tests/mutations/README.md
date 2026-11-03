@@ -464,7 +464,7 @@ The [combined Linux receipt](../../docs/verification/combined-native-2026-10-24/
 
 ## Guest egress proxy — 2026-11-03
 
-Twenty-five proofs guard guest egress (`crates/hearth-egress`, hearth-host and the control plane's ingest) ([spec](../../docs/plans/guest-egress.md),
+Thirty-three proofs guard guest egress (`crates/hearth-egress`, hearth-host and the control plane's ingest) ([spec](../../docs/plans/guest-egress.md),
 [decisions](../../docs/decisions/guest-egress.md)). Their checks run cargo in
 the Lima VM by default; `HEARTH_EGRESS_CARGO` names another cargo, because the
 crate builds on any host. `scripts/gate-egress.sh` replays them all.
@@ -494,3 +494,11 @@ crate builds on any host. `scripts/gate-egress.sh` replays them all.
 - `egress-ingest-events-only-from-new-rows`: a re-read repeats no audit row or papercut.
 - `egress-ingest-caps-denials`: endless names cannot write endless audit rows.
 - `egress-list-refusals-by-default`: the list shows refusals unless everything is asked for.
+- `egress-approved-file-exact-names-only`: a wildcard or address in the approved file is refused.
+- `egress-removal-closes-open-tunnels`: a tunnel closes when its name leaves the list.
+- `egress-allowlist-read-per-request`: a name allowed while running works at its next request.
+- `egress-host-writes-exact-names-only`: hearth-host writes nothing but exact names.
+- `egress-only-an-admin-decides`: a team owner cannot allow a name.
+- `egress-ask-needs-a-refusal`: only a name this machine was refused can be asked for.
+- `egress-host-catches-up-on-digest`: a host that missed a decision gets the list again.
+- `egress-removal-reaches-the-host`: removing a name sends the shorter list.

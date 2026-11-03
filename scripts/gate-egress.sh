@@ -55,9 +55,10 @@ step "dispatcher proxy tests" "${cargo[@]}" test --locked --offline -p hearth-ho
 step "host log tests" "${cargo[@]}" test --locked --offline -p hearth-host --test egress_log
 step "control ingest tests" "${cargo[@]}" test --locked --offline -p hearth-control --test egress_ingest
 step "control route tests" "${cargo[@]}" test --locked --offline -p hearth-control --test egress_api
+step "control approval tests" "${cargo[@]}" test --locked --offline -p hearth-control --test egress_allow
 
 if [[ -d web/console/node_modules/.bin ]]; then
-  console_tests() { (cd web/console && npx vitest run tests/machine-outbound.test.tsx); }
+  console_tests() { (cd web/console && npx vitest run tests/machine-outbound.test.tsx tests/egress-approvals.test.tsx); }
   step "console outbound tests" console_tests
 else
   echo "SKIP  console outbound tests: web/console has no node_modules"

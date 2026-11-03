@@ -432,6 +432,41 @@ Branch `feat/egress-ingest`, stacked on 2b. Decisions are in the
   guest generating any of it. The acceptance list below still needs a Linux
   KVM host.
 
+### As built: PR 2d, 2026-11-03
+
+Branch `feat/egress-approvals`, stacked on 2c. This is E-11's "a denial a team
+member can propose from, with a one-click approve for the operator".
+
+- **Asking:** someone who may view a machine can ask for a name that machine was
+  actually refused, from "Recent outbound". One open question per name per host.
+- **Deciding:** only an instance admin (`Action::ManageEgress`), on the Hosts
+  page. A team owner cannot. Allowing applies to every machine on that host.
+  Exact names only: no wildcard, no address.
+- **Postgres is the truth.** `egress_allowed_names` (migration 0090) says what a
+  host allows on top of its config. hearth-host writes a copy,
+  `approved-names.json` in the state directory, through `{"op":"egress_allow"}`.
+  Each log read reports that copy's digest, and the control plane sends the list
+  again when it differs, so a host that was down catches up within a tick. The
+  console says when a host does not have a decision yet.
+- **What changes when, on the host:**
+
+  | Change | New requests | Open tunnels | Guest DNS |
+  |---|---|---|---|
+  | A name is allowed | Allowed from the next request | Not affected | Never gated |
+  | A name is removed | Refused from the next request | Closed at once; the row logs `revoked` with its byte counts | Answers already cached do not help: no packet leaves except through the proxy |
+  | The approved file is damaged | Last good list stays | Not affected | Not affected |
+  | `egress.toml` changes | Needs a unit restart, as before | Closed by the restart | Not affected |
+
+  hearth-egress re-reads the file on `{"reload":true}` and every 30 seconds, which
+  bounds how long a removal can wait once the host has it. The worst case is the
+  host being unreachable: the removal then waits for the host, and the console
+  says so.
+- **Red proofs**, 33 in all, caught; eight are new.
+- **Checks run** on macOS: the gate (see the PR). `removing_a_name…` drives a real
+  tunnel through the proxy to a loopback origin; the test build alone may connect
+  past the guard to reach one. **Not run:** the whole control-plane suite (too
+  large for this disk), a real host, a guest.
+
 ## Acceptance
 
 Run on a Linux host with KVM and a real machine.

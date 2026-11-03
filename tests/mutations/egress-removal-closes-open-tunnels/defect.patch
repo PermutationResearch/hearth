@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-egress/src/proxy.rs b/crates/hearth-egress/src/proxy.rs
+index af720d2d..9d272a24 100644
+--- a/crates/hearth-egress/src/proxy.rs
++++ b/crates/hearth-egress/src/proxy.rs
+@@ -631,7 +631,7 @@ impl<R: Resolve + 'static> Proxy<R> {
+     ) -> (u64, u64, io::Result<()>) {
+         let revoked = AtomicBool::new(false);
+         let watch_name = async {
+-            self.allowlist.revoked(&out.host).await;
++            std::future::pending::<()>().await;
+             revoked.store(true, Ordering::Relaxed);
+         };
+         let relayed = relay(stream, origin, &self.limits, watch_name).await;

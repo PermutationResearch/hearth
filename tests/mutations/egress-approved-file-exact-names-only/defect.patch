@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-egress/src/allowlist.rs b/crates/hearth-egress/src/allowlist.rs
+index 0207ba56..01b5bc5a 100644
+--- a/crates/hearth-egress/src/allowlist.rs
++++ b/crates/hearth-egress/src/allowlist.rs
+@@ -190,7 +190,7 @@ pub fn read_approved(dir: &Path) -> Result<Vec<String>, String> {
+         serde_json::from_str(&text).map_err(|err| format!("{}: {err}", path.display()))?;
+     for name in &approved.names {
+         let exact = matches!(Rule::parse(name), Ok(Rule::Exact(_)));
+-        if !exact || name.parse::<std::net::IpAddr>().is_ok() {
++        if name.is_empty() {
+             return Err(format!(
+                 "{}: {name:?} is not one exact host name",
+                 path.display()
