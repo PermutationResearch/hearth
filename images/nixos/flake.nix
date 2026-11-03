@@ -42,7 +42,28 @@
         let
           config = (guestSystem system).config;
           timer = config.systemd.timers.fstrim.timerConfig;
+          net = config.systemd.services.hearth-net;
+          has = nixpkgs.lib.hasInfix;
+          before = first: second: text:
+            let
+              split = nixpkgs.lib.splitString second text;
+            in
+            builtins.length split > 1 && has first (builtins.head split);
           checks = {
+            "guest: egress setup runs only when the kernel command line asks" =
+              has "*\" hearth.egress=1 \"*" net.script
+              && before "*) exit 0 ;;" "ip route replace default" net.script
+              && before "*) exit 0 ;;" "/run/hearth/egress.env" net.script;
+            "guest: the resolver is registered with resolvconf, after its boot update" =
+              has "resolvconf -a eth0" net.script
+              && builtins.elem "resolvconf.service" net.after
+              && builtins.elem config.networking.resolvconf.package net.path;
+            "guest: no proxy is baked into the image" =
+              !(config.environment.sessionVariables ? http_proxy)
+              && !(config.environment.sessionVariables ? https_proxy);
+            "guest: login shells take the proxy only from a checked file" =
+              has "/run/hearth/egress.env" config.environment.extraInit
+              && has "http://172.30.*:3128)" config.environment.extraInit;
             "guest: the root disk is trimmed daily, catching up after a stop" =
               config.services.fstrim.enable
               && config.services.fstrim.interval == "daily"

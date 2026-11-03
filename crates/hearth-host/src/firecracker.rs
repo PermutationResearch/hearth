@@ -6,6 +6,20 @@ use crate::model::Machine;
 
 pub const BOOT_ARGS: &str = "console=ttyS0 reboot=k panic=1";
 
+/// On the kernel command line when the host proxies the guest's egress. The
+/// guest image reads it to add its default route, resolver and proxy
+/// settings (`images/nixos/guest.nix`, `hearth-net`); without it the guest
+/// keeps no route at all, so nothing waits on a proxy that is not there.
+pub const EGRESS_BOOT_ARG: &str = "hearth.egress=1";
+
+/// Whether this host proxies its guests' egress (docs/plans/guest-egress.md).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GuestEgress {
+    #[default]
+    Off,
+    On,
+}
+
 /// Whether a guest's discards (`fstrim`, `-o discard`) reach its zvol. A
 /// sparse zvol never gets deleted guest blocks back without them. Firecracker
 /// takes a drive's `discard` field from v1.17.0 and refuses a config file that
@@ -40,6 +54,7 @@ pub fn vm_config(
     disk: &Path,
     vsock: &Path,
     discard: BlockDiscard,
+    egress: GuestEgress,
 ) -> Value {
     let mut drive = json!({
         "drive_id": "rootfs",
@@ -52,10 +67,14 @@ pub fn vm_config(
         drive["discard"] = json!(true);
         drive["io_engine"] = json!("Sync");
     }
+    let boot_args = match egress {
+        GuestEgress::Off => BOOT_ARGS.to_owned(),
+        GuestEgress::On => format!("{BOOT_ARGS} {EGRESS_BOOT_ARG}"),
+    };
     json!({
         "boot-source": {
             "kernel_image_path": kernel,
-            "boot_args": BOOT_ARGS,
+            "boot_args": boot_args,
         },
         "drives": [drive],
         "network-interfaces": [{

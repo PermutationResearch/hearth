@@ -216,6 +216,18 @@ fn opted_in_egress_accepts_only_its_guest_to_its_host_and_keeps_forwarding_block
         4,
         "replies plus the three egress services, nothing else: {policy}"
     );
+    let boot = boot_args(&host);
+    assert!(boot.ends_with(" hearth.egress=1"), "{boot}");
+}
+
+/// The kernel command line `start` wrote for machine `alpha`.
+fn boot_args(host: &hearth_host::host::Host<FakeSys>) -> String {
+    let config: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(host.layout().vm_config("alpha")).unwrap()).unwrap();
+    config["boot-source"]["boot_args"]
+        .as_str()
+        .unwrap()
+        .to_owned()
 }
 
 #[test]
@@ -227,6 +239,7 @@ fn without_egress_the_tap_accepts_replies_only() {
     let policy = policy(&host, &machine.slot.tap());
     assert!(!policy.contains("dport"), "{policy}");
     assert_eq!(policy.matches(" accept\n").count(), 1, "{policy}");
+    assert!(!boot_args(&host).contains("hearth.egress"));
 }
 
 #[test]

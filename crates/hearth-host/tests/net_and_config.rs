@@ -1,7 +1,7 @@
 use std::net::Ipv4Addr;
 use std::path::Path;
 
-use hearth_host::firecracker::{BlockDiscard, vm_config};
+use hearth_host::firecracker::{BlockDiscard, GuestEgress, vm_config};
 use hearth_host::model::{Machine, Power};
 use hearth_host::net::{MAX_SLOT, Slot, allocate};
 
@@ -39,6 +39,7 @@ fn vm_config_wires_disk_network_and_size() {
         Path::new("/dev/zvol/tank/machines/dev"),
         Path::new("/var/lib/hearth/machines/dev/vsock.sock"),
         BlockDiscard::Off,
+        GuestEgress::Off,
     );
     assert_eq!(cfg["machine-config"]["vcpu_count"], 4);
     assert_eq!(cfg["machine-config"]["mem_size_mib"], 2048);
@@ -63,6 +64,32 @@ fn vm_config_wires_disk_network_and_size() {
 }
 
 #[test]
+fn the_kernel_command_line_names_egress_only_when_the_host_proxies() {
+    let boot_args = |egress| {
+        vm_config(
+            &dev_machine(),
+            Path::new("/k/vmlinux"),
+            Path::new("/dev/zvol/tank/machines/dev"),
+            Path::new("/vsock.sock"),
+            BlockDiscard::Off,
+            egress,
+        )["boot-source"]["boot_args"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    assert_eq!(
+        boot_args(GuestEgress::Off),
+        "console=ttyS0 reboot=k panic=1",
+        "a host without egress boots guests exactly as before"
+    );
+    assert_eq!(
+        boot_args(GuestEgress::On),
+        "console=ttyS0 reboot=k panic=1 hearth.egress=1"
+    );
+}
+
+#[test]
 fn every_guest_gets_an_entropy_device() {
     for discard in [BlockDiscard::Off, BlockDiscard::On] {
         let cfg = vm_config(
@@ -71,6 +98,7 @@ fn every_guest_gets_an_entropy_device() {
             Path::new("/dev/zvol/tank/machines/dev"),
             Path::new("/vsock.sock"),
             discard,
+            GuestEgress::Off,
         );
         assert_eq!(
             cfg["entropy"],
@@ -89,6 +117,7 @@ fn a_drive_names_discard_only_when_the_host_turns_it_on() {
             Path::new("/dev/zvol/tank/machines/dev"),
             Path::new("/vsock.sock"),
             discard,
+            GuestEgress::Off,
         )
     };
     let on = config(BlockDiscard::On);

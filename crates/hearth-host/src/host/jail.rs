@@ -55,6 +55,7 @@ impl<S: Sys> Host<S> {
             Path::new("/rootfs"),
             &self.layout.vsock_socket(name),
             self.discard,
+            self.guest_egress(),
         );
         write_json_atomic(&root.join("vm.json"), &vm)?;
         fs::set_permissions(root.join("vm.json"), fs::Permissions::from_mode(0o444))?;

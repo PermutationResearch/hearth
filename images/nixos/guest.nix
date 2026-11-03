@@ -51,17 +51,35 @@
 
   # Same convention as Firecracker's fcnet-setup.sh: the guest MAC is
   # 06:00:<ipv4 bytes>, and the address is the second of a /30.
+  #
+  # Egress (docs/plans/guest-egress.md): only when the host proxies this
+  # machine does its kernel command line carry `hearth.egress=1`. Then the
+  # host end of the /30 becomes the default route, the resolver, and the
+  # proxy. The proxy address goes to /run/hearth/egress.env, which
+  # hearth-host's login dispatcher hands to agent commands (they start from
+  # `env -i`), to systemd for services started later (nix-daemon), and to
+  # login shells through environment.extraInit. Without the flag the guest
+  # keeps no route, as before, so nothing waits on a proxy that is not there.
   systemd.services.hearth-net = {
     description = "Configure eth0 from its Hearth MAC address";
     wantedBy = [ "multi-user.target" ];
     before = [
       "network.target"
       "sshd.service"
+      "nix-daemon.service"
     ];
     wants = [ "network.target" ];
-    after = [ "sys-subsystem-net-devices-eth0.device" ];
+    after = [
+      "sys-subsystem-net-devices-eth0.device"
+      "resolvconf.service"
+    ];
     bindsTo = [ "sys-subsystem-net-devices-eth0.device" ];
-    path = [ pkgs.iproute2 ];
+    path = [
+      pkgs.iproute2
+      pkgs.coreutils
+      config.networking.resolvconf.package
+      config.systemd.package
+    ];
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
@@ -75,8 +93,40 @@
       IFS=: read -r _ _ a b c d <<< "$mac"
       ip addr replace "$((16#$a)).$((16#$b)).$((16#$c)).$((16#$d))/30" dev eth0
       ip link set eth0 up
+
+      case " $(cat /proc/cmdline) " in
+        *" hearth.egress=1 "*) ;;
+        *) exit 0 ;;
+      esac
+      host="$((16#$a)).$((16#$b)).$((16#$c)).$((16#$d - 1))"
+      proxy="http://$host:3128"
+      ip route replace default via "$host" dev eth0
+      printf 'nameserver %s\n' "$host" | resolvconf -a eth0
+      install -d -m 0755 -o root -g root /run/hearth
+      printf '%s\n' "$proxy" > /run/hearth/egress.env.new
+      chmod 0644 /run/hearth/egress.env.new
+      mv -f /run/hearth/egress.env.new /run/hearth/egress.env
+      systemctl set-environment \
+        "http_proxy=$proxy" "https_proxy=$proxy" "HTTP_PROXY=$proxy" "HTTPS_PROXY=$proxy" \
+        "no_proxy=localhost,127.0.0.1" "NO_PROXY=localhost,127.0.0.1"
     '';
   };
+
+  # Login shells read the same file the dispatcher does, with the same check.
+  environment.extraInit = ''
+    if [ -f /run/hearth/egress.env ] && [ ! -L /run/hearth/egress.env ]; then
+      hearth_proxy=
+      read -r hearth_proxy < /run/hearth/egress.env || true
+      case "$hearth_proxy" in
+        http://172.30.*:3128)
+          export http_proxy="$hearth_proxy" https_proxy="$hearth_proxy"
+          export HTTP_PROXY="$hearth_proxy" HTTPS_PROXY="$hearth_proxy"
+          export no_proxy=localhost,127.0.0.1 NO_PROXY=localhost,127.0.0.1
+          ;;
+      esac
+      unset hearth_proxy
+    fi
+  '';
 
   services.openssh = {
     enable = true;

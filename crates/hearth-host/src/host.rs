@@ -128,6 +128,15 @@ impl<S: Sys> Host<S> {
         }
     }
 
+    /// What a guest's kernel command line says about egress.
+    pub(crate) fn guest_egress(&self) -> firecracker::GuestEgress {
+        if self.egress.is_some() {
+            firecracker::GuestEgress::On
+        } else {
+            firecracker::GuestEgress::Off
+        }
+    }
+
     /// Opts this host into guest egress: each TAP accepts its own guest's
     /// proxy and DNS traffic to its own host address, and `hearth-egress` is
     /// told on `events` when a slot comes up or goes down.
@@ -337,6 +346,7 @@ impl<S: Sys> Host<S> {
             &self.device(&dataset),
             &vsock,
             self.discard,
+            self.guest_egress(),
         );
         write_json_atomic(&self.layout.vm_config(name), &config)?;
         let api = self.layout.api_socket(name);
