@@ -2,6 +2,9 @@
 //! is replaced or removed; installation must succeed before a TAP comes up.
 
 use std::fs;
+use std::io::Write;
+use std::os::unix::net::UnixStream;
+use std::time::Duration;
 
 use super::{Host, path_str, replace_file};
 use crate::net::Slot;
@@ -28,6 +31,9 @@ impl<S: Sys> Host<S> {
             self.sh("ip", &["link", "set", "dev", &tap, "up"])?;
             Ok(())
         })();
+        if configured.is_ok() {
+            self.tell_egress("up", slot);
+        }
         if let Err(original) = configured {
             return Err(match self.tap_down(slot) {
                 Ok(()) => original,
@@ -40,6 +46,8 @@ impl<S: Sys> Host<S> {
     }
 
     pub(super) fn tap_down(&self, slot: Slot) -> Result<()> {
+        // Before the address goes, so the proxy closes its listeners first.
+        self.tell_egress("down", slot);
         let tap = slot.tap();
         let deleted = self.sys.run("ip", &["link", "del", &tap])?;
         if !deleted.success() {
@@ -98,11 +106,24 @@ impl<S: Sys> Host<S> {
         if existing {
             policy.push_str(&format!("delete table inet {table}\n"));
         }
+        // With egress, the guest may open exactly three things, all to its own
+        // host address on its own TAP: the proxy, and DNS over UDP and TCP.
+        // Each rule names the TAP and both addresses, never the subnet, so no
+        // guest reaches another machine's listeners (E-12).
+        let host = slot.host_ip();
+        let mut egress_rules = String::new();
+        if self.egress.is_some() {
+            for (protocol, port) in [("tcp", EGRESS_PROXY_PORT), ("udp", 53), ("tcp", 53)] {
+                egress_rules.push_str(&format!(
+                    "add rule inet {table} input iifname \"{tap}\" ip saddr {guest} ip daddr {host} {protocol} dport {port} accept\n"
+                ));
+            }
+        }
         policy.push_str(&format!(
             "add table inet {table}\n\
 add chain inet {table} input {{ type filter hook input priority -10; policy accept; }}\n\
 add rule inet {table} input iifname \"{tap}\" ip saddr {guest} ct direction reply ct state established,related accept\n\
-add rule inet {table} input iifname \"{tap}\" drop\n\
+{egress_rules}add rule inet {table} input iifname \"{tap}\" drop\n\
 add chain inet {table} forward {{ type filter hook forward priority -10; policy accept; }}\n\
 add rule inet {table} forward iifname \"{tap}\" drop\n\
 add rule inet {table} forward oifname \"{tap}\" drop\n"
@@ -143,4 +164,36 @@ add rule inet {table} forward oifname \"{tap}\" drop\n"
 
 fn table_name(slot: Slot) -> String {
     format!("hearth_{}", slot.tap())
+}
+
+/// The port `hearth-egress` proxies on, on each machine's host address.
+const EGRESS_PROXY_PORT: u16 = 3128;
+
+impl<S: Sys> Host<S> {
+    /// Tells `hearth-egress` that `slot` is `up` or `down`: one JSON line on
+    /// its unix socket. Best effort by design. With no socket, or no process
+    /// behind it, the machine simply has no proxy, which is what a host
+    /// without egress already looks like; a machine never fails to start or
+    /// stop because the proxy is absent.
+    fn tell_egress(&self, event: &str, slot: Slot) {
+        let Some(events) = &self.egress else {
+            return;
+        };
+        let sent = (|| -> std::io::Result<()> {
+            let mut stream = UnixStream::connect(events)?;
+            stream.set_write_timeout(Some(Duration::from_secs(1)))?;
+            stream.write_all(format!("{{\"{event}\":{}}}\n", slot.get()).as_bytes())
+        })();
+        if let Err(err) = sent
+            && !matches!(
+                err.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::ConnectionRefused
+            )
+        {
+            eprintln!(
+                "hearth-host: cannot tell hearth-egress slot {} is {event}: {err}",
+                slot.get()
+            );
+        }
+    }
 }

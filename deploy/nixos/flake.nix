@@ -58,6 +58,13 @@
             controlPlaneKeys = [ "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIControlPlaneKeyForEvaluation0000 hearth-control" ];
             controlPlaneAddresses = [ "10.77.0.1" ];
             arcMaxMiB = 8192;
+            egress = {
+              enable = true;
+              allow = [
+                "crates.io"
+                "*.github.com"
+              ];
+            };
             replication = {
               enable = true;
               target = "backup/hearth";

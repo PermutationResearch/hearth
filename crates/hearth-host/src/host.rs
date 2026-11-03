@@ -108,6 +108,9 @@ pub struct Host<S: Sys> {
     launch: LaunchMode,
     filesystem: Option<FilesystemConfig>,
     discard: firecracker::BlockDiscard,
+    /// Where `hearth-egress` listens for slot events; `None` when this host
+    /// has no egress config (docs/plans/guest-egress.md, E-9).
+    egress: Option<PathBuf>,
 }
 
 impl<S: Sys> Host<S> {
@@ -121,7 +124,16 @@ impl<S: Sys> Host<S> {
             launch,
             filesystem: None,
             discard: firecracker::BlockDiscard::Off,
+            egress: None,
         }
+    }
+
+    /// Opts this host into guest egress: each TAP accepts its own guest's
+    /// proxy and DNS traffic to its own host address, and `hearth-egress` is
+    /// told on `events` when a slot comes up or goes down.
+    pub fn with_egress(mut self, events: impl Into<PathBuf>) -> Self {
+        self.egress = Some(events.into());
+        self
     }
 
     pub fn with_filesystem(mut self, config: FilesystemConfig) -> Self {

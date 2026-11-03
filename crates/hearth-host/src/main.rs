@@ -135,6 +135,11 @@ struct Args {
     flags: Vec<(String, String)>,
 }
 
+/// The operator's egress config; its presence turns egress on for this host.
+const EGRESS_CONFIG: &str = "/etc/hearth/egress.toml";
+/// Where `hearth-egress` listens for slot events.
+const EGRESS_EVENTS: &str = "/run/hearth/egress.sock";
+
 const BOOL_FLAGS: &[&str] = &[
     "--help",
     "-h",
@@ -370,6 +375,12 @@ fn run(raw: Vec<String>) -> Result<()> {
     let host = Host::new(cfg, RealSys)
         .with_filesystem(filesystem)
         .with_block_discard(discard);
+    // Egress is on only where the operator wrote its config (E-9).
+    let host = if std::path::Path::new(EGRESS_CONFIG).exists() {
+        host.with_egress(EGRESS_EVENTS)
+    } else {
+        host
+    };
     let host = if unsafe_direct {
         host.unsafe_direct_development()
     } else {

@@ -21,6 +21,7 @@ pub mod guard;
 pub mod ledger;
 pub mod limits;
 pub mod proxy;
+pub mod slots;
 
 /// How long any single connect, header read or write may take.
 pub const IO_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
