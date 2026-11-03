@@ -7,8 +7,8 @@
 #   scripts/gate-egress.sh            format, clippy, tests, NixOS eval, every egress red proof
 #   scripts/gate-egress.sh --quick    format, clippy, tests and NixOS eval; no red proofs
 #
-# The NixOS step evaluates deploy/nixos's checks (nothing is built) and is
-# skipped, and said so, where `nix` is not installed.
+# The NixOS step evaluates deploy/nixos's and images/nixos's checks (nothing
+# is built) and is skipped, and said so, where `nix` is not installed.
 #
 # Cargo runs in the Lima VM through scripts/lima-dev.sh, like every other Rust
 # check here. HEARTH_EGRESS_CARGO names another cargo instead: hearth-egress has
@@ -49,14 +49,17 @@ step "format" "${cargo[@]}" fmt -p hearth-egress -p hearth-host --check
 step "clippy" "${cargo[@]}" clippy --locked --offline -p hearth-egress -p hearth-host --all-targets -- -D warnings
 step "egress tests" "${cargo[@]}" test --locked --offline -p hearth-egress -- --include-ignored
 step "host network tests" "${cargo[@]}" test --locked --offline -p hearth-host --test network_isolation
+step "dispatcher proxy tests" "${cargo[@]}" test --locked --offline -p hearth-host --test egress_env
 
 nixos_eval() {
   local system out
-  for system in aarch64-linux x86_64-linux; do
-    out=$(cd deploy/nixos && nix --extra-experimental-features 'nix-command flakes' \
-      eval --no-write-lock-file ".#evalChecks.${system}" --json 2>&1 | tail -1)
-    echo "${system}: ${out}"
-    [[ "${out}" == *'"failures":[]'*'"ok":true'* ]] || return 1
+  for flake in deploy/nixos images/nixos; do
+    for system in aarch64-linux x86_64-linux; do
+      out=$(cd "${flake}" && nix --extra-experimental-features 'nix-command flakes' \
+        eval --no-write-lock-file ".#evalChecks.${system}" --json 2>&1 | tail -1)
+      echo "${flake} ${system}: ${out}"
+      [[ "${out}" == *'"failures":[]'*'"ok":true'* ]] || return 1
+    done
   done
 }
 if command -v nix >/dev/null 2>&1; then

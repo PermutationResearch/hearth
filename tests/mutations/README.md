@@ -464,7 +464,7 @@ The [combined Linux receipt](../../docs/verification/combined-native-2026-10-24/
 
 ## Guest egress proxy — 2026-11-03
 
-Fourteen proofs guard guest egress (`crates/hearth-egress` and hearth-host's TAP rules) ([spec](../../docs/plans/guest-egress.md),
+Seventeen proofs guard guest egress (`crates/hearth-egress` and hearth-host's TAP rules) ([spec](../../docs/plans/guest-egress.md),
 [decisions](../../docs/decisions/guest-egress.md)). Their checks run cargo in
 the Lima VM by default; `HEARTH_EGRESS_CARGO` names another cargo, because the
 crate builds on any host. `scripts/gate-egress.sh` replays them all.
@@ -483,3 +483,6 @@ crate builds on any host. `scripts/gate-egress.sh` replays them all.
 - `egress-tap-rules-only-when-opted-in`: without the egress config no TAP opens a port.
 - `egress-host-tells-slot-up`: hearth-egress hears when a slot comes up.
 - `egress-events-refuse-bad-slots`: an event for slot 0 or past the last slot is ignored.
+- `egress-boot-flag-only-when-opted-in`: without the egress config a guest boots without `hearth.egress=1`.
+- `egress-dispatcher-checks-proxy-address`: agent commands get proxy variables only for a machine's own proxy address.
+- `egress-dispatcher-refuses-links`: a proxy file that is a symbolic link is ignored.

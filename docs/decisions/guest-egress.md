@@ -136,3 +136,33 @@ it, and the module's checks are evaluation-only. The module writes the TOML
 as text: JSON strings and arrays of strings are valid TOML values. A
 hearth-egress test parses exactly that shape.
 
+## 2026-11-03 — The guest learns about egress from its kernel command line
+
+The guest needs to know two things: whether the host proxies it, and the
+proxy's address. The address is the host end of its own `/30`, which the
+guest already derives from its MAC. Whether egress is on, it cannot derive.
+If the guest always set a route and proxy, a host without egress would drop
+its SYNs, and every tool would hang until its connect timeout instead of
+failing at once as it does today. hearth-host therefore appends
+`hearth.egress=1` to the Firecracker boot arguments, only when its egress
+config exists. The NixOS image's `hearth-net` acts only on that flag. The
+alternative was to pass the flag through the account-writing filesystem
+worker, which changes that worker's protocol for one bit.
+
+## 2026-11-03 — Agent commands get the proxy from a root-written file, checked
+
+When the flag is set, `hearth-net` (root, at boot) writes
+`http://<host>:3128` to `/run/hearth/egress.env`. The login dispatcher reads
+that file's first line before its `env -i` and passes the six proxy
+variables only if the line is exactly `http://172.30.<n>.<n>:3128` and the
+file is a regular file, not a link. Anything else passes nothing. The
+dispatcher text is the same for every guest, and nothing about a machine is
+baked into it. A guest's root could point its own agents at another
+address, but it can already do anything to its own guest, and the host's
+TAP rules still allow only that guest's proxy and DNS. `no_proxy` stays
+`localhost,127.0.0.1` (E-12). Login shells read the same file through
+`environment.extraInit`, and services started after boot, such as
+nix-daemon, get the variables from `systemctl set-environment`. Ubuntu
+guests run no `hearth-net`, so they get none of this until their image has
+an equivalent; the dispatcher simply finds no file.
+

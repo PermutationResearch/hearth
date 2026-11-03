@@ -361,6 +361,42 @@ console.
   a guest using any of it. The acceptance list below needs 2b and 2c and a
   Linux KVM host.
 
+### As built: PR 2b, 2026-11-03
+
+Branch `feat/egress-guest`, stacked on 2a.
+
+- **hearth-host:** with egress on, the Firecracker boot arguments end in
+  `hearth.egress=1` (`firecracker::GuestEgress`, both the direct and the
+  jailed launch). Without it they are exactly as before.
+- **Login dispatcher** (`host/accounts.rs`): before `env -i`, it reads
+  `/run/hearth/egress.env` and passes `http_proxy`, `https_proxy`, their
+  upper-case forms and `no_proxy=localhost,127.0.0.1`, only for a regular
+  file whose first line is a machine proxy address. A real Bash runs the
+  snippet in `tests/egress_env.rs` against good, hostile, missing and
+  linked files.
+- **Guest image** (`images/nixos/guest.nix`, `hearth-net`): on the flag, it
+  adds the default route via the host end of the `/30`, registers that
+  address with `resolvconf`, writes the proxy file, and sets the variables
+  for later services. Login shells read the file in
+  `environment.extraInit`. Without the flag nothing changes.
+- **Red proofs**, 17 in all, caught: `egress-boot-flag-only-when-opted-in`,
+  `egress-dispatcher-checks-proxy-address` and
+  `egress-dispatcher-refuses-links` are new. The image's eval checks (5)
+  run in the gate; one was shown to fail with the flag's `exit 0` removed.
+- **Checks run** on macOS: format; clippy on both crates; the hearth-host
+  suites this touches (egress_env 4, network_isolation 10, net_and_config
+  7, accounts 28, jailed_launch 13, lifecycle 20); the whole hearth-host
+  suite apart from the two known macOS `vsock` path-length failures; `nix
+  eval` of both flakes for aarch64 and x86_64. The snippet ran under macOS
+  Bash 3.2; the guest has Bash 5. **Not run:** booting the image, a real
+  route or resolver, a tool fetching through the proxy.
+- **Not done here:** the Chromium policy and per-tool config files the spec
+  lists. `curl`, `git`, `cargo`, `pip`, `npm` and nix read these
+  environment variables, so they should need no file of their own. That is
+  not yet verified in a guest; the acceptance run will show it. Chromium
+  needs its policy when the browser item (agent reach 3) lands.
+
+
 ## Acceptance
 
 Run on a Linux host with KVM and a real machine.
