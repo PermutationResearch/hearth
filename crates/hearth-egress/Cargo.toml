@@ -13,5 +13,8 @@ toml.workspace = true
 jiff.workspace = true
 tokio = { workspace = true, features = ["sync", "signal"] }
 
+[dev-dependencies]
+proptest.workspace = true
+
 [lints]
 workspace = true

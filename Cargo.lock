@@ -1477,6 +1477,7 @@ name = "hearth-egress"
 version = "0.1.0"
 dependencies = [
  "jiff",
+ "proptest",
  "serde",
  "serde_json",
  "tokio",

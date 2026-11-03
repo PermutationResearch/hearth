@@ -45,6 +45,28 @@ pub struct Entry<'a> {
     pub denied: Option<&'static str>,
 }
 
+/// One DNS query, in the same file as the proxy's rows. `kind` tells the two
+/// apart at ingest.
+#[derive(Debug, Serialize)]
+pub struct DnsEntry<'a> {
+    /// UTC, RFC 3339 with milliseconds.
+    pub at: String,
+    /// Always `dns`.
+    pub kind: &'static str,
+    pub slot: u16,
+    /// `udp` or `tcp`.
+    pub transport: &'static str,
+    /// The first question's name, lower-cased, as the guest asked it.
+    pub name: &'a str,
+    /// The upstream's response code (0 is an answer, 3 a name that does not
+    /// exist), or the code the forwarder answered with itself.
+    pub status: u8,
+    pub ms: u64,
+    /// Why the forwarder refused or failed it; absent when upstream answered.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub denied: Option<&'static str>,
+}
+
 /// The writer. Cheap to clone through `Arc`; holds only the directory.
 #[derive(Debug, Clone)]
 pub struct Ledger {
@@ -98,8 +120,19 @@ impl Ledger {
     /// caller logs and carries on; a request is never refused because the log
     /// failed.
     pub async fn append(&self, entry: &Entry<'_>) -> io::Result<()> {
-        let day = entry
-            .at
+        self.write(&entry.at, entry).await
+    }
+
+    /// Appends one DNS line; see [`Ledger::append`].
+    ///
+    /// # Errors
+    /// As [`Ledger::append`].
+    pub async fn append_dns(&self, entry: &DnsEntry<'_>) -> io::Result<()> {
+        self.write(&entry.at, entry).await
+    }
+
+    async fn write(&self, at: &str, entry: &impl Serialize) -> io::Result<()> {
+        let day = at
             .get(..10)
             .ok_or_else(|| io::Error::other("timestamp is shorter than a date"))?;
         let mut line = serde_json::to_vec(entry).map_err(io::Error::other)?;

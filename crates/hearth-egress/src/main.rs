@@ -1,14 +1,16 @@
-//! The `hearth-egress` binary: one proxy listener per machine.
+//! The `hearth-egress` binary: one proxy listener and one resolver per machine.
 //!
 //! This is what the root-owned systemd unit runs. It reads
-//! `/etc/hearth/egress.toml` (or `--config`), binds every listener, and stays
-//! up until the unit stops it. A host without that file has no reason to run
+//! `/etc/hearth/egress.toml` (or `--config`), binds every listener (the proxy
+//! port named in the file, and UDP and TCP port 53 on the same address), and
+//! stays up until the unit stops it. A host without that file has no reason to run
 //! this unit at all: no file means no listener and no rule.
 
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use hearth_egress::config::{Config, slot_of};
+use hearth_egress::config::{Config, DNS_PORT, slot_of};
+use hearth_egress::dns::Forwarder;
 use hearth_egress::guard::SystemResolver;
 use hearth_egress::ledger::Ledger;
 use hearth_egress::limits::Limits;
@@ -46,8 +48,10 @@ async fn run(path: &str) -> Result<(), Box<dyn std::error::Error>> {
     let config = Config::load(path)?;
     let allowlist = config.egress.allowlist()?;
     let ledger = Ledger::open(&config.egress.state_dir)?;
+    let resolv_conf = std::fs::read_to_string("/etc/resolv.conf").unwrap_or_default();
+    let upstream = config.egress.upstream(&resolv_conf)?;
     println!(
-        "hearth-egress: {} allowlist entries, {} listeners, log {}",
+        "hearth-egress: {} allowlist entries, {} listeners, resolver {upstream}, log {}",
         allowlist.len(),
         config.egress.listeners.len(),
         ledger.dir().display()
@@ -58,13 +62,33 @@ async fn run(path: &str) -> Result<(), Box<dyn std::error::Error>> {
         let slot = slot_of(*address).ok_or_else(|| {
             format!("{address} is not a machine's host-side address, so its log rows could not be attributed")
         })?;
+        // One budget per machine, shared by its proxy and its resolver.
+        let limits = Arc::new(
+            Limits::new(config.egress.max_tunnels, config.egress.bytes_per_minute)
+                .with_queries_per_minute(config.egress.dns_per_minute),
+        );
         let proxy = Arc::new(Proxy::new(
             allowlist.clone(),
             SystemResolver,
             ledger.clone(),
-            Limits::new(config.egress.max_tunnels, config.egress.bytes_per_minute),
+            Arc::clone(&limits),
             path,
         ));
+        let forwarder = Arc::new(Forwarder::new(upstream, ledger.clone(), limits));
+        let dns = std::net::SocketAddr::new(address.ip(), DNS_PORT);
+        let udp_forwarder = Arc::clone(&forwarder);
+        tasks.spawn(async move {
+            let socket =
+                bind_with_retry(|| tokio::net::UdpSocket::bind(dns), BIND_RETRY_DELAY).await?;
+            println!("hearth-egress: resolving on udp {dns} for slot {slot}");
+            udp_forwarder.serve_udp(socket, slot).await
+        });
+        tasks.spawn(async move {
+            let listener =
+                bind_with_retry(|| tokio::net::TcpListener::bind(dns), BIND_RETRY_DELAY).await?;
+            println!("hearth-egress: resolving on tcp {dns} for slot {slot}");
+            forwarder.serve_tcp(listener, slot).await
+        });
         let address = *address;
         tasks.spawn(async move {
             let listener =

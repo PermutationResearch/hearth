@@ -1,9 +1,10 @@
 //! What one machine may spend.
 //!
-//! Two limits, both per listener: how many tunnels may be open at once, and
-//! how many bytes may cross in the current minute. A spent minute refuses new
-//! tunnels; it does not cut one already running, because cutting a download
-//! half way through is worse for the guest than refusing the next one.
+//! Three limits, all per machine: how many tunnels may be open at once, how
+//! many bytes may cross in the current minute, and how many DNS queries may be
+//! forwarded in it. A spent minute refuses new tunnels; it does not cut one
+//! already running, because cutting a download half way through is worse for
+//! the guest than refusing the next one.
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -28,6 +29,25 @@ pub struct Limits {
     bytes_per_minute: u64,
     window: Mutex<Window>,
     refused: AtomicU64,
+    queries_per_minute: u64,
+    queries: Mutex<QueryWindow>,
+}
+
+#[derive(Debug)]
+struct QueryWindow {
+    started: Instant,
+    allowed: u64,
+    refused: u64,
+}
+
+/// Whether one DNS query may be forwarded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Query {
+    /// Within the minute's budget.
+    Allowed,
+    /// Over it. `first` is true for the first refusal of the minute, so a
+    /// flood writes one log line rather than one per packet.
+    Refused { first: bool },
 }
 
 impl Limits {
@@ -44,7 +64,42 @@ impl Limits {
                 bytes: 0,
             }),
             refused: AtomicU64::new(0),
+            queries_per_minute: u64::MAX,
+            queries: Mutex::new(QueryWindow {
+                started: Instant::now(),
+                allowed: 0,
+                refused: 0,
+            }),
         }
+    }
+
+    /// Sets the DNS queries a machine may send per minute. Without it there
+    /// is no query limit, which only tests rely on.
+    #[must_use]
+    pub fn with_queries_per_minute(mut self, queries: u64) -> Self {
+        self.queries_per_minute = queries.max(1);
+        self
+    }
+
+    /// Counts one DNS query, well-formed or not, against the minute.
+    #[must_use]
+    pub fn query(&self) -> Query {
+        let mut window = self.queries.lock().expect("egress limits query window");
+        if window.started.elapsed() >= WINDOW {
+            *window = QueryWindow {
+                started: Instant::now(),
+                allowed: 0,
+                refused: 0,
+            };
+        }
+        if window.allowed >= self.queries_per_minute {
+            window.refused = window.refused.saturating_add(1);
+            return Query::Refused {
+                first: window.refused == 1,
+            };
+        }
+        window.allowed += 1;
+        Query::Allowed
     }
 
     /// Takes a tunnel slot without waiting. `None` means every slot is in use.
@@ -124,6 +179,15 @@ mod tests {
         assert_eq!(limits.refused(), 1);
         drop(held);
         assert!(limits.try_tunnel().is_some());
+    }
+
+    #[test]
+    fn queries_beyond_the_minute_are_refused() {
+        let limits = Limits::new(1, 10).with_queries_per_minute(2);
+        assert_eq!(limits.query(), Query::Allowed);
+        assert_eq!(limits.query(), Query::Allowed);
+        assert_eq!(limits.query(), Query::Refused { first: true });
+        assert_eq!(limits.query(), Query::Refused { first: false });
     }
 
     #[test]

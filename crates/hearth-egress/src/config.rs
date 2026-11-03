@@ -39,6 +39,13 @@ pub struct Egress {
     /// A minute already spent refuses new tunnels; open ones are not cut.
     #[serde(default = "default_bytes_per_minute")]
     pub bytes_per_minute: u64,
+    /// DNS queries per machine per minute, over UDP and TCP together.
+    #[serde(default = "default_dns_per_minute")]
+    pub dns_per_minute: u64,
+    /// Where queries are forwarded. Absent: the first `nameserver` in the
+    /// host's `/etc/resolv.conf`, port 53, read once at start.
+    #[serde(default)]
+    pub resolver: Option<SocketAddr>,
 }
 
 fn default_max_tunnels() -> usize {
@@ -48,6 +55,13 @@ fn default_max_tunnels() -> usize {
 fn default_bytes_per_minute() -> u64 {
     200 * 1024 * 1024
 }
+
+fn default_dns_per_minute() -> u64 {
+    1000
+}
+
+/// The port every machine's resolver listens on, on its host-side address.
+pub const DNS_PORT: u16 = 53;
 
 /// Why a configuration was refused. Every variant names the entry a person
 /// has to edit.
@@ -157,8 +171,46 @@ impl Egress {
                 why: "must be at least 1".into(),
             });
         }
+        if self.dns_per_minute == 0 {
+            return Err(Error::Invalid {
+                field: "dns_per_minute",
+                why: "must be at least 1".into(),
+            });
+        }
+        if let Some(resolver) = self.resolver
+            && (resolver.ip().is_unspecified() || slot_of_ip(resolver.ip()).is_some())
+        {
+            return Err(Error::Invalid {
+                field: "resolver",
+                why: format!(
+                    "{resolver} is not a resolver this host can forward to; name the \
+                     host's own upstream, not a machine address"
+                ),
+            });
+        }
         Allowlist::parse(&self.allow).map_err(Error::Allow)?;
         Ok(())
+    }
+
+    /// Where DNS queries go: [`Egress::resolver`], or else the first
+    /// `nameserver` in `resolv_conf`'s text.
+    ///
+    /// # Errors
+    /// Returns [`Error::Invalid`] when neither names one.
+    pub fn upstream(&self, resolv_conf: &str) -> Result<SocketAddr, Error> {
+        if let Some(resolver) = self.resolver {
+            return Ok(resolver);
+        }
+        resolv_conf
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix("nameserver"))
+            .filter_map(|rest| rest.trim().parse::<IpAddr>().ok())
+            .map(|ip| SocketAddr::new(ip, DNS_PORT))
+            .next()
+            .ok_or_else(|| Error::Invalid {
+                field: "resolver",
+                why: "is absent and /etc/resolv.conf names no nameserver".into(),
+            })
     }
 
     /// The compiled allowlist.
@@ -197,7 +249,13 @@ pub const STARTER_ALLOW: &[&str] = &[
 /// address.
 #[must_use]
 pub fn slot_of(address: SocketAddr) -> Option<u16> {
-    let IpAddr::V4(v4) = address.ip() else {
+    slot_of_ip(address.ip())
+}
+
+/// [`slot_of`] for a bare address.
+#[must_use]
+pub fn slot_of_ip(ip: IpAddr) -> Option<u16> {
+    let IpAddr::V4(v4) = ip else {
         return None;
     };
     let [first, second, third, fourth] = v4.octets();
@@ -271,6 +329,30 @@ mod tests {
             let text = document(&[]).replace("172.30.0.5:3128", address);
             assert!(Config::parse(&text).is_err(), "{address} should be refused");
         }
+    }
+
+    #[test]
+    fn the_resolver_defaults_to_the_hosts_first_nameserver() {
+        let config = Config::parse(&document(&[])).expect("config");
+        assert_eq!(config.egress.dns_per_minute, 1000);
+        let upstream = config
+            .egress
+            .upstream("# comment\nsearch example\nnameserver 192.0.2.53\nnameserver 192.0.2.54\n")
+            .expect("upstream");
+        assert_eq!(upstream, "192.0.2.53:53".parse().expect("addr"));
+        assert!(config.egress.upstream("search example\n").is_err());
+    }
+
+    #[test]
+    fn a_machine_address_is_refused_as_the_resolver() {
+        let text = format!("{}resolver = \"172.30.0.5:53\"\n", document(&[]));
+        assert!(Config::parse(&text).is_err());
+        let text = format!("{}resolver = \"192.0.2.53:53\"\n", document(&[]));
+        let config = Config::parse(&text).expect("explicit resolver");
+        assert_eq!(
+            config.egress.upstream("").expect("upstream"),
+            "192.0.2.53:53".parse().expect("addr")
+        );
     }
 
     #[test]

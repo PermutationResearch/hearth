@@ -380,7 +380,7 @@ pub struct Proxy<R> {
     allowlist: Allowlist,
     guard: Guard<R>,
     ledger: Ledger,
-    limits: Limits,
+    limits: Arc<Limits>,
     connections: Arc<Semaphore>,
     /// The path the refusal text names, so it matches the unit's file.
     config_path: String,
@@ -392,9 +392,10 @@ impl<R: Resolve + 'static> Proxy<R> {
         allowlist: Allowlist,
         resolver: R,
         ledger: Ledger,
-        limits: Limits,
+        limits: impl Into<Arc<Limits>>,
         config_path: impl Into<String>,
     ) -> Self {
+        let limits = limits.into();
         let connections = Arc::new(Semaphore::new(
             (limits.max_tunnels() * CONNECTIONS_PER_TUNNEL).max(8),
         ));
@@ -627,7 +628,9 @@ fn truncate(value: &str, max: usize) -> String {
     }
 }
 
-fn peer_matches_slot(peer: std::net::IpAddr, slot: u16) -> bool {
+/// Whether `peer` is the guest address of `slot`: the host side is `.1` of the
+/// machine's `/30`, the guest `.2`.
+pub(crate) fn peer_matches_slot(peer: std::net::IpAddr, slot: u16) -> bool {
     if !(1..=16_383).contains(&slot) {
         return false;
     }
