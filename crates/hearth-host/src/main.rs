@@ -139,6 +139,8 @@ struct Args {
 const EGRESS_CONFIG: &str = "/etc/hearth/egress.toml";
 /// Where `hearth-egress` listens for slot events.
 const EGRESS_EVENTS: &str = "/run/hearth/egress.sock";
+/// hearth-egress's `state_dir`; deploy/nixos/host.nix writes this value.
+const EGRESS_STATE: &str = "/var/lib/hearth-egress";
 
 const BOOL_FLAGS: &[&str] = &[
     "--help",
@@ -378,6 +380,7 @@ fn run(raw: Vec<String>) -> Result<()> {
     // Egress is on only where the operator wrote its config (E-9).
     let host = if std::path::Path::new(EGRESS_CONFIG).exists() {
         host.with_egress(EGRESS_EVENTS)
+            .with_egress_log(EGRESS_STATE)
     } else {
         host
     };

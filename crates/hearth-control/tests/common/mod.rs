@@ -229,6 +229,10 @@ pub struct FakeRpc {
     calls: Mutex<Vec<Value>>,
     fail_next: Mutex<Option<String>>,
     reply_next: Mutex<Option<Value>>,
+    /// Replies for the calls after `reply_next`, in order.
+    replies_after: Mutex<std::collections::VecDeque<Value>>,
+    /// Ops that fail with this message, every time.
+    fail_ops: Mutex<std::collections::BTreeMap<String, String>>,
     partial_resources: Mutex<std::collections::BTreeSet<String>>,
     start_reply: Mutex<Option<std::result::Result<Value, String>>>,
     /// Where `connect` (the host's vsock relay) leads, when set.
@@ -275,6 +279,8 @@ impl FakeRpc {
             calls: Mutex::new(Vec::new()),
             fail_next: Mutex::new(None),
             reply_next: Mutex::new(None),
+            replies_after: Mutex::new(Default::default()),
+            fail_ops: Mutex::new(Default::default()),
             partial_resources: Mutex::new(Default::default()),
             start_reply: Mutex::new(None),
             relay_to: Mutex::new(None),
@@ -302,6 +308,19 @@ impl FakeRpc {
     /// that misbehaves.
     pub fn reply_next(&self, reply: Value) {
         *self.reply_next.lock().unwrap() = Some(reply);
+    }
+
+    /// One more given reply, after `reply_next` and any earlier ones.
+    pub fn then_reply(&self, reply: Value) {
+        self.replies_after.lock().unwrap().push_back(reply);
+    }
+
+    /// Every call of `op` fails with `error`.
+    pub fn fail_on_op(&self, op: &str, error: &str) {
+        self.fail_ops
+            .lock()
+            .unwrap()
+            .insert(op.to_owned(), error.to_owned());
     }
 
     /// Replace a start's reply only after the real in-process host acted.
@@ -371,7 +390,16 @@ impl HostRpc for FakeRpc {
 
     async fn call(&self, _host: &registry::Host, request: &Value) -> Result<Value> {
         self.calls.lock().unwrap().push(request.clone());
+        if let Some(error) = request["op"]
+            .as_str()
+            .and_then(|op| self.fail_ops.lock().unwrap().get(op).cloned())
+        {
+            return Err(Error::Host(error));
+        }
         if let Some(reply) = self.reply_next.lock().unwrap().take() {
+            return Ok(reply);
+        }
+        if let Some(reply) = self.replies_after.lock().unwrap().pop_front() {
             return Ok(reply);
         }
         if let Some(error) = self.fail_next.lock().unwrap().take() {

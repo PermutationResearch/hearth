@@ -133,6 +133,13 @@ pub enum Request {
     Info {},
     /// What each machine uses now, and this host's build.
     Usage {},
+    /// Read the egress request log: complete lines from `from` in `file`.
+    EgressLog {
+        #[serde(default)]
+        file: Option<String>,
+        #[serde(default)]
+        from: u64,
+    },
 }
 
 /// Parse one request, run it, and render the response. Never panics on bad
@@ -252,5 +259,8 @@ pub fn handle<S: Sys>(host: &Host<S>, req: Request) -> Result<Value> {
         Request::Receipt { artifact } => Ok(serde_json::to_value(host.receipt(&artifact)?)?),
         Request::Info {} => Ok(serde_json::to_value(host.info()?)?),
         Request::Usage {} => Ok(serde_json::to_value(host.usage()?)?),
+        Request::EgressLog { file, from } => Ok(serde_json::to_value(
+            host.egress_log(file.as_deref(), from)?,
+        )?),
     }
 }

@@ -14,6 +14,7 @@ export const keys = {
   checkpoints: (team: string, name: string) => ["checkpoints", team, name] as const,
   restorePreview: (team: string, name: string, id: string) => ["checkpoints", team, name, "preview", id] as const,
   previews: (team: string, name: string) => ["previews", team, name] as const,
+  outbound: (team: string, name: string, all: boolean) => ["outbound", team, name, all] as const,
   grants: (team: string, name: string) => ["grants", team, name] as const,
   durable: (team: string, name: string) => ["durable", team, name] as const,
   accounts: (team: string, name: string) => ["accounts", team, name] as const,

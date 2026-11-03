@@ -93,6 +93,9 @@ pub struct Sampled {
     pub hosts: usize,
     /// Hosts that could not be read, and why.
     pub failed: Vec<(String, String)>,
+    /// Hosts whose egress log could not be brought in, and why. Their usage
+    /// was stored; the next tick continues from the log's cursor.
+    pub egress_failed: Vec<(String, String)>,
 }
 
 /// One machine as the console shows it. Figures are absent when there is no
@@ -191,6 +194,12 @@ impl<R: HostRpc> Control<R> {
                 Ok(report) => {
                     self.store_usage(id, &report).await?;
                     sampled.hosts += 1;
+                    // Beside the sample, so a host is read once per interval.
+                    if let Err(e) = self.ingest_egress(&host).await {
+                        sampled
+                            .egress_failed
+                            .push((host.name.clone(), e.to_string()));
+                    }
                 }
                 Err(e) => sampled.failed.push((host.name.clone(), e.to_string())),
             }

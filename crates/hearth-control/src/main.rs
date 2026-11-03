@@ -785,6 +785,9 @@ async fn serve(config: &Config) -> Result<()> {
                     for (host, error) in sampled.failed {
                         eprintln!("hearth-control: usage of host {host}: {error}");
                     }
+                    for (host, error) in sampled.egress_failed {
+                        eprintln!("hearth-control: egress log of host {host}: {error}");
+                    }
                 }
                 Err(e) => eprintln!("hearth-control: usage sampling: {e}"),
             }

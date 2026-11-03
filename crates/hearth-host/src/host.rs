@@ -3,6 +3,7 @@ mod capacity;
 mod checkpoint;
 mod cleanup;
 mod connect;
+mod egress_log;
 mod filesystem;
 mod images;
 mod jail;
@@ -10,6 +11,8 @@ mod network;
 mod presence;
 mod recovery;
 mod usage;
+
+pub use egress_log::{EgressLog, MAX_CHUNK as EGRESS_LOG_MAX_CHUNK, read_log};
 
 use std::fs::{self, File, OpenOptions};
 use std::net::{SocketAddr, SocketAddrV4};
@@ -111,6 +114,8 @@ pub struct Host<S: Sys> {
     /// Where `hearth-egress` listens for slot events; `None` when this host
     /// has no egress config (docs/plans/guest-egress.md, E-9).
     egress: Option<PathBuf>,
+    /// hearth-egress's state directory, for `egress_log`.
+    egress_log: Option<PathBuf>,
 }
 
 impl<S: Sys> Host<S> {
@@ -125,7 +130,14 @@ impl<S: Sys> Host<S> {
             filesystem: None,
             discard: firecracker::BlockDiscard::Off,
             egress: None,
+            egress_log: None,
         }
+    }
+
+    /// Where `egress_log` reads the request log from.
+    pub fn with_egress_log(mut self, dir: impl Into<PathBuf>) -> Self {
+        self.egress_log = Some(dir.into());
+        self
     }
 
     /// What a guest's kernel command line says about egress.

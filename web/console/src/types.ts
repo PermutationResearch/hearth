@@ -857,6 +857,24 @@ export type MachinePreview = {
   expires_at_unix: number;
 };
 
+/** One request or DNS lookup a machine made through its host's proxy
+ * (`GET .../machines/{machine}/egress`). */
+export type OutboundRequest = {
+  at_unix: number;
+  kind: "request" | "dns";
+  /** `CONNECT` or an HTTP method; for a lookup, its transport. */
+  method: string;
+  /** The host name asked for or looked up. */
+  host: string;
+  port: number;
+  status: number;
+  bytes_up: number;
+  bytes_down: number;
+  ms: number;
+  /** Why it was refused; absent when it went through. */
+  denied: string | null;
+};
+
 export type MachineCheckpoint = {
   id: string;
   thread: string;

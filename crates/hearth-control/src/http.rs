@@ -315,6 +315,10 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             get(crate::preview_proxy::list::<R, P>),
         )
         .route(
+            "/api/v1/teams/{team}/machines/{machine}/egress",
+            get(machine_egress::<R, P>),
+        )
+        .route(
             "/api/v1/teams/{team}/machines/{machine}/previews/{id}",
             delete(crate::preview_proxy::revoke::<R, P>),
         )
@@ -1228,6 +1232,34 @@ async fn machine_checkpoints<R: HostRpc, P: IdentityProvider>(
 }
 
 /// What restoring the machine to a checkpoint would not undo.
+#[derive(Deserialize)]
+struct EgressQuery {
+    /// Everything, DNS lookups included, rather than refusals only.
+    #[serde(default)]
+    all: bool,
+    #[serde(default)]
+    limit: Option<i64>,
+}
+
+/// `GET /api/v1/teams/{team}/machines/{machine}/egress`: a machine's recent
+/// outbound requests, refusals only unless `?all=true`.
+async fn machine_egress<R: HostRpc + 'static, P: IdentityProvider + 'static>(
+    State(app): State<Arc<App<R, P>>>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+    Query(q): Query<EgressQuery>,
+) -> std::result::Result<Response, ApiError> {
+    let who = principal(&app, &headers).await?;
+    let (record, _, _) = app
+        .control
+        .machine_for(&who, &team, &machine, Action::ViewMachine)
+        .await?;
+    let limit = q.limit.unwrap_or(100).clamp(1, 500);
+    let client = app.control.pool.get().await.map_err(Error::from)?;
+    let rows = crate::service::egress::recent_outbound(&*client, record.id, !q.all, limit).await?;
+    Ok(Json(crate::service::egress::outbound_body(&rows)).into_response())
+}
+
 async fn restore_preview<R: HostRpc, P: IdentityProvider>(
     State(app): Shared<R, P>,
     headers: HeaderMap,

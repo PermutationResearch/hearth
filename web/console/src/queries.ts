@@ -5,6 +5,7 @@ import { machinePath, pollEvery } from "./queryPaths";
 import type { Answer } from "./questions";
 import type {
   MachinePreview,
+  OutboundRequest,
   AuditFilter,
   AuditPage,
   Certificate,
@@ -136,6 +137,21 @@ export function usePreviews(team: string, name: string) {
     queryKey: keys.previews(team, name),
     queryFn: async () =>
       (await api.get<{ previews: MachinePreview[] }>(`${machinePath(team, name)}/previews`)).previews,
+    refetchInterval: 60_000,
+  });
+}
+
+/** A machine's recent outbound requests: refusals, or everything when `all`
+ * (docs/plans/guest-egress.md). */
+export function useOutbound(team: string, name: string, all: boolean) {
+  return useQuery({
+    queryKey: keys.outbound(team, name, all),
+    queryFn: async () =>
+      (
+        await api.get<{ requests: OutboundRequest[] }>(
+          `${machinePath(team, name)}/egress${all ? "?all=true" : ""}`,
+        )
+      ).requests,
     refetchInterval: 60_000,
   });
 }
