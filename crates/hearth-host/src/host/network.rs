@@ -170,19 +170,23 @@ fn table_name(slot: Slot) -> String {
 const EGRESS_PROXY_PORT: u16 = 3128;
 
 impl<S: Sys> Host<S> {
-    /// Tells `hearth-egress` that `slot` is `up` or `down`: one JSON line on
-    /// its unix socket. Best effort by design. With no socket, or no process
-    /// behind it, the machine simply has no proxy, which is what a host
-    /// without egress already looks like; a machine never fails to start or
-    /// stop because the proxy is absent.
+    /// Tells `hearth-egress` that `slot` is `up` or `down`. Best effort by
+    /// design: with no socket, or no process behind it, the machine simply has
+    /// no proxy, which is what a host without egress already looks like; a
+    /// machine never fails to start or stop because the proxy is absent.
     fn tell_egress(&self, event: &str, slot: Slot) {
+        self.send_egress_event(&format!("{{\"{event}\":{}}}\n", slot.get()));
+    }
+
+    /// One JSON line on `hearth-egress`'s unix socket.
+    pub(super) fn send_egress_event(&self, line: &str) {
         let Some(events) = &self.egress else {
             return;
         };
         let sent = (|| -> std::io::Result<()> {
             let mut stream = UnixStream::connect(events)?;
             stream.set_write_timeout(Some(Duration::from_secs(1)))?;
-            stream.write_all(format!("{{\"{event}\":{}}}\n", slot.get()).as_bytes())
+            stream.write_all(line.as_bytes())
         })();
         if let Err(err) = sent
             && !matches!(
@@ -191,8 +195,8 @@ impl<S: Sys> Host<S> {
             )
         {
             eprintln!(
-                "hearth-host: cannot tell hearth-egress slot {} is {event}: {err}",
-                slot.get()
+                "hearth-host: cannot tell hearth-egress {}: {err}",
+                line.trim()
             );
         }
     }

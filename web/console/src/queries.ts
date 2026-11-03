@@ -5,7 +5,9 @@ import { machinePath, pollEvery } from "./queryPaths";
 import type { Answer } from "./questions";
 import type {
   MachinePreview,
-  OutboundRequest,
+  EgressAllowOutcome,
+  EgressAllowOverview,
+  MachineOutbound,
   AuditFilter,
   AuditPage,
   Certificate,
@@ -146,13 +148,46 @@ export function usePreviews(team: string, name: string) {
 export function useOutbound(team: string, name: string, all: boolean) {
   return useQuery({
     queryKey: keys.outbound(team, name, all),
-    queryFn: async () =>
-      (
-        await api.get<{ requests: OutboundRequest[] }>(
-          `${machinePath(team, name)}/egress${all ? "?all=true" : ""}`,
-        )
-      ).requests,
+    queryFn: () => api.get<MachineOutbound>(`${machinePath(team, name)}/egress${all ? "?all=true" : ""}`),
     refetchInterval: 60_000,
+  });
+}
+
+/** Ask for a name this machine was refused; an instance admin decides. */
+export function useAskToAllow(team: string, name: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (host: string) => api.post(`${machinePath(team, name)}/egress/allow-requests`, { name: host }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["outbound", team, name] }),
+  });
+}
+
+/** Open questions about refused names, and the names allowed so far: instance
+ * admins only, the server's rule. */
+export function useEgressAllow(enabled: boolean) {
+  return useQuery({
+    queryKey: keys.egressAllow,
+    queryFn: () => api.get<EgressAllowOverview>("/api/v1/egress/allow-requests"),
+    enabled,
+    refetchInterval: 60_000,
+  });
+}
+
+export function useDecideAllow() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (decision: { id: string; allow: boolean }) =>
+      api.post<EgressAllowOutcome>(`/api/v1/egress/allow-requests/${p(decision.id)}`, { allow: decision.allow }),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.egressAllow }),
+  });
+}
+
+export function useRemoveAllowed() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (name: { host_id: string; name: string }) =>
+      api.del<EgressAllowOutcome>(`/api/v1/egress/hosts/${p(name.host_id)}/allowed/${p(name.name)}`),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.egressAllow }),
   });
 }
 

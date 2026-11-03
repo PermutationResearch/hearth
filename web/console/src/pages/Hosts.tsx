@@ -3,6 +3,7 @@ import { ConsolePage } from "../components/ConsolePage";
 import { ErrorNote } from "../components/ErrorNote";
 import { HostCard } from "../components/HostCard";
 import { useHosts, useMe } from "../queries";
+import { EgressApprovals } from "./EgressApprovals";
 
 // Instance admins only, the server's rule (`GET /api/v1/hosts`); the nav
 // shows the page to them alone.
@@ -37,6 +38,7 @@ export function Hosts() {
         </>
       )}
       {hosts.data?.length === 0 && <p className="fleet-summary">No host is enrolled yet.</p>}
+      {admin && <EgressApprovals />}
     </ConsolePage>
   );
 }

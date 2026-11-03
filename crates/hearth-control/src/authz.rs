@@ -76,6 +76,8 @@ pub enum Action {
     AskTeammate,
     /// Host capacity, cordoning and team quotas: instance-level.
     ManageCapacity,
+    /// Decide which names a host's guests may reach (operator-only, E-11).
+    ManageEgress,
     /// Restore a thread's memory log from its journal: the local admin only.
     RepairMemory,
     /// Give a team an image a host materialized (a template), or record
@@ -100,7 +102,7 @@ pub enum Action {
 }
 
 impl Action {
-    pub const ALL: [Action; 46] = [
+    pub const ALL: [Action; 47] = [
         Action::CreateTeam,
         Action::EnrollHost,
         Action::ViewTeam,
@@ -140,6 +142,7 @@ impl Action {
         Action::RemoveTeammate,
         Action::AskTeammate,
         Action::ManageCapacity,
+        Action::ManageEgress,
         Action::RepairMemory,
         Action::ManageTemplates,
         Action::ManageNotes,
@@ -190,6 +193,7 @@ impl Action {
             Action::RemoveTeammate => "teammate.remove",
             Action::AskTeammate => "teammate.ask",
             Action::ManageCapacity => "instance.capacity",
+            Action::ManageEgress => "instance.egress",
             Action::RepairMemory => "thread.memory_repair",
             Action::ManageTemplates => "image.template",
             Action::ManageNotes => "team.notes",
@@ -225,6 +229,7 @@ pub fn authorize(subject: &Subject, action: Action) -> Decision {
         Action::CreateTeam
         | Action::EnrollHost
         | Action::ManageCapacity
+        | Action::ManageEgress
         | Action::ManageTemplates => subject.local_admin || subject.instance_admin,
         // A repair the operator runs on the host, against the journal.
         Action::RepairMemory => subject.local_admin,

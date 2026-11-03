@@ -28,16 +28,8 @@ pub enum Event {
     Up(u16),
     /// The slot's TAP is about to go: close them.
     Down(u16),
-}
-
-impl Event {
-    /// The slot the event is about.
-    #[must_use]
-    pub fn slot(self) -> u16 {
-        match self {
-            Event::Up(slot) | Event::Down(slot) => slot,
-        }
-    }
+    /// The approved names changed: read them again.
+    Reload,
 }
 
 #[derive(Deserialize)]
@@ -47,17 +39,21 @@ enum Wire {
     Up(u16),
     #[serde(rename = "down")]
     Down(u16),
+    #[serde(rename = "reload")]
+    Reload(bool),
 }
 
 /// Reads one event line. `None` for anything that is not exactly
-/// `{"up":N}` or `{"down":N}` with `N` a machine slot.
+/// `{"up":N}` or `{"down":N}` with `N` a machine slot, or `{"reload":true}`.
 #[must_use]
 pub fn parse_event(line: &str) -> Option<Event> {
-    let event = match serde_json::from_str::<Wire>(line.trim()).ok()? {
-        Wire::Up(slot) => Event::Up(slot),
-        Wire::Down(slot) => Event::Down(slot),
-    };
-    (1..=MAX_SLOT).contains(&event.slot()).then_some(event)
+    let machine = |slot: u16| (1..=MAX_SLOT).contains(&slot);
+    match serde_json::from_str::<Wire>(line.trim()).ok()? {
+        Wire::Up(slot) => machine(slot).then_some(Event::Up(slot)),
+        Wire::Down(slot) => machine(slot).then_some(Event::Down(slot)),
+        Wire::Reload(true) => Some(Event::Reload),
+        Wire::Reload(false) => None,
+    }
 }
 
 /// The host-side address of `slot`: `.1` of its `/30` in `172.30.0.0/16`.
@@ -133,6 +129,8 @@ mod tests {
     fn events_are_exactly_up_or_down_of_a_machine_slot() {
         assert_eq!(parse_event("{\"up\":7}\n"), Some(Event::Up(7)));
         assert_eq!(parse_event("{\"down\":16383}"), Some(Event::Down(16_383)));
+        assert_eq!(parse_event("{\"reload\":true}\n"), Some(Event::Reload));
+        assert_eq!(parse_event("{\"reload\":false}"), None);
         for line in [
             "{\"up\":0}",
             "{\"up\":16384}",

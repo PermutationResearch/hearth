@@ -5,24 +5,35 @@
 //! request names a file and a byte offset; the reply carries complete lines
 //! from there, each with its own offset, up to [`MAX_CHUNK`] bytes. The file
 //! named in a request is only ever matched against the directory's listing, so
-//! a request cannot read anything else. Nothing here writes.
+//! a request cannot read anything else.
+//!
+//! `{"op":"egress_allow"}` replaces the file of names approved through the
+//! control plane, which Postgres is the truth for. Each read of the log carries
+//! a digest of that file, so the control plane sees when the two differ and
+//! sends the list again; a host that was down at an approval catches up.
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{ErrorKind, Read, Seek, SeekFrom};
 use std::path::Path;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use super::Host;
-use crate::Result;
+use super::{Host, replace_file};
 use crate::sys::Sys;
+use crate::{Result, bail};
 
 /// The most raw log bytes one reply carries.
 pub const MAX_CHUNK: usize = 64 * 1024;
 const PREFIX: &str = "egress-";
 const SUFFIX: &str = ".jsonl";
+/// The approved names, in hearth-egress's state directory. hearth-egress reads
+/// this name too (`crates/hearth-egress/src/allowlist.rs`).
+pub const APPROVED_FILE: &str = "approved-names.json";
+/// More approved names than this is refused, on the host and in the control
+/// plane: the whole list travels in one request.
+pub const MAX_APPROVED: usize = 1000;
 
 /// One complete log line and the byte offset it starts at.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -52,6 +63,66 @@ pub struct EgressLog {
     /// Each slot's machine name now. The log names slots; only the host knows
     /// whose they are.
     pub slots: BTreeMap<u16, String>,
+    /// The digest of the approved names on this host ([`names_digest`]);
+    /// `None` when the file cannot be read, which the next push replaces.
+    pub allow_digest: Option<String>,
+}
+
+/// What `egress_allow` did.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct EgressAllowed {
+    /// False on a host without the egress config: nothing was written.
+    pub enabled: bool,
+    pub digest: Option<String>,
+    pub count: usize,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Approved {
+    names: Vec<String>,
+}
+
+/// SHA-256 of the names, sorted and one per line. The control plane computes
+/// the same (`crates/hearth-control/src/service/egress.rs`).
+#[must_use]
+pub fn names_digest(names: &[String]) -> String {
+    let mut sorted: Vec<&str> = names.iter().map(String::as_str).collect();
+    sorted.sort_unstable();
+    let digest = Sha256::digest(sorted.join("\n").as_bytes());
+    digest.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Whether `name` is one exact host name: lower-case ASCII labels, at least
+/// two, not an address. No wildcard can pass, which is what keeps an approval
+/// to the one name someone looked at.
+fn valid_name(name: &str) -> bool {
+    let labels = || name.split('.');
+    name.len() <= 253
+        && labels().count() >= 2
+        && labels().all(|label| {
+            !label.is_empty()
+                && label.len() <= 63
+                && !label.starts_with('-')
+                && !label.ends_with('-')
+                && label
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+        })
+        && !labels().all(|label| label.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// The digest of the approved names in `dir`: of no names when there is no
+/// file, `None` when the file cannot be read as names.
+fn approved_digest(dir: &Path) -> Option<String> {
+    match fs::read_to_string(dir.join(APPROVED_FILE)) {
+        Ok(text) => {
+            let approved: Approved = serde_json::from_str(&text).ok()?;
+            Some(names_digest(&approved.names))
+        }
+        Err(err) if err.kind() == ErrorKind::NotFound => Some(names_digest(&[])),
+        Err(_) => None,
+    }
 }
 
 /// The day files in `dir`, oldest first. A link or anything not named like a
@@ -142,6 +213,7 @@ pub fn read_log(dir: &Path, file: Option<&str>, from: u64) -> Result<EgressLog> 
         more: next_file.is_some() || (chunk.len() == MAX_CHUNK && complete > 0),
         next_file,
         slots: BTreeMap::new(),
+        allow_digest: None,
     })
 }
 
@@ -152,11 +224,37 @@ impl<S: Sys> Host<S> {
             return Ok(EgressLog::default());
         };
         let mut log = read_log(dir, file, from)?;
+        log.allow_digest = approved_digest(dir);
         log.slots = self
             .list()?
             .into_iter()
             .map(|machine| (machine.slot.get(), machine.name))
             .collect();
         Ok(log)
+    }
+
+    /// Replaces the approved names, and tells hearth-egress to read them. If
+    /// it misses that, it reads them on a timer anyway.
+    pub fn egress_allow(&self, names: &[String]) -> Result<EgressAllowed> {
+        let Some(dir) = &self.egress_log else {
+            return Ok(EgressAllowed::default());
+        };
+        if names.len() > MAX_APPROVED {
+            bail!("more than {MAX_APPROVED} approved names");
+        }
+        if let Some(bad) = names.iter().find(|name| !valid_name(name)) {
+            bail!("{bad:?} is not one exact host name");
+        }
+        let body = serde_json::to_string(&Approved {
+            names: names.to_vec(),
+        })?;
+        fs::create_dir_all(dir)?;
+        replace_file(&dir.join(APPROVED_FILE), &body, 0o600)?;
+        self.send_egress_event("{\"reload\":true}\n");
+        Ok(EgressAllowed {
+            enabled: true,
+            digest: Some(names_digest(names)),
+            count: names.len(),
+        })
     }
 }

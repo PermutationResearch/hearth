@@ -5,7 +5,7 @@ mod common;
 use common::World;
 use hearth_control::registry::{self, Host};
 use hearth_control::service::NewMachine;
-use hearth_control::service::egress::recent_outbound;
+use hearth_control::service::egress::{names_digest, recent_outbound};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -57,7 +57,8 @@ fn read(file: &str, identity: &str, name: &str, from: i64, lines: &[String]) -> 
         .collect();
     json!({"enabled": true, "file": file, "identity": identity,
            "next": from + 100 * lines.len() as i64, "lines": carried,
-           "next_file": null, "more": false, "slots": {"7": name}})
+           "next_file": null, "more": false, "slots": {"7": name},
+           "allow_digest": names_digest(&[])})
 }
 
 async fn count(w: &World, sql: &str) -> i64 {

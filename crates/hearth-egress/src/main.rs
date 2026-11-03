@@ -14,7 +14,7 @@ use std::net::SocketAddr;
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
 
-use hearth_egress::allowlist::Allowlist;
+use hearth_egress::allowlist::{SharedAllowlist, effective, read_approved};
 use hearth_egress::config::{Config, DNS_PORT, Egress};
 use hearth_egress::dns::Forwarder;
 use hearth_egress::guard::SystemResolver;
@@ -30,6 +30,8 @@ const BIND_RETRY_DELAY: std::time::Duration = std::time::Duration::from_secs(1);
 /// `up` after the address is added, so this only covers a race with a
 /// restart; a slot whose address never appears is given up on.
 const BIND_ATTEMPTS: usize = 30;
+/// How often the approved names are read without being told to.
+const REREAD_EVERY: std::time::Duration = std::time::Duration::from_secs(30);
 
 fn main() -> ExitCode {
     let path = std::env::args()
@@ -58,13 +60,19 @@ fn main() -> ExitCode {
 
 async fn run(path: &str) -> Result<(), Box<dyn std::error::Error>> {
     let config = Config::load(path)?;
-    let allowlist = config.egress.allowlist()?;
+    // A bad approved file costs the approved names, never the operator's own.
+    let base = config.egress.allow.clone();
+    let approved = read_approved(&config.egress.state_dir).unwrap_or_else(|err| {
+        eprintln!("hearth-egress: ignoring the approved names: {err}");
+        Vec::new()
+    });
+    let allowlist = SharedAllowlist::from(effective(&base, &approved)?);
     let ledger = Ledger::open(&config.egress.state_dir)?;
     let resolv_conf = std::fs::read_to_string("/etc/resolv.conf").unwrap_or_default();
     let upstream = config.egress.upstream(&resolv_conf)?;
     println!(
         "hearth-egress: {} allowlist entries, proxy port {}, resolver {upstream}, log {}",
-        allowlist.len(),
+        allowlist.current().len(),
         config.egress.proxy_port,
         ledger.dir().display()
     );
@@ -73,6 +81,7 @@ async fn run(path: &str) -> Result<(), Box<dyn std::error::Error>> {
     let slots = Arc::new(Slots {
         settings: Settings {
             egress: config.egress,
+            base,
             allowlist,
             ledger,
             upstream,
@@ -98,6 +107,17 @@ async fn run(path: &str) -> Result<(), Box<dyn std::error::Error>> {
         ),
         Err(err) => eprintln!("hearth-egress: cannot run `ip`: {err}; waiting for events"),
     }
+
+    // An event can be missed while this process restarts or a write fails, so
+    // the file is also read on a timer: this bounds how long a removal can wait.
+    let rereading = Arc::clone(&slots);
+    tokio::spawn(async move {
+        let mut every = tokio::time::interval(REREAD_EVERY);
+        loop {
+            every.tick().await;
+            rereading.apply(Event::Reload);
+        }
+    });
 
     let applied = Arc::clone(&slots);
     tokio::select! {
@@ -134,7 +154,9 @@ fn bind_events(path: &std::path::Path) -> std::io::Result<tokio::net::UnixListen
 /// What every slot's listeners are built from.
 struct Settings {
     egress: Egress,
-    allowlist: Allowlist,
+    /// The operator's own entries, which approved names add to.
+    base: Vec<String>,
+    allowlist: SharedAllowlist,
     ledger: Ledger,
     upstream: SocketAddr,
     config_path: String,
@@ -149,6 +171,10 @@ struct Slots {
 
 impl Slots {
     fn apply(&self, event: Event) {
+        if event == Event::Reload {
+            self.reload();
+            return;
+        }
         let mut running = self.running.lock().expect("hearth-egress slots");
         match event {
             Event::Up(slot) => {
@@ -163,6 +189,18 @@ impl Slots {
                     println!("hearth-egress: slot {slot} down");
                 }
             }
+            Event::Reload => {}
+        }
+    }
+
+    /// Puts the approved names in force, or says why not.
+    fn reload(&self) {
+        let settings = &self.settings;
+        if let Err(err) = settings
+            .allowlist
+            .reload(&settings.base, &settings.egress.state_dir)
+        {
+            eprintln!("hearth-egress: keeping the last allowlist: {err}");
         }
     }
 

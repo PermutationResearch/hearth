@@ -15,14 +15,14 @@
 
 use std::io;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Semaphore;
 
-use crate::allowlist::Allowlist;
+use crate::allowlist::SharedAllowlist;
 use crate::guard::{Denied, Guard, Resolve, Target};
 use crate::ledger::{Entry, Ledger, now_stamp};
 use crate::limits::Limits;
@@ -302,11 +302,13 @@ async fn exchange_heads(
 /// Relays both directions until each ends, counting bytes as they move.
 ///
 /// The counts are returned even when a direction fails, so a log row never
-/// loses a transfer that really happened.
+/// loses a transfer that really happened. `stop` ends the relay when it
+/// resolves, which closes both sides.
 async fn relay(
     client: &mut TcpStream,
     origin: TcpStream,
     limits: &Limits,
+    stop: impl Future<Output = ()>,
 ) -> (u64, u64, io::Result<()>) {
     let (mut client_read, mut client_write) = client.split();
     let (mut origin_read, mut origin_write) = origin.into_split();
@@ -317,8 +319,10 @@ async fn relay(
         let down = &down;
         let request = pump(&mut client_read, &mut origin_write, up, limits);
         let response = pump(&mut origin_read, &mut client_write, down, limits);
-        let (request, response) = tokio::join!(request, response);
-        request.and(response)
+        tokio::select! {
+            (request, response) = async { tokio::join!(request, response) } => request.and(response),
+            () = stop => Err(io::Error::other("the relay was told to stop")),
+        }
     };
     (
         up.load(Ordering::Relaxed),
@@ -377,19 +381,23 @@ impl Outcome {
 /// One host's proxy: the decision, the budget, and the log.
 #[derive(Debug)]
 pub struct Proxy<R> {
-    allowlist: Allowlist,
+    allowlist: SharedAllowlist,
     guard: Guard<R>,
     ledger: Ledger,
     limits: Arc<Limits>,
     connections: Arc<Semaphore>,
     /// The path the refusal text names, so it matches the unit's file.
     config_path: String,
+    /// Where tests connect once the guard has said yes: the guard refuses
+    /// every address a test can listen on.
+    #[cfg(test)]
+    origin_for_tests: Option<std::net::SocketAddr>,
 }
 
 impl<R: Resolve + 'static> Proxy<R> {
     /// Wires the pieces for one listener.
     pub fn new(
-        allowlist: Allowlist,
+        allowlist: impl Into<SharedAllowlist>,
         resolver: R,
         ledger: Ledger,
         limits: impl Into<Arc<Limits>>,
@@ -400,12 +408,14 @@ impl<R: Resolve + 'static> Proxy<R> {
             (limits.max_tunnels() * CONNECTIONS_PER_TUNNEL).max(8),
         ));
         Self {
-            allowlist,
+            allowlist: allowlist.into(),
             guard: Guard::new(resolver),
             ledger,
             limits,
             connections,
             config_path: config_path.into(),
+            #[cfg(test)]
+            origin_for_tests: None,
         }
     }
 
@@ -550,7 +560,8 @@ impl<R: Resolve + 'static> Proxy<R> {
             return Ok(());
         };
 
-        let address = match self.guard.target(&out.host, port, &self.allowlist).await {
+        let allowlist = self.allowlist.current();
+        let address = match self.guard.target(&out.host, port, &allowlist).await {
             Target::Address(address) => address,
             Target::Refused(denied) => {
                 let body = format!(
@@ -565,6 +576,8 @@ impl<R: Resolve + 'static> Proxy<R> {
             }
         };
 
+        #[cfg(test)]
+        let address = self.origin_for_tests.unwrap_or(address);
         let Ok(Ok(origin)) = tokio::time::timeout(IO_TIMEOUT, TcpStream::connect(address)).await
         else {
             let body = format!("hearth-egress: cannot connect to {}:{}", out.host, out.port);
@@ -585,7 +598,7 @@ impl<R: Resolve + 'static> Proxy<R> {
                 .write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n")
                 .await?;
             out.status = 200;
-            let (up, down, result) = relay(stream, origin, &self.limits).await;
+            let (up, down, result) = self.relay_while_allowed(stream, origin, out).await;
             out.up = up.saturating_add(head.rest.len() as u64);
             out.down = down;
             return result;
@@ -600,10 +613,32 @@ impl<R: Resolve + 'static> Proxy<R> {
             .unwrap_or(0);
         out.down = answered.len() as u64;
         stream.write_all(&answered).await?;
-        let (up, down, result) = relay(stream, origin, &self.limits).await;
+        let (up, down, result) = self.relay_while_allowed(stream, origin, out).await;
         out.up = (forwarded.len() as u64).saturating_add(up);
         out.down = out.down.saturating_add(down);
         result
+    }
+}
+
+impl<R: Resolve + 'static> Proxy<R> {
+    /// [`relay`], ended if this request's name leaves the allowlist. The row
+    /// keeps what moved and says why it stopped.
+    async fn relay_while_allowed(
+        &self,
+        stream: &mut TcpStream,
+        origin: TcpStream,
+        out: &mut Outcome,
+    ) -> (u64, u64, io::Result<()>) {
+        let revoked = AtomicBool::new(false);
+        let watch_name = async {
+            self.allowlist.revoked(&out.host).await;
+            revoked.store(true, Ordering::Relaxed);
+        };
+        let relayed = relay(stream, origin, &self.limits, watch_name).await;
+        if revoked.load(Ordering::Relaxed) {
+            out.denied = Some(Denied::Revoked);
+        }
+        relayed
     }
 }
 
@@ -641,6 +676,7 @@ pub(crate) fn peer_matches_slot(peer: std::net::IpAddr, slot: u16) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::allowlist::Allowlist;
 
     #[test]
     fn only_the_slots_guest_address_is_accepted() {
@@ -903,7 +939,7 @@ mod tests {
         let limits = Limits::new(4, 1024 * 1024);
         let relayed = tokio::spawn(async move {
             let mut client = client;
-            relay(&mut client, origin, &limits).await
+            relay(&mut client, origin, &limits, std::future::pending()).await
         });
         guest_peer.write_all(b"hello").await.expect("write");
         let mut buffer = [0_u8; 5];
@@ -917,6 +953,123 @@ mod tests {
         let (up, down, result) = relayed.await.expect("relay");
         assert!(result.is_ok(), "{result:?}");
         assert_eq!((up, down), (5, 5), "counts survive the tunnel");
+    }
+
+    /// A proxy for `example.test` whose guard passes and whose connection
+    /// goes to a loopback origin; the origin echoes until told otherwise.
+    async fn tunnelling_proxy(
+        dir: &std::path::Path,
+        allowlist: SharedAllowlist,
+    ) -> (Proxy<Fixed>, tokio::task::JoinHandle<()>) {
+        let origin = TcpListener::bind("127.0.0.1:0").await.expect("origin");
+        let address = origin.local_addr().expect("origin address");
+        let echo = tokio::spawn(async move {
+            let (mut peer, _) = origin.accept().await.expect("origin peer");
+            let (mut read, mut write) = peer.split();
+            let _ = tokio::io::copy(&mut read, &mut write).await;
+        });
+        let mut proxy = Proxy::new(
+            allowlist,
+            Fixed(vec![IpAddr::from([93, 184, 216, 34])]),
+            Ledger::open(dir).expect("ledger"),
+            Limits::new(4, 1024 * 1024),
+            "/etc/hearth/egress.toml",
+        );
+        proxy.origin_for_tests = Some(address);
+        (proxy, echo)
+    }
+
+    #[ignore = "binds a loopback socket; run with --ignored on a host"]
+    #[tokio::test]
+    async fn removing_a_name_closes_its_open_tunnel_and_logs_why() {
+        let dir = std::env::temp_dir().join(format!("hearth-egress-revoke-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let allowlist = SharedAllowlist::from(Allowlist::parse(&["example.test"]).expect("list"));
+        let (proxy, echo) = tunnelling_proxy(&dir, allowlist.clone()).await;
+        let ledger = proxy.ledger.clone();
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let address = listener.local_addr().expect("address");
+        let served = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.expect("accept");
+            proxy.serve_one(stream, 3).await;
+        });
+
+        let mut client = TcpStream::connect(address).await.expect("connect");
+        client
+            .write_all(b"CONNECT example.test:443 HTTP/1.1\r\n\r\n")
+            .await
+            .expect("request");
+        let mut established = vec![0_u8; b"HTTP/1.1 200 Connection Established\r\n\r\n".len()];
+        client.read_exact(&mut established).await.expect("200");
+        client.write_all(b"ping").await.expect("ping");
+        let mut pong = [0_u8; 4];
+        client
+            .read_exact(&mut pong)
+            .await
+            .expect("the tunnel carries bytes");
+        assert_eq!(&pong, b"ping");
+
+        allowlist.set(Allowlist::parse(&["other.test"]).expect("list"));
+        let mut rest = Vec::new();
+        tokio::time::timeout(Duration::from_secs(2), client.read_to_end(&mut rest))
+            .await
+            .expect("the tunnel closes when its name leaves the list")
+            .ok();
+        tokio::time::timeout(Duration::from_secs(2), served)
+            .await
+            .expect("the request ends")
+            .expect("task");
+        echo.abort();
+
+        let stamp = now_stamp();
+        let text = std::fs::read_to_string(ledger.path_for(&stamp[..10])).expect("log");
+        std::fs::remove_dir_all(&dir).ok();
+        let row: serde_json::Value = serde_json::from_str(text.trim()).expect("one line");
+        assert_eq!(row["denied"], "revoked");
+        assert_eq!(row["status"], 200, "it was allowed when it opened");
+        assert_eq!(
+            (row["up"].as_u64(), row["down"].as_u64()),
+            (Some(4), Some(4)),
+            "{row}"
+        );
+    }
+
+    #[ignore = "binds a loopback socket; run with --ignored on a host"]
+    #[tokio::test]
+    async fn a_name_added_while_running_is_allowed_at_its_next_request() {
+        let dir = std::env::temp_dir().join(format!("hearth-egress-added-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let allowlist = SharedAllowlist::from(Allowlist::default());
+        let (proxy, echo) = tunnelling_proxy(&dir, allowlist.clone()).await;
+        let proxy = Arc::new(proxy);
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let address = listener.local_addr().expect("address");
+        let served = {
+            let proxy = Arc::clone(&proxy);
+            tokio::spawn(async move {
+                for _ in 0..2 {
+                    let (stream, _) = listener.accept().await.expect("accept");
+                    proxy.serve_one(stream, 3).await;
+                }
+            })
+        };
+        let ask = || async {
+            let mut client = TcpStream::connect(address).await.expect("connect");
+            client
+                .write_all(b"CONNECT example.test:443 HTTP/1.1\r\n\r\n")
+                .await
+                .expect("request");
+            let mut first = [0_u8; 12];
+            client.read_exact(&mut first).await.expect("status line");
+            String::from_utf8_lossy(&first).into_owned()
+        };
+        assert_eq!(ask().await, "HTTP/1.1 403");
+        allowlist.set(Allowlist::parse(&["example.test"]).expect("list"));
+        assert_eq!(ask().await, "HTTP/1.1 200");
+        echo.abort();
+        served.abort();
+        let _ = served.await;
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[ignore = "binds a loopback socket; run with --ignored on a host"]

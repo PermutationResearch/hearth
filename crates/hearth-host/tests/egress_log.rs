@@ -3,7 +3,9 @@
 mod common;
 
 use common::{TempDir, create, host_with_image};
-use hearth_host::host::{EGRESS_LOG_MAX_CHUNK, read_log};
+use hearth_host::host::{
+    APPROVED_FILE, EGRESS_LOG_MAX_CHUNK, MAX_APPROVED, names_digest, read_log,
+};
 use hearth_host::rpc::handle_json;
 use serde_json::Value;
 
@@ -135,4 +137,119 @@ fn the_rpc_reports_off_without_egress_and_names_each_slots_machine_with_it() {
     assert_eq!(result["lines"][0]["text"], "{\"slot\":1}");
     let slot = host.show("alpha").unwrap().slot.get().to_string();
     assert_eq!(result["slots"][slot.as_str()], "alpha");
+}
+
+/// A host with a state directory, and its events socket's path.
+fn opted_in(
+    tmp: &TempDir,
+    name: &str,
+) -> (
+    hearth_host::host::Host<hearth_host::sys::FakeSys>,
+    std::path::PathBuf,
+) {
+    let state = tmp.0.join("egress");
+    std::fs::create_dir_all(&state).unwrap();
+    let events =
+        std::path::PathBuf::from(format!("/tmp/hh-allow-{}-{name}.sock", std::process::id()));
+    let _ = std::fs::remove_file(&events);
+    (
+        host_with_image(tmp)
+            .with_egress(&events)
+            .with_egress_log(&state),
+        events,
+    )
+}
+
+fn allow(host: &hearth_host::host::Host<hearth_host::sys::FakeSys>, names: &[&str]) -> Value {
+    let request = serde_json::json!({"op": "egress_allow", "names": names}).to_string();
+    serde_json::from_str(&handle_json(host, &request)).unwrap()
+}
+
+#[test]
+fn approved_names_are_written_and_hearth_egress_is_told() {
+    let tmp = TempDir::new();
+    let (host, events) = opted_in(&tmp, "written");
+    let listener = std::os::unix::net::UnixListener::bind(&events).unwrap();
+    let reply = allow(&host, &["b.example.com", "a.example.com"]);
+    assert_eq!(reply["ok"], true, "{reply}");
+    assert_eq!(reply["result"]["enabled"], true);
+    assert_eq!(reply["result"]["count"], 2);
+    let written = std::fs::read_to_string(tmp.0.join("egress").join(APPROVED_FILE)).unwrap();
+    assert_eq!(written, r#"{"names":["b.example.com","a.example.com"]}"#);
+    let (mut told, _) = listener.accept().unwrap();
+    let mut line = String::new();
+    std::io::Read::read_to_string(&mut told, &mut line).unwrap();
+    std::fs::remove_file(&events).ok();
+    assert_eq!(line, "{\"reload\":true}\n");
+}
+
+#[test]
+fn a_log_read_reports_the_digest_of_the_names_on_the_host() {
+    let tmp = TempDir::new();
+    let (host, _) = opted_in(&tmp, "digest");
+    let read = |host: &hearth_host::host::Host<hearth_host::sys::FakeSys>| -> Value {
+        let reply: Value =
+            serde_json::from_str(&handle_json(host, r#"{"op":"egress_log"}"#)).unwrap();
+        reply["result"]["allow_digest"].clone()
+    };
+    assert_eq!(read(&host), names_digest(&[]), "no file is no names");
+    allow(&host, &["b.example.com", "a.example.com"]);
+    let names = ["a.example.com".to_owned(), "b.example.com".to_owned()];
+    assert_eq!(read(&host), names_digest(&names), "order does not matter");
+    std::fs::write(tmp.0.join("egress").join(APPROVED_FILE), "garbled").unwrap();
+    assert_eq!(
+        read(&host),
+        Value::Null,
+        "the control plane will push again"
+    );
+}
+
+#[test]
+fn the_digest_is_the_one_the_control_plane_computes() {
+    // The same vector is in hearth-control's tests; they have no shared crate.
+    assert_eq!(
+        names_digest(&["b.example.com".to_owned(), "a.example.com".to_owned()]),
+        "5c62fcb445599f5fea7370ae9f2be19b421ada96381eb706c0a5b19d625bd172"
+    );
+}
+
+#[test]
+fn only_exact_host_names_can_be_approved() {
+    let tmp = TempDir::new();
+    let (host, _) = opted_in(&tmp, "exact");
+    for bad in [
+        "*.example.com",
+        "example",
+        "93.184.216.34",
+        "UPPER.example.com",
+        "exa mple.com",
+        "-bad.example.com",
+        "a..example.com",
+        ".example.com",
+        "example.com.",
+        "https://example.com",
+        "::1",
+        "",
+    ] {
+        let reply = allow(&host, &["good.example.com", bad]);
+        assert_eq!(reply["ok"], false, "{bad:?}: {reply}");
+    }
+    assert!(
+        !tmp.0.join("egress").join(APPROVED_FILE).exists(),
+        "a refused list writes nothing"
+    );
+    let many: Vec<String> = (0..=MAX_APPROVED)
+        .map(|i| format!("n{i}.example.com"))
+        .collect();
+    let names: Vec<&str> = many.iter().map(String::as_str).collect();
+    assert_eq!(allow(&host, &names)["ok"], false);
+}
+
+#[test]
+fn a_host_without_egress_writes_nothing() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    let reply = allow(&host, &["a.example.com"]);
+    assert_eq!(reply["ok"], true, "{reply}");
+    assert_eq!(reply["result"]["enabled"], false);
 }

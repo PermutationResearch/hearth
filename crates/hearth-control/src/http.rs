@@ -319,6 +319,19 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             get(machine_egress::<R, P>),
         )
         .route(
+            "/api/v1/teams/{team}/machines/{machine}/egress/allow-requests",
+            post(ask_to_allow::<R, P>),
+        )
+        .route("/api/v1/egress/allow-requests", get(allow_overview::<R, P>))
+        .route(
+            "/api/v1/egress/allow-requests/{id}",
+            post(decide_allow::<R, P>),
+        )
+        .route(
+            "/api/v1/egress/hosts/{host}/allowed/{name}",
+            delete(remove_allowed::<R, P>),
+        )
+        .route(
             "/api/v1/teams/{team}/machines/{machine}/previews/{id}",
             delete(crate::preview_proxy::revoke::<R, P>),
         )
@@ -1257,7 +1270,64 @@ async fn machine_egress<R: HostRpc + 'static, P: IdentityProvider + 'static>(
     let limit = q.limit.unwrap_or(100).clamp(1, 500);
     let client = app.control.pool.get().await.map_err(Error::from)?;
     let rows = crate::service::egress::recent_outbound(&*client, record.id, !q.all, limit).await?;
-    Ok(Json(crate::service::egress::outbound_body(&rows)).into_response())
+    let asks = crate::service::egress::allow_states(&*client, record.host_id).await?;
+    Ok(Json(crate::service::egress::outbound_body(&rows, &asks)).into_response())
+}
+
+#[derive(Deserialize)]
+struct AskToAllow {
+    name: String,
+}
+
+/// `POST .../machines/{machine}/egress/allow-requests`: ask for a name this
+/// machine was refused.
+async fn ask_to_allow<R: HostRpc + 'static, P: IdentityProvider + 'static>(
+    State(app): State<Arc<App<R, P>>>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+    Json(body): Json<AskToAllow>,
+) -> std::result::Result<Response, ApiError> {
+    let who = principal(&app, &headers).await?;
+    let asked = app
+        .control
+        .ask_to_allow(&who, &team, &machine, &body.name)
+        .await?;
+    Ok((StatusCode::CREATED, Json(json!(asked))).into_response())
+}
+
+/// `GET /api/v1/egress/allow-requests`: open questions and allowed names.
+async fn allow_overview<R: HostRpc + 'static, P: IdentityProvider + 'static>(
+    State(app): State<Arc<App<R, P>>>,
+    headers: HeaderMap,
+) -> std::result::Result<Response, ApiError> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(app.control.allow_overview(&who).await?)).into_response())
+}
+
+#[derive(Deserialize)]
+struct DecideAllow {
+    allow: bool,
+}
+
+/// `POST /api/v1/egress/allow-requests/{id}`: an instance admin's answer.
+async fn decide_allow<R: HostRpc + 'static, P: IdentityProvider + 'static>(
+    State(app): State<Arc<App<R, P>>>,
+    headers: HeaderMap,
+    Path(id): Path<uuid::Uuid>,
+    Json(body): Json<DecideAllow>,
+) -> std::result::Result<Response, ApiError> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(app.control.decide_allow(&who, id, body.allow).await?)).into_response())
+}
+
+/// `DELETE /api/v1/egress/hosts/{host}/allowed/{name}`: take a name back.
+async fn remove_allowed<R: HostRpc + 'static, P: IdentityProvider + 'static>(
+    State(app): State<Arc<App<R, P>>>,
+    headers: HeaderMap,
+    Path((host, name)): Path<(uuid::Uuid, String)>,
+) -> std::result::Result<Response, ApiError> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(json!(app.control.remove_allowed(&who, host, &name).await?)).into_response())
 }
 
 async fn restore_preview<R: HostRpc, P: IdentityProvider>(

@@ -133,6 +133,10 @@ pub enum Request {
     Info {},
     /// What each machine uses now, and this host's build.
     Usage {},
+    /// Replace the names approved through the control plane.
+    EgressAllow {
+        names: Vec<String>,
+    },
     /// Read the egress request log: complete lines from `from` in `file`.
     EgressLog {
         #[serde(default)]
@@ -259,6 +263,7 @@ pub fn handle<S: Sys>(host: &Host<S>, req: Request) -> Result<Value> {
         Request::Receipt { artifact } => Ok(serde_json::to_value(host.receipt(&artifact)?)?),
         Request::Info {} => Ok(serde_json::to_value(host.info()?)?),
         Request::Usage {} => Ok(serde_json::to_value(host.usage()?)?),
+        Request::EgressAllow { names } => Ok(serde_json::to_value(host.egress_allow(&names)?)?),
         Request::EgressLog { file, from } => Ok(serde_json::to_value(
             host.egress_log(file.as_deref(), from)?,
         )?),

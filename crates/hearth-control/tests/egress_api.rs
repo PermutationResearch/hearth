@@ -71,3 +71,82 @@ async fn those_who_may_view_the_machine_see_refusals_unless_they_ask_for_everyth
     let (status, _, _) = w.h.call("GET", PATH, None, None).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 }
+
+#[tokio::test]
+async fn a_member_asks_and_only_an_instance_admin_decides_over_http() {
+    let w = world(vec![], Duration::from_secs(60)).await;
+    let client = w.h.db.connect().await;
+    let row = client
+        .query_one("SELECT id, host_id FROM machines WHERE name = 'dev'", &[])
+        .await
+        .unwrap();
+    let (machine, host): (Uuid, Uuid) = (row.get(0), row.get(1));
+    client
+        .execute(
+            "INSERT INTO egress_requests (host_id, slot, machine_id, at, kind, method, host, port,
+                 status, bytes_up, bytes_down, ms, denied_reason, file_identity, byte_offset)
+             VALUES ($1, 7, $2, clock_timestamp(), 'request', 'CONNECT', 'api.example.com', 443,
+                 403, 0, 0, 0, 'allowlist', 'id', 0)",
+            &[&host, &machine],
+        )
+        .await
+        .unwrap();
+    let ask = serde_json::json!({"name": "api.example.com"});
+    let asks = format!("{PATH}/allow-requests");
+
+    let stranger = w.h.login("stranger").await;
+    let (status, body, _) =
+        w.h.call("POST", &asks, Some(&stranger), Some(ask.clone()))
+            .await;
+    assert!(
+        status == StatusCode::FORBIDDEN || status == StatusCode::NOT_FOUND,
+        "{status}: {body}"
+    );
+
+    let (status, asked, _) = w.h.call("POST", &asks, Some(&w.bob), Some(ask)).await;
+    assert_eq!(status, StatusCode::CREATED, "{asked}");
+    assert_eq!(asked["state"], "pending");
+    let (_, listed, _) = w.h.call("GET", PATH, Some(&w.bob), None).await;
+    assert_eq!(
+        listed["allow_states"]["api.example.com"], "pending",
+        "{listed}"
+    );
+
+    let decision = format!(
+        "/api/v1/egress/allow-requests/{}",
+        asked["id"].as_str().unwrap()
+    );
+    let yes = serde_json::json!({"allow": true});
+    for not_admin in [&w.alice, &w.bob] {
+        let (status, body, _) =
+            w.h.call("POST", &decision, Some(not_admin), Some(yes.clone()))
+                .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+        let (status, body, _) =
+            w.h.call(
+                "GET",
+                "/api/v1/egress/allow-requests",
+                Some(not_admin),
+                None,
+            )
+            .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    }
+
+    let (status, page, _) =
+        w.h.call("GET", "/api/v1/egress/allow-requests", Some(&w.admin), None)
+            .await;
+    assert_eq!(status, StatusCode::OK, "{page}");
+    assert_eq!(page["pending"][0]["name"], "api.example.com", "{page}");
+
+    let (status, decided, _) = w.h.call("POST", &decision, Some(&w.admin), Some(yes)).await;
+    assert_eq!(status, StatusCode::OK, "{decided}");
+    assert_eq!(decided["state"], "allowed");
+
+    let remove = format!("/api/v1/egress/hosts/{host}/allowed/api.example.com");
+    let (status, body, _) = w.h.call("DELETE", &remove, Some(&w.alice), None).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    let (status, removed, _) = w.h.call("DELETE", &remove, Some(&w.admin), None).await;
+    assert_eq!(status, StatusCode::OK, "{removed}");
+    assert_eq!(removed["state"], "removed");
+}

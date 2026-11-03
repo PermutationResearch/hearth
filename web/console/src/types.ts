@@ -875,6 +875,38 @@ export type OutboundRequest = {
   denied: string | null;
 };
 
+/** A machine's outbound list, and where refused names stand on its host. */
+export type MachineOutbound = {
+  requests: OutboundRequest[];
+  /** `pending`, `allowed` or `refused`, by name; a name never asked about is absent. */
+  allow_states: Record<string, "pending" | "allowed" | "refused">;
+};
+
+/** What an instance admin sees (`GET /api/v1/egress/allow-requests`). */
+export type EgressAllowOverview = {
+  pending: {
+    id: string;
+    name: string;
+    host: string;
+    team: string;
+    /** Absent once the machine is gone. */
+    machine: string | null;
+    requested_by: string | null;
+    requested_at_unix: number;
+  }[];
+  allowed: {
+    host_id: string;
+    host: string;
+    name: string;
+    approved_by: string | null;
+    approved_at_unix: number;
+  }[];
+};
+
+/** A decision or removal; `applied` is false until the host has the new list,
+ * which is sent again every minute. */
+export type EgressAllowOutcome = { state: string; applied: boolean };
+
 export type MachineCheckpoint = {
   id: string;
   thread: string;

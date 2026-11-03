@@ -12,7 +12,10 @@ mod presence;
 mod recovery;
 mod usage;
 
-pub use egress_log::{EgressLog, MAX_CHUNK as EGRESS_LOG_MAX_CHUNK, read_log};
+pub use egress_log::{
+    APPROVED_FILE, EgressAllowed, EgressLog, MAX_APPROVED, MAX_CHUNK as EGRESS_LOG_MAX_CHUNK,
+    names_digest, read_log,
+};
 
 use std::fs::{self, File, OpenOptions};
 use std::net::{SocketAddr, SocketAddrV4};

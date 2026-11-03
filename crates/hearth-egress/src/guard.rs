@@ -61,6 +61,8 @@ pub enum Denied {
     Busy,
     /// Every tunnel slot of this machine is in use.
     Tunnels,
+    /// The name left the allowlist while its tunnel was open.
+    Revoked,
     /// The request head could not be read or parsed.
     Malformed,
 }
@@ -77,6 +79,7 @@ impl Denied {
             Denied::Bytes => "bytes",
             Denied::Busy => "busy",
             Denied::Tunnels => "tunnels",
+            Denied::Revoked => "revoked",
             Denied::Malformed => "malformed",
         }
     }
@@ -111,6 +114,7 @@ impl Denied {
                 "hearth-egress: this machine has every tunnel it may open; retry when one ends"
                     .to_owned()
             }
+            Denied::Revoked => format!("hearth-egress: {host} is no longer on the allowlist"),
             Denied::Malformed => "hearth-egress: the request head could not be read".to_owned(),
         }
     }
@@ -123,7 +127,11 @@ impl Denied {
         match self {
             Denied::Bytes | Denied::Busy | Denied::Tunnels => 503,
             Denied::Malformed => 400,
-            Denied::Port | Denied::Allowlist | Denied::PrivateRange | Denied::Unresolvable => 403,
+            Denied::Port
+            | Denied::Allowlist
+            | Denied::PrivateRange
+            | Denied::Unresolvable
+            | Denied::Revoked => 403,
         }
     }
 }

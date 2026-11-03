@@ -323,6 +323,11 @@ impl FakeRpc {
             .insert(op.to_owned(), error.to_owned());
     }
 
+    /// Ops fail no more.
+    pub fn clear_failures(&self) {
+        self.fail_ops.lock().unwrap().clear();
+    }
+
     /// Replace a start's reply only after the real in-process host acted.
     pub fn override_start_reply(&self, reply: std::result::Result<Value, String>) {
         *self.start_reply.lock().unwrap() = Some(reply);

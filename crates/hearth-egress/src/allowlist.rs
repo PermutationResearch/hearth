@@ -8,6 +8,15 @@
 //! approximately.
 
 use std::fmt;
+use std::path::Path;
+use std::sync::Arc;
+
+use serde::Deserialize;
+use tokio::sync::watch;
+
+/// The file of names approved through the control plane, in the state
+/// directory. hearth-host writes it; this process only reads it.
+pub const APPROVED_FILE: &str = "approved-names.json";
 
 /// Why an entry in `allow` cannot be used.
 #[derive(Debug, PartialEq, Eq)]
@@ -158,6 +167,99 @@ impl Rule {
     }
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Approved {
+    names: Vec<String>,
+}
+
+/// Reads the approved names in `dir`. No file means none. These only ever add
+/// to the operator's config, so each must be one exact host name: a wildcard or
+/// an IP literal in this file is refused, and so is the whole file.
+///
+/// # Errors
+/// A file that cannot be read or holds anything but exact host names.
+pub fn read_approved(dir: &Path) -> Result<Vec<String>, String> {
+    let path = dir.join(APPROVED_FILE);
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(err) => return Err(format!("{}: {err}", path.display())),
+    };
+    let approved: Approved =
+        serde_json::from_str(&text).map_err(|err| format!("{}: {err}", path.display()))?;
+    for name in &approved.names {
+        let exact = matches!(Rule::parse(name), Ok(Rule::Exact(_)));
+        if !exact || name.parse::<std::net::IpAddr>().is_ok() {
+            return Err(format!(
+                "{}: {name:?} is not one exact host name",
+                path.display()
+            ));
+        }
+    }
+    Ok(approved.names)
+}
+
+/// The list in force: the operator's entries and the approved names.
+///
+/// # Errors
+/// As [`Allowlist::parse`].
+pub fn effective(base: &[String], approved: &[String]) -> Result<Allowlist, Error> {
+    let entries: Vec<&String> = base.iter().chain(approved).collect();
+    Allowlist::parse(&entries)
+}
+
+/// The allowlist every listener reads, which a reload replaces while they run.
+#[derive(Debug, Clone)]
+pub struct SharedAllowlist(watch::Sender<Arc<Allowlist>>);
+
+impl From<Allowlist> for SharedAllowlist {
+    fn from(list: Allowlist) -> Self {
+        Self(watch::Sender::new(Arc::new(list)))
+    }
+}
+
+impl SharedAllowlist {
+    /// The list in force now.
+    #[must_use]
+    pub fn current(&self) -> Arc<Allowlist> {
+        self.0.borrow().clone()
+    }
+
+    /// Puts `list` in force. New requests see it at once, and a tunnel whose
+    /// name it no longer permits ends ([`SharedAllowlist::revoked`]).
+    pub fn set(&self, list: Allowlist) {
+        self.0.send_replace(Arc::new(list));
+    }
+
+    /// Reads the approved names in `dir` again and puts them in force on top of
+    /// `base`. A file that cannot be used changes nothing: the last good list
+    /// stays, so a damaged file neither widens the list nor cuts anyone off.
+    ///
+    /// # Errors
+    /// Why the file was not used.
+    pub fn reload(&self, base: &[String], dir: &Path) -> Result<(), String> {
+        let approved = read_approved(dir)?;
+        let list = effective(base, &approved).map_err(|err| err.to_string())?;
+        self.set(list);
+        Ok(())
+    }
+
+    /// Resolves once `host` is not permitted, at once if it is not now.
+    pub async fn revoked(&self, host: &str) {
+        let mut changes = self.0.subscribe();
+        loop {
+            if !changes.borrow_and_update().permits(host) {
+                return;
+            }
+            if changes.changed().await.is_err() {
+                // Nothing can change the list any more.
+                std::future::pending::<()>().await;
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -230,5 +332,101 @@ mod tests {
         let list = allow(&["192.0.2.10"]);
         assert!(list.permits("192.0.2.10"));
         assert!(!list.permits("192.0.2.11"));
+    }
+
+    fn scratch(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "hearth-egress-approved-{name}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("dir");
+        dir
+    }
+
+    #[test]
+    fn approved_names_add_to_the_operators_list() {
+        let dir = scratch("adds");
+        assert!(read_approved(&dir).expect("no file").is_empty());
+        std::fs::write(dir.join(APPROVED_FILE), r#"{"names":["api.example.com"]}"#).expect("write");
+        let approved = read_approved(&dir).expect("approved");
+        let list = effective(&["*.github.com".to_owned()], &approved).expect("list");
+        std::fs::remove_dir_all(&dir).ok();
+        assert!(list.permits("api.example.com"));
+        assert!(
+            list.permits("gist.github.com"),
+            "the operator's entries stay"
+        );
+        assert!(!list.permits("other.example.com"));
+    }
+
+    #[test]
+    fn an_approved_file_with_anything_but_exact_names_is_refused_whole() {
+        for bad in [
+            r#"{"names":["*.example.com"]}"#,
+            r#"{"names":["good.example.com","93.184.216.34"]}"#,
+            r#"{"names":["::1"]}"#,
+            r#"{"names":["good.example.com","https://x.example"]}"#,
+            r#"{"names":[""]}"#,
+            r#"{"names":["a.example"],"more":1}"#,
+            r#"["a.example"]"#,
+            "not json",
+        ] {
+            let dir = scratch("refused");
+            std::fs::write(dir.join(APPROVED_FILE), bad).expect("write");
+            let read = read_approved(&dir);
+            std::fs::remove_dir_all(&dir).ok();
+            assert!(read.is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_reload_applies_a_good_file_and_keeps_the_last_list_on_a_bad_one() {
+        let dir = scratch("reload");
+        let base = vec!["base.example".to_owned()];
+        let shared = SharedAllowlist::from(allow(&["base.example"]));
+        std::fs::write(dir.join(APPROVED_FILE), r#"{"names":["new.example"]}"#).expect("write");
+        shared.reload(&base, &dir).expect("good file");
+        assert!(shared.current().permits("new.example"));
+        assert!(shared.current().permits("base.example"));
+
+        std::fs::write(dir.join(APPROVED_FILE), r#"{"names":["*.example"]}"#).expect("write");
+        assert!(shared.reload(&base, &dir).is_err());
+        assert!(
+            shared.current().permits("new.example"),
+            "the last good list stays"
+        );
+        assert!(
+            !shared.current().permits("other.example"),
+            "the bad file did not widen it"
+        );
+
+        std::fs::remove_file(dir.join(APPROVED_FILE)).expect("remove");
+        shared.reload(&base, &dir).expect("no file is no names");
+        assert!(
+            !shared.current().permits("new.example"),
+            "removing the names takes effect"
+        );
+        assert!(shared.current().permits("base.example"));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[tokio::test]
+    async fn revoked_waits_for_this_name_to_leave_the_list() {
+        let shared = SharedAllowlist::from(allow(&["a.example", "b.example"]));
+        let waiting = {
+            let shared = shared.clone();
+            tokio::spawn(async move { shared.revoked("a.example").await })
+        };
+        tokio::task::yield_now().await;
+        shared.set(allow(&["a.example"]));
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        assert!(!waiting.is_finished(), "another name left, not this one");
+        shared.set(allow(&["b.example"]));
+        tokio::time::timeout(std::time::Duration::from_secs(2), waiting)
+            .await
+            .expect("this name left")
+            .expect("task");
+        shared.revoked("a.example").await;
     }
 }

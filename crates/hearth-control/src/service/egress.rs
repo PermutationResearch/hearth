@@ -6,19 +6,26 @@
 //! A request is a row. A denial is also an event: an audit row, and for a name
 //! not on the allowlist a papercut naming the operator's config file. Both come
 //! only from rows this read actually inserted, so a re-read repeats neither.
+//!
+//! A refused name can be asked for by someone who may view the machine, and
+//! only an instance admin decides (E-11). The approved names here are the truth;
+//! the host holds a copy, and each read of its log says what its copy's digest
+//! is, so a host that was down at a decision is brought up to date.
 
 use std::collections::{BTreeMap, HashMap};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use super::Control;
+use super::{Control, Target};
 use crate::audit::{self, Event, Outcome};
+use crate::authz::Action;
 use crate::db::GenericClient;
 use crate::hostrpc::HostRpc;
 use crate::principal::Principal;
-use crate::registry::Host;
+use crate::registry::{self, Host};
 use crate::{Error, Result, papercuts};
 
 /// Reads per host per tick; each carries at most 64 KiB of log. A busier host
@@ -43,6 +50,10 @@ const JOURNALED: [&str; 6] = [
 ];
 /// What the operator edits; a denial's papercut names it.
 const CONFIG_FILE: &str = "/etc/hearth/egress.toml";
+/// Approved names per host. The whole list travels in one host request, which
+/// is limited to 64 KiB; hearth-host refuses more than this too.
+const MAX_APPROVED: usize = 1000;
+const MAX_APPROVED_BYTES: usize = 60 * 1024;
 
 /// What one host's log gave up in one tick.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -69,6 +80,8 @@ struct LogRead {
     more: bool,
     #[serde(default)]
     slots: BTreeMap<u16, String>,
+    #[serde(default)]
+    allow_digest: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -236,6 +249,10 @@ impl<R: HostRpc> Control<R> {
         };
         let read: LogRead = serde_json::from_value(reply)
             .map_err(|e| Error::Host(format!("an egress log reply that cannot be read: {e}")))?;
+        if read.enabled {
+            self.sync_approved(host, read.allow_digest.as_deref())
+                .await?;
+        }
         let (true, Some(name), Some(identity)) = (read.enabled, &read.file, &read.identity) else {
             return Ok((0, 0, false));
         };
@@ -445,6 +462,458 @@ async fn record_denials(client: &impl GenericClient, host: Uuid, denials: &Denia
     Ok(())
 }
 
+/// SHA-256 of the names, sorted and one per line. hearth-host computes the same
+/// (`crates/hearth-host/src/host/egress_log.rs`).
+#[must_use]
+pub fn names_digest(names: &[String]) -> String {
+    let mut sorted: Vec<&str> = names.iter().map(String::as_str).collect();
+    sorted.sort_unstable();
+    Sha256::digest(sorted.join("\n").as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// `name`, lower-cased, when it is one exact host name: at least two labels and
+/// not an address. No wildcard can pass, which keeps an approval to the one
+/// name someone looked at.
+fn exact_name(name: &str) -> Result<String> {
+    let name = name.trim().trim_end_matches('.').to_ascii_lowercase();
+    let labels = || name.split('.');
+    let exact = name.len() <= 253
+        && labels().count() >= 2
+        && labels().all(|label| {
+            !label.is_empty()
+                && label.len() <= 63
+                && !label.starts_with('-')
+                && !label.ends_with('-')
+                && label
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+        })
+        && !labels().all(|label| label.bytes().all(|b| b.is_ascii_digit()));
+    if exact {
+        Ok(name)
+    } else {
+        Err(Error::Invalid("that is not one exact host name".into()))
+    }
+}
+
+async fn approved_names(client: &impl GenericClient, host: Uuid) -> Result<Vec<String>> {
+    Ok(client
+        .query(
+            "SELECT name FROM egress_allowed_names WHERE host_id = $1 ORDER BY name",
+            &[&host],
+        )
+        .await?
+        .iter()
+        .map(|row| row.get(0))
+        .collect())
+}
+
+/// Someone's question about a refused name, as they and the operator see it.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct AllowRequest {
+    pub id: Uuid,
+    pub name: String,
+    /// `pending`, `allowed` or `refused`.
+    pub state: String,
+}
+
+/// A decision or removal, and whether the host has it yet. When it does not,
+/// the next tick sends the list again.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct AllowOutcome {
+    pub state: String,
+    pub applied: bool,
+}
+
+/// One open question, for the operator.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct PendingAllow {
+    pub id: Uuid,
+    pub name: String,
+    pub host: String,
+    pub team: String,
+    pub machine: Option<String>,
+    pub requested_by: Option<String>,
+    pub requested_at_unix: f64,
+}
+
+/// One name allowed through this path, for the operator.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct AllowedName {
+    pub host_id: Uuid,
+    pub host: String,
+    pub name: String,
+    pub approved_by: Option<String>,
+    pub approved_at_unix: f64,
+}
+
+/// What the operator's page shows.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct AllowOverview {
+    pub pending: Vec<PendingAllow>,
+    pub allowed: Vec<AllowedName>,
+}
+
+impl<R: HostRpc> Control<R> {
+    /// Asks for `name` to be allowed on `machine`'s host. Only a name this
+    /// machine was actually refused can be asked for, so the question is always
+    /// about something that happened. Asking again changes nothing.
+    ///
+    /// # Errors
+    /// [`Error::Invalid`] for a name that is not one exact host name, and
+    /// [`Error::NotFound`] when this machine was not refused it.
+    pub async fn ask_to_allow(
+        &self,
+        who: &Principal,
+        team: &str,
+        machine: &str,
+        name: &str,
+    ) -> Result<AllowRequest> {
+        let (record, _, target) = self
+            .machine_for(who, team, machine, Action::ViewMachine)
+            .await?;
+        let name = exact_name(name)?;
+        let mut client = self.pool.get().await?;
+        let tx = client.transaction().await?;
+        let refused: bool = tx
+            .query_one(
+                "SELECT EXISTS (SELECT 1 FROM egress_requests
+                                 WHERE machine_id = $1 AND lower(host) = $2
+                                   AND denied_reason = 'allowlist')",
+                &[&record.id, &name],
+            )
+            .await?
+            .get(0);
+        if !refused {
+            return Err(Error::NotFound(format!(
+                "{} was not refused {name}",
+                record.name
+            )));
+        }
+        let allowed: bool = tx
+            .query_one(
+                "SELECT EXISTS (SELECT 1 FROM egress_allowed_names
+                                 WHERE host_id = $1 AND name = $2)",
+                &[&record.host_id, &name],
+            )
+            .await?
+            .get(0);
+        if allowed {
+            return Err(Error::Conflict(format!("{name} is already allowed")));
+        }
+        let asked_by = match who {
+            Principal::User { id, .. } => Some(*id),
+            _ => None,
+        };
+        let inserted = tx
+            .query_opt(
+                "INSERT INTO egress_allow_requests
+                    (id, host_id, team_id, machine_id, name, requested_by)
+                 VALUES ($1, $2, $3, $4, $5, $6)
+                 ON CONFLICT (host_id, name) WHERE state = 'pending' DO NOTHING
+                 RETURNING id",
+                &[
+                    &Uuid::new_v4(),
+                    &record.host_id,
+                    &record.team_id,
+                    &record.id,
+                    &name,
+                    &asked_by,
+                ],
+            )
+            .await?;
+        let Some(row) = inserted else {
+            let existing: Uuid = tx
+                .query_one(
+                    "SELECT id FROM egress_allow_requests
+                      WHERE host_id = $1 AND name = $2 AND state = 'pending'",
+                    &[&record.host_id, &name],
+                )
+                .await?
+                .get(0);
+            return Ok(AllowRequest {
+                id: existing,
+                name,
+                state: "pending".into(),
+            });
+        };
+        let id: Uuid = row.get(0);
+        audit::record(
+            &tx,
+            Event {
+                actor: who,
+                action: "egress.allow.requested",
+                outcome: Outcome::Ok,
+                team: target.team,
+                machine: target.machine,
+                host: Some(record.host_id),
+                detail: json!({"name": name, "request": id}),
+            },
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(AllowRequest {
+            id,
+            name,
+            state: "pending".into(),
+        })
+    }
+
+    /// Decides a question. Allowing puts the name on its host's list.
+    ///
+    /// # Errors
+    /// [`Error::Denied`] for anyone but an instance admin, [`Error::Conflict`]
+    /// for a question already decided or a list already full.
+    pub async fn decide_allow(
+        &self,
+        who: &Principal,
+        id: Uuid,
+        allow: bool,
+    ) -> Result<AllowOutcome> {
+        self.require(who, Action::ManageEgress, Target::default())
+            .await?;
+        let decider = match who {
+            Principal::User { id, .. } => Some(*id),
+            _ => None,
+        };
+        let state = if allow { "allowed" } else { "refused" };
+        let mut client = self.pool.get().await?;
+        let tx = client.transaction().await?;
+        let row = tx
+            .query_opt(
+                "SELECT host_id, team_id, machine_id, name, state
+                   FROM egress_allow_requests WHERE id = $1 FOR UPDATE",
+                &[&id],
+            )
+            .await?
+            .ok_or_else(|| Error::NotFound("no such request".into()))?;
+        let host_id: Uuid = row.get(0);
+        let name: String = row.get(3);
+        if row.get::<_, String>(4) != "pending" {
+            return Err(Error::Conflict(format!("{name} was already decided")));
+        }
+        tx.execute(
+            "UPDATE egress_allow_requests
+                SET state = $2, decided_by = $3, decided_at = clock_timestamp()
+              WHERE id = $1",
+            &[&id, &state, &decider],
+        )
+        .await?;
+        if allow {
+            let mut names = approved_names(&tx, host_id).await?;
+            names.push(name.clone());
+            let bytes = names.iter().map(|n| n.len() + 3).sum::<usize>();
+            if names.len() > MAX_APPROVED || bytes > MAX_APPROVED_BYTES {
+                return Err(Error::Conflict(format!(
+                    "this host's approved list is full; add {name} to {CONFIG_FILE} instead"
+                )));
+            }
+            tx.execute(
+                "INSERT INTO egress_allowed_names (host_id, name, approved_by)
+                 VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+                &[&host_id, &name, &decider],
+            )
+            .await?;
+        }
+        audit::record(
+            &tx,
+            Event {
+                actor: who,
+                action: if allow {
+                    "egress.allow.approved"
+                } else {
+                    "egress.allow.refused"
+                },
+                outcome: Outcome::Ok,
+                team: Some(row.get(1)),
+                machine: Some(row.get(2)),
+                host: Some(host_id),
+                detail: json!({"name": name, "request": id}),
+            },
+        )
+        .await?;
+        tx.commit().await?;
+        drop(client);
+        let applied = allow && self.push_approved(host_id).await;
+        Ok(AllowOutcome {
+            state: state.into(),
+            applied,
+        })
+    }
+
+    /// Takes a name off its host's list. New requests are refused and open
+    /// tunnels to it end as soon as the host has the new list.
+    ///
+    /// # Errors
+    /// [`Error::Denied`] for anyone but an instance admin, [`Error::NotFound`]
+    /// for a name this path did not allow.
+    pub async fn remove_allowed(
+        &self,
+        who: &Principal,
+        host: Uuid,
+        name: &str,
+    ) -> Result<AllowOutcome> {
+        self.require(who, Action::ManageEgress, Target::default())
+            .await?;
+        let mut client = self.pool.get().await?;
+        let tx = client.transaction().await?;
+        let removed = tx
+            .execute(
+                "DELETE FROM egress_allowed_names WHERE host_id = $1 AND name = $2",
+                &[&host, &name],
+            )
+            .await?;
+        if removed == 0 {
+            return Err(Error::NotFound(format!(
+                "{name} is not on that host's list"
+            )));
+        }
+        audit::record(
+            &tx,
+            Event {
+                actor: who,
+                action: "egress.allow.removed",
+                outcome: Outcome::Ok,
+                team: None,
+                machine: None,
+                host: Some(host),
+                detail: json!({"name": name}),
+            },
+        )
+        .await?;
+        tx.commit().await?;
+        drop(client);
+        let applied = self.push_approved(host).await;
+        Ok(AllowOutcome {
+            state: "removed".into(),
+            applied,
+        })
+    }
+
+    /// The operator's page: open questions and the names allowed so far.
+    ///
+    /// # Errors
+    /// [`Error::Denied`] for anyone but an instance admin.
+    pub async fn allow_overview(&self, who: &Principal) -> Result<AllowOverview> {
+        self.require(who, Action::ManageEgress, Target::default())
+            .await?;
+        let client = self.pool.get().await?;
+        let pending = client
+            .query(
+                "SELECT r.id, r.name, h.name, t.slug, m.name, coalesce(u.email, u.display_name),
+                        extract(epoch FROM r.requested_at)::float8
+                   FROM egress_allow_requests r
+                   JOIN hosts h ON h.id = r.host_id
+                   JOIN teams t ON t.id = r.team_id
+                   LEFT JOIN machines m ON m.id = r.machine_id
+                   LEFT JOIN users u ON u.id = r.requested_by
+                  WHERE r.state = 'pending'
+                  ORDER BY r.requested_at",
+                &[],
+            )
+            .await?
+            .iter()
+            .map(|row| PendingAllow {
+                id: row.get(0),
+                name: row.get(1),
+                host: row.get(2),
+                team: row.get(3),
+                machine: row.get(4),
+                requested_by: row.get(5),
+                requested_at_unix: row.get(6),
+            })
+            .collect();
+        let allowed = client
+            .query(
+                "SELECT a.host_id, h.name, a.name, coalesce(u.email, u.display_name),
+                        extract(epoch FROM a.approved_at)::float8
+                   FROM egress_allowed_names a
+                   JOIN hosts h ON h.id = a.host_id
+                   LEFT JOIN users u ON u.id = a.approved_by
+                  ORDER BY h.name, a.name",
+                &[],
+            )
+            .await?
+            .iter()
+            .map(|row| AllowedName {
+                host_id: row.get(0),
+                host: row.get(1),
+                name: row.get(2),
+                approved_by: row.get(3),
+                approved_at_unix: row.get(4),
+            })
+            .collect();
+        Ok(AllowOverview { pending, allowed })
+    }
+
+    /// Sends `host` its whole approved list. A failure is not the decision's
+    /// failure: it is recorded, and the next tick sends it again.
+    async fn push_approved(&self, host: Uuid) -> bool {
+        let pushed = async {
+            let client = self.pool.get().await?;
+            let host = registry::host_by_id(&*client, host)
+                .await?
+                .ok_or_else(|| Error::NotFound("no such host".into()))?;
+            let names = approved_names(&*client, host.id).await?;
+            drop(client);
+            self.send_approved(&host, &names).await
+        };
+        match pushed.await {
+            Ok(applied) => applied,
+            Err(error) => {
+                eprintln!("hearth-control: approved names not sent yet: {error}");
+                false
+            }
+        }
+    }
+
+    async fn send_approved(&self, host: &Host, names: &[String]) -> Result<bool> {
+        let reply = self
+            .rpc
+            .call(host, &json!({"op": "egress_allow", "names": names}))
+            .await?;
+        Ok(reply["enabled"] == true && reply["digest"] == names_digest(names).as_str())
+    }
+
+    /// Sends the list when the host's copy differs from the truth.
+    async fn sync_approved(&self, host: &Host, reported: Option<&str>) -> Result<()> {
+        let client = self.pool.get().await?;
+        let names = approved_names(&*client, host.id).await?;
+        drop(client);
+        if reported != Some(names_digest(&names).as_str()) {
+            self.send_approved(host, &names).await?;
+        }
+        Ok(())
+    }
+}
+
+/// Where a machine's refused names stand on its host: `pending`, `allowed`, or
+/// `refused` when the newest answer was no.
+pub async fn allow_states(
+    client: &impl GenericClient,
+    host: Uuid,
+) -> Result<BTreeMap<String, String>> {
+    let mut states: BTreeMap<String, String> = client
+        .query(
+            "SELECT DISTINCT ON (name) name, state FROM egress_allow_requests
+              WHERE host_id = $1 ORDER BY name, requested_at DESC",
+            &[&host],
+        )
+        .await?
+        .iter()
+        .map(|row| (row.get(0), row.get(1)))
+        .collect();
+    // A name since removed from the list is not allowed, whatever was decided.
+    states.retain(|_, state| state != "allowed");
+    for name in approved_names(client, host).await? {
+        states.insert(name, "allowed".into());
+    }
+    Ok(states)
+}
+
 /// One row of a machine's "Recent outbound" list.
 #[derive(Debug, Serialize, PartialEq)]
 pub struct OutboundRow {
@@ -498,13 +967,38 @@ pub async fn recent_outbound(
 
 /// `Value` for the HTTP route's body.
 #[must_use]
-pub fn outbound_body(rows: &[OutboundRow]) -> Value {
-    json!({ "requests": rows })
+pub fn outbound_body(rows: &[OutboundRow], asks: &BTreeMap<String, String>) -> Value {
+    json!({ "requests": rows, "allow_states": asks })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_digest_is_the_one_the_host_computes() {
+        // The same vector is in hearth-host's tests; they have no shared crate.
+        assert_eq!(
+            names_digest(&["b.example.com".to_owned(), "a.example.com".to_owned()]),
+            "5c62fcb445599f5fea7370ae9f2be19b421ada96381eb706c0a5b19d625bd172"
+        );
+    }
+
+    #[test]
+    fn only_one_exact_host_name_can_be_asked_for() {
+        assert_eq!(exact_name(" API.Example.com. ").unwrap(), "api.example.com");
+        for bad in [
+            "*.example.com",
+            "example",
+            "93.184.216.34",
+            "::1",
+            "a b.com",
+            "",
+            "a..b.com",
+        ] {
+            assert!(exact_name(bad).is_err(), "{bad:?}");
+        }
+    }
 
     #[test]
     fn both_log_shapes_become_rows() {
