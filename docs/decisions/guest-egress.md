@@ -318,3 +318,56 @@ owner's decision and is not made here.
 Proofs: `egress-host-labels-only`, `egress-resolves-checked-spelling`,
 `egress-wildcard-not-numeric`, `egress-host-overwritten`,
 `egress-fold-stays-with-its-header`.
+
+## 2026-11-03 — The forwarder answers only allowlisted names (replaces E-8)
+
+The owner closed the channel the earlier entry "DNS remains a channel out"
+accepted. Logging and a rate limit made it visible, but did not bound what left:
+1000 names a minute to any domain.
+
+- The forwarder reads the proxy's `SharedAllowlist` for the question's name, so
+  a name approved or removed applies to both at once. A name not on it is answered `REFUSED`, logged with `denied: "allowlist"`, counted
+  against `dns_per_minute`, and never sent upstream.
+- **A query must carry exactly one question and no answer or authority records.**
+  Checking only the first question was not enough: the packet is forwarded
+  unchanged, so a second question for an unlisted name would have gone with it.
+  Anything else is `malformed`, which gets no reply, as before.
+- A dot or a backslash inside a label is escaped by the parser, so one label
+  `crates.io` is `crates\046io` and the matcher refuses it.
+- Answers are not read. A `CNAME` from a listed name may point anywhere; the
+  proxy's pin still decides what a connection reaches.
+- Every refusal is logged, within the cap, like every answered query. The row
+  count stays bounded by `dns_per_minute + 1`, and once-per-name would need state
+  that a flood could grow.
+
+No connection is lost. The TAP rules let a guest open only the proxy and DNS, and
+the proxy refuses the same names with the same matcher, which agrees with
+this check only since names have one spelling (the entry before this one).
+
+**What the operator now carries.**
+
+- The allowlist has to cover lookups as well as connections. A missing name fails
+  as `REFUSED` with no text, which a program usually reports as a temporary
+  name-resolution failure, not a policy refusal. The row reaches the control
+  plane like the proxy's, so an `allowlist` refusal becomes an audit row and a
+  papercut naming `/etc/hearth/egress.toml`.
+- That papercut also fires for lookups nobody meant to connect to, such as
+  reverse lookups. Ingest caps denials per read, so this is noise and not a flood.
+- A wildcard is a trust boundary. `*.name` on a domain someone else controls
+  reopens the channel to that domain's servers.
+
+**Time sync is not fixed by listing a name.** The guest image runs `timesyncd`
+against `*.nixos.pool.ntp.org` (`nix eval` of the guest's config), and the TAP rules
+drop UDP 123, so NTP has no route out, with or without this change. Listing those
+names would make them resolve and still not sync. Their lookups are now refused,
+which shows up as a papercut on each machine that runs it. Turning `timesyncd`
+off, and the guest's clock generally, is a separate decision.
+
+**Not closed.** Timing and length channels, data sent to a listed domain, and a
+`CONNECT` asking for another site on the same address inside TLS (E-2, E-4). The
+additional section and trailing bytes of a query still reach the host's resolver,
+but no further than that resolver chooses to pass them.
+
+Proofs: `egress-dns-unlisted-refused`, `egress-dns-listed-name-resolves`,
+`egress-dns-refusal-logged`, `egress-dns-one-question`,
+`egress-dns-reads-the-live-list`.

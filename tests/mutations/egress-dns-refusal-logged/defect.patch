@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-egress/src/dns.rs b/crates/hearth-egress/src/dns.rs
+--- a/crates/hearth-egress/src/dns.rs
++++ b/crates/hearth-egress/src/dns.rs
+@@ -367,7 +367,7 @@
+                 name,
+                 status: REFUSED,
+                 denied: Some("allowlist"),
+-                logged: true,
++                logged: false,
+             };
+         }
+         let answered = match transport {

@@ -209,7 +209,7 @@ in
         type = types.listOf types.str;
         default = [ ];
         example = [ "crates.io" "*.github.com" "registry.npmjs.org" ];
-        description = "Host names guests may reach through the proxy; `*.name` also matches every subdomain. Empty refuses everything.";
+        description = "Host names guests may look up and reach through the proxy; `*.name` also matches every subdomain. A name not listed gets REFUSED from the resolver and 403 from the proxy. Empty refuses everything.";
       };
       resolver = mkOption {
         type = types.nullOr types.str;

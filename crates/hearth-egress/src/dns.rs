@@ -5,12 +5,15 @@
 //! its host-side address, over UDP and TCP: a UDP-only stub loses every answer
 //! that sets `TC` and expects the client to retry over TCP.
 //!
-//! The forwarder decides nothing about names. The allowlist is the proxy's;
-//! a name the proxy would refuse still resolves here and is still logged, so a
-//! person can see what a machine looked up. Packets are forwarded unchanged.
-//! Only the header and the first question are read, for the log, the limit
-//! and to match an answer to its query; that is the whole parser, so no DNS
-//! library runs inside this root process.
+//! The forwarder applies the proxy's allowlist to the question's name: a name
+//! the proxy would refuse is answered `REFUSED`, logged, and never leaves the
+//! host, so a guest cannot carry data out in the names it looks up. A message
+//! with more than one question is refused as malformed, because the packet is
+//! forwarded unchanged and only one name is checked. Answers are not read: a
+//! `CNAME` may point anywhere, and the proxy's pin decides what is reached.
+//! Only the header and the question are read, for the check, the log, the
+//! limit and to match an answer to its query; that is the whole parser, so no
+//! DNS library runs inside this root process.
 
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
@@ -21,6 +24,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream, UdpSocket};
 use tokio::sync::Semaphore;
 
+use crate::allowlist::SharedAllowlist;
 use crate::ledger::{DnsEntry, Ledger, now_stamp};
 use crate::limits::{Limits, Query};
 use crate::proxy::peer_matches_slot;
@@ -54,7 +58,7 @@ pub const FORMERR: u8 = 1;
 pub const SERVFAIL: u8 = 2;
 pub const REFUSED: u8 = 5;
 
-/// The first question of a standard query, as far as the forwarder needs it.
+/// The question of a standard query, as far as the forwarder needs it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Question {
     /// The query's id, which the answer must carry.
@@ -62,22 +66,22 @@ pub struct Question {
     /// The name, lower-cased, labels joined by `.`; bytes outside printable
     /// ASCII, `.` and `\` inside a label are written `\DDD`. The root is `.`.
     pub name: String,
-    /// Where the first question ends, so a refusal can echo it.
+    /// Where the question ends, so a refusal can echo it.
     pub end: usize,
 }
 
-/// Reads a standard query's header and first question.
+/// Reads a standard query's header and its one question.
 ///
-/// `None` for anything else: a response, another opcode, no question, a
-/// compression pointer (a query has nothing to point back to), a label over
-/// 63 bytes, a name over 255, or a message cut short.
+/// `None` for anything else: a response, another opcode, a count other than
+/// one question and no answer or authority records, a compression pointer (a
+/// query has nothing to point back to), a label over 63 bytes, a name over
+/// 255, or a message cut short.
 #[must_use]
 pub fn parse_query(message: &[u8]) -> Option<Question> {
     let header = message.get(..12)?;
     let id = u16::from_be_bytes([header[0], header[1]]);
     let flags = u16::from_be_bytes([header[2], header[3]]);
-    let questions = u16::from_be_bytes([header[4], header[5]]);
-    if flags & QR != 0 || flags & OPCODE != 0 || questions == 0 {
+    if flags & QR != 0 || flags & OPCODE != 0 || header[4..10] != [0, 1, 0, 0, 0, 0] {
         return None;
     }
     let mut at = 12;
@@ -146,8 +150,8 @@ pub fn parse_answer(message: &[u8], id: u16) -> Option<Answer> {
     })
 }
 
-/// A response the forwarder writes itself: the query's header and first
-/// question, with `code` and no records.
+/// A response the forwarder writes itself: the query's header and question,
+/// with `code` and no records.
 #[must_use]
 pub fn reply(query: &[u8], question: &Question, code: u8) -> Vec<u8> {
     let mut message = query[..question.end].to_vec();
@@ -187,11 +191,12 @@ struct Decision {
     logged: bool,
 }
 
-/// One machine's resolver: forwards to the host's upstream, counts against
-/// the machine's limits, writes one line per query.
+/// One machine's resolver: forwards listed names to the host's upstream,
+/// counts against the machine's limits, writes one line per query.
 #[derive(Debug)]
 pub struct Forwarder {
     upstream: SocketAddr,
+    allowlist: SharedAllowlist,
     ledger: Ledger,
     limits: Arc<Limits>,
     udp_in_flight: Arc<Semaphore>,
@@ -199,11 +204,17 @@ pub struct Forwarder {
 }
 
 impl Forwarder {
-    /// Wires the pieces for one machine. `limits` is the same value its
-    /// proxy holds.
-    pub fn new(upstream: SocketAddr, ledger: Ledger, limits: impl Into<Arc<Limits>>) -> Self {
+    /// Wires the pieces for one machine. `allowlist` and `limits` are the same
+    /// values its proxy holds, so a name approved or removed applies to both.
+    pub fn new(
+        upstream: SocketAddr,
+        allowlist: impl Into<SharedAllowlist>,
+        ledger: Ledger,
+        limits: impl Into<Arc<Limits>>,
+    ) -> Self {
         Self {
             upstream,
+            allowlist: allowlist.into(),
             ledger,
             limits: limits.into(),
             udp_in_flight: Arc::new(Semaphore::new(UDP_IN_FLIGHT)),
@@ -350,6 +361,15 @@ impl Forwarder {
                 logged: true,
             };
         };
+        if !self.allowlist.current().permits(&question.name) {
+            return Decision {
+                reply: Some(reply(query, &question, REFUSED)),
+                name,
+                status: REFUSED,
+                denied: Some("allowlist"),
+                logged: true,
+            };
+        }
         let answered = match transport {
             Transport::Udp => exchange_udp(self.upstream, query, question.id).await,
             Transport::Tcp => exchange_tcp(self.upstream, query, question.id).await,
@@ -468,6 +488,7 @@ fn truncate(value: &str, max: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::allowlist::Allowlist;
     use proptest::prelude::*;
 
     /// A standard query for `name` (labels split on `.`), type A, class IN.
@@ -528,6 +549,15 @@ mod tests {
         let mut empty = good.clone();
         empty[5] = 0;
         assert_eq!(parse_query(&empty), None, "no question");
+        let mut two = good.clone();
+        two[5] = 2;
+        assert_eq!(parse_query(&two), None, "a second question");
+        let mut answered = good.clone();
+        answered[7] = 1;
+        assert_eq!(parse_query(&answered), None, "an answer record");
+        let mut authority = good.clone();
+        authority[9] = 1;
+        assert_eq!(parse_query(&authority), None, "an authority record");
         let mut pointer = good.clone();
         pointer[12] = 0xc0;
         assert_eq!(parse_query(&pointer), None, "a compression pointer");
@@ -636,7 +666,22 @@ mod tests {
         SocketAddr,
         Vec<tokio::task::JoinHandle<io::Result<()>>>,
     ) {
-        let forwarder = Arc::new(Forwarder::new(upstream, ledger, limits));
+        let allowlist = Allowlist::parse(&["crates.io", "registry.npmjs.org", "example.com"])
+            .expect("allowlist");
+        forwarder_with(upstream, allowlist.into(), ledger, limits).await
+    }
+
+    async fn forwarder_with(
+        upstream: SocketAddr,
+        allowlist: SharedAllowlist,
+        ledger: Ledger,
+        limits: Limits,
+    ) -> (
+        SocketAddr,
+        SocketAddr,
+        Vec<tokio::task::JoinHandle<io::Result<()>>>,
+    ) {
+        let forwarder = Arc::new(Forwarder::new(upstream, allowlist, ledger, limits));
         let udp = UdpSocket::bind("127.0.0.1:0").await.expect("udp");
         let udp_address = udp.local_addr().expect("udp address");
         let tcp = TcpListener::bind("127.0.0.1:0").await.expect("tcp");
@@ -722,6 +767,146 @@ mod tests {
         assert_eq!(rows[0]["name"], "crates.io");
         assert_eq!(rows[0]["status"], 0);
         assert!(rows[0].get("denied").is_none(), "{rows:?}");
+    }
+
+    #[ignore = "binds a loopback socket; run with --ignored on a host"]
+    #[tokio::test]
+    async fn an_unlisted_name_is_refused_logged_and_never_reaches_upstream() {
+        let upstream =
+            Upstream::start(|q| answer(q, 0, false, 1), |q| answer(q, 0, false, 1)).await;
+        let dir = scratch("unlisted");
+        let ledger = Ledger::open(&dir).expect("ledger");
+        let (udp, tcp, tasks) =
+            forwarder(upstream.address, ledger.clone(), Limits::new(4, 1024)).await;
+
+        let over_udp = ask_udp(udp, &query(1, "secret.evil.example")).await;
+        let over_tcp = ask_tcp(tcp, &query(2, "secret.evil.example")).await;
+        let rows = rows(&ledger, 2).await;
+        let seen = upstream
+            .udp_queries
+            .load(std::sync::atomic::Ordering::SeqCst);
+        for task in tasks {
+            task.abort();
+        }
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(parse_answer(&over_udp, 1).map(|a| a.code), Some(REFUSED));
+        assert_eq!(parse_answer(&over_tcp, 2).map(|a| a.code), Some(REFUSED));
+        assert_eq!(seen, 0, "a refused name must not reach upstream");
+        assert_eq!(rows.len(), 2, "{rows:?}");
+        for row in &rows {
+            assert_eq!(row["name"], "secret.evil.example");
+            assert_eq!(row["status"], u64::from(REFUSED));
+            assert_eq!(row["denied"], "allowlist");
+        }
+    }
+
+    #[ignore = "binds a loopback socket; run with --ignored on a host"]
+    #[tokio::test]
+    async fn a_name_approved_or_removed_while_running_takes_effect_at_once() {
+        let upstream =
+            Upstream::start(|q| answer(q, 0, false, 1), |q| answer(q, 0, false, 1)).await;
+        let dir = scratch("live-list");
+        let ledger = Ledger::open(&dir).expect("ledger");
+        let list = |names: &[&str]| Allowlist::parse(names).expect("allowlist");
+        let shared = SharedAllowlist::from(list(&["crates.io"]));
+        let (udp, _, tasks) = forwarder_with(
+            upstream.address,
+            shared.clone(),
+            ledger,
+            Limits::new(4, 1024),
+        )
+        .await;
+
+        let before = ask_udp(udp, &query(1, "new.example")).await;
+        shared.set(list(&["crates.io", "new.example"]));
+        let approved = ask_udp(udp, &query(2, "new.example")).await;
+        shared.set(list(&["crates.io"]));
+        let removed = ask_udp(udp, &query(3, "new.example")).await;
+        for task in tasks {
+            task.abort();
+        }
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(parse_answer(&before, 1).map(|a| a.code), Some(REFUSED));
+        assert_eq!(parse_answer(&approved, 2).map(|a| a.code), Some(0));
+        assert_eq!(parse_answer(&removed, 3).map(|a| a.code), Some(REFUSED));
+    }
+
+    #[ignore = "binds a loopback socket; run with --ignored on a host"]
+    #[tokio::test]
+    async fn a_refused_name_counts_against_the_minute() {
+        let upstream =
+            Upstream::start(|q| answer(q, 0, false, 1), |q| answer(q, 0, false, 1)).await;
+        let dir = scratch("refused-counts");
+        let ledger = Ledger::open(&dir).expect("ledger");
+        let limits = Limits::new(4, 1024).with_queries_per_minute(1);
+        let (udp, _, tasks) = forwarder(upstream.address, ledger.clone(), limits).await;
+
+        let unlisted = ask_udp(udp, &query(1, "evil.example")).await;
+        let listed = ask_udp(udp, &query(2, "crates.io")).await;
+        let rows = rows(&ledger, 2).await;
+        for task in tasks {
+            task.abort();
+        }
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(parse_answer(&unlisted, 1).map(|a| a.code), Some(REFUSED));
+        assert_eq!(parse_answer(&listed, 2).map(|a| a.code), Some(REFUSED));
+        assert_eq!(rows[0]["denied"], "allowlist", "{rows:?}");
+        assert_eq!(rows[1]["denied"], "dns_rate", "{rows:?}");
+    }
+
+    #[ignore = "binds a loopback socket; run with --ignored on a host"]
+    #[tokio::test]
+    async fn a_second_question_cannot_ride_behind_a_listed_one() {
+        let upstream =
+            Upstream::start(|q| answer(q, 0, false, 1), |q| answer(q, 0, false, 1)).await;
+        let dir = scratch("second-question");
+        let ledger = Ledger::open(&dir).expect("ledger");
+        let (udp, _, tasks) =
+            forwarder(upstream.address, ledger.clone(), Limits::new(4, 1024)).await;
+
+        let mut two = query(1, "crates.io");
+        two[5] = 2;
+        two.extend_from_slice(&query(1, "secret.evil.example")[12..]);
+        let client = UdpSocket::bind("127.0.0.1:0").await.expect("client");
+        client.send_to(&two, udp).await.expect("send");
+        let rows = rows(&ledger, 1).await;
+        let seen = upstream
+            .udp_queries
+            .load(std::sync::atomic::Ordering::SeqCst);
+        for task in tasks {
+            task.abort();
+        }
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(seen, 0, "the packet must not reach upstream");
+        assert_eq!(rows[0]["denied"], "malformed", "{rows:?}");
+    }
+
+    #[ignore = "binds a loopback socket; run with --ignored on a host"]
+    #[tokio::test]
+    async fn a_dot_inside_a_label_is_not_a_listed_name() {
+        let upstream =
+            Upstream::start(|q| answer(q, 0, false, 1), |q| answer(q, 0, false, 1)).await;
+        let dir = scratch("dotted-label");
+        let ledger = Ledger::open(&dir).expect("ledger");
+        let (udp, _, tasks) =
+            forwarder(upstream.address, ledger.clone(), Limits::new(4, 1024)).await;
+
+        // One 9-byte label `crates.io`, which reads like the listed name.
+        let mut asked = query(1, "");
+        let name = [&[9_u8][..], b"crates.io", &[0]].concat();
+        asked.splice(12..13, name);
+        let refused = ask_udp(udp, &asked).await;
+        let rows = rows(&ledger, 1).await;
+        let seen = upstream
+            .udp_queries
+            .load(std::sync::atomic::Ordering::SeqCst);
+        for task in tasks {
+            task.abort();
+        }
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(parse_answer(&refused, 1).map(|a| a.code), Some(REFUSED));
+        assert_eq!(seen, 0, "{rows:?}");
+        assert_eq!(rows[0]["name"], "crates\\046io");
     }
 
     #[ignore = "binds a loopback socket; run with --ignored on a host"]

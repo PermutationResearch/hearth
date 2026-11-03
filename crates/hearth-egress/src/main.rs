@@ -224,6 +224,7 @@ impl Slots {
         ));
         let forwarder = Arc::new(Forwarder::new(
             settings.upstream,
+            settings.allowlist.clone(),
             settings.ledger.clone(),
             limits,
         ));

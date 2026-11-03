@@ -287,6 +287,27 @@ async fn only_a_refusal_of_policy_is_an_event_and_only_the_allowlist_a_papercut(
 }
 
 #[tokio::test]
+async fn a_lookup_the_allowlist_refused_is_an_event_and_a_papercut() {
+    let w = World::new().await;
+    let (_, name, host) = machine(&w).await;
+    w.control.rpc().reply_next(read(
+        DAY1,
+        "id-1",
+        &name,
+        0,
+        &[
+            json!({"at": AT, "kind": "dns", "slot": 7, "transport": "udp",
+                 "name": "secret.evil.example", "status": 5, "ms": 0, "denied": "allowlist"})
+            .to_string(),
+        ],
+    ));
+    w.control.ingest_egress(&host).await.unwrap();
+    assert_eq!(rows(&w).await, 1, "the lookup is a row");
+    assert_eq!(denied_events(&w).await, 1, "and an event");
+    assert_eq!(papercuts(&w).await, 1, "and the operator can act on it");
+}
+
+#[tokio::test]
 async fn a_guest_asking_for_endless_names_cannot_write_endless_events() {
     let w = World::new().await;
     let (_, name, host) = machine(&w).await;

@@ -482,6 +482,11 @@ crate builds on any host. `scripts/gate-egress.sh` replays them all.
 - `egress-tunnel-limit`: a request above the machine's tunnel limit is refused.
 - `egress-head-bytes-charged`: header bytes count against the minute's budget.
 - `egress-dns-logged`: an answered DNS query writes its one line.
+- `egress-dns-unlisted-refused`: a name not on the allowlist is refused and never reaches upstream.
+- `egress-dns-listed-name-resolves`: a name on the allowlist is still forwarded and answered.
+- `egress-dns-refusal-logged`: a name refused by the allowlist writes its one line.
+- `egress-dns-one-question`: a second question cannot ride behind a listed one.
+- `egress-dns-reads-the-live-list`: a name approved or removed while the forwarder runs takes effect at once.
 - `egress-dns-limit`: a query over the minute's budget is refused and never reaches upstream.
 - `egress-dns-tcp-answer`: a TCP query is forwarded over TCP, so a truncated UDP answer can be retried whole.
 - `egress-tap-rule-names-guest-and-host`: a TAP's egress accepts name its guest and host addresses.
