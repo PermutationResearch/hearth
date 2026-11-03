@@ -179,6 +179,9 @@ async fn a_re_read_stores_nothing_twice_and_repeats_no_event() {
     );
 }
 
+/// The failure comes after the cursor is written, while the read's events are
+/// recorded: a cursor outside the transaction would stay moved, and the rows
+/// that rolled back would never be read again.
 #[tokio::test]
 async fn rows_and_the_cursor_commit_together() {
     let w = World::new().await;
@@ -186,10 +189,10 @@ async fn rows_and_the_cursor_commit_together() {
     w.db.connect()
         .await
         .batch_execute(
-            "CREATE FUNCTION refuse_boom() RETURNS trigger LANGUAGE plpgsql AS
-               $$ BEGIN IF NEW.host = 'boom.example' THEN RAISE EXCEPTION 'boom'; END IF; RETURN NEW; END $$;
-             CREATE TRIGGER refuse_boom BEFORE INSERT ON egress_requests
-               FOR EACH ROW EXECUTE FUNCTION refuse_boom();",
+            "CREATE FUNCTION refuse_sighting() RETURNS trigger LANGUAGE plpgsql AS
+               $$ BEGIN RAISE EXCEPTION 'boom'; END $$;
+             CREATE TRIGGER refuse_sighting BEFORE INSERT ON papercuts
+               FOR EACH ROW EXECUTE FUNCTION refuse_sighting();",
         )
         .await
         .unwrap();
@@ -200,19 +203,15 @@ async fn rows_and_the_cursor_commit_together() {
         0,
         &[
             request("github.com", 443, 200, None),
-            request("boom.example", 443, 200, None),
+            request("example.com", 443, 403, Some("allowlist")),
         ],
     ));
     assert!(w.control.ingest_egress(&host).await.is_err());
-    assert_eq!(
-        rows(&w).await,
-        0,
-        "the first line rolled back with the second"
-    );
+    assert_eq!(rows(&w).await, 0, "the lines rolled back with the event");
     assert_eq!(
         count(&w, "SELECT count(*) FROM egress_log_cursors").await,
         0,
-        "the cursor did not move"
+        "the cursor did not move past lines that were not stored"
     );
 }
 
