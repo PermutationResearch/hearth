@@ -1,0 +1,15 @@
+diff --git a/crates/hearth-host/src/host/network.rs b/crates/hearth-host/src/host/network.rs
+index c8deb08..5413310 100644
+--- a/crates/hearth-host/src/host/network.rs
++++ b/crates/hearth-host/src/host/network.rs
+@@ -31,9 +31,7 @@ impl<S: Sys> Host<S> {
+             self.sh("ip", &["link", "set", "dev", &tap, "up"])?;
+             Ok(())
+         })();
+-        if configured.is_ok() {
+-            self.tell_egress("up", slot);
+-        }
++
+         if let Err(original) = configured {
+             return Err(match self.tap_down(slot) {
+                 Ok(()) => original,

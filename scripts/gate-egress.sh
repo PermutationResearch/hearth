@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
-# The gate for crates/hearth-egress (docs/plans/guest-egress.md): what must hold
-# before an egress PR is reviewed. Each step prints PASS or FAIL; the exit status
+# The gate for guest egress (docs/plans/guest-egress.md): crates/hearth-egress,
+# hearth-host's TAP rules and slot events, and the NixOS module's egress
+# option. What must hold before an egress PR is reviewed. Each step prints PASS or FAIL; the exit status
 # is the number of failed steps, capped at 1.
 #
-#   scripts/gate-egress.sh            format, clippy, every test, every egress red proof
-#   scripts/gate-egress.sh --quick    format, clippy and tests; no red proofs
+#   scripts/gate-egress.sh            format, clippy, tests, NixOS eval, every egress red proof
+#   scripts/gate-egress.sh --quick    format, clippy, tests and NixOS eval; no red proofs
+#
+# The NixOS step evaluates deploy/nixos's checks (nothing is built) and is
+# skipped, and said so, where `nix` is not installed.
 #
 # Cargo runs in the Lima VM through scripts/lima-dev.sh, like every other Rust
 # check here. HEARTH_EGRESS_CARGO names another cargo instead: hearth-egress has
@@ -41,9 +45,25 @@ step() { # step <name> <command...>
   fi
 }
 
-step "format" "${cargo[@]}" fmt -p hearth-egress --check
-step "clippy" "${cargo[@]}" clippy --locked --offline -p hearth-egress --all-targets -- -D warnings
-step "tests" "${cargo[@]}" test --locked --offline -p hearth-egress -- --include-ignored
+step "format" "${cargo[@]}" fmt -p hearth-egress -p hearth-host --check
+step "clippy" "${cargo[@]}" clippy --locked --offline -p hearth-egress -p hearth-host --all-targets -- -D warnings
+step "egress tests" "${cargo[@]}" test --locked --offline -p hearth-egress -- --include-ignored
+step "host network tests" "${cargo[@]}" test --locked --offline -p hearth-host --test network_isolation
+
+nixos_eval() {
+  local system out
+  for system in aarch64-linux x86_64-linux; do
+    out=$(cd deploy/nixos && nix --extra-experimental-features 'nix-command flakes' \
+      eval --no-write-lock-file ".#evalChecks.${system}" --json 2>&1 | tail -1)
+    echo "${system}: ${out}"
+    [[ "${out}" == *'"failures":[]'*'"ok":true'* ]] || return 1
+  done
+}
+if command -v nix >/dev/null 2>&1; then
+  step "nixos eval" nixos_eval
+else
+  echo "SKIP  nixos eval: nix is not installed"
+fi
 
 if ((quick == 0)); then
   proofs=()
