@@ -64,3 +64,18 @@ Read `docs/operations/source-integration.md` when combining work from multiple
 chats, cleaning worktrees, or selecting source for a build/deployment. Keep
 unfinished experiments separate from the integrated primary checkout; verify
 and commit completed source rather than leaving it solely in a shared old tree.
+
+## Lessons
+
+Durable lessons with their evidence. Add one only after a real mistake.
+
+- **A limit is enforced only where the request path takes it.** The egress
+  draft created its per-machine tunnel semaphore and unit-tested it, but no
+  request ever acquired it, so the 64-tunnel limit did nothing
+  (`docs/decisions/guest-egress.md`, 2026-11-03). Test a limit through the
+  seam a request goes through, and give it a red proof that removes the
+  acquire (`tests/mutations/egress-tunnel-limit`).
+- **Slice gates live in `scripts/gate-<area>.sh`, decisions in
+  `docs/decisions/<area>.md`.** A gate prints PASS or FAIL per step and
+  replays its area's red proofs. A decision log is append-only and dated.
+  Start with `scripts/gate-egress.sh` and `docs/decisions/guest-egress.md`.

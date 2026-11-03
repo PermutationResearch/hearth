@@ -461,3 +461,18 @@ applying after a refactor is reported as BROKEN; regenerate it against the new c
 ## Combined native-prompt verification — 2026-10-24
 
 The [combined Linux receipt](../../docs/verification/combined-native-2026-10-24/README.md) supersedes the earlier pending behavior checks for `native-context-fits-the-prompt-frame`, `native-prompt-budget-counts-json-escaping`, `native-view-tightens-persisted-batches` and `native-prompt-persists-constrained-view`. All four retained defects were caught at their expected assertions using the exact guarded Cargo selectors; restored native/OptChat checks passed. The coordinator used in-VM commands rather than invoking the Mac outer wrappers. All 129 patches apply; the other 125 mutation checks were not rerun in this continuation.
+
+## Guest egress proxy — 2026-11-03
+
+Seven proofs guard `crates/hearth-egress` ([spec](../../docs/plans/guest-egress.md),
+[decisions](../../docs/decisions/guest-egress.md)). Their checks run cargo in
+the Lima VM by default; `HEARTH_EGRESS_CARGO` names another cargo, because the
+crate builds on any host. `scripts/gate-egress.sh` replays them all.
+
+- `egress-allowlist-substring`: `*.github.com` does not match `evilgithub.com`.
+- `egress-ssrf-private-range`: link-local `169.254/16` is never public.
+- `egress-ssrf-mixed-answer`: one private address anywhere in an answer refuses the name.
+- `egress-port-443-only`: `CONNECT` to another port is refused and logged.
+- `egress-log-every-tunnel`: a refused request still writes its one line.
+- `egress-tunnel-limit`: a request above the machine's tunnel limit is refused.
+- `egress-head-bytes-charged`: header bytes count against the minute's budget.

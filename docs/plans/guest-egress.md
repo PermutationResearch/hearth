@@ -1,0 +1,325 @@
+# Guest egress: the proxy, the route, and the log
+
+**Status:** spec, 2026-11-02. This is the next PR. It is slice 1a/1b of
+[agent reach](agent-reach.md), pulled out because the owner made it the
+prerequisite for everything else: recipes, page fetching, a browser, and an
+agent that can install a package.
+
+**Coordination, 2026-11-03.** PR 1 (the crate) is drafted. PR 2 is parked
+until the integration base is frozen. Ownership and constraints agreed with the
+Hearth Codex session:
+
+- It owns `Host::with_egress`, the scoped nftables rules and the
+  `network_isolation` test. The flag stays `false` until the proxy, the DNS
+  listeners, the guest policy and the slot lifecycle work together.
+- **No migration number until applied histories are reconciled.** The trees
+  disagree: this checkout has `0085_model_first_delta`; the combined branch has
+  `0085_improvement_signals` and `0086_app_ingest`; another session holds
+  `0086`/`0087` for messaging. Compare `schema_migrations` on the actual
+  databases before choosing.
+- The published-approvals test is compiling against a checksum-verified
+  candidate at one job; that run is theirs, not mine.
+
+**The shape, in one sentence:** a separate root process per host
+(`hearth-egress`) accepts an explicit HTTP(S) proxy connection from each
+machine's own host-side address, allows only listed host names, resolves and
+pins the address it checked, and appends one line per request to a log the
+control plane ingests.
+
+Nothing forwards packets. `net.ipv4.ip_forward` stays `0` and the TAP's
+forward chain keeps dropping in both directions, so there is no NAT to
+misconfigure and no window in which a guest is on the internet.
+
+## What the code does today
+
+| Fact | Where |
+|---|---|
+| Each machine is one `/30` from `172.30.0.0/16`; `.1` host, `.2` guest; the host brings the TAP up with its own address | `crates/hearth-host/src/net.rs:8,54-60`, `host/network.rs:22-25` |
+| The TAP's nftables table drops every forwarded packet in both directions, accepting only the host's SSH and its replies | `crates/hearth-host/src/host/network.rs:88-120` |
+| The filter is installed before the address and the link come up; a failure rolls the TAP back | `host/network.rs:12-40` |
+| The guest derives its address from its MAC and sets the link up. No DHCP, no default route, no resolver | `images/nixos/guest.nix:42-80` |
+| `hearth-host` depends on `serde`, `serde_json` and `sha2` only, and runs as root | `crates/hearth-host/Cargo.toml` |
+| Host commands are a fixed table over one JSON request/response on an SSH forced command | `crates/hearth-host/src/main.rs:392-399` |
+| The control plane already samples every host every minute | `usage_samples`, `docs/operations/billing.md` |
+
+## Decisions
+
+| ID | Decision | Why |
+|---|---|---|
+| E-1 | **A separate process**, `crates/hearth-egress`, not code inside `hearth-host` | The host binary is three dependencies of `serde` and runs root. A proxy needs a runtime, per-connection state and its own restart. The repo already keeps one process per concern (`hearth-desktop`, `hearth-render`) |
+| E-2 | **Explicit proxy** (environment and policy files), never a transparent redirect | No SNI parsing, no TLS interference, no certificate in the guest, and the log can say what the program was told to use |
+| E-3 | **Allowlist by host name**, `CONNECT` on 443 and absolute-URI requests on 80 only | A port allowlist is guesswork; a name allowlist is auditable |
+| E-4 | **TLS passes through untouched.** The log records host, port, status, bytes and duration, never the URL inside TLS | Inspecting TLS means a CA in every guest and a class of failure nobody can debug |
+| E-5 | **DNS is resolved and pinned by the proxy**, and the connection goes to the address it checked | A name that resolves to `169.254.169.254` or `127.0.0.1` after the allowlist check is the classic bypass |
+| E-6 | **The log is a host-local JSONL file**, ingested by the control plane into `egress_requests` | The host has no database path and should not get one; the control plane already polls hosts every minute |
+| E-7 | **Attribution is machine and person**, not thread | A proxy cannot see a thread. `thread_events` is per-thread and cannot honestly carry this row |
+| E-8 | **A DNS forwarder in the same crate**, one listener per slot | `apt` and `nix` resolve names locally. Forwarding is logged; the allowlist is applied at the proxy, so a denied name is still resolved and still visible in the log |
+| E-9 | **Off unless `/etc/hearth/egress.toml` exists.** No file, no listener, no route, no new rule | A host that has not opted in behaves exactly as today, including the browser and page-fetch story |
+| E-10 | **Limits per machine:** 64 concurrent tunnels, 200 MiB/min, 1000 DNS queries/min, then refusal | One runaway loop should not exhaust the host's uplink or its file handles |
+| E-11 | **The allowlist is operator-only**, but a denial becomes a papercut a team member can propose from, with a one-click approve for the operator. A per-machine allowlist, edited by the machine's owner within an operator cap, is later work | Nobody should wait on a ticket to install a package, and nobody but the operator should widen the host's policy directly |
+| E-12 | **`no_proxy` is `localhost,127.0.0.1`** and nothing else. A machine's own `/30` is deliberately *not* exempt | Adding the subnet would let one guest reach another's host-side address without the proxy, which breaks the isolation between people. If two machines must talk, it is an explicit, journaled grant |
+
+## PR 1 — `crates/hearth-egress`, the proxy alone
+
+No root, no guest, no TAP: a library plus a binary that can be run on a
+laptop against a loopback target, which is where most of the tests live.
+
+```
+crates/hearth-egress/
+  src/lib.rs        the crate's own doc and shared bounds
+  src/config.rs     the TOML, its validation, and slot_of
+  src/allowlist.rs  exact and *.suffix matching
+  src/guard.rs      resolve, range checks, pinning
+  src/limits.rs     tunnels and bytes per minute
+  src/ledger.rs     the daily JSONL file
+  src/proxy.rs      CONNECT and absolute-URI handling
+  src/main.rs       listeners, signals
+```
+
+- **Config** (`/etc/hearth/egress.toml`, root-owned 0600):
+
+  ```toml
+  [egress]
+  state_dir = "/var/lib/hearth-egress"
+  listeners = ["172.30.0.1:3128"]   # one per machine, host side
+  max_tunnels = 64                  # defaults shown
+  bytes_per_minute = 209715200
+  # dns_per_minute arrives with PR 1b, when the resolver listens.
+
+  allow = [
+    "crates.io", "static.crates.io", "index.crates.io",
+    "registry.npmjs.org", "pypi.org", "files.pythonhosted.org",
+    "github.com", "codeload.github.com", "objects.githubusercontent.com",
+    "cache.nixos.org", "channels.nixos.org",
+  ]
+  # Matches the name and every subdomain, e.g. "*.github.com".
+  ```
+
+  `deny_unknown_fields` is deliberate: a misspelt key stops the unit with a
+  message, rather than silently widening or narrowing the policy.
+
+- **Listener per slot.** One `TcpListener` bound to `<host_ip>:3128` for each
+  machine the host reports up, and closed when it goes down. `hearth-host`
+  tells it, over a unix socket (`/run/hearth/egress.sock`, one JSON line per
+  event) — 40 lines in the host with `std::os::unix::net`, no new dependency.
+  On start, `hearth-egress` runs `ip -j addr show` once and binds what already
+  exists, so a restart does not need every machine to bounce.
+- **Request handling.** `CONNECT host:443` opens a bidirectional copy after
+  the checks; `GET http://host/…` forwards the request line as written, so the
+  log has the path for plain HTTP. Anything else — other methods over 80 are
+  fine, other ports are not — is refused with a one-line body naming the host
+  and the config file.
+- **Guard (E-5).** Before connecting: refuse an IP literal unless it is listed
+  verbatim; resolve with the system resolver; refuse if *any* returned address
+  is in `127/8`, `169.254/16`, `10/8`, `172.16/12`, `192.168/16`, `::1`,
+  `fc00::/7`, `fe80::/10`; connect to the address that was checked.
+- **Log line**, one per request, flushed per line:
+
+  ```json
+  {"at":"2026-11-02T21:04:11.882Z","slot":7,"method":"CONNECT",
+   "host":"github.com","port":443,"status":200,"up":812,"down":42118,
+   "ms":412}
+  ```
+
+  `machine` and `person` are filled by the control plane at ingest from the
+  slot, so a host-side file never needs database knowledge. Rotation: one file
+  per UTC day under `state_dir`, seven kept, pruned at start and again on the
+  first line of each new day. The ingest cursor (PR 2) is what will let a file
+  be removed only once it has been read; until then a host that runs for more
+  than seven days without ingest loses the oldest rows.
+- **Tests.** Unit: allowlist match (exact, subdomain, trailing dot, case,
+  IDN refusal, wildcard), guard ranges, request parsing, limits. Integration on
+  loopback with a local echo server: tunnel bytes both ways, refusal bodies,
+  log completeness. **Red proofs**, each caught: `egress-allowlist-substring`,
+  `egress-ssrf-private-range`, `egress-ssrf-dns-pin`, `egress-port-443-only`,
+  `egress-log-every-tunnel`.
+
+### As built: the draft, 2026-11-02
+
+`crates/hearth-egress` exists with the proxy, the allowlist, the guard, the
+limits and the log. What ran, and what did not:
+
+- 39 unit tests pass. Two more are `#[ignore]`d because they bind a loopback
+  socket and this build sandbox refuses `bind` (`Operation not permitted`); run
+  them with `cargo test -p hearth-egress -- --ignored` on a host.
+- `cargo clippy --all-targets -- -D warnings` and `cargo fmt --check` are
+  clean.
+- Not built in the workspace: the sandbox cannot write `Cargo.lock` or
+  `target/`, so the crate was compiled and tested from an isolated copy of the
+  same sources. The first `cargo build -p hearth-egress` in `fcnest` adds it to
+  `Cargo.lock`.
+- Not run at all: a real tunnel to a real host, the nftables rules, the guest
+  image, and the control-plane ingest — those are PR 2, and the acceptance list
+  below stays unclaimed until then.
+
+**After an independent security review** (static only; it could not build
+either), these changed, all now covered by tests:
+
+- A connection is bounded before its head is read (`max_tunnels × 4` per
+  listener), and a transient `accept` failure (`EMFILE`, `ENFILE`, `ENOBUFS`,
+  `ECONNABORTED`) pauses and continues. Previously one guest could exhaust
+  descriptors, and one such error returned `Err`, which ended the process —
+  taking egress from every machine on the host.
+- The header deadline now covers the whole block, not each read, so a slow
+  drip cannot hold a socket for hours.
+- A relay half-closes the far side on EOF and ends after five minutes without
+  moving a byte. Before, a close-delimited response and a client that kept its
+  socket open both hung forever, holding a permit and writing no row.
+- The byte budget is charged as bytes move, so concurrent tunnels cannot
+  multiply it by `max_tunnels`.
+- An I/O error after the decision keeps the request's method, host and port in
+  the log instead of erasing them to `invalid`; a client could otherwise
+  suppress its own attribution with an RST.
+- Logged hosts are cut to 255 bytes, the state directory is `0700`, and pruning
+  also runs on the first line of a new day (it used to run only at start, so a
+  long-running unit kept every file forever).
+- A listener outside `172.30.0.0/16` or on slot 0 is refused at load instead
+  of being logged as slot 0; `main` fails rather than guessing.
+- The guard also refuses `198.18/15`, `192.0.0/24`, `192.88.99/24`, `240/4`,
+  NAT64 `64:ff9b::/96`, 6to4 `2002::/16` and IPv4-compatible `::a.b.c.d`.
+- A bare LF or CR in a head is refused, so the `Connection: close` rewrite
+  cannot be bypassed by an origin that accepts bare LF; `@` in a path is no
+  longer mistaken for userinfo.
+
+Subsequent draft work added independent retries for unavailable listener
+addresses, a peer check against the slot's guest address, and source- and
+destination-scoped rule generation for the proxy and both DNS transports.
+The host rules are disabled by default and not wired into startup; the DNS
+forwarder, listener lifecycle, ingest, and host acceptance remain open. The
+control plane's ingest cursor must exist before pruning claims to wait for it.
+
+### As built: PR 1, 2026-11-03
+
+Branch `feat/egress-proxy`, on top of the draft above. Decisions made on the
+way are in the [egress decision log](../decisions/guest-egress.md).
+
+- **The tunnel limit is enforced.** The draft created the per-machine
+  semaphore, but only tests acquired it, so E-10's 64 tunnels was not a limit.
+  A request now takes a tunnel after the port and budget checks and before the
+  lookup, and holds it until the exchange ends. A refusal answers 503 and logs
+  `denied: "tunnels"`.
+- **Header bytes are charged.** A plain request's forwarded head and the
+  origin's response head, and any CONNECT bytes that arrived with the head,
+  now count against the per-minute budget. Before, a stream of small requests
+  moved bytes the budget never saw.
+- **What PR 1 refuses**, each with a logged reason: a port other than 443 for
+  `CONNECT` or 80 for an absolute URI (`port`); a name not on the list
+  (`allowlist`); an IP literal not listed verbatim (`allowlist`); any answer
+  or literal in a private or special range (`private_range`); a name that
+  does not resolve (`unresolvable`); a spent minute (`bytes`); every tunnel in
+  use (`tunnels`); too many unread connections (`busy`); a head that cannot be
+  read or has a bare CR or LF (`malformed`). Raw TCP, UDP, SSH and SMTP never
+  reach the proxy at all: there is no route for them.
+- **Red proofs**, all seven caught by `scripts/gate-egress.sh`:
+  `egress-allowlist-substring`, `egress-ssrf-private-range`,
+  `egress-ssrf-mixed-answer`, `egress-port-443-only`,
+  `egress-log-every-tunnel`, `egress-tunnel-limit`,
+  `egress-head-bytes-charged`. `egress-ssrf-dns-pin`, listed above, became
+  `egress-ssrf-mixed-answer`; the decision log says why.
+- **Checks run** on macOS with a plain cargo (`HEARTH_EGRESS_CARGO`, outside
+  `$HOME`, private `CARGO_HOME`): `cargo fmt --check`, `cargo clippy
+  --all-targets -D warnings`, and 48 tests with the loopback ones included
+  (46 in the library, 2 in the binary). Not run: anything on Linux, a real
+  tunnel to the internet, the host rules, the guest, ingest. Those are PR 2,
+  and the acceptance list below is still unclaimed.
+
+## PR 1b — the DNS forwarder
+
+- **Two real listeners, one per slot**: UDP on `<host_ip>:53` and TCP on
+  `<host_ip>:53`. Both forward to the host's configured resolver, share the
+  limits and the log, and are required: a UDP-only stub loses every answer
+  that sets `TC` and expects the client to retry over TCP, and some resolvers
+  use TCP first.
+  Log line: `{"kind":"dns","slot":7,"transport":"udp","name":"registry.npmjs.org","status":0}`.
+- Dependency: `hickory-proto` for wire parsing. Rejected alternative: no DNS
+  forwarder, because `apt` and `nix` resolve names themselves, which makes the
+  recipes — the whole point of this PR — fail in a way that looks like a
+  network outage.
+- Red proofs: `egress-dns-logged`, `egress-dns-limit`, and
+  `egress-dns-tcp-answer` (a truncated UDP answer is retried over TCP and
+  succeeds).
+
+## PR 2 — the host, the guest image, and the console
+
+**`hearth-host`**
+
+- When egress is enabled, `install_tap_filter` accepts only traffic arriving
+  on this slot's TAP from its guest IP to its host IP: TCP port 3128, UDP port
+  53, and TCP port 53 for DNS fallback. Each accept must name both IPs and the
+  TAP; never accept the subnet. The forward chain is unchanged.
+- `tap_up` sends `{"up":<slot>}` to `/run/hearth/egress.sock` after the link is
+  up; `tap_down` sends `{"down":<slot>}` before deleting the table. If the
+  socket is absent, the event is a no-op and the machine simply has no proxy.
+- One new rpc op, `("egress","log")` with `--from <byte offset>`, returning at
+  most 64 KiB of JSONL and the next offset. `hearth-host` reads only its own
+  `state_dir`, never a path from the request.
+
+**Guest image** (`images/nixos/guest.nix`)
+
+- `hearth-net` also sets `ip route replace default via <host>` and writes
+  `/etc/resolv.conf` with `nameserver <host>`.
+- Proxy configuration, so nothing in the guest has to know: `http_proxy`,
+  `https_proxy`, `no_proxy=localhost,127.0.0.1` in `/etc/environment` and
+  `DefaultEnvironment`; the Chromium policy file; `/etc/{cargo,pip,npm}` config.
+- The image changes are inert until the host has an egress config: with no
+  proxy listener, connections fail fast, exactly like any other unreachable
+  address. Keep the route in the image — a guest without a default route
+  cannot even try.
+
+**Control plane**
+
+- Migration, **number chosen only after `schema_migrations` is reconciled**
+  (see Coordination above): `egress_requests(id, host_id, machine_id,
+  person_id, at, method, host, port, status, bytes_up, bytes_down, ms,
+  denied_reason, file_identity, byte_offset)`, append-only, indexed by machine
+  and time, with `UNIQUE (host_id, file_identity, byte_offset)`.
+- **Cursor row per host**, not per process:
+  `egress_log_cursors(host_id, file_name, file_identity, offset, advanced_at)`.
+  `file_identity` is the SHA-256 of the file's first 4 KiB (portable across a
+  copy or a re-created file, unlike an inode). A file that reappears with a
+  different identity resets that host's cursor; the unique key drops the rows
+  already ingested from the old file.
+- **One transaction per tick**: the inserts and the cursor advance commit
+  together, so a crash either loses the tick (re-read, deduplicated by the
+  unique key) or applies it entirely. The insert is
+  `ON CONFLICT (host_id, file_identity, byte_offset) DO NOTHING`.
+- An ingest step beside the existing per-minute usage sample
+  (`service/usage.rs::sample_usage`), bounded per tick; a partial line at the
+  current offset is left for the next tick rather than parsed.
+- Console: "Recent outbound" on the machine card, filtered to denials by
+  default; a denial inserts a `papercut` naming the host and the config file.
+  The thread view links to the machine's list rather than inventing a
+  per-thread row (E-7).
+- **The journal gets a denial, not a request.** A `deny` is an event worth
+  interrupting a person for; a successful `cargo fetch` is not.
+
+## Acceptance
+
+Run on a Linux host with KVM and a real machine.
+
+- `curl -s https://crates.io` in the guest returns 200; `curl -s
+  https://example.com` returns 403 with the refusal text.
+- `cargo fetch`, `npm ci`, `pip download`, `apt-get update` and `git clone
+  https://github.com/…` succeed.
+- `curl --noproxy '' -x <proxy> http://169.254.169.254/` and
+  `curl --noproxy '' -x <proxy> http://127.0.0.1/` are refused by the guard,
+  with two log rows naming the reason. `--noproxy ''` is necessary because the
+  guest's `no_proxy` setting otherwise bypasses the proxy for loopback.
+- From another machine's guest, this machine's `172.30.x.1:3128` is
+  unreachable, and its own is reachable only from its own TAP.
+- `sysctl net.ipv4.ip_forward` is `0` before, during and after; `nft list
+  ruleset` shows the filter installed while the link is down.
+- Every request above has exactly one `egress_requests` row, with the right
+  host and status, and the machine card shows them.
+- Stop the `hearth-egress` unit: the machine still has its route, gets
+  connection refused, and the console says nothing new. Start it: immediate
+  recovery, no machine restart.
+- A host without `/etc/hearth/egress.toml` boots and runs a machine exactly as
+  today, with no listener and no extra nft rule.
+
+## Not in this PR
+
+Ports other than 80/443; SSH or SMTP egress; per-thread attribution; TLS
+inspection; per-team allowlists; quota-based throttling by person; a GUI for
+the allowlist; and permanent public hosting (the next PR, which turns a
+temporary `expose_port` into a stored route with a name and a certificate).
