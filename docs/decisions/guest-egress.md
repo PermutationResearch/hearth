@@ -100,3 +100,39 @@ visible. It is also rate-limited. Closing it would mean answering only
 allowlisted names. That is a separate decision, because `apt`, `nix` and
 language toolchains look up names the allowlist covers only by suffix.
 
+## 2026-11-03 — PR 2 is three PRs: host, guest, log
+
+The spec's PR 2 covers the host, the guest image and the control plane at
+once. Split so each part can be checked on its own. 2a wires hearth-host
+and hearth-egress and adds the NixOS unit. 2b configures the guest. 2c adds
+the `egress log` RPC with its consumer, the ingest, so neither lands
+unused.
+
+## 2026-11-03 — Listeners follow hearth-host's events; the static list is gone
+
+PR 1's config listed listener addresses. hearth-host owns the TAPs, so it
+now says when a slot is up or down, on a root-only unix socket, as the spec
+planned. A static list would have had the operator enumerate slots, and
+would have held sockets on addresses that come and go. At start the unit
+reads the host's addresses once, so a restart needs no machine to bounce. A
+slot's bind is retried for up to 30 seconds, then given up on. Before, a
+listener failure ended the process and took every machine's egress with it;
+now it costs one machine one service.
+
+## 2026-11-03 — Agent commands get no environment from the image
+
+hearth-host's login dispatcher runs agent commands under `env -i` with a
+fixed `HOME`, `USER`, `LOGNAME`, `SHELL` and `PATH`
+(`crates/hearth-host/src/host/accounts.rs`, `login_dispatcher`). Proxy
+variables set in the guest image, such as `networking.proxy` or
+`/etc/environment`, would therefore reach human shells but not the agent.
+2b has to put `http_proxy`, `https_proxy` and `no_proxy` into the dispatcher
+itself when egress is on.
+
+## 2026-11-03 — The NixOS egress config is written as text
+
+`pkgs.formats.toml` builds the file, so `nix eval` alone could not inspect
+it, and the module's checks are evaluation-only. The module writes the TOML
+as text: JSON strings and arrays of strings are valid TOML values. A
+hearth-egress test parses exactly that shape.
+

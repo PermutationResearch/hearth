@@ -464,7 +464,7 @@ The [combined Linux receipt](../../docs/verification/combined-native-2026-10-24/
 
 ## Guest egress proxy — 2026-11-03
 
-Ten proofs guard `crates/hearth-egress` ([spec](../../docs/plans/guest-egress.md),
+Fourteen proofs guard guest egress (`crates/hearth-egress` and hearth-host's TAP rules) ([spec](../../docs/plans/guest-egress.md),
 [decisions](../../docs/decisions/guest-egress.md)). Their checks run cargo in
 the Lima VM by default; `HEARTH_EGRESS_CARGO` names another cargo, because the
 crate builds on any host. `scripts/gate-egress.sh` replays them all.
@@ -479,3 +479,7 @@ crate builds on any host. `scripts/gate-egress.sh` replays them all.
 - `egress-dns-logged`: an answered DNS query writes its one line.
 - `egress-dns-limit`: a query over the minute's budget is refused and never reaches upstream.
 - `egress-dns-tcp-answer`: a TCP query is forwarded over TCP, so a truncated UDP answer can be retried whole.
+- `egress-tap-rule-names-guest-and-host`: a TAP's egress accepts name its guest and host addresses.
+- `egress-tap-rules-only-when-opted-in`: without the egress config no TAP opens a port.
+- `egress-host-tells-slot-up`: hearth-egress hears when a slot comes up.
+- `egress-events-refuse-bad-slots`: an event for slot 0 or past the last slot is ignored.

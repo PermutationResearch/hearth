@@ -324,6 +324,43 @@ Branch `feat/egress-dns`, stacked on PR 1. Decisions are in the
 - **The journal gets a denial, not a request.** A `deny` is an event worth
   interrupting a person for; a successful `cargo fetch` is not.
 
+### As built: PR 2a, 2026-11-03
+
+PR 2 is split in three so each part can be reviewed and verified on its
+own. 2a (branch `feat/egress-host`, stacked on 1b) wires the host. 2b is
+the guest: route, resolver and proxy settings. 2c is the log: the `egress
+log` RPC, ingest into `egress_requests`, the denial journal event and the
+console.
+
+- **hearth-host** (`host/network.rs`): when `/etc/hearth/egress.toml`
+  exists, each TAP's table accepts exactly three new flows, from its guest
+  address to its own host address on its own TAP: TCP 3128, UDP 53, TCP 53.
+  Forwarding is still dropped both ways. The rule shape is the Hearth Codex
+  session's draft. After a TAP is up it writes `{"up":N}` to
+  `/run/hearth/egress.sock`; before a TAP goes it writes `{"down":N}`. A
+  missing socket or a stopped unit never fails a start or a stop.
+- **hearth-egress**: listeners follow those events. The config's static
+  `listeners` is gone; `proxy_port` (default 3128) and `events` replace it.
+  At start the unit reads `ip -j -4 addr show`, so a restart reopens every
+  running machine's listeners without restarting the machine. One failed
+  listener costs that machine that service; it no longer ends the process.
+- **deploy/nixos**: `services.hearth.host.egress.{enable,allow,resolver}`
+  writes the config (mode 0600) and a `hearth-egress` unit: root, with only
+  `CAP_NET_BIND_SERVICE` in its bounding set, `ProtectSystem=strict`, and
+  `ConditionPathExists` on the config. Three new eval checks.
+- **Red proofs**, 14 in all, caught: `egress-tap-rule-names-guest-and-host`,
+  `egress-tap-rules-only-when-opted-in`, `egress-host-tells-slot-up` and
+  `egress-events-refuse-bad-slots` are new.
+- **Checks run** on macOS: format, clippy `-D warnings` on both crates,
+  hearth-egress's tests, hearth-host's network tests (10, with the fake
+  `Sys`), `nix eval` of deploy/nixos's 25 checks for aarch64 and x86_64,
+  and the 14 red proofs. The whole hearth-host suite has two failures,
+  `vsock` tests about socket path length, and they fail the same way
+  without this change (macOS allows a shorter socket path than Linux).
+  **Not run:** a real nftables load, a real TAP, the unit on a NixOS host,
+  a guest using any of it. The acceptance list below needs 2b and 2c and a
+  Linux KVM host.
+
 ## Acceptance
 
 Run on a Linux host with KVM and a real machine.
