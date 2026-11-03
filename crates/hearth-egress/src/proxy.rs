@@ -139,28 +139,38 @@ fn split_host_port(authority: &str, default: Option<u16>) -> Option<(String, u16
     }
 }
 
-/// Rewrites a client head for the origin: `Connection: close`, and no proxy
-/// headers, so the exchange ends with the response.
-fn origin_head(head: &str) -> String {
-    let mut out = String::with_capacity(head.len() + 24);
-    let mut first = true;
-    for line in head.split("\r\n") {
-        if line.is_empty() {
-            continue;
-        }
-        if !first {
+/// Rewrites a client head for the origin: `Connection: close`, no proxy
+/// headers, so the exchange ends with the response, and `Host` set to `host`,
+/// the name the allowlist checked. RFC 9112 section 3.2.2 has a proxy replace
+/// whatever `Host` the client sent, which could otherwise name a site on the
+/// same address that the allowlist never saw.
+fn origin_head(head: &str, host: &str) -> String {
+    let mut out = String::with_capacity(head.len() + host.len() + 32);
+    let mut lines = head.split("\r\n").filter(|line| !line.is_empty());
+    if let Some(request_line) = lines.next() {
+        out.push_str(request_line);
+        out.push_str("\r\nHost: ");
+        out.push_str(host);
+        out.push_str("\r\n");
+    }
+    // A line that starts with whitespace continues the header above it, so it
+    // goes with that header. The first has only the `Host` above to continue.
+    let mut dropping = true;
+    for line in lines {
+        if !line.starts_with([' ', '\t']) {
             let name = line
                 .split(':')
                 .next()
                 .unwrap_or_default()
+                .trim()
                 .to_ascii_lowercase();
-            if name == "proxy-connection" || name == "connection" {
-                continue;
-            }
+            dropping = matches!(name.as_str(), "proxy-connection" | "connection" | "host");
+        }
+        if dropping {
+            continue;
         }
         out.push_str(line);
         out.push_str("\r\n");
-        first = false;
     }
     out.push_str("Connection: close\r\n\r\n");
     out
@@ -286,9 +296,10 @@ where
 async fn exchange_heads(
     origin: &mut TcpStream,
     request: &Head,
+    host: &str,
     limits: &Limits,
 ) -> io::Result<(Vec<u8>, Vec<u8>)> {
-    let mut forwarded = origin_head(&request.text).into_bytes();
+    let mut forwarded = origin_head(&request.text, host).into_bytes();
     forwarded.extend_from_slice(&request.rest);
     limits.charge(forwarded.len() as u64);
     origin.write_all(&forwarded).await?;
@@ -605,7 +616,8 @@ impl<R: Resolve + 'static> Proxy<R> {
         }
 
         let mut origin = origin;
-        let (forwarded, answered) = exchange_heads(&mut origin, &head, &self.limits).await?;
+        let (forwarded, answered) =
+            exchange_heads(&mut origin, &head, &out.host, &self.limits).await?;
         out.status = String::from_utf8_lossy(&answered)
             .split(' ')
             .nth(1)
@@ -843,7 +855,7 @@ mod tests {
     fn an_origin_head_drops_proxy_headers_and_closes() {
         let head = "GET http://example.test/ HTTP/1.1\r\nHost: example.test\r\n\
                     Proxy-Connection: keep-alive\r\nConnection: keep-alive\r\n\r\n";
-        let rewritten = origin_head(head);
+        let rewritten = origin_head(head, "example.test");
         assert!(rewritten.contains("Host: example.test"));
         assert!(!rewritten.to_ascii_lowercase().contains("proxy-connection"));
         assert_eq!(
@@ -855,6 +867,33 @@ mod tests {
             "{rewritten}"
         );
         assert!(rewritten.ends_with("\r\n\r\n"));
+    }
+
+    #[test]
+    fn an_origin_head_names_only_the_host_the_request_line_named() {
+        let head = "GET http://example.test/ HTTP/1.1\r\nHost: evil.example\r\n\
+                    Accept: */*\r\nhost : evil.example\r\nHOST: evil.example\r\n\r\n";
+        let rewritten = origin_head(head, "example.test");
+        assert!(!rewritten.contains("evil.example"), "{rewritten}");
+        assert!(rewritten.contains("Host: example.test\r\n"), "{rewritten}");
+        assert!(rewritten.contains("Accept: */*\r\n"), "{rewritten}");
+    }
+
+    #[test]
+    fn a_folded_line_cannot_extend_the_host() {
+        for head in [
+            "GET http://example.test/ HTTP/1.1\r\n evil.example\r\n\r\n",
+            "GET http://example.test/ HTTP/1.1\r\nHost: a\r\n\tevil.example\r\n\r\n",
+            "GET http://example.test/ HTTP/1.1\r\nConnection: a\r\n evil.example\r\n\r\n",
+        ] {
+            let rewritten = origin_head(head, "example.test");
+            assert!(!rewritten.contains("evil.example"), "{rewritten}");
+        }
+        let kept = origin_head(
+            "GET http://example.test/ HTTP/1.1\r\nX-Note: a\r\n b\r\n\r\n",
+            "example.test",
+        );
+        assert!(kept.contains("X-Note: a\r\n b\r\n"), "{kept}");
     }
 
     #[test]
@@ -909,10 +948,10 @@ mod tests {
             rest: Vec::new(),
         };
         // A budget of exactly the bytes both heads carry.
-        let heads = (origin_head(&request.text).len() + ANSWER.len()) as u64;
+        let heads = (origin_head(&request.text, "example.test").len() + ANSWER.len()) as u64;
         let limits = Limits::new(4, heads);
         let mut origin = TcpStream::connect(origin_addr).await.expect("origin");
-        let (forwarded, answered) = exchange_heads(&mut origin, &request, &limits)
+        let (forwarded, answered) = exchange_heads(&mut origin, &request, "example.test", &limits)
             .await
             .expect("heads");
         let _peer = answer.await.expect("origin task");

@@ -470,6 +470,11 @@ the Lima VM by default; `HEARTH_EGRESS_CARGO` names another cargo, because the
 crate builds on any host. `scripts/gate-egress.sh` replays them all.
 
 - `egress-allowlist-substring`: `*.github.com` does not match `evilgithub.com`.
+- `egress-host-labels-only`: a name with anything but host labels is refused, whatever it ends with.
+- `egress-resolves-checked-spelling`: the resolver gets the spelling the allowlist checked, not the client's.
+- `egress-wildcard-not-numeric`: a wildcard over a numeric name is refused at start.
+- `egress-host-overwritten`: a plain request's `Host` is the name the allowlist checked.
+- `egress-fold-stays-with-its-header`: a folded line cannot extend the new `Host`.
 - `egress-ssrf-private-range`: link-local `169.254/16` is never public.
 - `egress-ssrf-mixed-answer`: one private address anywhere in an answer refuses the name.
 - `egress-port-443-only`: `CONNECT` to another port is refused and logged.

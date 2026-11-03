@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-egress/src/allowlist.rs b/crates/hearth-egress/src/allowlist.rs
+--- a/crates/hearth-egress/src/allowlist.rs
++++ b/crates/hearth-egress/src/allowlist.rs
+@@ -155,7 +155,7 @@
+             .rsplit('.')
+             .next()
+             .is_some_and(|label| label.bytes().all(|b| b.is_ascii_digit()));
+-        if wildcard && numeric {
++        if wildcard && numeric && name.is_empty() {
+             return Err(Error::Unsupported {
+                 entry: trimmed.to_owned(),
+                 why: "is a wildcard over a numeric name, which would match IP literals",

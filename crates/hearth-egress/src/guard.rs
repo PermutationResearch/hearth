@@ -227,10 +227,10 @@ impl<R: Resolve> Guard<R> {
             Err(_) => {
                 // A name: the allowlist decides first, so an unlisted name
                 // never reaches the resolver.
-                if !allow.permits(host) {
+                let Some(name) = allow.admit(host) else {
                     return Target::Refused(Denied::Allowlist);
-                }
-                let Ok(addrs) = self.resolver.resolve(host, port).await else {
+                };
+                let Ok(addrs) = self.resolver.resolve(&name, port).await else {
                     return Target::Refused(Denied::Unresolvable);
                 };
                 if addrs.is_empty() {
@@ -275,8 +275,35 @@ mod tests {
         }
     }
 
+    /// Answers for one exact spelling and no other.
+    struct Spelled(&'static str);
+
+    impl Resolve for Spelled {
+        fn resolve(&self, host: &str, _port: u16) -> ResolveFuture<'_> {
+            let known = host == self.0;
+            Box::pin(async move {
+                if known {
+                    Ok(vec!["93.184.216.34".parse().expect("v4")])
+                } else {
+                    Err(io::Error::other("no such host"))
+                }
+            })
+        }
+    }
+
     fn allow(entries: &[&str]) -> Allowlist {
         Allowlist::parse(entries).expect("allowlist")
+    }
+
+    #[tokio::test]
+    async fn the_name_resolved_is_the_spelling_the_allowlist_checked() {
+        let guard = Guard::new(Spelled("example.test"));
+        assert_eq!(
+            guard
+                .target("EXAMPLE.test.", 443, &allow(&["example.test"]))
+                .await,
+            Target::Address(SocketAddr::new("93.184.216.34".parse().expect("v4"), 443))
+        );
     }
 
     #[tokio::test]

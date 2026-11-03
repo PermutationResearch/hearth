@@ -3,9 +3,11 @@
 //! An entry is either one exact name (`crates.io`) or `*.` followed by a name,
 //! which matches that name and every subdomain (`*.github.com` matches
 //! `github.com` and `gist.github.com`, never `evilgithub.com`). Matching is
-//! ASCII-only and case-insensitive with one trailing dot ignored, so an
-//! internationalised name (which needs IDNA) is refused rather than matched
-//! approximately.
+//! case-insensitive with one trailing dot ignored, and only a name made of
+//! letters, digits, `-` and `_` matches at all, so an internationalised name
+//! (which needs IDNA) or one with stray punctuation is refused rather than
+//! matched approximately. [`Allowlist::admit`] returns the spelling it matched,
+//! so what is resolved is exactly what was checked.
 
 use std::fmt;
 use std::path::Path;
@@ -54,21 +56,26 @@ enum Rule {
     Suffix(String),
 }
 
-/// Normalises a host name for comparison, or returns `None` when it is not a
-/// plain ASCII name this proxy is willing to match.
-fn normalise(host: &str) -> Option<String> {
-    let trimmed = host.trim().trim_end_matches('.');
-    if trimmed.is_empty() || !trimmed.is_ascii() {
-        return None;
-    }
-    let lowered = trimmed.to_ascii_lowercase();
-    if lowered
-        .bytes()
-        .any(|b| b.is_ascii_whitespace() || matches!(b, b'/' | b'@' | b'\\' | b'\0'))
-    {
-        return None;
-    }
-    Some(lowered)
+/// The longest host name DNS can carry, without its trailing dot.
+const NAME_MAX: usize = 253;
+/// The longest label DNS can carry.
+const LABEL_MAX: usize = 63;
+
+/// The one spelling of a host name: lower case, without its trailing dot.
+/// `None` when `host` is not a name this proxy is willing to match. `_` stays
+/// because real hosts use it, though RFC 952 does not.
+fn canonical(host: &str) -> Option<String> {
+    let name = host.strip_suffix('.').unwrap_or(host);
+    let valid = !name.is_empty()
+        && name.len() <= NAME_MAX
+        && name.split('.').all(|label| {
+            !label.is_empty()
+                && label.len() <= LABEL_MAX
+                && label
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+        });
+    valid.then(|| name.to_ascii_lowercase())
 }
 
 impl Allowlist {
@@ -76,8 +83,9 @@ impl Allowlist {
     ///
     /// # Errors
     /// Returns [`Error`] for an empty entry, a wildcard anywhere but a leading
-    /// `*.`, a name with a scheme, port, path or non-ASCII character, or a
-    /// wildcard that would match everything (`*` alone).
+    /// `*.`, a name with a scheme, port, path or non-ASCII character, a
+    /// wildcard that would match everything (`*` alone), or one over a numeric
+    /// name, which would match IP literals.
     pub fn parse(entries: &[impl AsRef<str>]) -> Result<Self, Error> {
         let mut rules = Vec::with_capacity(entries.len());
         for entry in entries {
@@ -90,10 +98,18 @@ impl Allowlist {
     /// resolver or a browser may send.
     #[must_use]
     pub fn permits(&self, host: &str) -> bool {
-        let Some(name) = normalise(host) else {
-            return false;
-        };
-        self.rules.iter().any(|rule| rule.matches(&name))
+        self.admit(host).is_some()
+    }
+
+    /// The canonical spelling of `host` when this list permits it. Resolve this
+    /// and not what the client sent, so the name checked is the name looked up.
+    #[must_use]
+    pub fn admit(&self, host: &str) -> Option<String> {
+        let name = canonical(host)?;
+        self.rules
+            .iter()
+            .any(|rule| rule.matches(&name))
+            .then_some(name)
     }
 
     /// The number of rules, for the startup line.
@@ -138,14 +154,21 @@ impl Rule {
                 why: "has a scheme; write the bare host name",
             });
         }
-        let Some(name) = normalise(name) else {
+        let Some(name) = canonical(name) else {
             return Err(Error::Unsupported {
                 entry: trimmed.to_owned(),
                 why: "is not a plain ASCII host name",
             });
         };
-        if name == "." || name.is_empty() {
-            return Err(Error::Empty);
+        let numeric = name
+            .rsplit('.')
+            .next()
+            .is_some_and(|label| label.bytes().all(|b| b.is_ascii_digit()));
+        if wildcard && numeric {
+            return Err(Error::Unsupported {
+                entry: trimmed.to_owned(),
+                why: "is a wildcard over a numeric name, which would match IP literals",
+            });
         }
         Ok(if wildcard {
             Rule::Suffix(name)
@@ -324,6 +347,75 @@ mod tests {
                 Allowlist::parse(&[entry]).is_err(),
                 "{entry:?} should be refused"
             );
+        }
+    }
+
+    #[test]
+    fn a_name_with_anything_but_host_labels_is_refused() {
+        let list = allow(&["*.github.com", "crates.io"]);
+        let long = format!("{}.github.com", "a".repeat(64));
+        for host in [
+            "evil.example#.github.com",
+            "evil.example%00.github.com",
+            "evil.example?.github.com",
+            "evil.example:80.github.com",
+            "*.github.com",
+            ".github.com",
+            "x..github.com",
+            "github.com..",
+            " crates.io",
+            "crates.io\t",
+            long.as_str(),
+        ] {
+            assert!(!list.permits(host), "{host:?} should be refused");
+        }
+    }
+
+    #[test]
+    fn real_hosts_with_odd_labels_still_match() {
+        let list = allow(&["*.github.com"]);
+        for host in ["a_b.github.com", "r3---sn-x.github.com", "1.2.github.com"] {
+            assert!(list.permits(host), "{host:?} should match");
+        }
+    }
+
+    #[test]
+    fn admit_returns_the_spelling_it_matched() {
+        let list = allow(&["*.github.com"]);
+        assert_eq!(
+            list.admit("Gist.GitHub.COM.").as_deref(),
+            Some("gist.github.com")
+        );
+        assert_eq!(list.admit("evil.example"), None);
+    }
+
+    #[test]
+    fn a_wildcard_over_a_numeric_name_is_refused() {
+        for entry in ["*.1", "*.0.2.10"] {
+            assert!(Allowlist::parse(&[entry]).is_err(), "{entry:?}");
+        }
+    }
+
+    /// What `*.ab.c` covers, stated label by label rather than by byte offset.
+    fn covered(host: &str) -> bool {
+        let bare = host.strip_suffix('.').unwrap_or(host).to_ascii_lowercase();
+        let labels: Vec<&str> = bare.split('.').collect();
+        labels.iter().all(|label| {
+            !label.is_empty()
+                && label
+                    .bytes()
+                    .all(|b| matches!(b, b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_'))
+        }) && labels.ends_with(&["ab", "c"])
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn a_wildcard_permits_exactly_what_it_covers(
+            prefix in "[aA0#%_ \\t*:.-]{0,12}",
+            tail in proptest::sample::select(vec!["ab.c", "AB.C", "ab.c.", "ab.c..", "abxc"]),
+        ) {
+            let host = format!("{prefix}{tail}");
+            proptest::prop_assert_eq!(allow(&["*.ab.c"]).permits(&host), covered(&host), "{:?}", host);
         }
     }
 

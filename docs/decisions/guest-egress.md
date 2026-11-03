@@ -286,3 +286,35 @@ took 150-180 ms, and an index on machine and time took `all` to 0.2 ms but left 
 refusals query at 210-250 ms. That is not slow enough to pay for yet. Measure again
 on a real host.
 
+## 2026-11-03 — One spelling of a name, and the proxy sets `Host`
+
+Reviewing what a proof of the matcher would have to say found that the matcher
+and the resolver saw different strings. `*.github.com` permitted
+`evil.example#.github.com`, `x..github.com` and `github.com..`, and the proxy
+then resolved what the client wrote. None of those reached `evil.example`:
+`getaddrinfo` treats the whole string as one name under `github.com`. But the
+docs said one trailing dot, and "what was checked is what was looked up" held
+only by luck.
+
+- A name now matches only as labels of letters, digits, `-` and `_`, each 1 to
+  63 bytes and 253 in all, with one trailing dot ignored. `_` stays because
+  real hosts use it.
+- `Allowlist::admit` returns the canonical spelling and `Guard::target` resolves
+  that.
+- A wildcard over a numeric name (`*.1`) is refused at start, because it would
+  match IP literals, which the guard documents as listed exactly.
+- A plain request's `Host` is replaced with the name from the request line, as
+  RFC 9112 section 3.2.2 asks of a proxy. Before, a client could send
+  `GET http://allowed/` with `Host: other`, and the origin at the allowed address
+  would serve `other`. A folded line goes with the header it continues, so it
+  cannot extend the new `Host`.
+
+**What this does not close.** The allowlist decides which address a connection
+reaches, not which site on that address answers. A `CONNECT` to an allowed name
+can still ask for another site inside TLS (E-2, E-4), and a plain request's body
+can still carry a pipelined second request. Whether to change E-2 or E-8 is the
+owner's decision and is not made here.
+
+Proofs: `egress-host-labels-only`, `egress-resolves-checked-spelling`,
+`egress-wildcard-not-numeric`, `egress-host-overwritten`,
+`egress-fold-stays-with-its-header`.
