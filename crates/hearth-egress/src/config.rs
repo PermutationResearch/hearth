@@ -322,6 +322,22 @@ mod tests {
     }
 
     #[test]
+    fn the_names_the_acceptance_script_lists_parse() {
+        // scripts/smoke-egress.sh: the last three make the guard do the refusing.
+        let config = Config::parse(&document(&[
+            "crates.io",
+            "localhost",
+            "127.0.0.1",
+            "169.254.169.254",
+        ]))
+        .expect("the acceptance script's allowlist");
+        let allow = config.egress.allowlist().expect("allowlist");
+        for name in ["localhost", "127.0.0.1", "169.254.169.254"] {
+            assert!(allow.permits(name), "{name}");
+        }
+    }
+
+    #[test]
     fn starter_allowlist_compiles() {
         let config = Config::parse(&document(STARTER_ALLOW)).expect("starter allow");
         let allow = config.egress.allowlist().expect("allowlist");

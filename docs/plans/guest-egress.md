@@ -496,7 +496,14 @@ is what the code does.
 
 ## Acceptance
 
-Run on a Linux host with KVM and a real machine.
+Run on a Linux host with KVM and a real machine: `scripts/smoke-egress.sh`, as a
+user with sudo, on a test host. `--preflight` checks prerequisites and changes
+nothing. `--installed-unit` uses a NixOS host's own unit and config, and is the only
+mode that exercises the module's firewall rules. It reports `SKIP`, never a pass, for
+what it cannot show: a tool the image lacks, the filter being installed before the
+link is up, provider sessions, and how the console draws the list. The current
+NixOS image has no `cargo`, `npm`, `pip` or `apt-get`, and Ubuntu guests get no
+proxy, so those stay unproved until an image has them.
 
 - `curl -s https://crates.io` in the guest returns 200; `curl -s
   https://example.com` returns 403 with the refusal text.
