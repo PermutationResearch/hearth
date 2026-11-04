@@ -52,7 +52,8 @@ pub fn specs() -> Vec<Spec> {
                 "additionalProperties": false
             }),
             class: Class::Inside,
-            changes: true,
+            // It changes what this thread hears, and nothing on any machine.
+            changes: false,
             machine: false,
             replay: Replay::Safe,
         },
@@ -66,7 +67,8 @@ pub fn specs() -> Vec<Spec> {
                 "additionalProperties": false
             }),
             class: Class::Inside,
-            changes: true,
+            // It changes what this thread hears, and nothing on any machine.
+            changes: false,
             machine: false,
             replay: Replay::Safe,
         },

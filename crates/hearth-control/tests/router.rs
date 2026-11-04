@@ -81,7 +81,7 @@ async fn recall_returns_the_event_as_recorded_and_refuses_what_is_not_there() {
     let who =
         w.h.app
             .auth
-            .authenticate(&w.alice, hearth_control::auth::SessionKind::Web)
+            .authenticate(&w.alice, hearth_control::auth::SessionKind::Cli)
             .await
             .unwrap();
     w.h.app

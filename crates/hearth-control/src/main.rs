@@ -670,12 +670,16 @@ async fn serve(config: &Config) -> Result<()> {
     };
     let threads = match config.github_comment_trigger.clone() {
         Some(settings) => {
-            let mut secret = std::fs::read(&settings.secret_file)?;
+            let mut secret = std::fs::read(&settings.secret_file).map_err(|e| {
+                hearth_control::Error::Invalid(format!("the GitHub comment secret: {e}"))
+            })?;
             if secret.ends_with(b"\n") {
                 secret.pop();
             }
             if secret.len() < 16 || secret.len() > 1024 {
-                return Err("the GitHub comment secret must be 16 to 1024 bytes".into());
+                return Err(hearth_control::Error::Invalid(
+                    "the GitHub comment secret must be 16 to 1024 bytes".into(),
+                ));
             }
             threads.with_comment_trigger(settings, secret)
         }
