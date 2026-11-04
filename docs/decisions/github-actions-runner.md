@@ -93,15 +93,15 @@ Knowingly left open:
 | --- | --- |
 | `hearth-actions`: 77 tests, natively at `feat/router-workers` | Passed |
 | `hearth-ci-gate`: 10 tests | Passed |
-| Red proofs | See the last line of this table |
+| 33 red proofs, replayed natively | All caught |
 | Rust client's requests match the Go client's (21 exchanges, stand-in) | Passed |
 | `cargo check` of `hearth-egress`, `hearth-host`, `hearth-control` with all slices stacked | Passed |
 | `hearth-control` unit tests of the new modules (22, private Postgres) | Passed |
 | `hearth-control` integration tests `ci` 6, `hosting` 8 (real sshd), `mcp` 6, `router` 8 | Passed natively |
-| Regression: `previews`, `teammates`, `service`, `web_auth`, `egress_*` | Passed before the review's fixes; rerun needed |
+| Regression: `previews` 8, `teammates` 14, `service` 14, `web_auth` 10, `egress_*` 34 | Passed on the fixed code. The other ~170 test files were not run |
 | `thread_tools` on macOS | 23 of 41 fail. Most show `/usr/bin/setpriv` missing, but this is not proven: needs a Linux run |
-| Console: `tsc`, 547 vitest | `tsc` passed after the fixes; vitest ran before them. New components have no tests of their own |
-| Strict clippy on `hearth-control`, `hearth-egress` | Passed before the review's fixes; rerun needed |
+| Console: `tsc`, 547 vitest | Passed on the fixed code. The new components have no tests of their own |
+| Strict clippy on `hearth-control`, `hearth-egress`, `hearth-actions`, `hearth-ci-gate` | Passed on the fixed code |
 | A real job through GitHub | Not run: needs the owner's App |
 | CI image | `nix eval` checks pass, derivation resolves; not built or booted |
 | A job in a real machine, isolation workflow, egress classes on a host | Not run: needs root on Linux KVM |

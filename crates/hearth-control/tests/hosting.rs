@@ -182,7 +182,7 @@ async fn revoking_stops_serving_and_stops_certificates_and_is_journaled() {
 #[tokio::test]
 async fn a_link_app_needs_its_link_and_its_secret_is_in_no_event() {
     let guest = Guest::start();
-    let (w, id) = published(guest.port, "demo", "link").await;
+    let (w, _) = published(guest.port, "demo", "link").await;
     assert_eq!(
         fetch(&w, "demo", "/", None).await.0,
         StatusCode::NOT_FOUND,
