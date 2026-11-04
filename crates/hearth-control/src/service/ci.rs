@@ -24,8 +24,18 @@ impl<R: HostRpc> Control<R> {
         team: &str,
         request: &NewMachine,
     ) -> Result<bool> {
+        if !request.image.starts_with(super::CI_IMAGE_PREFIX) {
+            return Err(Error::Invalid(format!(
+                "CI machines use an image starting {:?}, so they get the CI egress class; {} does not",
+                super::CI_IMAGE_PREFIX,
+                request.image
+            )));
+        }
         let who = ci_principal(runs_as);
-        match self.create_machine(&who, team, request).await {
+        match self
+            .create_machine_from(&who, team, request, None, None)
+            .await
+        {
             Ok(_) => Ok(true),
             Err(Error::Conflict(_)) => Ok(false),
             Err(error) => Err(error),

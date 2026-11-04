@@ -15,8 +15,10 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
 
-use hearth_egress::allowlist::{SharedAllowlist, effective, read_approved};
-use hearth_egress::config::{Config, DNS_PORT, EVENTS_SOCKET, Egress, PROXY_PORT, STATE_DIR};
+use hearth_egress::allowlist::{Allowlist, SharedAllowlist, effective, read_approved};
+use hearth_egress::config::{
+    Config, DNS_PORT, EVENTS_SOCKET, Egress, PROXY_PORT, SLOT_IMAGE_DIR, STATE_DIR,
+};
 use hearth_egress::dns::Forwarder;
 use hearth_egress::guard::SystemResolver;
 use hearth_egress::ledger::Ledger;
@@ -204,19 +206,44 @@ impl Slots {
         }
     }
 
+    /// This slot's list and budget: its class's, or the ordinary ones. A class
+    /// whose list will not parse cannot happen after validation, and would fall
+    /// to an empty list rather than to a wider one.
+    fn policy(&self, slot: u16) -> (SharedAllowlist, Limits) {
+        let settings = &self.settings;
+        let image = std::fs::read_to_string(Path::new(SLOT_IMAGE_DIR).join(slot.to_string())).ok();
+        match settings.egress.class_for(image.as_deref().map(str::trim)) {
+            Some(class) => {
+                println!("hearth-egress: slot {slot} is class {}", class.name);
+                let list = Allowlist::parse(&class.allow).unwrap_or_else(|err| {
+                    eprintln!("hearth-egress: class {}: {err}", class.name);
+                    Allowlist::parse(&[] as &[&str]).expect("an empty list parses")
+                });
+                (
+                    SharedAllowlist::from(list),
+                    Limits::new(class.max_tunnels, class.bytes_per_minute)
+                        .with_queries_per_minute(class.dns_per_minute),
+                )
+            }
+            None => (
+                settings.allowlist.clone(),
+                Limits::new(
+                    settings.egress.max_tunnels,
+                    settings.egress.bytes_per_minute,
+                )
+                .with_queries_per_minute(settings.egress.dns_per_minute),
+            ),
+        }
+    }
+
     /// Opens one slot's proxy and resolver, sharing one budget.
     fn listen(&self, slot: u16) -> JoinSet<()> {
         let settings = &self.settings;
         let ip = std::net::IpAddr::V4(host_ip(slot));
-        let limits = Arc::new(
-            Limits::new(
-                settings.egress.max_tunnels,
-                settings.egress.bytes_per_minute,
-            )
-            .with_queries_per_minute(settings.egress.dns_per_minute),
-        );
+        let (allowlist, limits) = self.policy(slot);
+        let limits = Arc::new(limits);
         let proxy = Arc::new(Proxy::new(
-            settings.allowlist.clone(),
+            allowlist.clone(),
             SystemResolver,
             settings.ledger.clone(),
             Arc::clone(&limits),
@@ -224,7 +251,7 @@ impl Slots {
         ));
         let forwarder = Arc::new(Forwarder::new(
             settings.upstream,
-            settings.allowlist.clone(),
+            allowlist,
             settings.ledger.clone(),
             limits,
         ));

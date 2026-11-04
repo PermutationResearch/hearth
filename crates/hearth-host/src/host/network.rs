@@ -12,7 +12,7 @@ use crate::sys::Sys;
 use crate::{Error, Result, bail};
 
 impl<S: Sys> Host<S> {
-    pub(super) fn tap_up(&self, slot: Slot) -> Result<()> {
+    pub(super) fn tap_up(&self, slot: Slot, image: &str) -> Result<()> {
         self.tap_down(slot)?;
         let tap = slot.tap();
         let mut args = vec!["tuntap", "add", "dev", &tap, "mode", "tap"];
@@ -32,6 +32,7 @@ impl<S: Sys> Host<S> {
             Ok(())
         })();
         if configured.is_ok() {
+            self.tell_egress_image(slot, image);
             self.tell_egress("up", slot);
         }
         if let Err(original) = configured {
@@ -48,6 +49,7 @@ impl<S: Sys> Host<S> {
     pub(super) fn tap_down(&self, slot: Slot) -> Result<()> {
         // Before the address goes, so the proxy closes its listeners first.
         self.tell_egress("down", slot);
+        self.forget_egress_image(slot);
         let tap = slot.tap();
         let deleted = self.sys.run("ip", &["link", "del", &tap])?;
         if !deleted.success() {
@@ -174,6 +176,42 @@ impl<S: Sys> Host<S> {
     /// design: with no socket, or no process behind it, the machine simply has
     /// no proxy, which is what a host without egress already looks like; a
     /// machine never fails to start or stop because the proxy is absent.
+    /// `/run/hearth/egress-image/<slot>`, beside the event socket: which image this
+    /// slot runs, so `hearth-egress` can apply its class. Written before the slot
+    /// is announced. Without it the machine gets the ordinary lists, which is the
+    /// narrow side to fail on.
+    fn egress_image_path(&self, slot: Slot) -> Option<std::path::PathBuf> {
+        let events = self.egress.as_ref()?;
+        Some(
+            std::path::Path::new(events)
+                .parent()?
+                .join("egress-image")
+                .join(slot.get().to_string()),
+        )
+    }
+
+    fn tell_egress_image(&self, slot: Slot, image: &str) {
+        let Some(path) = self.egress_image_path(slot) else {
+            return;
+        };
+        let written = path
+            .parent()
+            .map_or(Ok(()), fs::create_dir_all)
+            .and_then(|()| fs::write(&path, image));
+        if let Err(err) = written {
+            eprintln!(
+                "hearth-host: cannot record slot {} image: {err}",
+                slot.get()
+            );
+        }
+    }
+
+    fn forget_egress_image(&self, slot: Slot) {
+        if let Some(path) = self.egress_image_path(slot) {
+            let _ = fs::remove_file(path);
+        }
+    }
+
     fn tell_egress(&self, event: &str, slot: Slot) {
         self.send_egress_event(&format!("{{\"{event}\":{}}}\n", slot.get()));
     }

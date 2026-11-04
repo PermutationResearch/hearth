@@ -40,6 +40,49 @@ pub struct Egress {
     /// host's `/etc/resolv.conf`, port 53, read once at start.
     #[serde(default)]
     pub resolver: Option<SocketAddr>,
+    /// Machines that get their own list and budget, chosen by their image. A
+    /// machine in no class gets the lists above.
+    #[serde(default)]
+    pub class: Vec<Class>,
+}
+
+/// A kind of machine with its own policy, such as CI machines, which must reach
+/// names no agent machine should. Names approved for ordinary machines do not
+/// apply here: this list is the operator's alone.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Class {
+    pub name: String,
+    /// Image names, each exact or ending in `*`.
+    pub images: Vec<String>,
+    pub allow: Vec<String>,
+    #[serde(default = "default_max_tunnels")]
+    pub max_tunnels: usize,
+    #[serde(default = "default_bytes_per_minute")]
+    pub bytes_per_minute: u64,
+    #[serde(default = "default_dns_per_minute")]
+    pub dns_per_minute: u64,
+}
+
+impl Class {
+    fn matches(&self, image: &str) -> bool {
+        self.images
+            .iter()
+            .any(|pattern| match pattern.strip_suffix('*') {
+                Some(prefix) => image.starts_with(prefix),
+                None => image == pattern,
+            })
+    }
+}
+
+impl Egress {
+    /// The class of a machine running `image`. The first match wins, and an
+    /// unknown image gets the ordinary lists, which never name a class's hosts.
+    #[must_use]
+    pub fn class_for(&self, image: Option<&str>) -> Option<&Class> {
+        let image = image?;
+        self.class.iter().find(|class| class.matches(image))
+    }
 }
 
 fn default_max_tunnels() -> usize {
@@ -66,6 +109,10 @@ pub const PROXY_PORT: u16 = 3128;
 /// hearth-host reads and writes here too, and has no TOML parser to learn
 /// another place from.
 pub const STATE_DIR: &str = "/var/lib/hearth-egress";
+
+/// Where `hearth-host` writes each running slot's image, one file per slot, before
+/// it says the slot is up. A missing file means the ordinary lists.
+pub const SLOT_IMAGE_DIR: &str = "/run/hearth/egress-image";
 
 /// The unix socket `hearth-host` writes slot events to; it names this too.
 pub const EVENTS_SOCKET: &str = "/run/hearth/egress.sock";
@@ -137,6 +184,34 @@ impl Egress {
     /// # Errors
     /// Returns [`Error::Invalid`] naming the first field that fails.
     pub fn validate(&self) -> Result<(), Error> {
+        for class in &self.class {
+            if class.name.trim().is_empty() || class.images.is_empty() {
+                return Err(Error::Invalid {
+                    field: "class",
+                    why: "a class needs a name and at least one image".into(),
+                });
+            }
+            if class
+                .images
+                .iter()
+                .any(|image| image == "*" || image.is_empty())
+            {
+                return Err(Error::Invalid {
+                    field: "class",
+                    why: format!("class {} would match every machine", class.name),
+                });
+            }
+            if class.max_tunnels == 0 || class.bytes_per_minute == 0 || class.dns_per_minute == 0 {
+                return Err(Error::Invalid {
+                    field: "class",
+                    why: format!("class {} has a zero limit", class.name),
+                });
+            }
+            Allowlist::parse(&class.allow).map_err(|err| Error::Invalid {
+                field: "class",
+                why: format!("class {}: {err}", class.name),
+            })?;
+        }
         if self.max_tunnels == 0 {
             return Err(Error::Invalid {
                 field: "max_tunnels",
@@ -344,5 +419,60 @@ mod tests {
         assert!(allow.permits("crates.io"));
         assert!(allow.permits("objects.githubusercontent.com"));
         assert!(!allow.permits("evil.example"));
+    }
+}
+
+#[cfg(test)]
+mod class_tests {
+    use super::*;
+
+    const CI: &str = r#"
+        [egress]
+        allow = ["crates.io"]
+        [[egress.class]]
+        name = "ci"
+        images = ["ci-*", "exact-image"]
+        allow = ["github.com", "*.blob.core.windows.net"]
+        bytes_per_minute = 1000
+    "#;
+
+    #[test]
+    fn a_class_is_chosen_by_the_machines_image() {
+        let config = Config::parse(CI).unwrap();
+        let name = |image| config.egress.class_for(image).map(|c| c.name.as_str());
+        assert_eq!(name(Some("ci-ubuntu")), Some("ci"));
+        assert_eq!(name(Some("exact-image")), Some("ci"));
+        assert_eq!(name(Some("exact-image-2")), None);
+        assert_eq!(name(Some("nixos")), None);
+        assert_eq!(name(None), None, "no record means the ordinary lists");
+    }
+
+    #[test]
+    fn a_class_that_would_cover_everything_or_nothing_is_refused() {
+        for bad in [
+            r#"[egress]
+               [[egress.class]]
+               name = "x"
+               images = ["*"]
+               allow = []"#,
+            r#"[egress]
+               [[egress.class]]
+               name = "x"
+               images = []
+               allow = []"#,
+            r#"[egress]
+               [[egress.class]]
+               name = "x"
+               images = ["ci"]
+               allow = ["not a name!"]"#,
+            r#"[egress]
+               [[egress.class]]
+               name = "x"
+               images = ["ci"]
+               allow = []
+               max_tunnels = 0"#,
+        ] {
+            assert!(Config::parse(bad).is_err(), "{bad}");
+        }
     }
 }

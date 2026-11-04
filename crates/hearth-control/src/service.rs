@@ -45,6 +45,9 @@ pub use usage::{
 
 pub(crate) use templates::TemplateHost;
 
+/// Images only the GitHub Actions runner may use (`service/ci.rs`).
+pub const CI_IMAGE_PREFIX: &str = "ci-";
+
 pub struct Control<R: HostRpc> {
     pub(crate) pool: Pool,
     pub(crate) wallet_proof: Option<crate::wallets::ProofVerifier>,
@@ -1309,6 +1312,14 @@ impl<R: HostRpc> Control<R> {
         team_slug: &str,
         req: &NewMachine,
     ) -> Result<Machine> {
+        // An image under this prefix carries the CI egress class, whose list
+        // reaches hosts no agent machine should. Only the runner creates these.
+        if req.image.starts_with(CI_IMAGE_PREFIX) {
+            return Err(Error::Denied(format!(
+                "image {} is for CI machines only",
+                req.image
+            )));
+        }
         self.create_machine_from(who, team_slug, req, None, None)
             .await
     }

@@ -377,7 +377,7 @@ impl<S: Sys> Host<S> {
         let launch = self.layout.machine_dir(name).join("launch-incomplete");
         replace_file(&launch, "launch reconciliation required\n", 0o600)?;
         self.sys.checkpoint("launch-intent");
-        if let Err(err) = self.tap_up(machine.slot) {
+        if let Err(err) = self.tap_up(machine.slot, &machine.image) {
             let cleanup = self.cleanup_jail(name);
             return Err(match cleanup {
                 Ok(()) => err,
