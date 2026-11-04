@@ -6,7 +6,7 @@
 set -uo pipefail
 read -r -a cargo <<<"${HEARTH_ACTIONS_CARGO:-bash scripts/lima-dev.sh cargo}"
 out=$("${cargo[@]}" test --locked --offline -j 1 \
-  -p hearth-ci-gate --test decide a_public_repository_or_an_unstated_one_is_refused -- --exact 2>&1)
+  --manifest-path crates/hearth-ci-gate/Cargo.toml --test decide a_public_repository_or_an_unstated_one_is_refused -- --exact 2>&1)
 status=$?
 printf '%s\n' "$out"
 grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }

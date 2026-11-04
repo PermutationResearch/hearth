@@ -39,9 +39,13 @@ step() { # step <name> <command...>
   fi
 }
 
-step "format" "${cargo[@]}" fmt -p hearth-actions -p hearth-ci-gate --check
-step "clippy" "${cargo[@]}" clippy --locked --offline -p hearth-actions -p hearth-ci-gate --all-targets -- -D warnings
-step "tests" "${cargo[@]}" test --locked --offline -p hearth-actions -p hearth-ci-gate --no-fail-fast
+gate_manifest=crates/hearth-ci-gate/Cargo.toml
+step "format" "${cargo[@]}" fmt -p hearth-actions --check
+step "gate format" "${cargo[@]}" fmt --manifest-path "${gate_manifest}" --check
+step "clippy" "${cargo[@]}" clippy --locked --offline -p hearth-actions --all-targets -- -D warnings
+step "gate clippy" "${cargo[@]}" clippy --locked --offline --manifest-path "${gate_manifest}" --all-targets -- -D warnings
+step "tests" "${cargo[@]}" test --locked --offline -p hearth-actions --no-fail-fast
+step "gate tests" "${cargo[@]}" test --locked --offline --manifest-path "${gate_manifest}"
 
 if ((quick == 0)); then
   names=()

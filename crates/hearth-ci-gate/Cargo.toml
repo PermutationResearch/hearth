@@ -1,16 +1,20 @@
 [package]
 name = "hearth-ci-gate"
 description = "The runner's job-started hook in a Hearth CI machine: refuses any job that is not an allowed event from this private repository."
-edition.workspace = true
-version.workspace = true
-publish.workspace = true
-license.workspace = true
+edition = "2024"
+version = "0.1.0"
+publish = false
+license = "LicenseRef-MIT-OpenAI-Anthropic-Rider"
 
-[lints]
-workspace = true
+# Outside the workspace: this goes into the guest image, so it builds alone and
+# its lock lists only what it needs.
+[workspace]
+
+[lints.rust]
+unsafe_code = "deny"
 
 [dependencies]
-serde_json.workspace = true
+serde_json = "1"
 
 [dev-dependencies]
-proptest.workspace = true
+proptest = { version = "1.12", default-features = false, features = ["std"] }
