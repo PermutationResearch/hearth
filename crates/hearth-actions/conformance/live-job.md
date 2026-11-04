@@ -12,8 +12,9 @@ against a private repository you control.
 2. **A GitHub App** under that account (Settings, Developer settings, GitHub
    Apps, New):
    - Webhook: off.
-   - Repository permissions: Administration read and write. Metadata read-only
-     is added automatically.
+   - Repository permissions: Administration read and write, and Actions
+     read-only (to ask whether a quiet job's run is over). Metadata read-only is
+     added automatically.
    - Installable on this account only.
 3. **Install the App** on the test repository only.
 4. **Generate a private key** on the App's page, and keep the downloaded file
