@@ -121,7 +121,11 @@ let
       && !(has "resolver" text);
     "host: the firewall lets a guest reach its proxy and DNS on the TAPs only" =
       let
-        tap = host.networking.firewall.interfaces."hth+";
+        tap =
+          host.networking.firewall.interfaces."hth+" or {
+            allowedTCPPorts = [ ];
+            allowedUDPPorts = [ ];
+          };
       in
       tap.allowedTCPPorts == [ 53 3128 ]
       && tap.allowedUDPPorts == [ 53 ]
