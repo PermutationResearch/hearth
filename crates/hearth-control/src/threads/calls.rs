@@ -7,6 +7,38 @@ use crate::improvement::FailureClass;
 use crate::registry;
 
 /// Keep membership and the explicit grant stable until admission commits.
+/// Is the latest earlier call with this tool and these arguments one whose
+/// outcome nobody knows? Uncertain after a restart, or found out mid-call
+/// (`reconciliation_required`). A later identical call that finished settles
+/// it, because it is then the latest.
+async fn repeats_uncertain(
+    client: &impl GenericClient,
+    thread: Uuid,
+    call_id: &str,
+    tool: &str,
+    arguments: &Value,
+) -> Result<bool> {
+    Ok(client
+        .query_one(
+            "SELECT EXISTS (
+                SELECT 1 FROM (
+                    SELECT c.call_id, c.state FROM thread_tool_calls c
+                     WHERE c.thread_id = $1 AND c.call_id <> $2 AND c.tool = $3 AND c.arguments = $4
+                     ORDER BY c.reply_seq DESC, c.position DESC LIMIT 1
+                ) latest
+                WHERE latest.state = 'uncertain' OR EXISTS (
+                    SELECT 1 FROM thread_events e
+                     WHERE e.thread_id = $1 AND e.kind = 'tool.result'
+                       AND e.payload->>'call_id' = latest.call_id
+                       AND e.payload->>'reconciliation_required' = 'true'
+                )
+            )",
+            &[&thread, &call_id, &tool, arguments],
+        )
+        .await?
+        .get(0))
+}
+
 pub(super) async fn starter_access(
     client: &impl GenericClient,
     thread: &Thread,
@@ -395,6 +427,18 @@ impl Threads {
                 tracing::Span::current().record("hearth.tool.outcome", "denied");
                 return Ok(None);
             }
+            // Only a person can say whether the earlier call landed. Neither
+            // `auto` nor an allow rule was given with that in mind, so this
+            // holds what they would run. It never overrides a deny (above).
+            let repeats_uncertain = state != "approved"
+                && matches!(admission, tools::Admission::Run)
+                && tools::changes(spec, arguments)
+                && repeats_uncertain(&tx, thread.id, call_id, tool, arguments).await?;
+            let admission = if repeats_uncertain {
+                tools::Admission::Wait(None)
+            } else {
+                admission
+            };
             if state != "approved"
                 && let tools::Admission::Wait(held_by) = admission
             {
@@ -414,6 +458,12 @@ impl Threads {
                     "tool": tool, "arguments": arguments,
                 });
                 let mut body = format!("{tool}: {arguments}");
+                if repeats_uncertain {
+                    pending["repeats_uncertain"] = json!(true);
+                    body = format!(
+                        "An identical earlier call's result is unknown, so it may already have run. {body}"
+                    );
+                }
                 if let Some(rule) = held_by {
                     pending["rule"] = rule.to_json();
                     waiting["rule"] = rule.to_json();

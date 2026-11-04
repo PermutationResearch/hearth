@@ -679,6 +679,69 @@ async fn a_call_cut_short_by_a_restart_is_uncertain_and_never_run_again() {
     assert!(w.papercut("uncertain").await.is_some());
 }
 
+/// A person's next message starts a new run, so the stop for reconciliation no
+/// longer applies. The same call from the model must not run again on the
+/// thread's standing `auto`: only a person knows whether the first one landed.
+#[tokio::test]
+async fn an_uncertain_call_issued_again_later_waits_for_a_person_even_in_auto() {
+    let command = "echo ran >> runs.log; [ -e released ] || sleep 3006";
+    let same = json!({"command": command, "timeout_secs": 600});
+    let w = world(
+        vec![
+            Reply::tool("u1", "bash", same.clone()),
+            Reply::tool("u2", "bash", same.clone()).expecting("result is unknown"),
+            Reply::tool("u3", "bash", same.clone()),
+            Reply::text("done"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("run it", json!({})).await;
+    let log = w.sshd.work().join("runs.log");
+    for _ in 0..500 {
+        if log.exists() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(log.exists(), "the command started");
+    w.h.app.threads.crash_for_tests().await;
+    kill("^sleep 3006");
+    let next = take_over(&w, &id).await;
+    next.idle_for_tests().await;
+    assert_eq!(w.call_state(&id, "u1").await, "uncertain");
+    std::fs::write(w.sshd.work().join("released"), "").unwrap();
+
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            &format!("/api/v1/threads/{id}/messages"),
+            Some(json!({"text": "please carry on"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    w.wait_for(&id, "tool.pending").await;
+    assert_eq!(w.thread(&id).await["mode"], "auto");
+    assert_eq!(w.call_state(&id, "u2").await, "pending_approval");
+    assert_eq!(
+        std::fs::read_to_string(&log).unwrap(),
+        "ran\n",
+        "the repeat did not run on its own"
+    );
+
+    // A person's approval runs it, and a call that finished settles the
+    // question, so the next identical call runs on the thread's mode again.
+    assert_eq!(
+        w.decide(&w.alice, &id, "u2", "approve").await,
+        StatusCode::ACCEPTED
+    );
+    w.settled(&id).await;
+    assert_eq!(w.call_state(&id, "u2").await, "done");
+    assert_eq!(w.call_state(&id, "u3").await, "done");
+    assert_eq!(std::fs::read_to_string(&log).unwrap(), "ran\nran\nran\n");
+}
+
 /// Hold every command on the test machine that names `file` until the
 /// first returned path is removed; each such command adds a line to the
 /// second (a log). Lets a test stop the control plane while a read is in
