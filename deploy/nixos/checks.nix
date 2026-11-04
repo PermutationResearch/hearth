@@ -110,6 +110,16 @@ let
       && unit.unitConfig.ConditionPathExists == "/etc/hearth/egress.toml"
       && unit.serviceConfig.CapabilityBoundingSet == [ "CAP_NET_BIND_SERVICE" ]
       && unit.serviceConfig.NoNewPrivileges;
+    "edge: a certificate needs the control plane's yes" =
+      lib.hasInfix "ask http://127.0.0.1:8080/api/internal/tls/ask" edge.services.caddy.globalConfig
+      && lib.hasInfix "on_demand" edge.services.caddy.extraConfig;
+    "host: an egress class reaches the config, apart from the ordinary list" =
+      let
+        text = classed.environment.etc."hearth/egress.toml".text;
+      in
+      lib.hasInfix "[[egress.class]]" text
+      && lib.hasInfix "*.blob.core.windows.net" text
+      && !(lib.hasInfix "blob.core" (builtins.head (lib.splitString "[[egress.class]]" text)));
     "host: egress allowlist reaches the config" =
       let
         text = host.environment.etc."hearth/egress.toml".text;

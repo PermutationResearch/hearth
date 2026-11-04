@@ -226,6 +226,30 @@ pub async fn world_hosted(chat: Vec<Reply>, lease: Duration) -> World {
     .await
 }
 
+/// [`world`] that takes pull request comments for repository 5, as `hearth-bot`.
+pub async fn world_commented(chat: Vec<Reply>, lease: Duration, secret: &[u8]) -> World {
+    build(
+        chat,
+        vec![],
+        lease,
+        ModelKind::OpenaiCompatible,
+        false,
+        None,
+        Tuning {
+            comment_trigger: Some((
+                hearth_control::config::GithubCommentTrigger {
+                    repository_id: 5,
+                    bot_login: "hearth-bot".into(),
+                    secret_file: "/unused".into(),
+                },
+                secret.to_vec(),
+            )),
+            ..Tuning::default()
+        },
+    )
+    .await
+}
+
 /// [`world`] whose operator configured an integration factory
 /// (`[tools] integration_factory`), so threads are offered `integration_run`.
 pub async fn world_integrated(chat: Vec<Reply>, lease: Duration) -> World {
@@ -350,6 +374,7 @@ struct Tuning {
     renderer: Option<hearth_control::renders::Renderer>,
     previews: Option<hearth_control::previews::Site>,
     hosting: Option<hearth_control::hosting::HostingSite>,
+    comment_trigger: Option<(hearth_control::config::GithubCommentTrigger, Vec<u8>)>,
     integration_factory: Option<String>,
     desktop_driver: Option<String>,
 }
@@ -374,6 +399,7 @@ async fn build(
         renderer,
         previews,
         hosting,
+        comment_trigger,
         integration_factory,
         desktop_driver,
     } = tuning;
@@ -447,6 +473,9 @@ async fn build(
             }
             if let Some(site) = hosting {
                 threads = threads.with_hosting(site);
+            }
+            if let Some((settings, secret)) = comment_trigger {
+                threads = threads.with_comment_trigger(settings, secret);
             }
             *parts = Some((sshd, key));
             threads

@@ -123,6 +123,7 @@
           host = import ./host.nix { inherit scriptsSrc; };
           control = import ./control.nix { inherit scriptsSrc; };
           network = ./network.nix;
+          edge = ./edge.nix;
           default = {
             imports = [
               host
@@ -157,6 +158,32 @@
               {
                 imports = [ hostModule ];
                 networking.nftables.enable = true;
+              }
+            )).config;
+          edge =
+            (example system (
+              { ... }:
+              {
+                imports = [ hostModule ./edge.nix ];
+                services.hearth.edge.enable = true;
+              }
+            )).config;
+          classed =
+            (example system (
+              { ... }:
+              {
+                imports = [ hostModule ];
+                services.hearth.host.egress = {
+                  enable = true;
+                  allow = [ "crates.io" ];
+                  classes = [
+                    {
+                      name = "ci";
+                      images = [ "ci-*" ];
+                      allow = [ "github.com" "*.blob.core.windows.net" ];
+                    }
+                  ];
+                };
               }
             )).config;
           # Missing hostId and control plane key: must be refused.

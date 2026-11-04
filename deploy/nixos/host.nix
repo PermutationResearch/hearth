@@ -90,7 +90,15 @@ let
   ''
   + lib.optionalString (cfg.egress.resolver != null) ''
     resolver = ${builtins.toJSON cfg.egress.resolver}
-  '';
+  ''
+  + lib.concatMapStrings (class: ''
+
+    [[egress.class]]
+    name = ${builtins.toJSON class.name}
+    images = ${builtins.toJSON class.images}
+    allow = ${builtins.toJSON class.allow}
+    bytes_per_minute = ${toString class.bytesPerMinute}
+  '') cfg.egress.classes;
   # What the control plane's key runs: hearth-host with this host's settings.
   hostEnv = pkgs.writeShellScriptBin "hearth-host-env" ''
     set -a
@@ -216,6 +224,24 @@ in
         default = null;
         example = "192.0.2.53:53";
         description = "Where guests' DNS queries are forwarded; null uses the first nameserver in the host's /etc/resolv.conf.";
+      };
+      classes = mkOption {
+        type = types.listOf (types.submodule {
+          options = {
+            name = mkOption { type = types.str; };
+            images = mkOption {
+              type = types.listOf types.str;
+              description = "Image names, each exact or ending in `*`.";
+            };
+            allow = mkOption { type = types.listOf types.str; };
+            bytesPerMinute = mkOption {
+              type = types.ints.positive;
+              default = 2147483648;
+            };
+          };
+        });
+        default = [ ];
+        description = "Machines with their own list and budget, chosen by image, such as CI machines (docs/plans/github-actions-runner.md).";
       };
     };
     replication = {
