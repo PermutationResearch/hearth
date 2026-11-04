@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-actions/src/http.rs b/crates/hearth-actions/src/http.rs
+index 0a3a63c7..4329989f 100644
+--- a/crates/hearth-actions/src/http.rs
++++ b/crates/hearth-actions/src/http.rs
+@@ -155,7 +155,7 @@ impl Http {
+         loop {
+             let wait = match self.attempt(call, timeout).await {
+                 Attempt::Response(response) => {
+-                    let retryable = (response.status >= 500 && response.status != 501)
++                    let retryable = (response.status >= 400)
+                         || response.status == 429
+                         || call.retry_statuses.contains(&response.status);
+                     if !retryable || attempt >= self.retry.max_retries {

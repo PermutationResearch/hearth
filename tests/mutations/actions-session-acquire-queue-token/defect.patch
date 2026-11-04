@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-actions/src/session.rs b/crates/hearth-actions/src/session.rs
+index 2dcb8c1b..5046b5f9 100644
+--- a/crates/hearth-actions/src/session.rs
++++ b/crates/hearth-actions/src/session.rs
+@@ -219,8 +219,6 @@ impl Session {
+             .actions_call(Method::POST, &path, &[], Some(body))
+             .await?;
+         // This one request carries the queue token, not the admin token.
+-        call.headers.retain(|(name, _)| *name != "authorization");
+-        let call = call.header("authorization", format!("Bearer {}", state.token.expose()));
+         let response = self.client.send(&call).await?;
+         match response.status {
+             401 => Err(expired(response.into_error())),

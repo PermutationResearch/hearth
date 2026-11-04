@@ -273,6 +273,8 @@ impl Ledger {
         {
             runner.state = RunnerState::Registered;
             runner.since = now;
+            // Its spare time counts from here: it could not take a job before.
+            runner.idle_since = Some(now);
             runner.registered_with_github = true;
         }
     }

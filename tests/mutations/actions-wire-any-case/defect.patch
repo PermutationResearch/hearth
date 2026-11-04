@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-actions/src/wire.rs b/crates/hearth-actions/src/wire.rs
+index 664a1922..b71ad0f3 100644
+--- a/crates/hearth-actions/src/wire.rs
++++ b/crates/hearth-actions/src/wire.rs
+@@ -47,7 +47,7 @@ fn normalize(value: Value) -> Value {
+         Value::Object(map) => Value::Object(
+             map.into_iter()
+                 .filter(|(_, v)| !v.is_null())
+-                .map(|(k, v)| (k.to_ascii_lowercase(), normalize(v)))
++                .map(|(k, v)| (k, normalize(v)))
+                 .collect(),
+         ),
+         Value::Array(items) => Value::Array(items.into_iter().map(normalize).collect()),

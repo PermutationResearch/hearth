@@ -1,0 +1,22 @@
+diff --git a/crates/hearth-actions/src/ledger.rs b/crates/hearth-actions/src/ledger.rs
+index 006f224f..8aa21d05 100644
+--- a/crates/hearth-actions/src/ledger.rs
++++ b/crates/hearth-actions/src/ledger.rs
+@@ -273,6 +273,8 @@ impl Ledger {
+         {
+             runner.state = RunnerState::Registered;
+             runner.since = now;
++            // Its spare time counts from here: it could not take a job before.
++            runner.idle_since = Some(now);
+             runner.registered_with_github = true;
+         }
+     }
+@@ -400,7 +402,7 @@ impl Ledger {
+         let unbound = self.unbound();
+         let live = unbound + self.busy();
+         let room = limits.max_runners.saturating_sub(live);
+-        for _ in 0..wanted_unbound.saturating_sub(unbound).min(room) {
++        for _ in 0..wanted_unbound.saturating_sub(unbound) {
+             commands.push(Command::ReserveRunner);
+         }
+ 

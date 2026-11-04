@@ -1,0 +1,22 @@
+diff --git a/crates/hearth-actions/src/ledger.rs b/crates/hearth-actions/src/ledger.rs
+index 006f224f..80d80bb7 100644
+--- a/crates/hearth-actions/src/ledger.rs
++++ b/crates/hearth-actions/src/ledger.rs
+@@ -273,6 +273,8 @@ impl Ledger {
+         {
+             runner.state = RunnerState::Registered;
+             runner.since = now;
++            // Its spare time counts from here: it could not take a job before.
++            runner.idle_since = Some(now);
+             runner.registered_with_github = true;
+         }
+     }
+@@ -302,7 +304,7 @@ impl Ledger {
+         if let Some(runner) = self.runners.get_mut(name)
+             && !matches!(runner.state, RunnerState::Finished)
+         {
+-            runner.state = RunnerState::Busy;
++            runner.state = RunnerState::Finished;
+             runner.removing = false;
+             runner.idle_since = None;
+             runner.since = now;

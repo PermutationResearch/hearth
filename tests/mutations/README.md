@@ -22,6 +22,13 @@ The script refuses to patch a file with uncommitted changes. While Hearth's work
 is uncommitted, replay the mutations in a committed snapshot of the working tree
 instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 
+## GitHub Actions runner, piece 0 — 2026-11-04
+
+`tests/mutations/actions-*` guard the scale set client, its ledger and the job
+gate ([plan](../../docs/plans/github-actions-runner.md)). Replay them with
+`scripts/gate-actions.sh`, where `HEARTH_ACTIONS_CARGO` can name a plain cargo,
+because neither crate has a Linux-only dependency.
+
 ## Console UX pass — 2026-10-31
 
 The console's approval card now asks in words (`approvalQuestion`) and the

@@ -1,0 +1,14 @@
+diff --git a/crates/hearth-actions/src/client.rs b/crates/hearth-actions/src/client.rs
+index a46ae5ab..3df561a5 100644
+--- a/crates/hearth-actions/src/client.rs
++++ b/crates/hearth-actions/src/client.rs
+@@ -291,7 +291,8 @@ impl Client {
+ 
+     fn usable_admin_token(&self) -> Option<Arc<AdminToken>> {
+         let held = self.inner.admin.lock().expect("admin token lock").clone()?;
+-        (held.expires_at > now_secs() + ADMIN_TOKEN_MARGIN.as_secs()).then_some(held)
++        let _ = ADMIN_TOKEN_MARGIN;
++        Some(held)
+     }
+ 
+     fn app_jwt(&self) -> Result<Secret> {

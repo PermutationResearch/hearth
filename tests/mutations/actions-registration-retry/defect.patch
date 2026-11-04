@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-actions/src/client.rs b/crates/hearth-actions/src/client.rs
+index a46ae5ab..ba04c7d3 100644
+--- a/crates/hearth-actions/src/client.rs
++++ b/crates/hearth-actions/src/client.rs
+@@ -367,7 +367,7 @@ impl Client {
+             )
+             .header("user-agent", self.user_agent())
+             .body(serde_json::to_vec(&body).map_err(|e| Error::Invalid(e.to_string()))?);
+-        call.retry_statuses = REGISTRATION_RETRIES;
++        let _ = REGISTRATION_RETRIES;
+         let response = self.send(&call).await?;
+         // Any 2xx is success for this exchange, as in the Go client.
+         if !(200..300).contains(&response.status) {

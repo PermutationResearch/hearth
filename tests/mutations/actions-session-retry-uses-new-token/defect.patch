@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-actions/src/session.rs b/crates/hearth-actions/src/session.rs
+index 2dcb8c1b..8b091b70 100644
+--- a/crates/hearth-actions/src/session.rs
++++ b/crates/hearth-actions/src/session.rs
+@@ -129,7 +129,7 @@ impl Session {
+         match attempt(state.clone()).await {
+             Err(e) if e.api_kind() == Some(ApiKind::QueueTokenExpired) => {
+                 self.refresh(&state).await?;
+-                attempt(self.current()).await
++                attempt(state.clone()).await
+             }
+             other => other,
+         }

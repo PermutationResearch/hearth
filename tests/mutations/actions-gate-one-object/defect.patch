@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-ci-gate/src/lib.rs b/crates/hearth-ci-gate/src/lib.rs
+index b36b9c1c..817fcc34 100644
+--- a/crates/hearth-ci-gate/src/lib.rs
++++ b/crates/hearth-ci-gate/src/lib.rs
+@@ -92,7 +92,7 @@ pub fn decide(event_name: &str, event: &[u8], repository_id: i64) -> Result<(),
+ fn one_object(bytes: &[u8]) -> Result<Value, Refusal> {
+     let mut items = serde_json::Deserializer::from_slice(bytes).into_iter::<Value>();
+     match (items.next(), items.next()) {
+-        (Some(Ok(value)), None) if value.is_object() => Ok(value),
++        (Some(Ok(value)), _) if value.is_object() => Ok(value),
+         _ => Err(Refusal::UnreadableEvent),
+     }
+ }
