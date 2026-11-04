@@ -109,8 +109,12 @@ for `ManageEgress`, `eval_runs` saw the Router's tools in its baseline digest, a
 `note_proposals` pass without `HEARTH_TEST_DATABASE_ROLE`, and `fleet_diagnostics` and
 `fleet_retention` pass with `TMPDIR` off `/var`. Sixteen others show macOS causes in
 their logs (`setpriv`, `setsid`, BSD `stat`, exit 127, no `python3`) and need a Linux run
-to confirm. `fleet_integration`, `fleet_failures` and `fleet_driver` still fail, and
-their cause is not established.
+to confirm. `fleet_integration` and `fleet_failures` also look macOS-only: all 27 failures
+log `ulimit: virtual memory: cannot modify limit`, from `ulimit -v` in
+`fleet/integration_scripts.rs`, and macOS's bash refuses that command. `fleet_driver`
+logs `flock: command not found` and an exit 127, and its scripts use `flock`, which this
+Mac lacks, but not every one of its 7 failures is traced to that. All 19 need the Linux
+run.
 
 ## Evidence
 
