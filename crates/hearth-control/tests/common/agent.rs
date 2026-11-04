@@ -203,6 +203,29 @@ pub async fn world_previewed(chat: Vec<Reply>, lease: Duration) -> World {
     .await
 }
 
+/// Where [`world_hosted`] publishes apps: `<name>.apps.localhost`.
+pub const HOSTING_DOMAIN: &str = "apps.localhost";
+
+/// [`world`] whose threads are offered `publish_port`.
+pub async fn world_hosted(chat: Vec<Reply>, lease: Duration) -> World {
+    build(
+        chat,
+        vec![],
+        lease,
+        ModelKind::OpenaiCompatible,
+        false,
+        None,
+        Tuning {
+            hosting: Some(
+                hearth_control::hosting::HostingSite::new(HOSTING_DOMAIN, super::harness::ORIGIN)
+                    .unwrap(),
+            ),
+            ..Tuning::default()
+        },
+    )
+    .await
+}
+
 /// [`world`] whose operator configured an integration factory
 /// (`[tools] integration_factory`), so threads are offered `integration_run`.
 pub async fn world_integrated(chat: Vec<Reply>, lease: Duration) -> World {
@@ -326,6 +349,7 @@ struct Tuning {
     detached: bool,
     renderer: Option<hearth_control::renders::Renderer>,
     previews: Option<hearth_control::previews::Site>,
+    hosting: Option<hearth_control::hosting::HostingSite>,
     integration_factory: Option<String>,
     desktop_driver: Option<String>,
 }
@@ -349,6 +373,7 @@ async fn build(
         detached,
         renderer,
         previews,
+        hosting,
         integration_factory,
         desktop_driver,
     } = tuning;
@@ -419,6 +444,9 @@ async fn build(
             }
             if let Some(site) = previews {
                 threads = threads.with_previews(site);
+            }
+            if let Some(site) = hosting {
+                threads = threads.with_hosting(site);
             }
             *parts = Some((sshd, key));
             threads
