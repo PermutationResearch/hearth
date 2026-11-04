@@ -249,3 +249,40 @@ one list per host. So allowing a name applies to every machine on that host,
 whoever asked, and the operator's page says so. Per-machine lists within an
 operator's cap remain later work (E-11).
 
+## 2026-11-03 — What the review of #6-#11 changed
+
+A review of the stack found ten problems. All 33 red proofs and every other gate
+step passed with all of them present: a proof shows a test catches the defect it
+was written for, not that the design is whole. Each fix now has its own proof.
+
+## 2026-11-03 — Settings that other parts hardcode are not settings
+
+`proxy_port`, `state_dir` and `events` could be set in `egress.toml`, but the host's
+firewall rule, the guest's proxy file, the dispatcher's check and hearth-host's log
+reader all name the same values. Changing one failed silently, in the worst case
+reporting an approval as applied when the proxy never saw it. hearth-host has no
+TOML parser and should not gain one for this. They are constants, and a config
+naming one is refused.
+
+## 2026-11-03 — A line older than its slot's machine has no owner
+
+Slots are reused as soon as a machine is deleted, and a log can be read long after
+it was written. The alternative, carrying the machine's name in each line, needs
+hearth-egress to learn names it cannot recover after a restart. Comparing the line's
+time to the machine's creation needs nothing new. It trusts host and control plane
+clocks to agree within a machine's boot time; a wrong guess in that window can only
+lose attribution or, if the old machine was deleted seconds before, credit a few
+lines to the new one. Such lines keep their slot and stay out of every team's list.
+
+## 2026-11-03 — egress_requests expires, and gets one index
+
+The table was append-only with no retention: at the query budget one machine writes
+1.4 million DNS rows a day, and nothing could ever remove them. Refusals that matter
+are permanent in `audit_events`, so this table is an operational record: requests
+30 days, lookups 7. `UPDATE` stays refused. Measured on 3 million rows (705 MB) on
+the development Mac: finding expired rows took 360 ms without an index on `at` and
+0.02 ms with one (64 MB), on every sampler tick, so it has one. The machine's list
+took 150-180 ms, and an index on machine and time took `all` to 0.2 ms but left the
+refusals query at 210-250 ms. That is not slow enough to pay for yet. Measure again
+on a real host.
+

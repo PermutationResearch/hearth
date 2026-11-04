@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/service/egress.rs b/crates/hearth-control/src/service/egress.rs
+index 1772019d..dd398778 100644
+--- a/crates/hearth-control/src/service/egress.rs
++++ b/crates/hearth-control/src/service/egress.rs
+@@ -1011,7 +1011,7 @@ pub async fn allow_states(
+         .query(
+             &format!(
+                 "SELECT name FROM egress_allowed_names
+-                  WHERE host_id = $1 AND name IN ({REFUSED_HERE})"
++                  WHERE host_id = $1 AND $2::uuid IS NOT NULL AND name NOT IN ({REFUSED_HERE})"
+             ),
+             &[&host, &machine],
+         )

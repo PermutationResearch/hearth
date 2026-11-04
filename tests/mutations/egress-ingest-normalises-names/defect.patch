@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/service/egress.rs b/crates/hearth-control/src/service/egress.rs
+index 1772019d..caed7d6c 100644
+--- a/crates/hearth-control/src/service/egress.rs
++++ b/crates/hearth-control/src/service/egress.rs
+@@ -170,7 +170,7 @@ fn parse_row(text: &str) -> Option<Stored> {
+     let dns = row.kind.as_deref() == Some("dns");
+     // A name as the allowlist compares it, so one name is one row of history
+     // however a client spelled it (`Example.COM.`).
+-    let asked = row.host.trim_end_matches('.').to_ascii_lowercase();
++    let asked = row.host.clone();
+     let (kind, method, host, port) = if dns {
+         ("dns", row.transport.as_str(), row.name.as_str(), 53)
+     } else {

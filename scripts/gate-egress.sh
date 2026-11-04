@@ -56,6 +56,7 @@ step "host log tests" "${cargo[@]}" test --locked --offline -p hearth-host --tes
 step "control ingest tests" "${cargo[@]}" test --locked --offline -p hearth-control --test egress_ingest
 step "control route tests" "${cargo[@]}" test --locked --offline -p hearth-control --test egress_api
 step "control approval tests" "${cargo[@]}" test --locked --offline -p hearth-control --test egress_allow
+step "session proxy tests" "${cargo[@]}" test --locked --offline -p hearth-guest-session --test proxy_env
 
 if [[ -d web/console/node_modules/.bin ]]; then
   console_tests() { (cd web/console && npx vitest run tests/machine-outbound.test.tsx tests/egress-approvals.test.tsx); }

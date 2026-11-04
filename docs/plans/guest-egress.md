@@ -467,6 +467,33 @@ member can propose from, with a one-click approve for the operator".
   past the guard to reach one. **Not run:** the whole control-plane suite (too
   large for this disk), a real host, a guest.
 
+### As built: review fixes, 2026-11-03
+
+Branch `feat/egress-review-fixes`, stacked on 2d. Reviewing #6-#11 found ten
+problems the gate could not see. Where this section differs from text above, this
+is what the code does.
+
+- **The firewall.** An accept in Hearth's table does not stop a later chain, and a
+  NixOS host's input chain runs later with a default of drop. The module now opens
+  TCP 53 and 3128 and UDP 53 on `hth*`, for both firewall backends. Hearth's table
+  still decides which traffic gets that far.
+- **Fixed settings.** `state_dir`, `proxy_port` and `events` are gone from
+  `egress.toml`; setting one is an error. The file holds `allow`, `resolver` and
+  the limits. The log is always in `/var/lib/hearth-egress`.
+- **Provider sessions** read the same proxy file as the login dispatcher.
+- **Attribution.** A line older than the machine now on its slot is stored with no
+  machine, team or person. This assumes the host's and control plane's clocks
+  agree to within the time a machine takes to boot.
+- **Names** are stored as the allowlist compares them: lower case, no trailing dot.
+- **A machine's list** shows where only the names it was refused stand.
+- **The reader** moves past a partial last line once a newer day exists, and past
+  a line longer than a chunk.
+- **Approved names** are sent once per tick, apart from the log.
+- **Retention.** `egress_requests` keeps requests 30 days and DNS lookups 7, in
+  batches of 5000 per kind per tick. This replaces "append-only" in PR 2c: rows can
+  expire but cannot be rewritten.
+
+
 ## Acceptance
 
 Run on a Linux host with KVM and a real machine.

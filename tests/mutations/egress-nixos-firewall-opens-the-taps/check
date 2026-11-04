@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Guard: a NixOS host's firewall lets a guest reach its proxy and DNS on the TAPs.
+# Evaluation only: nothing is built. An accept in Hearth's own table does not stop
+# the firewall's later input chain, so the module has to open these ports too.
+set -uo pipefail
+out=$(cd deploy/nixos && nix --extra-experimental-features 'nix-command flakes' \
+  eval --no-write-lock-file .#evalChecks.aarch64-linux --json 2>&1)
+printf '%s\n' "$out"
+grep -q '"failures":\[\]' <<<"$out"

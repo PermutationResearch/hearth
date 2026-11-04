@@ -464,7 +464,7 @@ The [combined Linux receipt](../../docs/verification/combined-native-2026-10-24/
 
 ## Guest egress proxy — 2026-11-03
 
-Thirty-three proofs guard guest egress (`crates/hearth-egress`, hearth-host and the control plane's ingest) ([spec](../../docs/plans/guest-egress.md),
+Forty-four proofs guard guest egress (`crates/hearth-egress`, hearth-host and the control plane's ingest) ([spec](../../docs/plans/guest-egress.md),
 [decisions](../../docs/decisions/guest-egress.md)). Their checks run cargo in
 the Lima VM by default; `HEARTH_EGRESS_CARGO` names another cargo, because the
 crate builds on any host. `scripts/gate-egress.sh` replays them all.
@@ -502,3 +502,14 @@ crate builds on any host. `scripts/gate-egress.sh` replays them all.
 - `egress-ask-needs-a-refusal`: only a name this machine was refused can be asked for.
 - `egress-host-catches-up-on-digest`: a host that missed a decision gets the list again.
 - `egress-removal-reaches-the-host`: removing a name sends the shorter list.
+- `egress-nixos-firewall-opens-the-taps`: a NixOS host's firewall lets a guest reach its proxy and DNS (evaluation only).
+- `egress-session-checks-proxy-address`: a provider session gets proxy variables only for a machine's own address.
+- `egress-log-partial-line-finishes-a-day`: a partial last line does not hold a finished day.
+- `egress-log-long-line-moves-on`: a line longer than a chunk does not stop the log.
+- `egress-ingest-apart-from-approved-names`: the log comes in when the approved names cannot be sent.
+- `egress-approved-sent-once-per-tick`: the approved names are sent once per tick.
+- `egress-ingest-older-line-has-no-owner`: a line older than its slot's machine is not that machine's.
+- `egress-ingest-normalises-names`: a name is stored as the allowlist compares it.
+- `egress-states-only-this-machines-names`: a machine sees where only its own refused names stand.
+- `egress-retention-lookups-expire-sooner`: lookups expire sooner than requests.
+- `egress-retention-bounded-batch`: pruning removes a bounded batch each tick.
