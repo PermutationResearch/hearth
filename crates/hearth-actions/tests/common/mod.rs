@@ -52,6 +52,7 @@ pub fn reply(status: u16, body: impl Into<String>) -> Reply {
 }
 
 type Script = dyn Fn(&Seen) -> Reply + Send + Sync;
+type Shared = (Arc<Mutex<Vec<Seen>>>, Arc<Script>);
 
 pub struct Fake {
     pub base: String,
@@ -91,7 +92,7 @@ impl Fake {
 }
 
 async fn handle(
-    State((seen, script)): State<(Arc<Mutex<Vec<Seen>>>, Arc<Script>)>,
+    State((seen, script)): State<Shared>,
     method: Method,
     uri: Uri,
     headers: HeaderMap,

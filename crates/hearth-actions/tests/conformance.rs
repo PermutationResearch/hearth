@@ -42,34 +42,18 @@ fn json_or_text(body: &str) -> Value {
 }
 
 /// One request, in a form that can be compared and read in a failure.
-fn render(
-    method: &str,
-    path: &str,
-    query: &str,
-    accept: &str,
-    content_type: &str,
-    authorization: &str,
-    capacity: &str,
-    body: &str,
-) -> String {
+fn render(e: &Exchange) -> String {
     format!(
-        "{method} {path} query={:?} accept={accept:?} content-type={content_type:?} \
-         authorization={authorization:?} capacity={capacity:?} body={}",
-        sorted_query(query),
-        json_or_text(body),
-    )
-}
-
-fn render_expected(e: &Exchange) -> String {
-    render(
-        &e.method,
-        &e.path,
-        &e.query,
-        &e.accept,
-        &e.content_type,
-        &e.authorization,
-        &e.capacity,
-        &e.body,
+        "{} {} query={:?} accept={:?} content-type={:?} \
+         authorization={:?} capacity={:?} body={}",
+        e.method,
+        e.path,
+        sorted_query(&e.query),
+        e.accept,
+        e.content_type,
+        e.authorization,
+        e.capacity,
+        json_or_text(&e.body),
     )
 }
 
@@ -84,17 +68,21 @@ fn render_seen(seen: &Seen, base: &str, admin: &str) -> String {
         "*/*" => "",
         other => other,
     };
-    let body = String::from_utf8_lossy(&seen.body).replace(base, "{BASE}");
-    render(
-        &seen.method,
-        &seen.path,
-        &seen.query,
-        accept,
-        seen.header("content-type"),
-        &authorization,
-        seen.header("x-scalesetmaxcapacity"),
-        body.trim(),
-    )
+    render(&Exchange {
+        method: seen.method.clone(),
+        path: seen.path.clone(),
+        query: seen.query.clone(),
+        accept: accept.to_string(),
+        content_type: seen.header("content-type").to_string(),
+        authorization,
+        capacity: seen.header("x-scalesetmaxcapacity").to_string(),
+        body: String::from_utf8_lossy(&seen.body)
+            .replace(base, "{BASE}")
+            .trim()
+            .to_string(),
+        status: 0,
+        response: String::new(),
+    })
 }
 
 #[tokio::test]
@@ -191,7 +179,7 @@ async fn the_rust_client_sends_what_the_go_client_sends() {
     session.close().await.unwrap();
     client.delete_scale_set(set.id).await.unwrap();
 
-    let expected: Vec<String> = script.iter().map(render_expected).collect();
+    let expected: Vec<String> = script.iter().map(render).collect();
     let actual: Vec<String> = fake
         .seen()
         .iter()
