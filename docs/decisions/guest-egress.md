@@ -402,3 +402,14 @@ in this tree, so nothing here changes it: if it runs `timesyncd`, its lookups ar
 refused and show up as papercuts until that image turns it off.
 
 Proof: `egress-guest-no-timesyncd`.
+
+## 2026-11-03 — The acceptance script follows the allowlisted-only forwarder
+
+`scripts/smoke-egress.sh` was written while E-8 stood, and asserted that a refused
+name resolves. It now asserts the decision above: a name not on the list fails to
+resolve, its lookup is a row naming `allowlist`, an approved name resolves with no
+restart, and a removed name stops resolving. Its wait for the proxy's refusal of
+`example.com` now names `kind = 'request'`, because the DNS refusal is also a row
+and the wait wanted exactly one. It also asserts that `timesyncd` is inactive and that
+the guest's clock matches the host's at boot. The PL031 check stays in
+`scripts/smoke-slice1.sh`.

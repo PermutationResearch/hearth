@@ -464,7 +464,7 @@ The [combined Linux receipt](../../docs/verification/combined-native-2026-10-24/
 
 ## Guest egress proxy — 2026-11-03
 
-Forty-four proofs guard guest egress (`crates/hearth-egress`, hearth-host and the control plane's ingest) ([spec](../../docs/plans/guest-egress.md),
+Fifty-five proofs guard guest egress (`crates/hearth-egress`, hearth-host and the control plane's ingest) ([spec](../../docs/plans/guest-egress.md),
 [decisions](../../docs/decisions/guest-egress.md)). Their checks run cargo in
 the Lima VM by default; `HEARTH_EGRESS_CARGO` names another cargo, because the
 crate builds on any host. `scripts/gate-egress.sh` replays them all.

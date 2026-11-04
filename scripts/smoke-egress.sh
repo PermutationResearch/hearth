@@ -247,12 +247,22 @@ expect "a login shell gets the proxy" "http://$DEV_HOST_IP:3128" "$login"
 guest dev 'systemctl show-environment' | grep -q "^https_proxy=http://$DEV_HOST_IP:3128" \
   && pass "services started later get the proxy" || fail "systemd has no https_proxy"
 expect "no failed units" "" "$(guest dev 'systemctl --failed --no-legend --plain')"
+expect "timesyncd does not run" inactive "$(guest dev 'systemctl is-active systemd-timesyncd || true')"
+# Read between two host readings, so a slow login cannot look like clock skew.
+clock_before=$(date -u +%s)
+clock_guest=$(guest dev 'date -u +%s')
+clock_after=$(date -u +%s)
+if [ "${clock_guest:-0}" -ge $((clock_before - 2)) ] 2>/dev/null && [ "${clock_guest:-0}" -le $((clock_after + 2)) ] 2>/dev/null; then
+  pass "the guest's clock matches the host's at boot"
+else
+  fail "the guest's clock: guest [$clock_guest], host between $clock_before and $clock_after"
+fi
 skip "provider sessions (hearth-guest-session): need a provider; only unit tests and a Linux compile cover them"
 
 echo "== the allowlist"
 expect "an allowed name through the proxy" 200 "$(probe dev fetch https://index.crates.io/config.json)"
 expect "DNS resolves an allowed name" resolved "$(probe dev dns crates.io)"
-expect "DNS resolves a refused name too, and logs it (E-8)" resolved "$(probe dev dns example.com)"
+starts "DNS refuses a name not on the list" failed "$(probe dev dns example.com)"
 refused=$(probe dev proxy CONNECT refused-one.example:443)
 starts "a name not on the list is refused" "403 hearth-egress: refused-one.example is not on the allowlist" "$refused"
 starts "another port is refused" "403" "$(probe dev proxy CONNECT crates.io:22)"
@@ -298,8 +308,8 @@ one refused-one.example "AND denied_reason = 'allowlist' AND status = 403" "a re
 one 169.254.169.254 "AND denied_reason = 'private_range'" "the metadata address is one row, naming why"
 one 127.0.0.1 "AND denied_reason = 'private_range'" "the loopback address is one row, naming why"
 one localhost "AND denied_reason = 'private_range'" "the name resolving to loopback is one row, naming why"
-wait_sql "SELECT count(*) > 0 FROM egress_requests WHERE machine_id = '$DEV_ID' AND kind = 'dns' AND host = 'example.com'" t \
-  && pass "a lookup of a refused name is logged" || fail "no DNS row for example.com"
+wait_sql "SELECT count(*) > 0 FROM egress_requests WHERE machine_id = '$DEV_ID' AND kind = 'dns' AND host = 'example.com' AND denied_reason = 'allowlist'" t \
+  && pass "a lookup of a refused name is logged, naming why" || fail "no refused DNS row for example.com"
 expect "the row names the person" "$(sql "SELECT created_by FROM machines WHERE id = '$DEV_ID'")" \
   "$(sql "SELECT person_id FROM egress_requests WHERE machine_id = '$DEV_ID' AND host = 'index.crates.io' LIMIT 1")"
 expect "the refusal is an audit event" 1 \
@@ -320,7 +330,7 @@ as "$ALICE" machine share acme/dev bob@example.test --role viewer > /dev/null
 ASKS="$EGRESS_PATH/allow-requests"
 expect "a name never refused cannot be asked for" 404 "$(api_status "$BOB_TOKEN" POST "$ASKS" '{"name":"never-refused.example"}')"
 probe dev proxy CONNECT example.com:443 > /dev/null
-wait_sql "SELECT count(*) FROM egress_requests WHERE machine_id = '$DEV_ID' AND host = 'example.com' AND denied_reason = 'allowlist'" 1 \
+wait_sql "SELECT count(*) FROM egress_requests WHERE machine_id = '$DEV_ID' AND kind = 'request' AND host = 'example.com' AND denied_reason = 'allowlist'" 1 \
   || fail "the refusal of example.com never arrived"
 REQUEST=$(api_body "$BOB_TOKEN" POST "$ASKS" '{"name":"example.com"}' | jq -r .id)
 [ -n "$REQUEST" ] && [ "$REQUEST" != null ] && pass "someone who may view the machine asks" || fail "asking: $REQUEST"
@@ -331,6 +341,7 @@ decided=$(api_body "$ALICE_TOKEN" POST "/api/v1/egress/allow-requests/$REQUEST" 
 expect "an instance admin allows it, and the host has it" true "$(jq -r .applied <<< "$decided")"
 HOST_ID=$(sql "SELECT host_id FROM machines WHERE id = '$DEV_ID'")
 starts "it works at the next request, with no restart" 200 "$(probe dev proxy CONNECT example.com:443)"
+expect "and DNS answers for it too" resolved "$(probe dev dns example.com)"
 
 probe dev hold example.com 443 > "$WORK/hold.out" 2>&1 &
 HOLD=$!
@@ -342,6 +353,7 @@ for _ in $(seq 1 20); do grep -q closed "$WORK/hold.out" && break; sleep 0.5; do
 grep -q closed "$WORK/hold.out" && pass "removing it closes the open tunnel" || fail "the tunnel stayed open: $(cat "$WORK/hold.out")"
 kill "$HOLD" 2>/dev/null
 starts "and new requests are refused" 403 "$(probe dev proxy CONNECT example.com:443)"
+starts "and DNS refuses it again" failed "$(probe dev dns example.com)"
 wait_sql "SELECT count(*) FROM egress_requests WHERE machine_id = '$DEV_ID' AND host = 'example.com' AND denied_reason = 'revoked'" 1 \
   && pass "the closed tunnel's row says why" || fail "no revoked row"
 for action in requested approved removed; do
