@@ -229,11 +229,13 @@ async fn a_link_app_needs_its_link_and_its_secret_is_in_no_event() {
         StatusCode::OK
     );
 
-    let heads = guest.heads.lock().unwrap();
-    assert!(
-        !heads.last().unwrap().contains(&secret),
-        "the app never sees the capability"
-    );
+    {
+        let heads = guest.heads.lock().unwrap();
+        assert!(
+            !heads.last().unwrap().contains(&secret),
+            "the app never sees the capability"
+        );
+    }
     let client = w.h.db.connect().await;
     let journaled: i64 = client
         .query_one(

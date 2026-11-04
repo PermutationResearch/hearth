@@ -57,9 +57,9 @@ fn verify_signature(secret: &[u8], body: &[u8], signature: &str) -> bool {
         return false;
     }
     let mut tag = [0u8; 32];
-    for (slot, pair) in tag.iter_mut().zip(hex.as_bytes().chunks_exact(2)) {
-        let Some(byte) = std::str::from_utf8(pair)
-            .ok()
+    for (index, slot) in tag.iter_mut().enumerate() {
+        let Some(byte) = hex
+            .get(index * 2..index * 2 + 2)
             .and_then(|pair| u8::from_str_radix(pair, 16).ok())
         else {
             return false;

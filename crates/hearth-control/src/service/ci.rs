@@ -6,6 +6,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use uuid::Uuid;
 
 use super::{Control, NewMachine};
+use crate::db::GenericClient;
 use crate::hostrpc::HostRpc;
 use crate::principal::Principal;
 use crate::{Error, Result};

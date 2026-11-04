@@ -18,6 +18,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::auth::IdentityProvider;
+use crate::db::GenericClient;
 use crate::hostrpc::HostRpc;
 use crate::http::App;
 use crate::secret::random_bytes;
@@ -472,7 +473,7 @@ fn report(label: &str, notes: &[Note]) {
 ///
 /// The database failed.
 pub async fn recent_jobs(
-    client: &impl crate::db::GenericClient,
+    client: &impl GenericClient,
     team: &str,
     limit: i64,
 ) -> Result<Vec<serde_json::Value>> {
