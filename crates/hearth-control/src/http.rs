@@ -346,6 +346,10 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         )
         .route("/mcp", post(crate::mcp::post::<R, P>).get(crate::mcp::get))
         .route(
+            "/api/v1/teams/{team}/machines/{machine}/routers",
+            post(create_router::<R, P>),
+        )
+        .route(
             "/api/internal/tls/ask",
             get(crate::preview_proxy::tls_ask::<R, P>),
         )
@@ -2327,6 +2331,37 @@ struct CreateThreadBody {
     workdir: Option<String>,
     #[serde(default)]
     verify: Option<String>,
+}
+
+/// `POST .../routers`: a thread that dispatches and reports, with no shell.
+async fn create_router<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+    Json(req): Json<CreateRouterBody>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let thread = app
+        .threads
+        .create_router(
+            &app.control,
+            &who,
+            &team,
+            &machine,
+            NewThread {
+                message: req.message,
+                title: req.title,
+                ..NewThread::default()
+            },
+        )
+        .await?;
+    Ok((StatusCode::CREATED, Json(json!({"id": thread.id}))))
+}
+
+#[derive(Deserialize)]
+struct CreateRouterBody {
+    message: String,
+    title: Option<String>,
 }
 
 async fn create_thread<R: HostRpc, P: IdentityProvider>(

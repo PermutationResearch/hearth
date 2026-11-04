@@ -188,6 +188,16 @@ pub struct Config {
     /// Omitted: the tool is not offered and no published host answers.
     #[serde(default)]
     pub hosting: Option<HostingConfig>,
+    #[serde(default)]
+    pub watchdog: Option<WatchdogConfig>,
+}
+
+/// The watchdog (`docs/plans/router-workers.md`). Omitted: it does not run.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct WatchdogConfig {
+    /// How long a running thread may record nothing before it counts as stalled.
+    pub stall_minutes: u32,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]

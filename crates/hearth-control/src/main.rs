@@ -820,6 +820,18 @@ async fn serve(config: &Config) -> Result<()> {
             }
         }
     }));
+    // The watchdog, when configured: cheap journal queries once a minute.
+    if let Some(settings) = config.watchdog.clone() {
+        let watching = app.clone();
+        loops.push(tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+                if let Err(e) = watching.threads.watchdog_pass(&settings).await {
+                    eprintln!("hearth-control: watchdog: {e}");
+                }
+            }
+        }));
+    }
     // The GitHub Actions runner: one loop per scale set, when configured.
     if let Some(settings) = config.github_actions.clone() {
         for set in hearth_control::ci::scale_sets(&settings) {

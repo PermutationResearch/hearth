@@ -71,7 +71,12 @@ impl Threads {
                     names.retain(|name| registered.contains(&name.as_str()));
                     names
                 }
-                None => registered.iter().map(|name| (*name).to_owned()).collect(),
+                // A Router's tools are never part of an ordinary thread's selection.
+                None => registered
+                    .iter()
+                    .filter(|name| !crate::tools::router::ROUTER_ONLY.contains(*name))
+                    .map(|name| (*name).to_owned())
+                    .collect(),
             },
         };
         // A goal run's thread is offered its board tools, and only it.

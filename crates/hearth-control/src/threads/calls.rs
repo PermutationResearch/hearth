@@ -1067,6 +1067,8 @@ impl Threads {
             self.teammate_tool(thread, tool, arguments, cancelled).await
         } else if tools::GOAL_TOOLS.contains(&tool) {
             self.goal_tool(thread, tool, arguments).await
+        } else if tools::router::ROUTER_ONLY.contains(&tool) {
+            self.router_tool(thread, tool, arguments).await
         } else {
             self.local_tool(thread, tool, arguments).await
         };

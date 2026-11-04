@@ -85,6 +85,7 @@ mod redaction;
 mod renders;
 mod restore;
 mod review;
+mod router;
 mod routines;
 mod run;
 mod runtime;
@@ -904,6 +905,7 @@ impl Threads {
         if self.inner.tool_setup.desktop_driver.is_some() {
             specs.extend(tools::desktop::specs());
         }
+        specs.extend(tools::router::specs());
         specs.extend(self.inner.extras.iter().map(|e| e.spec.clone()));
         specs
     }
@@ -949,6 +951,15 @@ impl Threads {
     /// to a goal run. Any other thread is offered exactly what it was before.
     fn specs_for(&self, thread: &Thread) -> Vec<Spec> {
         let mut specs = self.specs();
+        // Only a thread whose recorded selection names them has the Router's tools.
+        let selected = |name: &str| {
+            thread.configuration.as_ref().is_some_and(|c| {
+                c["tools"]
+                    .as_array()
+                    .is_some_and(|names| names.iter().any(|n| n.as_str() == Some(name)))
+            })
+        };
+        specs.retain(|s| !tools::router::ROUTER_ONLY.contains(&s.name) || selected(s.name));
         if !thread.starter_owns_machine {
             // The desktop belongs to the machine's owner: another person's
             // thread may not drive it.
