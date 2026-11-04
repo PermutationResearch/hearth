@@ -113,7 +113,7 @@ async fn a_refused_name_can_be_asked_for_and_an_admins_yes_reaches_the_host() {
         "the whole list goes to the host"
     );
     let client = w.db.connect().await;
-    let states = allow_states(&client, host.id).await.unwrap();
+    let states = allow_states(&client, id, host.id).await.unwrap();
     assert_eq!(states["api.example.com"], "allowed");
     assert_eq!(
         count(
@@ -283,7 +283,7 @@ async fn removing_a_name_sends_the_shorter_list_and_it_can_be_asked_for_again() 
     assert!(removed.applied, "{removed:?}");
     assert_eq!(last_push(&w).unwrap()["names"], json!(["b.example.com"]));
     let client = w.db.connect().await;
-    let states = allow_states(&client, host.id).await.unwrap();
+    let states = allow_states(&client, id, host.id).await.unwrap();
     assert!(!states.contains_key("a.example.com"), "{states:?}");
     assert_eq!(states["b.example.com"], "allowed");
     assert_eq!(
@@ -418,4 +418,39 @@ async fn the_operators_page_lists_open_questions_and_allowed_names() {
     assert_eq!(page.pending[0].host, host.name);
     assert_eq!(page.allowed.len(), 1);
     assert_eq!(page.allowed[0].name, "done.example.com");
+}
+
+#[tokio::test]
+async fn a_machine_sees_only_where_the_names_it_was_refused_stand() {
+    let w = World::new().await;
+    let (id, _, host) = machine(&w).await;
+    refused(&w, id, host.id, "mine.example.com").await;
+    let mine = w
+        .control
+        .ask_to_allow(&w.alice, "acme", "dev", "mine.example.com")
+        .await
+        .unwrap();
+    // Another team's machine on the same host, with a question and an approval.
+    let other_machine = Uuid::new_v4();
+    let client = w.db.connect().await;
+    refused(&w, other_machine, host.id, "theirs.example.com").await;
+    client
+        .execute(
+            "INSERT INTO egress_allow_requests (id, host_id, team_id, machine_id, name)
+             VALUES ($1, $2, $3, $4, 'theirs.example.com')",
+            &[&Uuid::new_v4(), &host.id, &w.team.id, &other_machine],
+        )
+        .await
+        .unwrap();
+    client
+        .execute(
+            "INSERT INTO egress_allowed_names (host_id, name) VALUES ($1, 'approved-for-them.example.com')",
+            &[&host.id],
+        )
+        .await
+        .unwrap();
+    let states = allow_states(&client, id, host.id).await.unwrap();
+    assert_eq!(states.len(), 1, "{states:?}");
+    assert_eq!(states["mine.example.com"], "pending");
+    assert_eq!(mine.state, "pending");
 }

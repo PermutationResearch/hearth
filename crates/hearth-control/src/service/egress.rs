@@ -56,12 +56,25 @@ const MAX_APPROVED: usize = 1000;
 const MAX_APPROVED_BYTES: usize = 60 * 1024;
 
 /// What one host's log gave up in one tick.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Ingested {
     /// Rows stored.
     pub rows: u64,
     /// Lines that could not be read as a log row, and were skipped.
     pub skipped: u64,
+    /// Why the host's approved names could not be brought up to date. The log
+    /// came in regardless; the next tick tries again.
+    pub approved_error: Option<String>,
+}
+
+/// What one read of a host's log did.
+#[derive(Default)]
+struct ReadDone {
+    rows: u64,
+    skipped: u64,
+    more: bool,
+    /// The digest the host reported, when it has egress at all.
+    reported: Option<Option<String>>,
 }
 
 /// One read of a host's log, as `{"op":"egress_log"}` replies.
@@ -148,10 +161,13 @@ fn parse_row(text: &str) -> Option<Stored> {
         return None;
     }
     let dns = row.kind.as_deref() == Some("dns");
+    // A name as the allowlist compares it, so one name is one row of history
+    // however a client spelled it (`Example.COM.`).
+    let asked = row.host.trim_end_matches('.').to_ascii_lowercase();
     let (kind, method, host, port) = if dns {
         ("dns", row.transport.as_str(), row.name.as_str(), 53)
     } else {
-        ("request", row.method.as_str(), row.host.as_str(), row.port)
+        ("request", row.method.as_str(), asked.as_str(), row.port)
     };
     Some(Stored {
         slot: i32::from(row.slot),
@@ -171,12 +187,23 @@ fn parse_row(text: &str) -> Option<Stored> {
     })
 }
 
-/// The machine a slot belonged to at this read.
+/// The machine a slot belongs to at this read.
 #[derive(Clone, Copy, Debug)]
 struct Owner {
     machine: Uuid,
     team: Uuid,
     person: Option<Uuid>,
+    created_at: f64,
+}
+
+impl Owner {
+    /// This owner, if a line written at `at` can be its machine's. Slots are
+    /// reused as soon as a machine is deleted and the log can be read hours
+    /// later: a line older than the machine belongs to someone else, and is
+    /// stored with no owner rather than the wrong one.
+    fn of_line(self, at: f64) -> Option<Self> {
+        (at >= self.created_at).then_some(self)
+    }
 }
 
 /// One kind of refusal: the machine, the name asked for, and why.
@@ -213,18 +240,39 @@ impl<R: HostRpc> Control<R> {
     /// committed stay committed; the next tick continues from the cursor.
     pub async fn ingest_egress(&self, host: &Host) -> Result<Ingested> {
         let mut total = Ingested::default();
+        let mut reported = None;
+        let mut failed = None;
         for _ in 0..MAX_READS {
-            let (rows, skipped, more) = self.ingest_read(host).await?;
-            total.rows += rows;
-            total.skipped += skipped;
-            if !more {
-                break;
+            match self.ingest_read(host).await {
+                Ok(done) => {
+                    total.rows += done.rows;
+                    total.skipped += done.skipped;
+                    reported = reported.or(done.reported);
+                    if !done.more {
+                        break;
+                    }
+                }
+                Err(error) => {
+                    failed = Some(error);
+                    break;
+                }
             }
         }
-        Ok(total)
+        // Once per tick, and apart from the log: traffic is recorded whether or
+        // not policy could be sent, and policy is sent whether or not the log
+        // could be read to its end.
+        if let Some(reported) = reported
+            && let Err(error) = self.sync_approved(host, reported.as_deref()).await
+        {
+            total.approved_error = Some(error.to_string());
+        }
+        match failed {
+            Some(error) => Err(error),
+            None => Ok(total),
+        }
     }
 
-    async fn ingest_read(&self, host: &Host) -> Result<(u64, u64, bool)> {
+    async fn ingest_read(&self, host: &Host) -> Result<ReadDone> {
         let client = self.pool.get().await?;
         let cursor = client
             .query_opt(
@@ -243,18 +291,18 @@ impl<R: HostRpc> Control<R> {
             Ok(reply) => reply,
             // A host from before this op: treated as a host without egress.
             Err(Error::Host(message)) if message.contains("unknown variant") => {
-                return Ok((0, 0, false));
+                return Ok(ReadDone::default());
             }
             Err(error) => return Err(error),
         };
         let read: LogRead = serde_json::from_value(reply)
             .map_err(|e| Error::Host(format!("an egress log reply that cannot be read: {e}")))?;
-        if read.enabled {
-            self.sync_approved(host, read.allow_digest.as_deref())
-                .await?;
-        }
+        let reported = read.enabled.then(|| read.allow_digest.clone());
         let (true, Some(name), Some(identity)) = (read.enabled, &read.file, &read.identity) else {
-            return Ok((0, 0, false));
+            return Ok(ReadDone {
+                reported,
+                ..ReadDone::default()
+            });
         };
         // The same name with another first line is a new file: start it again.
         // The unique key is by identity, so nothing it held is lost or doubled.
@@ -263,7 +311,11 @@ impl<R: HostRpc> Control<R> {
             && from > 0
         {
             self.move_cursor(host, name, identity, 0).await?;
-            return Ok((0, 0, true));
+            return Ok(ReadDone {
+                more: true,
+                reported,
+                ..ReadDone::default()
+            });
         }
         let (rows, skipped) = self.store_read(host, &read, name, identity).await?;
         // A finished day moves on to the next one, from its start.
@@ -271,7 +323,12 @@ impl<R: HostRpc> Control<R> {
         if let Some(next_file) = &read.next_file {
             self.move_cursor(host, next_file, "", 0).await?;
         }
-        Ok((rows, skipped, more))
+        Ok(ReadDone {
+            rows,
+            skipped,
+            more,
+            reported,
+        })
     }
 
     /// Points `host`'s cursor at `file`. An empty identity means not yet known.
@@ -304,7 +361,9 @@ impl<R: HostRpc> Control<R> {
                 skipped += 1;
                 continue;
             };
-            let owner = owners.get(&(row.slot as u16)).copied();
+            let owner = owners
+                .get(&(row.slot as u16))
+                .and_then(|owner| owner.of_line(row.at_seconds));
             let inserted = tx
                 .execute(
                     "INSERT INTO egress_requests
@@ -378,7 +437,9 @@ async fn owners(
     let names: Vec<&str> = slots.values().map(String::as_str).collect();
     let rows = client
         .query(
-            "SELECT host_machine_name, id, team_id, created_by FROM machines
+            "SELECT host_machine_name, id, team_id, created_by,
+                    extract(epoch FROM created_at)::float8
+               FROM machines
               WHERE host_id = $1 AND host_machine_name = ANY($2)",
             &[&host, &names],
         )
@@ -392,6 +453,7 @@ async fn owners(
                     machine: row.get(1),
                     team: row.get(2),
                     person: row.get(3),
+                    created_at: row.get(4),
                 },
             )
         })
@@ -890,17 +952,24 @@ impl<R: HostRpc> Control<R> {
     }
 }
 
-/// Where a machine's refused names stand on its host: `pending`, `allowed`, or
-/// `refused` when the newest answer was no.
+/// Where the names `machine` was refused stand on its host: `pending`,
+/// `allowed`, or `refused` when the newest answer was no. Only those names: a
+/// host is shared, and what another team asked for is not this team's to see.
 pub async fn allow_states(
     client: &impl GenericClient,
+    machine: Uuid,
     host: Uuid,
 ) -> Result<BTreeMap<String, String>> {
+    const REFUSED_HERE: &str = "SELECT lower(host) FROM egress_requests
+                                 WHERE machine_id = $2 AND denied_reason = 'allowlist'";
     let mut states: BTreeMap<String, String> = client
         .query(
-            "SELECT DISTINCT ON (name) name, state FROM egress_allow_requests
-              WHERE host_id = $1 ORDER BY name, requested_at DESC",
-            &[&host],
+            &format!(
+                "SELECT DISTINCT ON (name) name, state FROM egress_allow_requests
+                  WHERE host_id = $1 AND name IN ({REFUSED_HERE})
+                  ORDER BY name, requested_at DESC"
+            ),
+            &[&host, &machine],
         )
         .await?
         .iter()
@@ -908,8 +977,17 @@ pub async fn allow_states(
         .collect();
     // A name since removed from the list is not allowed, whatever was decided.
     states.retain(|_, state| state != "allowed");
-    for name in approved_names(client, host).await? {
-        states.insert(name, "allowed".into());
+    let allowed = client
+        .query(
+            &format!(
+                "SELECT name FROM egress_allowed_names
+                  WHERE host_id = $1 AND name IN ({REFUSED_HERE})"
+            ),
+            &[&host, &machine],
+        )
+        .await?;
+    for row in &allowed {
+        states.insert(row.get(0), "allowed".into());
     }
     Ok(states)
 }

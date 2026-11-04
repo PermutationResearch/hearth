@@ -80,6 +80,35 @@ fn the_end_of_a_day_names_the_next_file() {
 }
 
 #[test]
+fn a_partial_last_line_does_not_hold_a_finished_day() {
+    let tmp = TempDir::new();
+    write(&tmp, DAY1, "{\"a\":1}\n{\"cut by a cr");
+    let today = read_log(&tmp.0, Some(DAY1), 0).unwrap();
+    assert_eq!(today.next, 8);
+    assert!(today.next_file.is_none(), "no newer day: it may still end");
+    assert!(!today.more);
+
+    write(&tmp, DAY2, "{\"b\":2}\n");
+    let finished = read_log(&tmp.0, Some(DAY1), 8).unwrap();
+    assert!(finished.lines.is_empty(), "the cut line is not returned");
+    assert_eq!(finished.next_file.as_deref(), Some(DAY2));
+    assert!(finished.more, "the reader moves on");
+}
+
+#[test]
+fn a_line_longer_than_a_chunk_does_not_stop_the_log() {
+    let tmp = TempDir::new();
+    let long = "x".repeat(EGRESS_LOG_MAX_CHUNK + 10);
+    write(&tmp, DAY1, &format!("{long}\n{{\"after\":1}}\n"));
+    let first = read_log(&tmp.0, Some(DAY1), 0).unwrap();
+    assert!(first.lines.is_empty());
+    assert_eq!(first.next, EGRESS_LOG_MAX_CHUNK as u64, "it moved");
+    assert!(first.more);
+    let second = read_log(&tmp.0, Some(DAY1), first.next).unwrap();
+    assert_eq!(second.lines.last().unwrap().text, "{\"after\":1}");
+}
+
+#[test]
 fn a_request_cannot_name_anything_but_a_day_file_in_the_directory() {
     let tmp = TempDir::new();
     let state = tmp.0.join("state");

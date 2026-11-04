@@ -1270,7 +1270,7 @@ async fn machine_egress<R: HostRpc + 'static, P: IdentityProvider + 'static>(
     let limit = q.limit.unwrap_or(100).clamp(1, 500);
     let client = app.control.pool.get().await.map_err(Error::from)?;
     let rows = crate::service::egress::recent_outbound(&*client, record.id, !q.all, limit).await?;
-    let asks = crate::service::egress::allow_states(&*client, record.host_id).await?;
+    let asks = crate::service::egress::allow_states(&*client, record.id, record.host_id).await?;
     Ok(Json(crate::service::egress::outbound_body(&rows, &asks)).into_response())
 }
 

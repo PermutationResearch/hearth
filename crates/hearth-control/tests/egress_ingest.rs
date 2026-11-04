@@ -11,7 +11,8 @@ use uuid::Uuid;
 
 const DAY1: &str = "egress-2026-11-03.jsonl";
 const DAY2: &str = "egress-2026-11-04.jsonl";
-const AT: &str = "2026-11-03T12:00:00.000Z";
+/// After any machine a test makes; a line older than its machine has no owner.
+const AT: &str = "2099-11-03T12:00:00.000Z";
 
 /// Alice's machine `dev`: its id, its name on the host, and its host.
 async fn machine(w: &World) -> (Uuid, String, Host) {
@@ -479,7 +480,7 @@ async fn the_list_shows_refusals_by_default_newest_first_and_dns_only_when_asked
     let w = World::new().await;
     let (id, name, host) = machine(&w).await;
     let at = |second: u32, host: &str, denied: Option<&str>| {
-        let mut row = json!({"at": format!("2026-11-03T12:00:{second:02}.000Z"), "slot": 7,
+        let mut row = json!({"at": format!("2099-11-03T12:00:{second:02}.000Z"), "slot": 7,
                              "method": "CONNECT", "host": host, "port": 443,
                              "status": if denied.is_some() { 403 } else { 200 }});
         if let Some(reason) = denied {
@@ -496,7 +497,7 @@ async fn the_list_shows_refusals_by_default_newest_first_and_dns_only_when_asked
             at(1, "old.example", Some("allowlist")),
             at(2, "ok.example", None),
             at(3, "new.example", Some("allowlist")),
-            json!({"at": "2026-11-03T12:00:04.000Z", "kind": "dns", "slot": 7, "transport": "udp",
+            json!({"at": "2099-11-03T12:00:04.000Z", "kind": "dns", "slot": 7, "transport": "udp",
                    "name": "dns.example", "status": 0, "ms": 1})
             .to_string(),
         ],
@@ -546,4 +547,142 @@ async fn the_request_table_is_append_only() {
         );
     }
     assert_eq!(rows(&w).await, 1);
+}
+
+#[tokio::test]
+async fn a_line_older_than_the_machine_now_on_its_slot_is_not_that_machines() {
+    let w = World::new().await;
+    let (id, name, host) = machine(&w).await;
+    // Slot 7 was someone else's when this line was written.
+    let old = json!({"at": "2020-01-01T00:00:00.000Z", "slot": 7, "method": "CONNECT",
+                     "host": "secret.example", "port": 443, "status": 403, "denied": "allowlist"})
+    .to_string();
+    w.control.rpc().reply_next(read(
+        DAY1,
+        "id-1",
+        &name,
+        0,
+        &[old, request("mine.example", 443, 403, Some("allowlist"))],
+    ));
+    w.control.ingest_egress(&host).await.unwrap();
+
+    let client = w.db.connect().await;
+    let listed = recent_outbound(&client, id, false, 100).await.unwrap();
+    let names: Vec<&str> = listed.iter().map(|r| r.host.as_str()).collect();
+    assert_eq!(
+        names,
+        vec!["mine.example"],
+        "the old line is not on this machine's list"
+    );
+    let orphan = client
+        .query_one(
+            "SELECT machine_id, team_id, person_id FROM egress_requests WHERE host = 'secret.example'",
+            &[],
+        )
+        .await
+        .unwrap();
+    assert_eq!(orphan.get::<_, Option<Uuid>>(0), None);
+    assert_eq!(orphan.get::<_, Option<Uuid>>(1), None);
+    assert_eq!(orphan.get::<_, Option<Uuid>>(2), None);
+    assert_eq!(
+        papercuts(&w).await,
+        1,
+        "no papercut lands on this team for the old line"
+    );
+    let events = client
+        .query_one(
+            "SELECT count(*) FROM audit_events
+              WHERE action = 'egress.denied' AND team_id IS NULL AND detail->>'name' = 'secret.example'",
+            &[],
+        )
+        .await
+        .unwrap();
+    assert_eq!(events.get::<_, i64>(0), 1, "the audit row names no team");
+}
+
+#[tokio::test]
+async fn a_name_is_stored_as_the_allowlist_compares_it() {
+    let w = World::new().await;
+    let (id, name, host) = machine(&w).await;
+    w.control.rpc().reply_next(read(
+        DAY1,
+        "id-1",
+        &name,
+        0,
+        &[request("Example.COM.", 443, 403, Some("allowlist"))],
+    ));
+    w.control.ingest_egress(&host).await.unwrap();
+    let client = w.db.connect().await;
+    let listed = recent_outbound(&client, id, true, 10).await.unwrap();
+    assert_eq!(listed[0].host, "example.com");
+    w.control
+        .ask_to_allow(&w.alice, "acme", "dev", &listed[0].host)
+        .await
+        .expect("what the list shows can be asked for");
+}
+
+#[tokio::test]
+async fn the_log_comes_in_when_the_approved_names_cannot_be_sent() {
+    let w = World::new().await;
+    let (_, name, host) = machine(&w).await;
+    let mut read_one = read(
+        DAY1,
+        "id-1",
+        &name,
+        0,
+        &[request("a.example", 443, 200, None)],
+    );
+    read_one["allow_digest"] = json!("differs");
+    w.control.rpc().reply_next(read_one);
+    w.control
+        .rpc()
+        .fail_on_op("egress_allow", "cannot write the list");
+    let done = w.control.ingest_egress(&host).await.unwrap();
+    assert_eq!(rows(&w).await, 1, "traffic is recorded regardless");
+    assert_eq!(done.rows, 1);
+    assert!(
+        done.approved_error
+            .unwrap()
+            .contains("cannot write the list")
+    );
+}
+
+#[tokio::test]
+async fn the_approved_names_are_sent_once_per_tick_however_many_reads_it_takes() {
+    let w = World::new().await;
+    let (_, name, host) = machine(&w).await;
+    w.control.rpc().clear();
+    let mut first = read(
+        DAY1,
+        "id-1",
+        &name,
+        0,
+        &[request("a.example", 443, 200, None)],
+    );
+    first["allow_digest"] = json!("differs");
+    first["next_file"] = json!(DAY2);
+    first["more"] = json!(true);
+    let mut second = read(
+        DAY2,
+        "id-2",
+        &name,
+        0,
+        &[request("b.example", 443, 200, None)],
+    );
+    second["allow_digest"] = json!("differs");
+    w.control.rpc().reply_next(first);
+    w.control.rpc().then_reply(second);
+    w.control
+        .rpc()
+        .then_reply(json!({"enabled": true, "digest": names_digest(&[]), "count": 0}));
+    w.control.ingest_egress(&host).await.unwrap();
+    assert_eq!(rows(&w).await, 2);
+    let pushes = w
+        .control
+        .rpc()
+        .ops()
+        .iter()
+        .filter(|op| *op == "egress_allow")
+        .count();
+    assert_eq!(pushes, 1, "{:?}", w.control.rpc().ops());
 }

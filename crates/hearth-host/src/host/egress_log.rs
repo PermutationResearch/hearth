@@ -200,8 +200,20 @@ pub fn read_log(dir: &Path, file: Option<&str>, from: u64) -> Result<EgressLog> 
         });
         offset += raw.len() as u64;
     }
-    let next = from + complete as u64;
-    let next_file = (next == length)
+    // More than a chunk with no line end in it cannot be returned, and waiting
+    // would stop the log here for good: it is passed over.
+    let full = chunk.len() == MAX_CHUNK;
+    let next = from
+        + if complete == 0 && full {
+            chunk.len()
+        } else {
+            complete
+        } as u64;
+    // Reading to the end of an older file finishes it, even with a partial last
+    // line: nothing writes to a day once a newer one exists, so that line was
+    // cut by a crash and will never end.
+    let reached_end = from + chunk.len() as u64 == length;
+    let next_file = reached_end
         .then(|| files.get(position + 1).cloned())
         .flatten();
     Ok(EgressLog {
@@ -210,7 +222,7 @@ pub fn read_log(dir: &Path, file: Option<&str>, from: u64) -> Result<EgressLog> 
         identity: identity(&path)?,
         next,
         lines,
-        more: next_file.is_some() || (chunk.len() == MAX_CHUNK && complete > 0),
+        more: next_file.is_some() || full,
         next_file,
         slots: BTreeMap::new(),
         allow_digest: None,

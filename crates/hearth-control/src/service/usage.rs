@@ -195,10 +195,15 @@ impl<R: HostRpc> Control<R> {
                     self.store_usage(id, &report).await?;
                     sampled.hosts += 1;
                     // Beside the sample, so a host is read once per interval.
-                    if let Err(e) = self.ingest_egress(&host).await {
-                        sampled
+                    match self.ingest_egress(&host).await {
+                        Ok(done) => {
+                            if let Some(error) = done.approved_error {
+                                sampled.egress_failed.push((host.name.clone(), error));
+                            }
+                        }
+                        Err(e) => sampled
                             .egress_failed
-                            .push((host.name.clone(), e.to_string()));
+                            .push((host.name.clone(), e.to_string())),
                     }
                 }
                 Err(e) => sampled.failed.push((host.name.clone(), e.to_string())),
