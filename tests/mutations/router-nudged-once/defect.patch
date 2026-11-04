@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/router.rs b/crates/hearth-control/src/threads/router.rs
+index c8fe0716..ad68c198 100644
+--- a/crates/hearth-control/src/threads/router.rs
++++ b/crates/hearth-control/src/threads/router.rs
+@@ -333,7 +333,7 @@ impl Watched {
+         if self.silent_secs < self.stall_secs {
+             return None;
+         }
+-        if !self.nudged {
++        if true {
+             return Some("watchdog.nudged");
+         }
+         if !self.escalated && self.silent_secs >= self.stall_secs * 2 {

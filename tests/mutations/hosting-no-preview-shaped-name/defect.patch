@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/hosting.rs b/crates/hearth-control/src/hosting.rs
+index bbb15edd..6616ae4c 100644
+--- a/crates/hearth-control/src/hosting.rs
++++ b/crates/hearth-control/src/hosting.rs
+@@ -152,7 +152,7 @@ pub fn check_name(name: &str) -> std::result::Result<(), String> {
+             "{name:?} is not a usable name: use 1-40 of a-z, 0-9 and '-', starting with a letter"
+         ));
+     }
+-    if is_token(name) {
++    if false && is_token(name) {
+         return Err(format!(
+             "{name:?} looks like a preview's token: choose another"
+         ));

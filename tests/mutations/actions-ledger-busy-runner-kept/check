@@ -5,7 +5,7 @@
 # A run that executes zero tests is refused, so a filter typo cannot pass.
 set -uo pipefail
 read -r -a cargo <<<"${HEARTH_ACTIONS_CARGO:-bash scripts/lima-dev.sh cargo}"
-out=$("${cargo[@]}" test --locked --offline -j 1 \
+out=$("${cargo[@]}" test --locked -j 1 \
   -p hearth-actions --lib ledger::tests::a_runner_github_calls_busy_keeps_its_job -- --exact 2>&1)
 status=$?
 printf '%s\n' "$out"
