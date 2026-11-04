@@ -11,7 +11,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::wire::{JobEvent, Message, MessageId, RequestId, Statistics};
+use serde::{Deserialize, Serialize};
+
+use crate::wire::{Job, JobEvent, Message, MessageId, RequestId, Statistics};
 
 /// Seconds, from any fixed origin. Passed in so tests control time.
 pub type Secs = u64;
@@ -52,7 +54,7 @@ impl Limits {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum JobState {
     Available,
     Assigned,
@@ -61,9 +63,11 @@ pub enum JobState {
     Completed,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct JobRow {
     pub request: RequestId,
+    pub owner: String,
+    pub repo: String,
     pub run: i64,
     pub state: JobState,
     pub result: Option<String>,
@@ -78,7 +82,7 @@ pub struct JobRow {
     pub taken_back: u32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RunnerState {
     /// A machine is held for it. No registration exists.
     Reserved,
@@ -91,7 +95,7 @@ pub enum RunnerState {
     Finished,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RunnerRow {
     pub name: String,
     pub state: RunnerState,
@@ -120,17 +124,31 @@ pub enum Command {
     /// Stop a job over its time limit. The only time Hearth ends a running job.
     StopOverTime(String),
     /// Read a workflow run GitHub has been quiet about.
-    ReadRun(i64),
+    ReadRun(RunRef),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+/// A workflow run, for asking GitHub whether it is over.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunRef {
+    pub owner: String,
+    pub repo: String,
+    pub run: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Ledger {
     jobs: BTreeMap<RequestId, JobRow>,
     runners: BTreeMap<String, RunnerRow>,
     statistics: Option<Statistics>,
     last_applied: Option<MessageId>,
     run_reads: Vec<Secs>,
+    /// Jobs already handed to the caller. A new session can redeliver a message
+    /// about one, and a job's usage must not be recorded twice.
+    done: BTreeMap<RequestId, Secs>,
 }
+
+/// How long a finished job is remembered. Longer than any redelivery.
+const DONE_KEPT: Secs = 86_400;
 
 impl Ledger {
     pub fn jobs(&self) -> impl Iterator<Item = &JobRow> {
@@ -151,6 +169,11 @@ impl Ledger {
         if statistics.is_some() {
             self.statistics = statistics;
         }
+        // Whatever was under way may have died with the last process: ask again.
+        for runner in self.runners.values_mut() {
+            runner.removing = false;
+            runner.destroying = false;
+        }
     }
 
     /// Records a message. Call it before acknowledging the message.
@@ -168,9 +191,16 @@ impl Ledger {
     }
 
     fn apply_event(&mut self, event: &JobEvent, now: Secs) {
+        let request = match event {
+            JobEvent::Available(job) | JobEvent::Assigned(job) => job.request_id,
+            JobEvent::Started { job, .. } | JobEvent::Completed { job, .. } => job.request_id,
+        };
+        if self.done.contains_key(&request) {
+            return;
+        }
         match event {
             JobEvent::Available(job) => {
-                let row = self.job(job.request_id, job.workflow_run_id, now);
+                let row = self.job(job, now);
                 // A job offered again after a take-back is available again.
                 if matches!(row.state, JobState::TakenBack | JobState::Available) {
                     row.state = JobState::Available;
@@ -178,7 +208,7 @@ impl Ledger {
                 }
             }
             JobEvent::Assigned(job) => {
-                let row = self.job(job.request_id, job.workflow_run_id, now);
+                let row = self.job(job, now);
                 if row.state < JobState::Started {
                     row.state = JobState::Assigned;
                     row.heard_at = now;
@@ -187,7 +217,7 @@ impl Ledger {
             JobEvent::Started {
                 job, runner_name, ..
             } => {
-                let row = self.job(job.request_id, job.workflow_run_id, now);
+                let row = self.job(job, now);
                 if row.state != JobState::Completed {
                     row.state = JobState::Started;
                     row.runner = Some(runner_name.clone());
@@ -210,7 +240,7 @@ impl Ledger {
                 runner_name,
                 ..
             } => {
-                let row = self.job(job.request_id, job.workflow_run_id, now);
+                let row = self.job(job, now);
                 row.heard_at = now;
                 let Some(runner_name) = runner_name else {
                     // No runner took it: GitHub took the assignment back. It may
@@ -236,10 +266,12 @@ impl Ledger {
         }
     }
 
-    fn job(&mut self, request: RequestId, run: i64, now: Secs) -> &mut JobRow {
-        self.jobs.entry(request).or_insert(JobRow {
-            request,
-            run,
+    fn job(&mut self, job: &Job, now: Secs) -> &mut JobRow {
+        self.jobs.entry(job.request_id).or_insert_with(|| JobRow {
+            request: job.request_id,
+            owner: job.owner.clone(),
+            repo: job.repository.clone(),
+            run: job.workflow_run_id,
             state: JobState::Available,
             result: None,
             runner: None,
@@ -348,11 +380,79 @@ impl Ledger {
         }
     }
 
-    /// Forgets finished jobs older than `keep`, once the caller has persisted them.
-    pub fn forget_finished(&mut self, older_than: Secs) {
-        self.jobs.retain(|_, row| {
-            row.state != JobState::Completed || row.finished_at.is_none_or(|at| at >= older_than)
-        });
+    /// Takes the finished jobs out, for the caller to record in the same
+    /// transaction as the ledger. A job's usage is therefore recorded once.
+    pub fn take_finished(&mut self) -> Vec<JobRow> {
+        let done: Vec<RequestId> = self
+            .jobs
+            .values()
+            .filter(|row| row.state == JobState::Completed)
+            .map(|row| row.request)
+            .collect();
+        let rows: Vec<JobRow> = done
+            .iter()
+            .filter_map(|request| self.jobs.remove(request))
+            .collect();
+        for row in &rows {
+            self.done
+                .insert(row.request, row.finished_at.unwrap_or(row.heard_at));
+        }
+        rows
+    }
+
+    /// Puts back jobs from [`Ledger::take_finished`] that could not be stored.
+    pub fn put_back(&mut self, rows: Vec<JobRow>) {
+        for row in rows {
+            self.done.remove(&row.request);
+            self.jobs.insert(row.request, row);
+        }
+    }
+
+    /// GitHub refused or did not answer a removal. It is asked again.
+    pub fn remove_failed(&mut self, name: &str) {
+        if let Some(runner) = self.runners.get_mut(name) {
+            runner.removing = false;
+        }
+    }
+
+    /// Destroying a machine failed. It is tried again.
+    pub fn destroy_failed(&mut self, name: &str) {
+        if let Some(runner) = self.runners.get_mut(name) {
+            runner.destroying = false;
+        }
+    }
+
+    /// Compares the machines that exist with the ledger, after any restart.
+    /// Returns machines nothing here knows about, which the caller destroys: a
+    /// crash can fall between creating one and recording it. A runner whose machine
+    /// is gone is finished. `present` is every machine of this scale set by name,
+    /// with whether it is running. A machine stopped by itself is finished too.
+    pub fn machines_seen(&mut self, present: &BTreeMap<String, bool>, now: Secs) -> Vec<String> {
+        let names: Vec<String> = self.runners.keys().cloned().collect();
+        for name in names {
+            match present.get(&name) {
+                None => {
+                    // Nothing is left to destroy.
+                    self.finish(&name, now);
+                    self.runners.remove(&name);
+                }
+                Some(false) => {
+                    let booting = self
+                        .runners
+                        .get(&name)
+                        .is_some_and(|r| matches!(r.state, RunnerState::Reserved));
+                    if !booting {
+                        self.finish(&name, now);
+                    }
+                }
+                Some(true) => {}
+            }
+        }
+        present
+            .keys()
+            .filter(|name| !self.runners.contains_key(*name))
+            .cloned()
+            .collect()
     }
 
     /// Runners that are up, or coming up, and have no job.
@@ -380,6 +480,8 @@ impl Ledger {
     /// `DestroyMachine` are not repeated while marked as under way.
     pub fn next(&mut self, limits: &Limits, now: Secs) -> Vec<Command> {
         let mut commands = Vec::new();
+        self.done
+            .retain(|_, at| now.saturating_sub(*at) < DONE_KEPT);
         self.past_deadlines(limits, now, &mut commands);
 
         let available: Vec<RequestId> = {
@@ -501,7 +603,11 @@ impl Ledger {
                 if asked.insert(row.run) {
                     left -= 1;
                     self.run_reads.push(now);
-                    commands.push(Command::ReadRun(row.run));
+                    commands.push(Command::ReadRun(RunRef {
+                        owner: row.owner.clone(),
+                        repo: row.repo.clone(),
+                        run: row.run,
+                    }));
                 }
             }
         }

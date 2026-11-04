@@ -15,6 +15,7 @@
 //! response holds at most 50 messages.
 
 mod client;
+pub mod driver;
 mod error;
 mod http;
 pub mod ledger;

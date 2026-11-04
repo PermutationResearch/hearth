@@ -49,6 +49,14 @@ fn completed(request: i64, runner: Option<&str>, result: &str) -> JobEvent {
     }
 }
 
+fn read(run: i64) -> Command {
+    Command::ReadRun(RunRef {
+        owner: "acme".into(),
+        repo: "app".into(),
+        run,
+    })
+}
+
 fn limits() -> Limits {
     Limits::new(2, 3600)
 }
@@ -214,20 +222,10 @@ fn a_job_github_went_quiet_about_is_read_and_forgotten_if_its_run_closed() {
     ledger.apply(&message(1, 1, vec![JobEvent::Assigned(job(9, 77))]), 0);
     let quiet = limits().quiet_assigned;
 
+    assert!(!ledger.next(&limits(), quiet - 1).contains(&read(77)));
+    assert!(ledger.next(&limits(), quiet).contains(&read(77)));
     assert!(
-        !ledger
-            .next(&limits(), quiet - 1)
-            .contains(&Command::ReadRun(77))
-    );
-    assert!(
-        ledger
-            .next(&limits(), quiet)
-            .contains(&Command::ReadRun(77))
-    );
-    assert!(
-        !ledger
-            .next(&limits(), quiet + 1)
-            .contains(&Command::ReadRun(77)),
+        !ledger.next(&limits(), quiet + 1).contains(&read(77)),
         "not again until the recheck"
     );
 
@@ -323,6 +321,72 @@ fn a_new_session_may_reuse_message_numbers() {
     ledger.session_opened(None);
     ledger.apply(&message(1, 0, vec![JobEvent::Available(job(9, 1))]), 1);
     assert_eq!(ledger.jobs().count(), 1);
+}
+
+#[test]
+fn work_under_way_is_asked_for_again_after_a_restart() {
+    let mut ledger = Ledger::default();
+    ledger.runner_reserved("r1", 0);
+    ledger.machine_stopped("r1", 1);
+    assert!(
+        ledger
+            .next(&limits(), 1)
+            .contains(&Command::DestroyMachine("r1".into()))
+    );
+    assert!(
+        !ledger
+            .next(&limits(), 2)
+            .contains(&Command::DestroyMachine("r1".into()))
+    );
+
+    ledger.session_opened(None);
+
+    assert!(
+        ledger
+            .next(&limits(), 3)
+            .contains(&Command::DestroyMachine("r1".into()))
+    );
+}
+
+#[test]
+fn finished_jobs_are_taken_once() {
+    let mut ledger = Ledger::default();
+    ledger.apply(
+        &message(1, 0, vec![completed(9, Some("r1"), "succeeded")]),
+        3,
+    );
+    assert_eq!(ledger.take_finished().len(), 1);
+    assert_eq!(ledger.take_finished().len(), 0);
+}
+
+#[test]
+fn a_machine_nothing_knows_is_reported_and_a_lost_one_is_forgotten() {
+    let mut ledger = Ledger::default();
+    ledger.runner_reserved("known", 0);
+    ledger.runner_reserved("lost", 0);
+    let present = BTreeMap::from([("known".to_string(), true), ("stray".to_string(), true)]);
+
+    let orphans = ledger.machines_seen(&present, 1);
+
+    assert_eq!(orphans, ["stray"]);
+    let names: Vec<&str> = ledger.runners().map(|r| r.name.as_str()).collect();
+    assert_eq!(names, ["known"]);
+}
+
+#[test]
+fn the_ledger_survives_being_stored_as_json() {
+    let mut ledger = Ledger::default();
+    ledger.runner_reserved("r1", 0);
+    ledger.apply(
+        &message(5, 2, vec![JobEvent::Assigned(job(9, 1)), started(8, "r1")]),
+        1,
+    );
+    ledger.next(&limits(), 2);
+
+    let stored = serde_json::to_string(&ledger).unwrap();
+    let back: Ledger = serde_json::from_str(&stored).unwrap();
+
+    assert_eq!(back, ledger);
 }
 
 fn any_event() -> impl Strategy<Value = JobEvent> {

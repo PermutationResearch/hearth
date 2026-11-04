@@ -229,6 +229,25 @@ impl Client {
         Ok(())
     }
 
+    /// Whether a workflow run is over. The App needs Actions read permission.
+    pub async fn run_completed(&self, owner: &str, repo: &str, run: i64) -> Result<bool> {
+        #[derive(Deserialize)]
+        struct Run {
+            #[serde(default)]
+            status: String,
+        }
+        let installation = self.installation_token().await?;
+        let call = Call::new(
+            Method::GET,
+            self.api_url(&format!("/repos/{owner}/{repo}/actions/runs/{run}"))?,
+        )
+        .header("accept", "application/vnd.github+json")
+        .header("authorization", format!("Bearer {}", installation.expose()))
+        .header("user-agent", self.user_agent());
+        let found: Run = self.send(&call).await?.json(200)?;
+        Ok(found.status == "completed")
+    }
+
     /// Takes the message session of scale set `id`. One session holds a scale set
     /// at a time, and another's returns [`crate::ApiKind::Conflict`].
     pub async fn open_session(&self, id: ScaleSetId, owner: &str) -> Result<Session> {
@@ -318,12 +337,8 @@ impl Client {
             .map_err(|e| Error::Invalid(format!("API URL: {e}")))
     }
 
-    /// App JWT to installation token to registration token.
-    async fn registration_token(&self) -> Result<Secret> {
-        #[derive(Deserialize)]
-        struct Token {
-            token: Secret,
-        }
+    /// App JWT to installation token.
+    async fn installation_token(&self) -> Result<Secret> {
         let path = format!(
             "/app/installations/{}/access_tokens",
             self.inner.installation_id
@@ -335,15 +350,17 @@ impl Client {
                 format!("Bearer {}", self.app_jwt()?.expose()),
             )
             .header("user-agent", self.user_agent());
-        let installation: Token = self.send(&call).await?.json(201)?;
+        let token: Token = self.send(&call).await?.json(201)?;
+        Ok(token.token)
+    }
 
+    /// Installation token to registration token.
+    async fn registration_token(&self) -> Result<Secret> {
+        let installation = self.installation_token().await?;
         let path = self.inner.target.registration_token_path();
         let call = Call::new(Method::POST, self.api_url(&path)?)
             .header("content-type", "application/vnd.github.v3+json")
-            .header(
-                "authorization",
-                format!("Bearer {}", installation.token.expose()),
-            )
+            .header("authorization", format!("Bearer {}", installation.expose()))
             .header("user-agent", self.user_agent());
         let registration: Token = self.send(&call).await?.json(201)?;
         Ok(registration.token)
@@ -386,6 +403,11 @@ impl Client {
             expires_at,
         })
     }
+}
+
+#[derive(Deserialize)]
+struct Token {
+    token: Secret,
 }
 
 fn now_secs() -> u64 {

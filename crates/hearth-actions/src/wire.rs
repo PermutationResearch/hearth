@@ -77,7 +77,7 @@ pub(crate) fn error_text(body: &[u8]) -> (Option<String>, String) {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Statistics {
     #[serde(rename = "totalavailablejobs", default)]
     pub total_available_jobs: i64,
