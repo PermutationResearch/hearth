@@ -17,9 +17,11 @@ use hearth_actions::{
 use serde::Deserialize;
 use uuid::Uuid;
 
+use crate::auth::IdentityProvider;
 use crate::hostrpc::HostRpc;
+use crate::http::App;
 use crate::secret::random_bytes;
-use crate::service::{Control, NewMachine};
+use crate::service::NewMachine;
 use crate::{Error, Result};
 
 /// `[github_actions]` in the control plane's config.
@@ -174,13 +176,13 @@ fn secs(value: Option<Secs>) -> Option<i64> {
 }
 
 /// Firecracker machines for one scale set.
-pub struct ControlMachines<R: HostRpc> {
-    pub control: Arc<Control<R>>,
+pub struct ControlMachines<R: HostRpc, P: IdentityProvider> {
+    pub app: Arc<App<R, P>>,
     pub set: ScaleSetSettings,
     pub repository_id: i64,
 }
 
-impl<R: HostRpc + 'static> Machines for ControlMachines<R> {
+impl<R: HostRpc + 'static, P: IdentityProvider + 'static> Machines for ControlMachines<R, P> {
     async fn reserve(&self, name: &str) -> hearth_actions::Result<bool> {
         let request = NewMachine {
             name: name.to_string(),
@@ -190,14 +192,16 @@ impl<R: HostRpc + 'static> Machines for ControlMachines<R> {
             disk_gib: self.set.disk_gib,
             region: None,
         };
-        self.control
+        self.app
+            .control
             .ci_reserve(self.set.runs_as, &self.set.team, &request)
             .await
             .map_err(to_actions)
     }
 
     async fn boot(&self, name: &str, jit: &JitConfig) -> hearth_actions::Result<()> {
-        self.control
+        self.app
+            .control
             .ci_boot(
                 self.set.runs_as,
                 &self.set.team,
@@ -210,21 +214,24 @@ impl<R: HostRpc + 'static> Machines for ControlMachines<R> {
     }
 
     async fn stop(&self, name: &str) -> hearth_actions::Result<()> {
-        self.control
+        self.app
+            .control
             .ci_stop(self.set.runs_as, &self.set.team, name)
             .await
             .map_err(to_actions)
     }
 
     async fn destroy(&self, name: &str) -> hearth_actions::Result<()> {
-        self.control
+        self.app
+            .control
             .ci_destroy(self.set.runs_as, &self.set.team, name)
             .await
             .map_err(to_actions)
     }
 
     async fn list(&self) -> hearth_actions::Result<BTreeMap<String, bool>> {
-        self.control
+        self.app
+            .control
             .ci_list(self.set.runs_as, &self.set.team, &self.set.machine_prefix())
             .await
             .map(|rows| rows.into_iter().collect())
@@ -260,9 +267,13 @@ const TICK: Duration = Duration::from_secs(5);
 const RETRY: Duration = Duration::from_secs(30);
 
 /// Keeps one scale set served for the life of the process.
-pub async fn serve<R: HostRpc + 'static>(run: ScaleSetRun, control: Arc<Control<R>>, pool: Pool) {
+pub async fn serve<R: HostRpc + 'static, P: IdentityProvider + 'static>(
+    run: ScaleSetRun,
+    app: Arc<App<R, P>>,
+    pool: Pool,
+) {
     loop {
-        match serve_session(&run, &control, &pool).await {
+        match serve_session(&run, &app, &pool).await {
             Ok(()) => {}
             Err(error) => eprintln!("hearth-control: GitHub Actions {}: {error}", run.set.label),
         }
@@ -270,9 +281,9 @@ pub async fn serve<R: HostRpc + 'static>(run: ScaleSetRun, control: Arc<Control<
     }
 }
 
-async fn serve_session<R: HostRpc + 'static>(
+async fn serve_session<R: HostRpc + 'static, P: IdentityProvider + 'static>(
     run: &ScaleSetRun,
-    control: &Arc<Control<R>>,
+    app: &Arc<App<R, P>>,
     pool: &Pool,
 ) -> Result<()> {
     let set = &run.set;
@@ -353,7 +364,7 @@ async fn serve_session<R: HostRpc + 'static>(
             mem_mib: i32::try_from(set.mem_mib).unwrap_or(i32::MAX),
         },
         ControlMachines {
-            control: control.clone(),
+            app: app.clone(),
             set: set.clone(),
             repository_id: repository.id,
         },
@@ -379,8 +390,8 @@ async fn serve_session<R: HostRpc + 'static>(
     outcome
 }
 
-async fn drive<R: HostRpc + 'static>(
-    driver: &mut Driver<Arc<LiveGitHub>, PgStore, ControlMachines<R>, SystemClock>,
+async fn drive<R: HostRpc + 'static, P: IdentityProvider + 'static>(
+    driver: &mut Driver<Arc<LiveGitHub>, PgStore, ControlMachines<R, P>, SystemClock>,
     github: &Arc<LiveGitHub>,
     set: &ScaleSetSettings,
 ) -> Result<()> {

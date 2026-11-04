@@ -823,10 +823,10 @@ async fn serve(config: &Config) -> Result<()> {
     // The GitHub Actions runner: one loop per scale set, when configured.
     if let Some(settings) = config.github_actions.clone() {
         for set in hearth_control::ci::scale_sets(&settings) {
-            let control = app.control.clone();
+            let app = app.clone();
             let pool = pool.clone();
             loops.push(tokio::spawn(async move {
-                hearth_control::ci::serve(set, control, pool).await;
+                hearth_control::ci::serve(set, app, pool).await;
             }));
         }
     }

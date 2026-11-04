@@ -344,6 +344,7 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             "/api/v1/teams/{team}/machines/{machine}/routes/{id}",
             delete(crate::preview_proxy::revoke_route::<R, P>),
         )
+        .route("/mcp", post(crate::mcp::post::<R, P>).get(crate::mcp::get))
         .route(
             "/api/internal/tls/ask",
             get(crate::preview_proxy::tls_ask::<R, P>),

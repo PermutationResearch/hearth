@@ -49,6 +49,7 @@ pub mod http;
 pub mod instances;
 pub mod integrity;
 pub mod ledger;
+pub mod mcp;
 pub mod memory;
 pub mod models;
 pub mod native_gateway;
