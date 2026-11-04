@@ -48,15 +48,30 @@ not blocked yet.
 **Repository scope only, for now (O-3 still open).** The job gate needs the
 repository id, which an organization scale set does not give per job.
 
+**The dependency cache keeps one seed machine per scale set, off by default.** Only
+a successful `push` to the repository's default branch may write it, and later jobs
+clone it. Every later job, pull requests included, can read what that job left on
+disk, which is why it is off unless asked for. The plan had called this a later
+decision; the owner's goal asked for it, so it exists and stays opt-in.
+
+**Stacking.** `feat/actions-runner` sits on `fix/egress-one-name`, then
+`feat/hosting-routes`, `feat/mcp-cards` and `feat/router-workers`. All are local and
+unpushed. Migrations 0092 to 0094 are unreconciled with other branches.
+
 ## Evidence
 
 | Check | State |
 | --- | --- |
-| `hearth-actions`, `hearth-ci-gate` tests, 18 red proofs at `9ee5c1d2` | Passed natively |
+| `hearth-actions`: 75 tests, including driver and cache, natively at `feat/router-workers` | Passed |
+| `hearth-actions`, `hearth-ci-gate`: 18 red proofs at `9ee5c1d2` | Passed then; proofs not remade for later ledger changes |
 | Rust client's requests match the Go client's (21 exchanges, stand-in) | Passed |
+| `cargo check` of `hearth-egress`, `hearth-host`, `hearth-control` with all slices stacked | Passed |
+| `hearth-control` unit tests of the new modules (16, private Postgres) | Passed |
+| `hearth-control` integration tests `ci`, `hosting`, `mcp`, `router` | Written, not compiled |
 | A real job through GitHub | Not run: needs the owner's App |
-| Driver and its tests | Not compiled yet |
-| `hearth-control` adapter, migration 0092 | Not compiled yet |
-| Egress classes in `hearth-egress`, `hearth-host` | Not compiled yet |
 | CI image | `nix eval` checks pass, derivation resolves; not built or booted |
-| A job in a real machine | Not run: needs root on Linux KVM |
+| A job in a real machine, isolation workflow, egress classes on a host | Not run: needs root on Linux KVM |
+| Slice 4b, the PR comment trigger | Not written: extends code only on `codex/hearth-combined` |
+| Watchdog's bounded model turn | Not written: it records interventions only |
+| Console view of CI jobs | Not written: the API exists |
+| Slice 3 in a real MCP client | Not run |
