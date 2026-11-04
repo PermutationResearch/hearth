@@ -133,9 +133,14 @@ async fn populated_schema_sixty_one_upgrades_to_review_publication_without_rewri
             .await
             .unwrap()
             .get(0);
+        // The store below is today's code, so the upgrade goes all the way.
         assert_eq!(
             db::migrate_with(&mut owner, db::MIGRATIONS).await.unwrap(),
-            vec![62]
+            db::MIGRATIONS
+                .iter()
+                .map(|m| m.version)
+                .filter(|version| *version > 61)
+                .collect::<Vec<_>>()
         );
         assert_eq!(
             owner

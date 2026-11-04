@@ -597,7 +597,17 @@ impl Threads {
     /// The tools this control plane configures, by name: what a candidate's
     /// tool set stands in for ([`candidate_tools`]).
     fn configured_names(&self) -> Vec<&'static str> {
-        self.specs().iter().map(|s| s.name).collect()
+        self.eval_specs().iter().map(|s| s.name).collect()
+    }
+
+    /// The tools an ordinary thread is offered: [`Self::specs`] without the
+    /// Router's, which only a thread selected for them gets. A run measures
+    /// the code's configuration ([`code_configuration_digest`]), so they do
+    /// not count here.
+    fn eval_specs(&self) -> Vec<tools::Spec> {
+        let mut specs = self.specs();
+        specs.retain(|s| !tools::router::ROUTER_ONLY.contains(&s.name));
+        specs
     }
 
     /// Create an empty suite in a team.
@@ -850,7 +860,7 @@ impl Threads {
             .models
             .get(&name)
             .ok_or_else(|| Error::Invalid(format!("model {name} is not configured")))?;
-        let tools = tools::definitions(&self.specs());
+        let tools = tools::definitions(&self.eval_specs());
         let configured = self.configured_names();
         if let Some(unknown) = new
             .candidate
@@ -1038,7 +1048,7 @@ impl Threads {
         let Some(configured) = self.inner.models.get(model) else {
             return Ok(None);
         };
-        let tools = tools::definitions(&self.specs());
+        let tools = tools::definitions(&self.eval_specs());
         let client = self.inner.pool.get().await?;
         let row = suite_row(&*client, team.id, suite, false).await?;
         let cases = client
@@ -1770,7 +1780,7 @@ impl Threads {
                 "only a draft is published; this version is {state}"
             )));
         }
-        let tools = tools::definitions(&self.specs());
+        let tools = tools::definitions(&self.eval_specs());
         let config = Configuration {
             skill: Some(draft),
             ..Configuration::default()
@@ -1860,7 +1870,7 @@ impl Threads {
     ) -> Result<TeamNoteCheck> {
         let team_row = control.team_for(who, team, Action::ViewTeam).await?;
         let text = crate::notes::check_entry(text)?;
-        let tools = tools::definitions(&self.specs());
+        let tools = tools::definitions(&self.eval_specs());
         let config = Configuration {
             team_note: Some(text.clone()),
             ..Configuration::default()
