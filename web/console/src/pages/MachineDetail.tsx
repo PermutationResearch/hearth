@@ -7,6 +7,7 @@ import { MachineResources } from "../components/MachineResources";
 import { StateBadge } from "../components/StateBadge";
 import { ago, minutes, sshFingerprint, sshHost, stateBadge } from "../format";
 import { useMachine, useMachineUsage, useMachines, useMe } from "../queries";
+import { useCreationRecovery, useLaunchRecovery, useMachineActions } from "../machines/queries";
 import { can, isTeamAdmin } from "../roles";
 import type { Machine, MachineUsage } from "../types";
 import { ConnectPanel } from "./ConnectPanel";
@@ -63,6 +64,9 @@ function Loaded({ team, m, me, teamAdmin, open, setOpen }: {
   const owner = can(m.my_role, "configure");
   const note = stateBadge(m).note;
   const usage = useMachineUsage(team).data?.find((u) => u.machine === m.id);
+  const recovery = useCreationRecovery(team, m.name, m.state === "creating");
+  const launch = useLaunchRecovery(team, m.name, m.state !== "creating");
+  const { reconcileLaunch, stop: stopForLaunch } = useMachineActions(team, m.name);
   const location = useLocation();
   // Each section is a tab, picked by the address's #hash so links to a
   // section keep working; a tab this person may not see falls back to the
@@ -108,6 +112,38 @@ function Loaded({ team, m, me, teamAdmin, open, setOpen }: {
         <span className="dim small">{stateLine(usage)}</span>
         {note && <span className="dim small">{note}</span>}
       </div>
+      {m.state === "creating" && recovery.data?.status === "resource_present" && (
+        <p role="status">Hearth cannot inspect its host resources. Contact the host operator for {recovery.data.host} / {recovery.data.host_machine_name}. Hearth will retry after the resources are recovered.</p>
+      )}
+      {m.state === "creating" && recovery.data?.status === "host_unavailable" && (
+        <p role="status">Hearth cannot check this machine on its host. Recovery will retry automatically.</p>
+      )}
+      {launch.isError && (
+        <section className="card" aria-label="Launch recovery status">
+          <p role="status">Hearth cannot check launch recovery on the host. Check the host and try again.</p>
+          <button type="button" className="secondary" disabled={launch.isFetching} onClick={() => void launch.refetch()}>
+            {launch.isFetching ? "Checking…" : "Check launch recovery again"}
+          </button>
+        </section>
+      )}
+      {!launch.isError && launch.data?.incomplete && (
+        <section className="card" aria-label="Launch recovery">
+          <p role="status">Launch recovery needs attention. {launch.data.running ? "Stop the machine before retrying." : "Retry recovery; Hearth will explain any remaining obstruction."}</p>
+          {launch.data.reason && <p>Host reports: {launch.data.reason}</p>}
+          {can(m.my_role, "stop") && launch.data.running && (
+            <button type="button" className="secondary" disabled={stopForLaunch.isPending} onClick={() => stopForLaunch.mutate()}>
+              {stopForLaunch.isPending ? "Stopping…" : "Stop machine"}
+            </button>
+          )}
+          {can(m.my_role, "stop") && !launch.data.running && (
+            <button type="button" className="secondary" disabled={reconcileLaunch.isPending} onClick={() => reconcileLaunch.mutate()}>
+              {reconcileLaunch.isPending ? "Retrying…" : "Retry launch recovery"}
+            </button>
+          )}
+          {stopForLaunch.error && <ErrorNote error={stopForLaunch.error} what={m.name} />}
+          {reconcileLaunch.error && <ErrorNote error={reconcileLaunch.error} what="launch recovery" />}
+        </section>
+      )}
       <nav className="machine-section-nav" aria-label="Machine sections">
         {tabs.map(({ id, label, Icon }) => (
           <Link key={id} to={{ hash: id }} replace aria-current={current === id ? "page" : undefined}>

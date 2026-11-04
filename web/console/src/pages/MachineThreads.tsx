@@ -296,6 +296,7 @@ const OUTCOME: Record<FiringOutcome, string> = {
   skipped_busy: "skipped: its last thread was still working",
   skipped_access: "skipped: no access",
   failed: "did not start",
+  uncertain: "start uncertain: reconciliation required",
 };
 
 /** Scheduled prompts (T-D16): each firing starts a fresh thread as the person

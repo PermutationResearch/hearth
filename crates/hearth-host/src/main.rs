@@ -5,6 +5,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use hearth_host::cert::CertAccess;
+use hearth_host::firecracker::BlockCache;
 use hearth_host::firecracker::BlockDiscard;
 use hearth_host::host::{
     CreateRequest, Host, HostConfig, Recovery, Resize, RootfsSource, StopOutcome,
@@ -272,6 +273,14 @@ fn run(raw: Vec<String>) -> Result<()> {
             Err(_) => bail!("HEARTH_BLOCK_DISCARD must be valid Unicode"),
         }
     };
+    // Measurement seam only: the default stays `Unsafe`, measured against
+    // `Writeback` by scripts/latency-cache.sh. Do not change the default
+    // without the crash-after-guest-fsync proof.
+    let block_cache = match std::env::var("HEARTH_BLOCK_CACHE") {
+        Ok(value) => BlockCache::from_setting(&value)?,
+        Err(std::env::VarError::NotPresent) => BlockCache::Unsafe,
+        Err(_) => bail!("HEARTH_BLOCK_CACHE must be valid Unicode"),
+    };
     let jail = JailConfig {
         jailer: PathBuf::from(env_or(
             args.take("--jailer"),
@@ -376,7 +385,8 @@ fn run(raw: Vec<String>) -> Result<()> {
     };
     let host = Host::new(cfg, RealSys)
         .with_filesystem(filesystem)
-        .with_block_discard(discard);
+        .with_block_discard(discard)
+        .with_block_cache(block_cache);
     // Egress is on only where the operator wrote its config (E-9).
     let host = if std::path::Path::new(EGRESS_CONFIG).exists() {
         host.with_egress(EGRESS_EVENTS)

@@ -1,7 +1,7 @@
 use std::net::Ipv4Addr;
 use std::path::Path;
 
-use hearth_host::firecracker::{BlockDiscard, GuestEgress, vm_config};
+use hearth_host::firecracker::{BlockCache, BlockDiscard, GuestEgress, vm_config};
 use hearth_host::model::{Machine, Power};
 use hearth_host::net::{MAX_SLOT, Slot, allocate};
 
@@ -40,6 +40,7 @@ fn vm_config_wires_disk_network_and_size() {
         Path::new("/var/lib/hearth/machines/dev/vsock.sock"),
         BlockDiscard::Off,
         GuestEgress::Off,
+        BlockCache::Unsafe,
     );
     assert_eq!(cfg["machine-config"]["vcpu_count"], 4);
     assert_eq!(cfg["machine-config"]["mem_size_mib"], 2048);
@@ -49,6 +50,9 @@ fn vm_config_wires_disk_network_and_size() {
     );
     assert_eq!(cfg["drives"][0]["is_root_device"], true);
     assert_eq!(cfg["drives"][0]["is_read_only"], false);
+    // Stated, not left to Firecracker's default: the durability semantics
+    // are part of the config a reviewer can read.
+    assert_eq!(cfg["drives"][0]["cache_type"], "Unsafe");
     assert_eq!(cfg["network-interfaces"][0]["host_dev_name"], "hth7");
     assert_eq!(
         cfg["network-interfaces"][0]["guest_mac"],
@@ -73,6 +77,7 @@ fn the_kernel_command_line_names_egress_only_when_the_host_proxies() {
             Path::new("/vsock.sock"),
             BlockDiscard::Off,
             egress,
+            BlockCache::Unsafe,
         )["boot-source"]["boot_args"]
             .as_str()
             .unwrap()
@@ -99,6 +104,7 @@ fn every_guest_gets_an_entropy_device() {
             Path::new("/vsock.sock"),
             discard,
             GuestEgress::Off,
+            BlockCache::Unsafe,
         );
         assert_eq!(
             cfg["entropy"],
@@ -118,6 +124,7 @@ fn a_drive_names_discard_only_when_the_host_turns_it_on() {
             Path::new("/vsock.sock"),
             discard,
             GuestEgress::Off,
+            BlockCache::Unsafe,
         )
     };
     let on = config(BlockDiscard::On);
@@ -142,6 +149,43 @@ fn the_discard_setting_accepts_only_one_or_zero() {
     assert_eq!(BlockDiscard::from_setting("").unwrap(), BlockDiscard::Off);
     for value in ["true", "yes", "2", " 1"] {
         assert!(BlockDiscard::from_setting(value).is_err(), "{value:?}");
+    }
+}
+
+#[test]
+fn a_drive_names_the_cache_mode_it_was_given() {
+    // The mode is only ever the one asked for; the default stays
+    // Firecracker's `Unsafe` until a measurement justifies changing it.
+    let config = |cache| {
+        vm_config(
+            &dev_machine(),
+            Path::new("/k/vmlinux"),
+            Path::new("/dev/zvol/tank/machines/dev"),
+            Path::new("/vsock.sock"),
+            BlockDiscard::Off,
+            GuestEgress::Off,
+            cache,
+        )
+    };
+    assert_eq!(
+        config(BlockCache::Unsafe)["drives"][0]["cache_type"],
+        "Unsafe"
+    );
+    assert_eq!(
+        config(BlockCache::Writeback)["drives"][0]["cache_type"],
+        "Writeback"
+    );
+    assert_eq!(BlockCache::from_setting("").unwrap(), BlockCache::Unsafe);
+    assert_eq!(
+        BlockCache::from_setting("unsafe").unwrap(),
+        BlockCache::Unsafe
+    );
+    assert_eq!(
+        BlockCache::from_setting("Writeback").unwrap(),
+        BlockCache::Writeback
+    );
+    for value in ["1", "write-through", "write back"] {
+        assert!(BlockCache::from_setting(value).is_err(), "{value:?}");
     }
 }
 

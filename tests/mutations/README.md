@@ -106,7 +106,7 @@ All 291 patches apply on `c69d80e` with it.
 the renderer's broke the patch's trailing context. The defect is unchanged
 (`renderer.is_some() || renderer.is_none()`). On hearthtest the baseline passed
 and the defect was caught (exit 101, `no renderer is configured, so the tool is
-not offered`). All 295 patches apply with it and the three new proofs.
+not offered`). At that historical checkpoint, all 295 patches applied with it and the three new proofs. At `66e8730`, the inventory is 310 immediate replay directories; `console-question-replaces-approval` no longer applies. An applicability check of all 310 patches found this one stale; no replay was executed in this reconciliation.
 
 ## Remade replays — 2026-10-28
 

@@ -37,8 +37,11 @@ anchors where the database owner cannot write them; see
 ## What it guarantees, and what it does not
 
 - The database dump is one serializable snapshot. The ZFS snapshot is atomic
-  across every image and machine volume, and running machines are captured
-  crash-consistent (as after a power loss).
+  across every image and machine volume. Running machines are captured
+  crash-consistent (as after a power loss), and their device caches are
+  flushed first, so a write the guest was told had finished is in the
+  snapshot rather than in the host's page cache
+  (scripts/lib/flush-devices.sh; docs/verification/checkpoint-flush-2026-10-30).
 - The two are not one transaction: the dump is taken first, so a lifecycle
   operation in between can leave a disk newer than its record. A machine
   record that still says running is corrected the next time the control

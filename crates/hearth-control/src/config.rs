@@ -63,6 +63,9 @@ pub struct Config {
     /// Optional upstream sync: the allowlist of public upstream hosts.
     #[serde(default)]
     pub upstream: Option<crate::upstream::Settings>,
+    /// Optional GitHub issue-label trigger. Omitted means no webhook receiver.
+    #[serde(default)]
+    pub github_issue_trigger: Option<crate::github_issue_trigger::Settings>,
     /// Fixed protocol helper and operator-owned paid data catalog.
     #[serde(default)]
     pub payments: Option<crate::commerce::PaymentsConfig>,

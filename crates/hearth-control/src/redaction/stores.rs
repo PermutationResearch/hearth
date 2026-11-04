@@ -63,6 +63,12 @@ pub struct Store {
 /// Every store, as migration 37 lists them.
 pub const STORES: &[Store] = &[
     Store {
+        table: "job_reconciliations",
+        key: &[("id", "uuid")],
+        columns: &[text("evidence", Some(2000))],
+        thread: None,
+    },
+    Store {
         table: "thread_memory_log",
         key: &[("thread_id", "uuid"), ("seq", "bigint")],
         columns: &[text("text", None)],

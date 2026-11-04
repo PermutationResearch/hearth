@@ -64,10 +64,6 @@ fn incomplete_launch_without_observed_pid_does_not_authorize_disk_access() {
     )
     .unwrap();
     assert!(
-        host.start("alpha").is_err(),
-        "unknown launch must prevent another writer"
-    );
-    assert!(
         host.resize(
             "alpha",
             &Resize {
@@ -79,6 +75,11 @@ fn incomplete_launch_without_observed_pid_does_not_authorize_disk_access() {
     );
     assert!(clone(&host, "alpha", "beta").is_err());
     assert!(host.delete("alpha").is_err());
+    assert!(
+        host.start("alpha")
+            .expect("start proves quiescence")
+            .is_running()
+    );
 }
 
 #[test]
@@ -236,10 +237,14 @@ fn failed_running_record_save_does_not_leave_an_unrecorded_live_writer() {
         !host.sys().process_alive(1001, &marker),
         "failed persistence must kill the newly spawned VMM"
     );
+    host.stop("alpha")
+        .expect("stop reconciles a quiescent interrupted launch");
     assert!(
-        host.start("alpha").is_err(),
-        "uncertain launch cleanup requires explicit reconciliation"
+        !host
+            .layout()
+            .machine_dir("alpha")
+            .join("launch-incomplete")
+            .exists()
     );
-    host.reconcile_launch("alpha").unwrap();
     assert!(host.start("alpha").unwrap().is_running());
 }

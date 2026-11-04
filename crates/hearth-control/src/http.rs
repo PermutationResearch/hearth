@@ -26,6 +26,7 @@ use crate::Error;
 use crate::auth::{Auth, Finished, IdentityProvider, SessionKind, csrf_token};
 use crate::authz::{Action, MachineRole, TeamRole};
 use crate::console::Console;
+use crate::db::GenericClient;
 use crate::hostrpc::HostRpc;
 use crate::notes::Decision;
 use crate::principal::Principal;
@@ -118,6 +119,12 @@ type ApiResult<T> = Result<T, ApiError>;
 
 pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<R, P>>) -> Router {
     Router::new()
+        .route(
+            "/hooks/github/issues",
+            post(github_issue_delivery::<R, P>)
+                .layer(axum::extract::DefaultBodyLimit::max(262_144)),
+        )
+        .merge(crate::threads::app_ingest::routes::<R, P>())
         .merge(crate::pact::http::routes::<R, P>())
         .merge(crate::fleet::http::router::<R, P>())
         .merge(crate::upstream::http::routes::<R, P>())
@@ -127,6 +134,14 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         .merge(crate::ui_profiles::http::routes::<R, P>())
         .merge(crate::wallets::http::routes::<R, P>())
         .merge(crate::commerce::http::routes::<R, P>())
+        .route(
+            "/api/v1/job-reconciliations",
+            get(get_job_reconciliation::<R, P>).post(reconcile_job::<R, P>),
+        )
+        .route(
+            "/api/v1/compaction-authorizations",
+            post(authorize_future_compaction::<R, P>),
+        )
         .route("/healthz", get(healthz))
         .route("/readyz", get(readyz::<R, P>))
         .route("/metrics", get(metrics::<R, P>))
@@ -245,6 +260,15 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             "/api/v1/teams/{team}/skills/{id}/{verb}",
             post(move_skill::<R, P>),
         )
+        .route("/api/v1/teams/{team}/repos", post(register_repo::<R, P>))
+        .route(
+            "/api/v1/teams/{team}/threads/{thread}/repo",
+            post(associate_thread_repo::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/repos/{repo}/report",
+            get(weekly_report::<R, P>),
+        )
         .route("/api/v1/images", get(images::<R, P>))
         .route(
             "/api/v1/teams/{team}/templates",
@@ -265,10 +289,26 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         )
         .route("/api/v1/teams/{team}/usage", get(team_usage::<R, P>))
         .route(
+            "/api/v1/teams/{team}/benchmarks",
+            get(team_benchmarks::<R, P>),
+        )
+        .route(
             "/api/v1/teams/{team}/machines/{machine}",
             get(show_machine::<R, P>)
                 .patch(configure_machine::<R, P>)
                 .delete(delete_machine::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/launch-recovery",
+            get(launch_recovery::<R, P>).post(retry_launch_recovery::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/owners",
+            get(machine_owner_contacts::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/creation-recovery",
+            get(creation_recovery::<R, P>),
         )
         .route(
             "/api/v1/teams/{team}/machines/{machine}/start",
@@ -611,6 +651,31 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         .with_state(app)
 }
 
+async fn github_issue_delivery<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> ApiResult<StatusCode> {
+    let header = |name: &str| {
+        headers
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or("")
+    };
+    let delivery = uuid::Uuid::parse_str(header("x-github-delivery"))
+        .map_err(|_| ApiError::Service(Error::Invalid("invalid GitHub delivery ID".into())))?;
+    app.threads
+        .github_issue_delivery(
+            &app.control,
+            delivery,
+            header("x-github-event"),
+            header("x-hub-signature-256"),
+            &body,
+        )
+        .await?;
+    Ok(StatusCode::ACCEPTED)
+}
+
 /// The one place cross-site requests are stopped. A request that carries the
 /// session cookie (and no bearer token) is refused unless:
 /// - it changes state or upgrades to a WebSocket, and its `Origin` is ours;
@@ -691,7 +756,7 @@ fn credential(headers: &HeaderMap) -> Option<(String, SessionKind)> {
     }
 }
 
-fn bearer(headers: &HeaderMap) -> Option<&str> {
+pub(crate) fn bearer(headers: &HeaderMap) -> Option<&str> {
     headers
         .get(header::AUTHORIZATION)?
         .to_str()
@@ -1029,6 +1094,25 @@ async fn team_usage<R: HostRpc, P: IdentityProvider>(
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct BenchmarksQuery {
+    #[serde(default)]
+    days: Option<u32>,
+}
+
+/// Aggregate tool and model latency and outcomes for a team's own fleet.
+async fn team_benchmarks<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+    Query(query): Query<BenchmarksQuery>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let days = query.days.unwrap_or(7);
+    Ok(Json(app.control.benchmarks(&who, &team, days).await?))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct CreateMachine {
     name: String,
     /// A public base image, by name; or else
@@ -1170,6 +1254,54 @@ async fn show_machine<R: HostRpc, P: IdentityProvider>(
     let m = app.control.show_machine(&who, &team, &machine).await?;
     let mut list = with_roles(&app, &who, vec![m]).await?;
     Ok(Json(list.remove(0)))
+}
+
+async fn launch_recovery<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(
+        app.control.launch_recovery(&who, &team, &machine).await?,
+    ))
+}
+
+async fn retry_launch_recovery<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+) -> ApiResult<Json<crate::registry::Machine>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(
+        app.control
+            .retry_launch_recovery(&who, &team, &machine)
+            .await?,
+    ))
+}
+
+async fn machine_owner_contacts<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+) -> ApiResult<Json<Vec<Value>>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(
+        app.control
+            .machine_owner_contacts(&who, &team, &machine)
+            .await?,
+    ))
+}
+
+async fn creation_recovery<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(
+        app.control.creation_recovery(&who, &team, &machine).await?,
+    ))
 }
 
 /// Machines as JSON, each with the caller's grant as `my_role` and whether
@@ -4010,6 +4142,65 @@ async fn move_skill<R: HostRpc, P: IdentityProvider>(
     Ok(Json(view))
 }
 
+/// A repository registration (docs/plans/self-improvement.md).
+#[derive(Deserialize)]
+struct RepoBody {
+    repo_key: String,
+    default_ref: String,
+}
+
+async fn register_repo<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+    Json(body): Json<RepoBody>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let who = principal(&app, &headers).await?;
+    let made = app
+        .control
+        .register_repo(&who, &team, &body.repo_key, &body.default_ref)
+        .await?;
+    Ok((StatusCode::CREATED, Json(made)))
+}
+
+#[derive(Deserialize)]
+struct AssociateRepoBody {
+    repo: uuid::Uuid,
+}
+
+async fn associate_thread_repo<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, thread)): Path<(String, uuid::Uuid)>,
+    Json(body): Json<AssociateRepoBody>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(
+        app.control
+            .associate_thread_repo(&who, &team, thread, body.repo)
+            .await?,
+    ))
+}
+
+#[derive(Deserialize)]
+struct ReportQuery {
+    week: String,
+}
+
+async fn weekly_report<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, repo)): Path<(String, uuid::Uuid)>,
+    Query(q): Query<ReportQuery>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(
+        app.control
+            .weekly_report(&who, &team, repo, &q.week)
+            .await?,
+    ))
+}
+
 /// A team's approval rules (docs/plans/approval-rules.md): members list
 /// them, admins add and remove them.
 async fn team_approval_rules<R: HostRpc, P: IdentityProvider>(
@@ -4204,4 +4395,333 @@ async fn revoke_evaluation_grant<R: HostRpc, P: IdentityProvider>(
         .revoke_evaluation_grant(&app.control, &who, &team, id)
         .await?;
     Ok(Json(json!(grant)))
+}
+
+/// A finding about an interrupted job. This never queues or starts work.
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+enum ReconcileTarget {
+    TeammateAsk {
+        ask_id: i64,
+    },
+    RoutineFiring {
+        firing_id: i64,
+    },
+    Evaluation {
+        run_id: uuid::Uuid,
+    },
+    Compaction {
+        model_call_id: i64,
+    },
+    RedactionShard {
+        run_id: uuid::Uuid,
+        pass: i16,
+        idx: i32,
+    },
+    RedactionSweep {
+        run_id: uuid::Uuid,
+        thread_id: uuid::Uuid,
+    },
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReconcileRequest {
+    job: ReconcileTarget,
+    disposition: String,
+    evidence: String,
+}
+
+/// The canonical key is made only from typed identifiers, never free text.
+impl ReconcileTarget {
+    fn key(&self) -> (&'static str, String) {
+        match self {
+            Self::TeammateAsk { ask_id } => ("teammate_ask", ask_id.to_string()),
+            Self::RoutineFiring { firing_id } => ("routine_firing", firing_id.to_string()),
+            Self::Evaluation { run_id } => ("evaluation", run_id.to_string()),
+            Self::Compaction { model_call_id } => ("compaction", model_call_id.to_string()),
+            Self::RedactionShard { run_id, pass, idx } => {
+                ("redaction_shard", format!("{run_id}:{pass}:{idx}"))
+            }
+            Self::RedactionSweep { run_id, thread_id } => {
+                ("redaction_sweep", format!("{run_id}:{thread_id}"))
+            }
+        }
+    }
+
+    fn from_query(kind: &str, key: &str) -> crate::Result<Self> {
+        let invalid = || Error::Invalid("invalid job type or key".into());
+        let parts: Vec<_> = key.split(':').collect();
+        match (kind, parts.as_slice()) {
+            ("teammate_ask", [id]) => Ok(Self::TeammateAsk {
+                ask_id: id.parse().map_err(|_| invalid())?,
+            }),
+            ("routine_firing", [id]) => Ok(Self::RoutineFiring {
+                firing_id: id.parse().map_err(|_| invalid())?,
+            }),
+            ("evaluation", [id]) => Ok(Self::Evaluation {
+                run_id: id.parse().map_err(|_| invalid())?,
+            }),
+            ("compaction", [id]) => Ok(Self::Compaction {
+                model_call_id: id.parse().map_err(|_| invalid())?,
+            }),
+            ("redaction_shard", [run, pass, idx]) => Ok(Self::RedactionShard {
+                run_id: run.parse().map_err(|_| invalid())?,
+                pass: pass.parse().map_err(|_| invalid())?,
+                idx: idx.parse().map_err(|_| invalid())?,
+            }),
+            ("redaction_sweep", [run, thread]) => Ok(Self::RedactionSweep {
+                run_id: run.parse().map_err(|_| invalid())?,
+                thread_id: thread.parse().map_err(|_| invalid())?,
+            }),
+            _ => Err(invalid()),
+        }
+    }
+}
+
+/// Look up and authorize the same target for both reading and writing findings.
+async fn reconciliation_scope<R: HostRpc>(
+    control: &Control<R>,
+    who: &Principal,
+    job: &ReconcileTarget,
+) -> crate::Result<(Option<uuid::Uuid>, Option<uuid::Uuid>)> {
+    let (kind, key) = job.key();
+    if matches!(
+        job,
+        ReconcileTarget::RedactionShard { .. } | ReconcileTarget::RedactionSweep { .. }
+    ) {
+        crate::redaction::profiles::may_manage(who)?;
+        return Ok((None, None));
+    }
+    let sql = match kind {
+        "teammate_ask" => {
+            "SELECT m.team_id, m.machine_id, NULL::uuid, NULL::text FROM teammate_asks a JOIN teammates m ON m.id=a.teammate_id WHERE a.id=$1::text::bigint"
+        }
+        "routine_firing" => {
+            "SELECT r.team_id, r.machine_id, NULL::uuid, NULL::text FROM routine_firings f JOIN routines r ON r.id=f.routine_id WHERE f.id=$1::text::bigint"
+        }
+        "evaluation" => {
+            "SELECT s.team_id, NULL::uuid, r.started_by, t.slug FROM eval_runs r JOIN eval_suites s ON s.id=r.suite_id JOIN teams t ON t.id=s.team_id WHERE r.id=$1::text::uuid"
+        }
+        "compaction" => {
+            "SELECT c.team_id, c.machine_id, t.started_by, NULL::text FROM model_calls c JOIN threads t ON t.id=c.thread_id WHERE c.id=$1::text::bigint AND c.purpose='compress' AND strpos(c.owner, ':compact:')>0"
+        }
+        _ => unreachable!(),
+    };
+    let client = control.pool.get().await?;
+    let row = client
+        .query_opt(sql, &[&key])
+        .await?
+        .ok_or_else(|| Error::NotFound("job not found".into()))?;
+    let team: uuid::Uuid = row.get(0);
+    let machine: Option<uuid::Uuid> = row.get(1);
+    let starter: Option<uuid::Uuid> = row.get(2);
+    let slug: Option<String> = row.get(3);
+    drop(client);
+    match job {
+        ReconcileTarget::TeammateAsk { .. } => {
+            control
+                .require_on(who, Action::UpdateTeammate, team, machine.unwrap())
+                .await?
+        }
+        ReconcileTarget::RoutineFiring { .. } => {
+            control
+                .require_on(who, Action::UpdateRoutine, team, machine.unwrap())
+                .await?
+        }
+        ReconcileTarget::Compaction { .. } => {
+            control
+                .require_on(who, Action::MessageThread, team, machine.unwrap())
+                .await?
+        }
+        ReconcileTarget::Evaluation { .. } => {
+            control
+                .team_for(who, slug.as_deref().unwrap(), Action::ViewTeam)
+                .await?;
+        }
+        _ => unreachable!(),
+    }
+    if starter.is_some() && who.user_id() != starter {
+        return Err(Error::Denied(
+            "only the person who started this work may reconcile it".into(),
+        ));
+    }
+    Ok((Some(team), machine))
+}
+
+async fn reconcile_job<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Json(request): Json<ReconcileRequest>,
+) -> ApiResult<impl IntoResponse> {
+    let who = principal(&app, &headers).await?;
+    let user = who
+        .user_id()
+        .ok_or_else(|| Error::Denied("a signed-in person must reconcile the job".into()))?;
+    let evidence = request.evidence.trim();
+    if evidence.is_empty() || evidence.chars().count() > 2000 {
+        return Err(Error::Invalid("evidence must contain 1 to 2000 characters".into()).into());
+    }
+    if !matches!(
+        request.disposition.as_str(),
+        "not_started" | "completed" | "partially_completed"
+    ) {
+        return Err(Error::Invalid("invalid reconciliation disposition".into()).into());
+    }
+    let (team, machine) = reconciliation_scope(&app.control, &who, &request.job).await?;
+    let (kind, key) = request.job.key();
+    let state_sql = match kind {
+        "teammate_ask" => "SELECT state FROM teammate_asks WHERE id=$1::text::bigint FOR UPDATE",
+        "routine_firing" => {
+            "SELECT outcome FROM routine_firings WHERE id=$1::text::bigint FOR UPDATE"
+        }
+        "evaluation" => "SELECT state FROM eval_runs WHERE id=$1::text::uuid FOR UPDATE",
+        "compaction" => {
+            "SELECT CASE WHEN c.outcome='abandoned' OR (c.outcome='error' AND EXISTS (SELECT 1 FROM thread_events e WHERE e.thread_id=c.thread_id AND e.kind='context.compaction' AND e.payload->>'model_call'=c.id::text AND e.payload->>'reconciliation_required'='true')) THEN 'uncertain' ELSE c.outcome END FROM model_calls c WHERE c.id=$1::text::bigint AND c.purpose='compress' AND strpos(c.owner, ':compact:')>0 FOR UPDATE OF c"
+        }
+        "redaction_shard" => {
+            "SELECT state FROM redaction_shards WHERE run_id=split_part($1, ':', 1)::uuid AND pass=split_part($1, ':', 2)::smallint AND idx=split_part($1, ':', 3)::integer FOR UPDATE"
+        }
+        "redaction_sweep" => {
+            "SELECT sweep_state FROM redaction_deferred WHERE run_id=split_part($1, ':', 1)::uuid AND thread_id=split_part($1, ':', 2)::uuid FOR UPDATE"
+        }
+        _ => unreachable!(),
+    };
+    let mut client = app.control.pool.get().await.map_err(Error::from)?;
+    let tx = client.transaction().await.map_err(Error::from)?;
+    let row = tx
+        .query_opt(state_sql, &[&key])
+        .await
+        .map_err(Error::from)?
+        .ok_or_else(|| Error::NotFound("job not found".into()))?;
+    let state: Option<String> = row.get(0);
+    if state.as_deref() != Some("uncertain") {
+        return Err(Error::Conflict("only uncertain jobs can be reconciled".into()).into());
+    }
+    let reconciliation = uuid::Uuid::new_v4();
+    let legacy_id = match request.job {
+        ReconcileTarget::TeammateAsk { ask_id } => Some(ask_id),
+        ReconcileTarget::RoutineFiring { firing_id } => Some(firing_id),
+        _ => None,
+    };
+    let inserted = if let Some(id) = legacy_id {
+        tx.execute("INSERT INTO job_reconciliations (id, job_type, job_id, disposition, evidence, decided_by) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (job_type, job_id) DO NOTHING", &[&reconciliation, &kind, &id, &request.disposition, &evidence, &user]).await.map_err(Error::from)?
+    } else {
+        tx.execute("INSERT INTO job_reconciliations (id, job_type, job_key, disposition, evidence, decided_by) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (job_type, job_key) DO NOTHING", &[&reconciliation, &kind, &key, &request.disposition, &evidence, &user]).await.map_err(Error::from)?
+    };
+    if inserted == 0 {
+        return Err(Error::Conflict("job is already reconciled".into()).into());
+    }
+    crate::audit::record(&tx, crate::audit::Event { actor: &who, action: "job.reconciled", outcome: crate::audit::Outcome::Ok,
+        team, machine, host: None, detail: json!({"job_type":kind,"job_id":legacy_id,"job_key":key,"reconciliation":reconciliation,"disposition":request.disposition}) }).await?;
+    tx.commit().await.map_err(Error::from)?;
+    Ok((
+        StatusCode::CREATED,
+        Json(json!({"id":reconciliation,"disposition":request.disposition})),
+    ))
+}
+
+#[derive(Deserialize)]
+struct ReconciliationQuery {
+    job_type: String,
+    job_id: Option<String>,
+    job_key: Option<String>,
+}
+
+async fn get_job_reconciliation<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Query(query): Query<ReconciliationQuery>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let raw = match (&query.job_id, &query.job_key) {
+        (Some(id), None) | (None, Some(id)) => id,
+        _ => return Err(Error::Invalid("supply exactly one job_id or job_key".into()).into()),
+    };
+    let job = ReconcileTarget::from_query(&query.job_type, raw)?;
+    reconciliation_scope(&app.control, &who, &job).await?;
+    let (kind, key) = job.key();
+    let legacy_id = match &job {
+        ReconcileTarget::TeammateAsk { ask_id } => Some(*ask_id),
+        ReconcileTarget::RoutineFiring { firing_id } => Some(*firing_id),
+        _ => None,
+    };
+    let compaction_id = match &job {
+        ReconcileTarget::Compaction { model_call_id } => Some(*model_call_id),
+        _ => None,
+    };
+    let client = app.control.pool.get().await.map_err(Error::from)?;
+    let row = match job {
+        ReconcileTarget::TeammateAsk { ask_id } | ReconcileTarget::RoutineFiring { firing_id: ask_id } => client.query_opt("SELECT id, disposition, evidence, decided_by, decided_at::text FROM job_reconciliations WHERE job_type=$1 AND job_id=$2", &[&kind, &ask_id]).await,
+        _ => client.query_opt("SELECT id, disposition, evidence, decided_by, decided_at::text FROM job_reconciliations WHERE job_type=$1 AND job_key=$2", &[&kind, &key]).await,
+    }.map_err(Error::from)?.ok_or_else(|| Error::NotFound("job has not been reconciled".into()))?;
+    let authorization = if let Some(call_id) = compaction_id {
+        client.query_opt("SELECT authorized_by, authorized_at::text FROM compaction_authorizations WHERE model_call_id=$1", &[&call_id]).await.map_err(Error::from)?
+            .map(|a| json!({"authorized_by":a.get::<_, uuid::Uuid>(0),"authorized_at":a.get::<_, String>(1)}))
+    } else {
+        None
+    };
+    Ok(Json(
+        json!({"id":row.get::<_, uuid::Uuid>(0),"job_type":kind,"job_id":legacy_id,"job_key":key,"disposition":row.get::<_, String>(1),"evidence":row.get::<_, String>(2),"decided_by":row.get::<_, uuid::Uuid>(3),"decided_at":row.get::<_, String>(4),"future_compaction_authorization":authorization}),
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CompactionAuthorizationRequest {
+    model_call_id: i64,
+    confirm_future_automatic_compaction: bool,
+}
+
+/// Authorizing future work records consent; it does not dispatch a call.
+async fn authorize_future_compaction<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Json(request): Json<CompactionAuthorizationRequest>,
+) -> ApiResult<impl IntoResponse> {
+    let who = principal(&app, &headers).await?;
+    let user = who.user_id().ok_or_else(|| {
+        Error::Denied("a signed-in person must authorize future compaction".into())
+    })?;
+    if !request.confirm_future_automatic_compaction {
+        return Err(Error::Invalid(
+            "confirm that future automatic compaction may make a new provider call".into(),
+        )
+        .into());
+    }
+    let target = ReconcileTarget::Compaction {
+        model_call_id: request.model_call_id,
+    };
+    let (team, machine) = reconciliation_scope(&app.control, &who, &target).await?;
+    let mut client = app.control.pool.get().await.map_err(Error::from)?;
+    let tx = client.transaction().await.map_err(Error::from)?;
+    let finding = tx.query_opt(
+        "SELECT j.id FROM model_calls c JOIN job_reconciliations j ON j.job_type='compaction' AND j.job_key=c.id::text
+         WHERE c.id=$1 AND c.purpose='compress' AND strpos(c.owner, ':compact:')>0
+           AND (c.outcome='abandoned' OR (c.outcome='error' AND EXISTS
+             (SELECT 1 FROM thread_events e WHERE e.thread_id=c.thread_id AND e.kind='context.compaction'
+               AND e.payload->>'model_call'=c.id::text AND e.payload->>'reconciliation_required'='true')))
+         FOR UPDATE OF c",
+        &[&request.model_call_id],
+    ).await.map_err(Error::from)?.ok_or_else(|| Error::Conflict("an uncertain finished compaction and its reconciliation finding are required".into()))?;
+    let reconciliation: uuid::Uuid = finding.get(0);
+    let inserted = tx.execute(
+        "INSERT INTO compaction_authorizations(model_call_id, reconciliation_id, authorized_by) VALUES ($1,$2,$3) ON CONFLICT (model_call_id) DO NOTHING",
+        &[&request.model_call_id, &reconciliation, &user],
+    ).await.map_err(Error::from)?;
+    if inserted == 0 {
+        return Err(Error::Conflict(
+            "future compaction is already authorized for this call".into(),
+        )
+        .into());
+    }
+    crate::audit::record(&tx, crate::audit::Event { actor: &who, action: "compaction.future_authorized", outcome: crate::audit::Outcome::Ok,
+        team, machine, host: None, detail: json!({"model_call_id": request.model_call_id, "reconciliation": reconciliation}) }).await?;
+    tx.commit().await.map_err(Error::from)?;
+    Ok((
+        StatusCode::CREATED,
+        Json(
+            json!({"model_call_id":request.model_call_id,"future_automatic_compaction_authorized":true}),
+        ),
+    ))
 }

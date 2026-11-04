@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "generated_day": "2026-11-02",
+  "tenant_pseudonym": "5f0c2a9b7d1e4c8a9f3b6d2e1a0c4b8d",
+  "hearth_version": "0.1.0",
+  "commit": "66e8730e5942",
+  "events": [
+    {
+      "operation": "wake",
+      "duration_bucket": 12,
+      "outcome": "ok",
+      "host": { "arch": "aarch64", "vcpus_bucket": 2, "mem_mib_bucket": 2 },
+      "timestamp": "2026-11-02T10:00:00Z"
+    }
+  ]
+}

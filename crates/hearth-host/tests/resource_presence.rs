@@ -190,3 +190,107 @@ fn invalid_native_name_is_rejected_before_inspection() {
     assert_eq!(response["ok"], false, "{response}");
     assert!(host.sys().calls().is_empty());
 }
+
+#[test]
+fn retired_absent_name_refuses_late_create_and_clone() {
+    use common::create;
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "source");
+    assert!(host.retire_absent_machine("late").unwrap());
+    assert!(
+        host.retire_absent_machine("late").unwrap(),
+        "fencing is retry safe"
+    );
+    let req = CreateRequest {
+        name: "late".into(),
+        image: "ubuntu".into(),
+        vcpus: 1,
+        mem_mib: 256,
+        disk_gib: None,
+        cert_access: None,
+        artifact: None,
+    };
+    dataset_absent(&host, "late");
+    assert!(host.create(&req).is_err());
+    assert!(host.clone_machine("source", "late", None).is_err());
+    assert!(host.trial_clone("source", "late", None).is_err());
+    assert!(!host.machine_resource_present("late").unwrap());
+    assert!(host.show("source").is_ok());
+    let restarted = Host::new(
+        hearth_host::host::HostConfig {
+            root: tmp.0.join("state"),
+            pool: "tank".into(),
+            firecracker: "firecracker".into(),
+            boot_timeout: std::time::Duration::from_secs(5),
+            stop_timeout: std::time::Duration::from_secs(2),
+        },
+        FakeSys::new(),
+    )
+    .unsafe_direct_development();
+    let error = restarted.create(&req).unwrap_err();
+    assert!(error.message().contains("retired"), "{error}");
+}
+
+#[test]
+fn retirement_preserves_existing_and_uncertain_resources() {
+    use common::create;
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "present");
+    assert!(!host.retire_absent_machine("present").unwrap());
+    assert!(host.show("present").is_ok());
+    fs::create_dir_all(host.layout().machine_dir("partial")).unwrap();
+    assert!(!host.retire_absent_machine("partial").unwrap());
+    host.sys()
+        .fail_next("zfs list -H -o name -r", "inventory unavailable", 1);
+    assert!(host.retire_absent_machine("unknown").is_err());
+    assert!(
+        !host
+            .layout()
+            .root()
+            .join("retired-machines/unknown")
+            .exists()
+    );
+}
+
+#[test]
+fn successful_failed_create_rollback_does_not_recreate_state_for_timings() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    dataset_absent(&host, "clean-rollback");
+    host.sys().fail_next(
+        "zfs set volsize=4G tank/machines/clean-rollback",
+        "scripted growth failure",
+        1,
+    );
+    let request = CreateRequest {
+        name: "clean-rollback".into(),
+        image: "ubuntu".into(),
+        vcpus: 1,
+        mem_mib: 256,
+        disk_gib: Some(4),
+        cert_access: None,
+        artifact: None,
+    };
+    assert!(host.create(&request).is_err());
+    assert!(!host.layout().machine_dir("clean-rollback").exists());
+    assert!(!host.machine_resource_present("clean-rollback").unwrap());
+}
+
+#[test]
+fn failed_start_never_creates_a_timing_only_directory() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    assert!(host.start("missing").is_err());
+    assert!(!host.layout().machine_dir("missing").exists());
+}
+
+#[test]
+fn invalid_start_never_writes_outside_the_state_root() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    let invalid = tmp.0.join("outside");
+    assert!(host.start(invalid.to_str().unwrap()).is_err());
+    assert!(!invalid.exists());
+}

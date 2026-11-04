@@ -265,6 +265,131 @@ async fn a_refused_delete_audit_keeps_the_registry_identity_for_reconciliation()
         1,
         "a database failure must not replay the destructive RPC"
     );
+    db.batch_execute(
+        "DROP TRIGGER reject_delete_audit ON audit_events; DROP FUNCTION reject_delete_audit()",
+    )
+    .await
+    .unwrap();
+    w.control
+        .delete_machine(&w.alice, "acme", "kept")
+        .await
+        .expect("retry proves host absence after audit failure");
+    assert!(
+        w.control
+            .show_machine(&w.alice, "acme", "kept")
+            .await
+            .is_err()
+    );
     drop(db);
     w.db.drop_db().await;
+}
+
+#[tokio::test]
+async fn a_lost_delete_reply_can_complete_after_fenced_host_absence() {
+    let w = World::new().await;
+    let c = Control::new(
+        w.db.pool.clone(),
+        LostReply {
+            inner: FakeRpc::new(),
+            op: "delete",
+            lost: AtomicBool::new(false),
+            lose_show: false,
+        },
+    );
+    let machine = c
+        .create_machine(&w.alice, "acme", &dev("gone"))
+        .await
+        .unwrap();
+    c.delete_machine(&w.alice, "acme", "gone")
+        .await
+        .expect("confirmed fenced absence completes a lost delete reply");
+    assert!(c.show_machine(&w.alice, "acme", "gone").await.is_err());
+    assert!(
+        !c.rpc()
+            .inner
+            .host_machines()
+            .contains(&machine.host_machine_name)
+    );
+    assert!(
+        c.rpc()
+            .inner
+            .ops()
+            .iter()
+            .any(|op| op == "retire_absent_machine")
+    );
+}
+
+#[tokio::test]
+async fn a_failed_delete_does_not_forget_partial_host_resources() {
+    let w = World::new().await;
+    let c = Control::new(
+        w.db.pool.clone(),
+        LostReply {
+            inner: FakeRpc::new(),
+            op: "delete",
+            lost: AtomicBool::new(false),
+            lose_show: false,
+        },
+    );
+    let machine = c
+        .create_machine(&w.alice, "acme", &dev("partial"))
+        .await
+        .unwrap();
+    c.rpc()
+        .inner
+        .set_partial_resource(&machine.host_machine_name, true);
+    assert!(c.delete_machine(&w.alice, "acme", "partial").await.is_err());
+    assert_eq!(
+        c.show_machine(&w.alice, "acme", "partial")
+            .await
+            .unwrap()
+            .id,
+        machine.id
+    );
+}
+
+struct LostDeleteOffline {
+    inner: FakeRpc,
+    lost: AtomicBool,
+}
+impl HostRpc for LostDeleteOffline {
+    async fn call(&self, host: &Host, request: &Value) -> Result<Value> {
+        if self.lost.load(Ordering::SeqCst) {
+            return Err(Error::Host("host unreachable".into()));
+        }
+        let reply = self.inner.call(host, request).await?;
+        if request["op"] == "delete" {
+            self.lost.store(true, Ordering::SeqCst);
+            return Err(Error::Host("lost reply".into()));
+        }
+        Ok(reply)
+    }
+}
+
+#[tokio::test]
+async fn a_lost_delete_does_not_forget_an_unreachable_host() {
+    let w = World::new().await;
+    let c = Control::new(
+        w.db.pool.clone(),
+        LostDeleteOffline {
+            inner: FakeRpc::new(),
+            lost: AtomicBool::new(false),
+        },
+    );
+    let machine = c
+        .create_machine(&w.alice, "acme", &dev("unreachable"))
+        .await
+        .unwrap();
+    assert!(
+        c.delete_machine(&w.alice, "acme", "unreachable")
+            .await
+            .is_err()
+    );
+    assert_eq!(
+        c.show_machine(&w.alice, "acme", "unreachable")
+            .await
+            .unwrap()
+            .id,
+        machine.id
+    );
 }

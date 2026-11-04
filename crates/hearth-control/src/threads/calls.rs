@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::authz::{self, Decision, Subject};
+use crate::improvement::FailureClass;
 use crate::registry;
 
 /// Keep membership and the explicit grant stable until admission commits.
@@ -660,7 +661,8 @@ impl Threads {
                     self.run_fleet_machine_tool(bound, thread, tool, arguments, pinned, cancelled)
                         .await
                 }
-                Err(err) => Outcome::uncertain(format!("fleet execution binding refused: {err}")),
+                Err(err) => Outcome::uncertain(format!("fleet execution binding refused: {err}"))
+                    .with_failure_class(FailureClass::UnexpectedEnvironment),
                 Ok(None) => match self.reach(thread, call_id, cancelled).await? {
                     Reach::Ready(mut session) => {
                         let mut outcome = if tool == tools::machine_status::NAME {
@@ -715,14 +717,27 @@ impl Threads {
                         if session.ticket.require_activity().await.is_err() {
                             outcome.reconciliation_required = true;
                             outcome.is_error = true;
+                            outcome.failure_class = Some(FailureClass::Timeout);
                         }
                         session.close().await;
                         outcome
                     }
-                    Reach::Unreachable(outcome) => outcome,
+                    Reach::Unreachable(mut outcome) => {
+                        outcome.failure_class = outcome
+                            .failure_class
+                            .or(Some(FailureClass::UnexpectedEnvironment));
+                        outcome
+                    }
                     Reach::AccessLost(why) => {
-                        self.call_result(thread, call_id, tool, "failed", &Outcome::error(&why))
-                            .await?;
+                        self.call_result(
+                            thread,
+                            call_id,
+                            tool,
+                            "failed",
+                            &Outcome::error(&why)
+                                .with_failure_class(FailureClass::UnexpectedEnvironment),
+                        )
+                        .await?;
                         return Ok(Some(Ending::AccessLost(why)));
                     }
                 },
@@ -757,6 +772,7 @@ impl Threads {
     ) -> Result<Option<Ending>> {
         if cancelled.borrow().is_some() {
             outcome.cancelled = true;
+            outcome.failure_class = Some(FailureClass::UserAborted);
         }
         let state = if outcome.cancelled {
             "cancelled"
@@ -1554,6 +1570,11 @@ impl Threads {
             &[&thread.id, &call_id, &state],
         )
         .await?;
+        // The association may have changed since the run loaded its thread.
+        let repo_id: Option<Uuid> = tx
+            .query_one("SELECT repo_id FROM threads WHERE id = $1", &[&thread.id])
+            .await?
+            .get(0);
         let specs = if tool == "spec_refresh"
             && state == "done"
             && !outcome.is_error
@@ -1570,6 +1591,20 @@ impl Threads {
             "is_error": outcome.is_error, "output": shown.as_deref().unwrap_or(&outcome.text),
             "reconciliation_required": outcome.reconciliation_required,
         });
+        if let Some(class) = outcome.failure_class {
+            payload["failure_class"] = json!(class);
+        }
+        payload["detector_version"] = json!(crate::improvement::DETECTOR_VERSION);
+        // Exact binding captured at the call: the resolved provider binding,
+        // never the thread's model name, and unknown (absent) when there is
+        // no binding. The repo is the thread's verified association, absent
+        // when unassociated.
+        if !thread.provider_binding.is_null() {
+            payload["model_binding"] = json!(thread.provider_binding.to_string());
+        }
+        if let Some(repo) = repo_id {
+            payload["repo_id"] = json!(repo);
+        }
         // The files it wrote, with their hashes before and after, as the
         // machine read them: the journal's proof of what the call did.
         if !outcome.changes.is_empty() {

@@ -34,6 +34,10 @@
 # disk failed; the others are still replicated.
 set -euo pipefail
 
+# Flush every running disk's device cache before the snapshot, so a replica
+# holds writes the guest was told were finished (scripts/lib/flush-devices.sh).
+. "$(dirname "$0")/lib/flush-devices.sh"
+
 usage() { sed -n '2,35p' "$0"; exit 2; }
 
 POOL="" TARGET="" SSH="" KEEP_SOURCE=2 KEEP_TARGET=14 RAW=0 VERIFY=0 STATUS="" PRUNE_ONLY=0
@@ -103,6 +107,7 @@ snap="hearth-repl-$id"
 snapshots=()
 for tree in "${trees[@]}"; do snapshots+=("$POOL/$tree@$snap"); done
 # One command: every disk at the same instant.
+for tree in "${trees[@]}"; do flush_device_tree "$POOL/$tree"; done
 zfs snapshot -r "${snapshots[@]}"
 
 send_flags=(-c)

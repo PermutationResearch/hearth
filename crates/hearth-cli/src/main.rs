@@ -4,6 +4,7 @@
 #[macro_use]
 mod output;
 
+mod apps;
 mod attach;
 mod evals;
 mod fleet;
@@ -18,6 +19,7 @@ mod tasks;
 mod teammates;
 mod threads;
 mod warfare;
+mod watch;
 
 use std::process::ExitCode;
 
@@ -36,6 +38,9 @@ SIGN-IN
                                         provider; prints a link if no browser opens
   logout                                end this session on the server and forget it here
   whoami                                who you are and which teams you are in
+
+APPS
+  app new <name> --team <team> --thread <id>  create a journal-bound app and ingest grant
 
 TEAMS
   team list
@@ -76,6 +81,7 @@ THREADS (the machine's agent; a thread is named by its id)
                                         A provider change requires a new thread.
   thread list <team>/<machine>
   thread show <id>
+  watch <id> [--after SEQ]              print journal events and follow until interrupted
   thread attach <id> [--follow]         print the thread and follow its turn (--follow: keep
                                         following later turns)
   thread send <id> '<message>' [--attach]
@@ -362,7 +368,9 @@ async fn run(mut args: Vec<String>) -> Result<()> {
         }
         "team" => team(args).await,
         "machine" => machine(args).await,
+        "app" => apps::app(args).await,
         "thread" => threads::thread(args).await,
+        "watch" => watch::watch(args).await,
         "provider" => providers::provider(args).await,
         "warfare" => warfare::run(args).await,
         "routine" => routines::routine(args).await,

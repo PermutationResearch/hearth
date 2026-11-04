@@ -685,7 +685,7 @@ impl Threads {
             insert_event(&tx, id, &Principal::System, "context.compaction", json!({
                 "state": "failed", "model_call": call, "scope": "memory_part",
                 "background": background, "error": tools::cut(&error.message, 1500),
-                "reconciliation_required": !background && error.boundary == hearth_agent_transport::BoundaryOutcome::Ambiguous,
+                "reconciliation_required": error.boundary == hearth_agent_transport::BoundaryOutcome::Ambiguous,
             })).await
         }.await;
         if let Some(usage) = &error.usage {
@@ -753,6 +753,19 @@ impl Threads {
                 let mut client = self.inner.pool.get().await?;
                 let tx = client.transaction().await?;
                 lock(&tx, thread.id).await?;
+                // A local live background pass can be superseded. An open
+                // remote or abandoned call may have survived a crash.
+                let local_live = self
+                    .inner
+                    .compactions
+                    .lock()
+                    .unwrap()
+                    .get(&thread.id)
+                    .is_some_and(|task| !task.is_finished());
+                let live_owner = local_live.then_some(self.inner.instance.as_str());
+                if compaction::unresolved(&tx, thread.id, live_owner).await? {
+                    return Ok(Some(Ending::Failed(RECONCILIATION.into())));
+                }
                 for resolved in &plan.verbatim {
                     memory::save_node(&tx, thread.id, tree, resolved, None).await?;
                 }

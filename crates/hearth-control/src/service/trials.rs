@@ -45,8 +45,8 @@ impl<R: HostRpc> Control<R> {
             )));
         }
         let team = self.visible_team(who, team_slug).await?;
-        let mut client = self.pool.get().await?;
         let id = Uuid::new_v4();
+        let mut client = self.creation_client(id).await?;
         let name = format!("trial-{}", &id.simple().to_string()[..8]);
         let host_name = host_machine_name(id);
         let spec = NewMachine {

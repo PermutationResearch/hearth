@@ -152,9 +152,8 @@ fn failed_jailed_exec_has_no_direct_fallback_and_cleans_owned_staging() {
             .unwrap()
             .exists()
     );
-    assert!(host.start("alpha").is_err());
-    host.reconcile_launch("alpha").unwrap();
-    host.start("alpha").unwrap();
+    host.start("alpha")
+        .expect("retry proves launch quiescence before starting");
 }
 
 #[test]
@@ -293,16 +292,14 @@ fn interrupted_launch_reconciles_only_after_every_writer_is_quiescent() {
         assert!(catch_unwind(AssertUnwindSafe(|| host.start("alpha"))).is_err());
         let marker = host.layout().machine_dir("alpha").join("launch-incomplete");
         assert!(marker.exists());
-        assert!(host.start("alpha").is_err());
         if step == "launch-spawned" {
+            assert!(host.start("alpha").is_err());
             assert!(host.reconcile_launch("alpha").is_err());
             assert!(marker.exists(), "a live writer keeps launch intent");
             host.sys().kill_process(1001);
         }
-        host.reconcile_launch("alpha").unwrap();
-        assert!(!marker.exists());
-        assert!(!host.show("alpha").unwrap().is_running());
         assert!(host.start("alpha").unwrap().is_running());
+        assert!(!marker.exists());
     }
 }
 
@@ -339,7 +336,17 @@ fn launch_reconcile_refuses_mount_cgroup_network_and_duplicate_writer_uncertaint
         }
         assert!(host.reconcile_launch("alpha").is_err(), "{obstruction}");
         assert!(marker.exists());
-        assert!(host.start("alpha").is_err());
+        if obstruction == "mount" {
+            assert!(
+                host.stop("alpha").is_err(),
+                "stop must not bypass a mounted disk"
+            );
+            assert!(marker.exists());
+        }
+        if matches!(obstruction, "mount" | "duplicate") {
+            assert!(host.start("alpha").is_err());
+            assert!(marker.exists());
+        }
     }
 }
 

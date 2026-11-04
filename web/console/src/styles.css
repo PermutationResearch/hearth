@@ -120,9 +120,9 @@ svg { flex: none; }
 * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 
 /* Workspace: the sidebar and the page (C2-D1) */
-.workspace { display: grid; grid-template-columns: 19rem minmax(0, 1fr); min-height: 100dvh; }
+.workspace { display: grid; grid-template-columns: var(--sidebar-width, 19rem) minmax(0, 1fr); min-height: 100dvh; }
 .sidebar {
-  position: sticky; top: 0; height: 100dvh; overflow-y: auto;
+  position: sticky; top: 0; height: 100dvh; min-width: 0; overflow-y: auto; overflow-x: hidden;
   display: flex; flex-direction: column;
   padding: 10px 8px 8px; background: var(--shell); border-right: 1px solid var(--border);
   font-size: 13px;
@@ -1390,6 +1390,10 @@ details[open] > summary .learn-more { display: none; }
 .compact-select-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .compact-select-trigger:hover, .compact-select-trigger[data-open] { background: var(--hover); color: var(--text); opacity: 1; }
 .compact-select-trigger svg:last-child { color: var(--muted); }
+.compact-select-trigger .compact-select-prefix { color: var(--muted); flex: none; }
+.compact-select-heading { padding: 7px 9px 5px; color: var(--muted); font-size: 11px; }
+.compact-select-option-label { display: flex; align-items: baseline; gap: 10px; }
+.compact-select-option-label small { color: var(--muted); font-size: 11px; }
 .compact-select-menu { z-index: 100; min-width: max(160px, var(--button-width)); max-width: min(320px, calc(100vw - 24px)); max-height: min(260px, 50vh); overflow: auto; padding: 4px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--dialog); color: var(--text); box-shadow: 0 12px 28px rgb(0 0 0 / .35); --anchor-gap: 5px; }
 .compact-select-menu:focus-visible { outline: none; }
 .compact-select-option { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 7px 9px; border-radius: 5px; font-size: 12px; cursor: pointer; outline: none; }
@@ -1419,3 +1423,10 @@ details[open] > summary .learn-more { display: none; }
 .tool-activity > span { display: block; width: 25%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #8b7cf6, #43c9b2); animation: tool-activity-slide 1.8s ease-in-out infinite alternate; }
 @keyframes tool-activity-slide { from { transform: translateX(0); } to { transform: translateX(300%); } }
 @media (prefers-reduced-motion: reduce) { .tool-activity > span { width: 100%; animation: none; opacity: .55; } }
+
+/* The desktop sidebar follows its divider; a near-closed drag settles to zero. */
+.sidebar-resize { position: fixed; z-index: 30; top: 0; bottom: 0; left: calc(var(--sidebar-width, 19rem) - 4px); width: 8px; cursor: col-resize; touch-action: none; }
+.sidebar-resize:hover, .sidebar-resize:focus-visible { background: color-mix(in srgb, var(--accent) 35%, transparent); outline: none; }
+.workspace[data-sidebar-settling] { transition: grid-template-columns 180ms ease-out; }
+.workspace[data-sidebar-settling] .sidebar-resize { transition: left 180ms ease-out; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .workspace[data-sidebar-settling], .workspace[data-sidebar-settling] .sidebar-resize { transition: none; } }
