@@ -510,5 +510,6 @@ async fn a_job_over_its_limit_is_stopped_and_its_machine_destroyed() {
     assert_eq!(*world.0.stopped.lock().unwrap(), ["r1"]);
 
     driver.act().await.unwrap();
-    assert!(world.machine_names().is_empty());
+    // GitHub still counts the job until it says otherwise, so a new runner may come.
+    assert!(!world.machine_names().contains(&"r1".to_string()));
 }

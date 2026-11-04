@@ -409,7 +409,7 @@ impl Thread {
 }
 
 /// One API call starts an agent: this is the whole definition.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct NewThread {
     pub message: String,
     pub title: Option<String>,

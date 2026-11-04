@@ -1432,6 +1432,7 @@ dependencies = [
  "ed25519-dalek",
  "futures-util",
  "hearth-acp-client",
+ "hearth-actions",
  "hearth-agent-core",
  "hearth-agent-provider-http",
  "hearth-agent-tools",
