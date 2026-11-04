@@ -559,15 +559,7 @@ impl World {
         uri: &str,
         body: Option<Value>,
     ) -> (StatusCode, Value) {
-        let (status, value, _) = self
-            .h
-            .send(
-                method,
-                uri,
-                &[("authorization", &format!("Bearer {token}"))],
-                body,
-            )
-            .await;
+        let (status, value, _) = self.h.call(method, uri, Some(token), body).await;
         (status, value)
     }
 

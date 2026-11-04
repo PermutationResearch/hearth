@@ -2009,6 +2009,7 @@ async fn a_durable_cancel_request_stops_later_calls_even_without_a_local_signal(
             &hearth_control::principal::Principal::User {
                 id: alice,
                 instance_admin: false,
+                via: hearth_control::principal::Via::Internal,
             },
             uuid::Uuid::parse_str(&id).unwrap(),
         )
@@ -2054,6 +2055,7 @@ async fn a_remote_cancel_uses_the_locked_state_when_a_run_pauses_concurrently() 
     let who = hearth_control::principal::Principal::User {
         id: alice,
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     };
     let configs = vec![model("chat", &w.chat), model("small", &w.compressor)];
     let other = service(

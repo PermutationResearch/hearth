@@ -180,6 +180,7 @@ impl Threads {
         call_id: &str,
         answers: &Value,
     ) -> Result<()> {
+        who.require_browser("Answering a question")?;
         let action = Action::ApproveTool;
         let thread = self.authorized(control, who, id, action).await?;
         thread.require_workspace()?;

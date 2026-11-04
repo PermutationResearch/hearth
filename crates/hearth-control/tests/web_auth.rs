@@ -142,7 +142,7 @@ async fn a_tunnel_upgrade_from_another_site_is_refused_before_the_host_is_asked(
 async fn cli_and_browser_sessions_only_work_on_their_own_path() {
     let h = Harness::new().await;
     let (web_token, _, _) = h.web_login("alice", "/").await;
-    let cli_token = h.login("alice").await;
+    let cli_token = h.login_cli("alice").await;
 
     let (status, _, _) = h
         .send(

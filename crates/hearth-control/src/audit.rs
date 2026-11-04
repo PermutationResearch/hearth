@@ -46,6 +46,10 @@ pub async fn record(client: &impl GenericClient, event: Event<'_>) -> Result<()>
         Principal::LocalAdmin => ("local_admin", None),
         Principal::System => ("system", None),
     };
+    let mut detail = event.detail;
+    if let (Some(session), Some(fields)) = (event.actor.session_kind(), detail.as_object_mut()) {
+        fields.insert("session".into(), session.into());
+    }
     client
         .execute(
             "INSERT INTO audit_events
@@ -59,7 +63,7 @@ pub async fn record(client: &impl GenericClient, event: Event<'_>) -> Result<()>
                 &event.machine,
                 &event.host,
                 &event.outcome.as_str(),
-                &event.detail,
+                &detail,
             ],
         )
         .await?;

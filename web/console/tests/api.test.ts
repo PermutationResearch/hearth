@@ -30,6 +30,24 @@ const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 describe("api client", () => {
+  it("sends a person to sign in again when a decision needs a recent sign-in", async () => {
+    const { api, signIns } = fake([
+      () => json(200, { csrf: "c" }),
+      () => json(403, { error: "needs a recent sign-in", code: "recent_sign_in_required" }),
+    ]);
+    await expect(api.post("/api/v1/threads/t")).rejects.toMatchObject({ status: 403 });
+    expect(signIns).toEqual(["/machines/acme/dev?tab=x"]);
+  });
+
+  it("does not send a person to sign in for any other refusal", async () => {
+    const { api, signIns } = fake([
+      () => json(200, { csrf: "c" }),
+      () => json(403, { error: "no access", code: "browser_required" }),
+    ]);
+    await expect(api.post("/api/v1/threads/t")).rejects.toMatchObject({ status: 403 });
+    expect(signIns).toEqual([]);
+  });
+
   it("rejects malformed successful JSON at the API boundary", async () => {
     const { api } = fake([() => new Response("not json", { status: 200 })]);
     await expect(api.get("/api/v1/machines")).rejects.toThrow(/invalid JSON.*\/api\/v1\/machines/i);

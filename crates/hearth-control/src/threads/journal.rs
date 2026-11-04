@@ -317,7 +317,7 @@ pub(super) async fn requested_cancel(
         "SELECT actor_user FROM thread_events WHERE thread_id = $1 AND kind = 'turn.cancel_requested' AND seq > coalesce((SELECT max(seq) FROM thread_events WHERE thread_id = $1 AND kind = ANY($2)), 0) ORDER BY seq DESC LIMIT 1",
         &[&id, &RUN_INPUTS.as_slice()],
     ).await?.map(|row| match row.get::<_, Option<Uuid>>(0) {
-        Some(id) => Principal::User { id, instance_admin: false },
+        Some(id) => Principal::User { id, instance_admin: false, via: crate::principal::Via::Internal },
         None => Principal::System,
     }))
 }

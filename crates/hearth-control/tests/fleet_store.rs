@@ -79,6 +79,7 @@ impl Fixture {
         let who = Principal::User {
             id: user,
             instance_admin: false,
+            via: hearth_control::principal::Via::Internal,
         };
         let store = FleetStore::new(db.pool.clone());
         let run = store
@@ -1079,6 +1080,7 @@ async fn a_review_needs_current_editor_access_not_just_team_membership() {
     let member = Principal::User {
         id: viewer,
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     };
     assert!(
         f.store

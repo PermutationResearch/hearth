@@ -193,6 +193,7 @@ impl Threads {
             let who = Principal::User {
                 id: starter,
                 instance_admin: false,
+                via: crate::principal::Via::Internal,
             };
             match self.message(control, &who, thread_id, &message).await {
                 Ok(()) => delivered += 1,
@@ -463,6 +464,7 @@ impl Threads {
         let who = Principal::User {
             id: starter,
             instance_admin: false,
+            via: crate::principal::Via::Internal,
         };
         if let Err(err) = self.message(control, &who, thread, &text).await {
             eprintln!("hearth-control: watchdog could not message {thread}: {err}");

@@ -98,6 +98,7 @@ fn person(f: &Fixture) -> Principal {
     Principal::User {
         id: f.person,
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     }
 }
 

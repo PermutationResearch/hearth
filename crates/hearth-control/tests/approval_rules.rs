@@ -864,8 +864,8 @@ async fn members_list_rules_and_only_admins_change_them() {
     assert_eq!(
         audits,
         [
-            json!({"op": "add", "rule": id, "decision": "deny"}),
-            json!({"op": "remove", "rule": id, "decision": "deny"}),
+            json!({"op": "add", "rule": id, "decision": "deny", "session": "web"}),
+            json!({"op": "remove", "rule": id, "decision": "deny", "session": "web"}),
         ]
     );
 

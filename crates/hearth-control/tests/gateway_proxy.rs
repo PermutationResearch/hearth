@@ -117,6 +117,7 @@ async fn utf8_request_cannot_use_an_approximate_token_count_as_a_funding_upper_b
             &Principal::User {
                 id: f.person,
                 instance_admin: false,
+                via: hearth_control::principal::Via::Internal,
             },
             f.team,
             Some(f.person),
@@ -458,6 +459,7 @@ async fn invalid_identity_model_api_body_and_budget_never_admit_upstream_work() 
             &Principal::User {
                 id: f.person,
                 instance_admin: false,
+                via: hearth_control::principal::Via::Internal,
             },
             f.team,
             Some(f.person),

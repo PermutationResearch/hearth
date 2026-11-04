@@ -344,6 +344,7 @@ async fn publishing_fixture() -> (Fixture, Threads, Control<common::FakeRpc>, Pr
     let who = Principal::User {
         id: f.person,
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     };
     (f, threads, control, who)
 }

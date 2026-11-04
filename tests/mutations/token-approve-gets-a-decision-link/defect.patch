@@ -1,0 +1,12 @@
+--- a/crates/hearth-control/src/http.rs
++++ b/crates/hearth-control/src/http.rs
+@@ -2855,9 +2855,6 @@
+     Path((id, call)): Path<(uuid::Uuid, String)>,
+ ) -> ApiResult<StatusCode> {
+     let who = principal(&app, &headers).await?;
+-    if who.is_token() {
+-        return Err(decision_link(&app, &who, id, DecisionKind::ToolCall, &call).await?);
+-    }
+     app.threads
+         .decide(&app.control, &who, id, &call, true)
+         .await?;

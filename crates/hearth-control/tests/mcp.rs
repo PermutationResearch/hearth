@@ -9,8 +9,11 @@ use common::agent::{World, world};
 use hearth_testmodel::Reply;
 use serde_json::{Value, json};
 
+/// Everyone here holds only a token: MCP takes a bearer and never a cookie.
 async fn w() -> World {
-    world(vec![Reply::text("ok")], Duration::from_secs(30)).await
+    let w = world(vec![Reply::text("ok")], Duration::from_secs(30)).await;
+    w.h.browsers.lock().unwrap().clear();
+    w
 }
 
 fn call(name: &str, arguments: Value) -> Value {
@@ -85,7 +88,7 @@ async fn status_is_a_text_and_a_card_that_cannot_run_anything() {
 #[tokio::test]
 async fn a_person_outside_the_team_gets_403_from_every_tool() {
     let w = w().await;
-    let outsider = w.h.login("outsider").await;
+    let outsider = w.h.login_cli("outsider").await;
     for (name, arguments) in [
         ("machine.status", dev()),
         ("machine.screenshot", dev()),
