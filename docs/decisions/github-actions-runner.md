@@ -97,6 +97,21 @@ and 568 vitest. Strict clippy stops at two findings in `github_issue_event.rs` a
 `improvement.rs`, which came from that branch. Red proofs were not replayed on the
 candidate. Nothing of it has run on Linux or a real host.
 
+**A full run of the candidate, at 89ba8a6f, stopped part way.** Natively on macOS with
+a private Postgres 16, strict clippy passed. 108 of the 187 `hearth-control` test files
+ran before a LaCie volume dropped and the run's guard stopped it: 81 passed, 26 failed,
+and `p0_auth` passed its 4 tests before the stop. The other 79 files and the red proofs
+on the merged tree did not run. The candidate is pushed as draft PR #13.
+
+Of the 26, three are fixed on `fix/candidate-three-failures`: `authz_table` had no row
+for `ManageEgress`, `eval_runs` saw the Router's tools in its baseline digest, and
+`heartbox_review` asserted that upgrading from 61 applies only `[62]`. `ahp` and
+`note_proposals` pass without `HEARTH_TEST_DATABASE_ROLE`, and `fleet_diagnostics` and
+`fleet_retention` pass with `TMPDIR` off `/var`. Sixteen others show macOS causes in
+their logs (`setpriv`, `setsid`, BSD `stat`, exit 127, no `python3`) and need a Linux run
+to confirm. `fleet_integration`, `fleet_failures` and `fleet_driver` still fail, and
+their cause is not established.
+
 ## Evidence
 
 | Check | State |
@@ -112,6 +127,9 @@ candidate. Nothing of it has run on Linux or a real host.
 | `thread_tools` on macOS | 23 of 41 fail. Most show `/usr/bin/setpriv` missing, but this is not proven: needs a Linux run |
 | Console: `tsc`, 547 vitest | Passed on the fixed code. The new components have no tests of their own |
 | Strict clippy on `hearth-control`, `hearth-egress`, `hearth-actions`, `hearth-ci-gate` | Passed on the fixed code |
+| Candidate, all 187 `hearth-control` test files | 108 ran at 89ba8a6f: 81 passed, 26 failed, 1 cut off by the guard. 79 not run |
+| `authz_table` 1, `eval_runs` 14, `heartbox_review` 24 on `fix/candidate-three-failures` | Passed natively. 2 `heartbox_review` tests are ignored: they need a matching CLI binary |
+| Red proofs `eval-router-tools-stay-out`, `authz-egress-needs-instance-admin` | Caught natively. The earlier 33 were not replayed on the merged tree |
 | A real job through GitHub | Not run: needs the owner's App |
 | CI image | `nix eval` checks pass, derivation resolves; not built or booted |
 | A job in a real machine, isolation workflow, egress classes on a host | Not run: needs root on Linux KVM |

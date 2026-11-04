@@ -1,0 +1,18 @@
+diff --git a/crates/hearth-control/src/authz.rs b/crates/hearth-control/src/authz.rs
+index 64c10af6..d052e316 100644
+--- a/crates/hearth-control/src/authz.rs
++++ b/crates/hearth-control/src/authz.rs
+@@ -234,12 +234,11 @@ pub fn authorize(subject: &Subject, action: Action) -> Decision {
+         Action::CreateTeam
+         | Action::EnrollHost
+         | Action::ManageCapacity
+-        | Action::ManageEgress
+         | Action::ManageTemplates => subject.local_admin || subject.instance_admin,
+         // A repair the operator runs on the host, against the journal.
+         Action::RepairMemory => subject.local_admin,
+         // The local admin may add the first members to a team it created.
+-        Action::ManageMembers => subject.local_admin || team_admin(subject),
++        Action::ManageMembers | Action::ManageEgress => subject.local_admin || team_admin(subject),
+         Action::ViewTeam => subject.team_role.is_some(),
+         Action::ViewAudit
+         | Action::ResolvePapercut
