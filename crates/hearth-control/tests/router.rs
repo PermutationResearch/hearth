@@ -155,7 +155,7 @@ async fn a_delivery_arrives_once_per_id_and_unsubscribing_stops_it() {
         &w.alice,
         "POST",
         &path,
-        Some(json!({"message": "stop listening"})),
+        Some(json!({"text": "stop listening"})),
     )
     .await;
     w.settled(&id).await;
