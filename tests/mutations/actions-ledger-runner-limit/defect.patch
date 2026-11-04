@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-actions/src/ledger.rs b/crates/hearth-actions/src/ledger.rs
+index 0a7c97ca..8aa21d05 100644
+--- a/crates/hearth-actions/src/ledger.rs
++++ b/crates/hearth-actions/src/ledger.rs
+@@ -402,7 +402,7 @@ impl Ledger {
+         let unbound = self.unbound();
+         let live = unbound + self.busy();
+         let room = limits.max_runners.saturating_sub(live);
+-        for _ in 0..wanted_unbound.saturating_sub(unbound).min(room) {
++        for _ in 0..wanted_unbound.saturating_sub(unbound) {
+             commands.push(Command::ReserveRunner);
+         }
+ 

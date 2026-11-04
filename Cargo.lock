@@ -1284,6 +1284,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "hearth-actions"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "base64 0.22.1",
+ "jsonwebtoken",
+ "proptest",
+ "reqwest",
+ "rsa",
+ "rustls",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "hearth-agent-context"
 version = "0.1.0"
 dependencies = [
@@ -1381,6 +1398,14 @@ dependencies = [
  "thiserror 1.0.69",
  "tokio",
  "tower",
+]
+
+[[package]]
+name = "hearth-ci-gate"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "serde_json",
 ]
 
 [[package]]
