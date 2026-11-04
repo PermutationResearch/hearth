@@ -345,6 +345,7 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             delete(crate::preview_proxy::revoke_route::<R, P>),
         )
         .route("/mcp", post(crate::mcp::post::<R, P>).get(crate::mcp::get))
+        .route("/api/v1/teams/{team}/ci/jobs", get(ci_jobs::<R, P>))
         .route(
             "/api/v1/teams/{team}/machines/{machine}/routers",
             post(create_router::<R, P>),
@@ -2331,6 +2332,19 @@ struct CreateThreadBody {
     workdir: Option<String>,
     #[serde(default)]
     verify: Option<String>,
+}
+
+/// `GET .../ci/jobs`: finished GitHub Actions jobs and what they used.
+async fn ci_jobs<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    app.control.team_for(&who, &team, Action::ViewTeam).await?;
+    let client = app.control.pool.get().await.map_err(Error::from)?;
+    let jobs = crate::ci::recent_jobs(&*client, &team, 100).await?;
+    Ok(Json(json!({ "jobs": jobs })))
 }
 
 /// `POST .../routers`: a thread that dispatches and reports, with no shell.

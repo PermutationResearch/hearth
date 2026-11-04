@@ -23,6 +23,7 @@ impl<R: HostRpc> Control<R> {
         runs_as: Uuid,
         team: &str,
         request: &NewMachine,
+        seed: Option<&str>,
     ) -> Result<bool> {
         if !request.image.starts_with(super::CI_IMAGE_PREFIX) {
             return Err(Error::Invalid(format!(
@@ -32,14 +33,31 @@ impl<R: HostRpc> Control<R> {
             )));
         }
         let who = ci_principal(runs_as);
-        match self
-            .create_machine_from(&who, team, request, None, None)
-            .await
-        {
-            Ok(_) => Ok(true),
+        let made = match seed {
+            Some(seed) => self
+                .clone_machine(&who, team, seed, &request.name)
+                .await
+                .map(|_| ()),
+            None => self
+                .create_machine_from(&who, team, request, None, None)
+                .await
+                .map(|_| ()),
+        };
+        match made {
+            Ok(()) => Ok(true),
             Err(Error::Conflict(_)) => Ok(false),
             Err(error) => Err(error),
         }
+    }
+
+    /// Stops a CI machine and keeps its disk for later machines to clone.
+    pub async fn ci_keep(&self, runs_as: Uuid, team: &str, name: &str) -> Result<()> {
+        let who = ci_principal(runs_as);
+        let machine = self.show_machine(&who, team, name).await?;
+        if machine.state == "stopped" {
+            return Ok(());
+        }
+        self.stop_machine(&who, team, name).await.map(|_| ())
     }
 
     /// Boots a CI machine, holds it against the idle sweep, and hands the runner

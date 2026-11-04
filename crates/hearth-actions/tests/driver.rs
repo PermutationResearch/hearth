@@ -31,6 +31,7 @@ struct World {
     runs_completed: Mutex<BTreeMap<i64, bool>>,
     runs_read: Mutex<Vec<i64>>,
     stopped: Mutex<Vec<String>>,
+    cloned_from: Mutex<Vec<(String, Option<String>)>>,
     now: AtomicU64,
     names: AtomicU64,
 }
@@ -117,16 +118,29 @@ impl Store for Fake {
 }
 
 impl Machines for Fake {
-    async fn reserve(&self, name: &str) -> Result<bool> {
+    async fn reserve(&self, name: &str, seed: Option<&str>) -> Result<bool> {
         if *self.0.no_room.lock().unwrap() {
             return Ok(false);
         }
+        self.0
+            .cloned_from
+            .lock()
+            .unwrap()
+            .push((name.to_string(), seed.map(str::to_owned)));
         self.0
             .machines
             .lock()
             .unwrap()
             .insert(name.to_string(), true);
         Ok(true)
+    }
+    async fn keep(&self, name: &str) -> Result<()> {
+        self.0
+            .machines
+            .lock()
+            .unwrap()
+            .insert(name.to_string(), false);
+        Ok(())
     }
     async fn boot(&self, _: &str, _: &JitConfig) -> Result<()> {
         if *self.0.boot_fails.lock().unwrap() {
@@ -491,6 +505,39 @@ async fn a_quiet_job_whose_run_closed_is_forgotten() {
     assert_eq!(*world.0.runs_read.lock().unwrap(), [77]);
     assert_eq!(driver.ledger().jobs().count(), 0);
     assert_eq!(world.0.usage.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn the_next_machine_clones_the_seed_a_trusted_job_left() {
+    let world = Fake::new();
+    let mut limits = Limits::new(2, 3600);
+    limits.cache_ref = Some("refs/heads/main".into());
+    let mut driver = Driver::resume(
+        world.clone(),
+        world.clone(),
+        world.clone(),
+        world.clone(),
+        limits,
+        None,
+    )
+    .await
+    .unwrap();
+    driver.handle(&message(1, 1, vec![])).await.unwrap();
+    driver.act().await.unwrap();
+    driver
+        .handle(&message(2, 0, vec![started(9, "r1"), finished(9, "r1")]))
+        .await
+        .unwrap();
+    assert_eq!(driver.ledger().seed(), Some("r1"));
+    assert_eq!(world.machine_names(), ["r1"], "its disk is kept");
+
+    driver.handle(&message(3, 1, vec![])).await.unwrap();
+
+    let clones = world.0.cloned_from.lock().unwrap();
+    assert_eq!(
+        clones.last().unwrap(),
+        &("r2".to_string(), Some("r1".to_string()))
+    );
 }
 
 #[tokio::test]

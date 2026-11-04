@@ -9,6 +9,7 @@ CREATE TABLE ci_ledgers (
 
 -- One row per finished job, written once. Usage is seconds × the machine's size.
 CREATE TABLE ci_jobs (
+    team        text NOT NULL,
     scale_set   text NOT NULL,
     request_id  bigint NOT NULL,
     owner       text NOT NULL,
@@ -24,4 +25,4 @@ CREATE TABLE ci_jobs (
     finished_at timestamptz,
     PRIMARY KEY (scale_set, request_id)
 );
-CREATE INDEX ci_jobs_finished ON ci_jobs (finished_at);
+CREATE INDEX ci_jobs_finished ON ci_jobs (team, finished_at DESC);

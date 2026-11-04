@@ -34,6 +34,11 @@ pub struct Limits {
     pub recheck_taken_back: Secs,
     pub run_reads_per_pass: usize,
     pub run_reads_per_hour: usize,
+    /// The dependency cache: when set, a machine that ran a successful `push` to
+    /// this ref (`refs/heads/main`) is kept as the seed new machines clone from. Off
+    /// by default. Pull request jobs only ever read it, because a job that could
+    /// write it could poison every later build.
+    pub cache_ref: Option<String>,
 }
 
 impl Limits {
@@ -50,6 +55,7 @@ impl Limits {
             recheck_taken_back: 3600,
             run_reads_per_pass: 10,
             run_reads_per_hour: 60,
+            cache_ref: None,
         }
     }
 }
@@ -121,6 +127,9 @@ pub enum Command {
     RemoveRunner(String),
     /// Destroy the machine and its disk.
     DestroyMachine(String),
+    /// Stop the machine and keep its disk as the seed. Report
+    /// [`Ledger::seed_kept`]; the seed it replaces gets its own `DestroyMachine`.
+    KeepAsSeed(String),
     /// Stop a job over its time limit. The only time Hearth ends a running job.
     StopOverTime(String),
     /// Read a workflow run GitHub has been quiet about.
@@ -145,6 +154,12 @@ pub struct Ledger {
     /// Jobs already handed to the caller. A new session can redeliver a message
     /// about one, and a job's usage must not be recorded twice.
     done: BTreeMap<RequestId, Secs>,
+    /// The machine new ones clone from, if the cache has one.
+    #[serde(default)]
+    seed: Option<String>,
+    /// A seed replaced by a newer one, still to be destroyed.
+    #[serde(default)]
+    old_seeds: Vec<String>,
 }
 
 /// How long a finished job is remembered. Longer than any redelivery.
@@ -257,10 +272,14 @@ impl Ledger {
                     row.runner = Some(runner_name.clone());
                     row.finished_at = Some(now);
                 }
+                let seeds = job.event_name == "push" && result == "succeeded";
+                let workflow_ref = job.workflow_ref.clone();
                 if let Some(runner) = self.runners.get_mut(runner_name) {
                     runner.state = RunnerState::Finished;
                     runner.since = now;
                     runner.idle_since = None;
+                    runner.may_seed = seeds && !workflow_ref.is_empty();
+                    runner.seed_ref = seeds.then_some(workflow_ref);
                 }
             }
         }
@@ -295,6 +314,8 @@ impl Ledger {
             removing: false,
             destroying: false,
             registered_with_github: false,
+            may_seed: false,
+            seed_ref: None,
         });
     }
 
@@ -345,6 +366,31 @@ impl Ledger {
 
     pub fn machine_destroyed(&mut self, name: &str) {
         self.runners.remove(name);
+        self.old_seeds.retain(|seed| seed != name);
+    }
+
+    /// The machine new ones should clone from.
+    pub fn seed(&self) -> Option<&str> {
+        self.seed.as_deref()
+    }
+
+    /// `name`'s disk is now the seed. The runner is done with it, and the previous
+    /// seed goes.
+    pub fn seed_kept(&mut self, name: &str) {
+        if let Some(old) = self.seed.replace(name.to_string()) {
+            self.old_seeds.push(old);
+        }
+        self.runners.remove(name);
+    }
+
+    /// Keeping failed. The machine is destroyed instead: a cache is only an
+    /// optimization, and the old seed stays in force.
+    pub fn seed_failed(&mut self, name: &str) {
+        if let Some(runner) = self.runners.get_mut(name) {
+            runner.may_seed = false;
+            runner.seed_ref = None;
+            runner.destroying = false;
+        }
     }
 
     fn finish(&mut self, name: &str, now: Secs) {
@@ -448,9 +494,21 @@ impl Ledger {
                 Some(true) => {}
             }
         }
+        if self
+            .seed
+            .as_ref()
+            .is_some_and(|seed| !present.contains_key(seed))
+        {
+            self.seed = None;
+        }
+        self.old_seeds.retain(|old| present.contains_key(old));
         present
             .keys()
-            .filter(|name| !self.runners.contains_key(*name))
+            .filter(|name| {
+                !self.runners.contains_key(*name)
+                    && self.seed.as_deref() != Some(name.as_str())
+                    && !self.old_seeds.contains(name)
+            })
             .cloned()
             .collect()
     }
@@ -536,8 +594,22 @@ impl Ledger {
             }
             if runner.state == RunnerState::Finished && !runner.destroying {
                 runner.destroying = true;
-                commands.push(Command::DestroyMachine(runner.name.clone()));
+                let wanted = limits.cache_ref.as_deref().is_some_and(|cache_ref| {
+                    runner.may_seed
+                        && runner
+                            .seed_ref
+                            .as_deref()
+                            .is_some_and(|workflow| workflow.ends_with(&format!("@{cache_ref}")))
+                });
+                commands.push(if wanted {
+                    Command::KeepAsSeed(runner.name.clone())
+                } else {
+                    Command::DestroyMachine(runner.name.clone())
+                });
             }
+        }
+        for old in &self.old_seeds {
+            commands.push(Command::DestroyMachine(old.clone()));
         }
     }
 

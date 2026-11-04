@@ -48,8 +48,11 @@ pub trait Store {
 
 /// The machines of this scale set.
 pub trait Machines {
-    /// Holds a machine under `name`. `false` means no room now, which is no error.
-    fn reserve(&self, name: &str) -> impl Future<Output = Result<bool>> + Send;
+    /// Holds a machine under `name`, cloned from `seed` if there is one. `false` means
+    /// no room now, which is no error.
+    fn reserve(&self, name: &str, seed: Option<&str>) -> impl Future<Output = Result<bool>> + Send;
+    /// Stops the machine, keeping its disk to clone from.
+    fn keep(&self, name: &str) -> impl Future<Output = Result<()>> + Send;
     /// Boots it and hands over the registration on the private channel.
     fn boot(&self, name: &str, jit: &JitConfig) -> impl Future<Output = Result<()>> + Send;
     /// Ends a job over its limit.
@@ -179,7 +182,8 @@ impl<G: GitHub, S: Store, M: Machines, C: Clock> Driver<G, S, M, C> {
         match command {
             Command::ReserveRunner => {
                 let name = self.clock.new_runner_name();
-                match self.machines.reserve(&name).await {
+                let seed = self.ledger.seed().map(str::to_owned);
+                match self.machines.reserve(&name, seed.as_deref()).await {
                     Ok(true) => self.ledger.runner_reserved(&name, now),
                     Ok(false) => {}
                     Err(e) => notes.push(failed(format!("reserve {name}"), &e)),
@@ -218,6 +222,13 @@ impl<G: GitHub, S: Store, M: Machines, C: Clock> Driver<G, S, M, C> {
                 Err(e) => {
                     notes.push(failed(format!("destroy {name}"), &e));
                     self.ledger.destroy_failed(&name);
+                }
+            },
+            Command::KeepAsSeed(name) => match self.machines.keep(&name).await {
+                Ok(()) => self.ledger.seed_kept(&name),
+                Err(e) => {
+                    notes.push(failed(format!("keep {name} as the cache"), &e));
+                    self.ledger.seed_failed(&name);
                 }
             },
             Command::StopOverTime(name) => match self.machines.stop(&name).await {

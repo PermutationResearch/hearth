@@ -389,6 +389,104 @@ fn the_ledger_survives_being_stored_as_json() {
     assert_eq!(back, ledger);
 }
 
+fn cached() -> Limits {
+    let mut limits = limits();
+    limits.cache_ref = Some("refs/heads/main".into());
+    limits
+}
+
+fn finished_as(event: &str, workflow_ref: &str, result: &str) -> JobEvent {
+    let mut job = job(9, 1);
+    job.event_name = event.into();
+    job.workflow_ref = workflow_ref.into();
+    JobEvent::Completed {
+        job,
+        result: result.into(),
+        runner_id: Some(RunnerId(1)),
+        runner_name: Some("r1".into()),
+    }
+}
+
+const MAIN: &str = "acme/app/.github/workflows/ci.yml@refs/heads/main";
+const PULL: &str = "acme/app/.github/workflows/ci.yml@refs/pull/7/merge";
+const BRANCH: &str = "acme/app/.github/workflows/ci.yml@refs/heads/topic";
+
+fn after(event: &str, workflow_ref: &str, result: &str, limits: &Limits) -> Vec<Command> {
+    let mut ledger = Ledger::default();
+    ledger.runner_reserved("r1", 0);
+    ledger.apply(
+        &message(1, 0, vec![finished_as(event, workflow_ref, result)]),
+        1,
+    );
+    ledger.next(limits, 2)
+}
+
+#[test]
+fn a_successful_push_to_the_cache_ref_becomes_the_seed() {
+    let commands = after("push", MAIN, "succeeded", &cached());
+    assert!(
+        commands.contains(&Command::KeepAsSeed("r1".into())),
+        "{commands:?}"
+    );
+}
+
+#[test]
+fn nothing_else_may_write_the_cache() {
+    for (event, workflow_ref, result) in [
+        ("pull_request", PULL, "succeeded"),
+        ("pull_request", MAIN, "succeeded"),
+        ("push", BRANCH, "succeeded"),
+        ("push", MAIN, "failed"),
+        ("workflow_dispatch", MAIN, "succeeded"),
+    ] {
+        let commands = after(event, workflow_ref, result, &cached());
+        assert!(
+            commands.contains(&Command::DestroyMachine("r1".into())),
+            "{event} {workflow_ref} {result}: {commands:?}"
+        );
+    }
+}
+
+#[test]
+fn with_the_cache_off_nothing_is_kept() {
+    let commands = after("push", MAIN, "succeeded", &limits());
+    assert!(
+        commands.contains(&Command::DestroyMachine("r1".into())),
+        "{commands:?}"
+    );
+}
+
+#[test]
+fn a_new_seed_replaces_the_old_one() {
+    let mut ledger = Ledger::default();
+    ledger.seed_kept("old");
+    ledger.seed_kept("new");
+    assert_eq!(ledger.seed(), Some("new"));
+    let commands = ledger.next(&limits(), 1);
+    assert!(
+        commands.contains(&Command::DestroyMachine("old".into())),
+        "{commands:?}"
+    );
+    ledger.machine_destroyed("old");
+    assert!(
+        !ledger
+            .next(&limits(), 2)
+            .contains(&Command::DestroyMachine("old".into()))
+    );
+}
+
+#[test]
+fn a_seed_is_no_orphan_and_a_lost_one_is_forgotten() {
+    let mut ledger = Ledger::default();
+    ledger.seed_kept("seed");
+    let present = BTreeMap::from([("seed".to_string(), false)]);
+    assert!(ledger.machines_seen(&present, 1).is_empty());
+    assert_eq!(ledger.seed(), Some("seed"));
+
+    ledger.machines_seen(&BTreeMap::new(), 2);
+    assert_eq!(ledger.seed(), None);
+}
+
 fn any_event() -> impl Strategy<Value = JobEvent> {
     (1i64..5, 0u8..5, prop::sample::select(vec!["a", "b"])).prop_map(|(request, kind, runner)| {
         match kind {

@@ -31,11 +31,13 @@ const ADMIN_TOKEN_MARGIN: Duration = Duration::from_secs(60);
 const REGISTRATION_RETRIES: &[u16] = &[401, 403];
 
 /// What GitHub says about a repository.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Repository {
     pub id: i64,
     #[serde(default)]
     pub private: bool,
+    #[serde(default)]
+    pub default_branch: String,
 }
 
 pub struct ClientConfig {

@@ -52,6 +52,11 @@ pub struct ScaleSetSettings {
     pub max_runners: usize,
     #[serde(default = "default_max_job_minutes")]
     pub max_job_minutes: u64,
+    /// Keep the dependency cache: a successful push to the repository's default
+    /// branch leaves its disk for later jobs to clone. Off unless asked for: every
+    /// later job, pull requests included, can read what that job left on disk.
+    #[serde(default)]
+    pub cache: bool,
 }
 
 fn default_max_job_minutes() -> u64 {
@@ -101,6 +106,7 @@ fn to_actions(error: Error) -> hearth_actions::Error {
 pub struct PgStore {
     pub pool: Pool,
     pub key: String,
+    pub team: String,
     pub vcpus: i32,
     pub mem_mib: i32,
 }
@@ -141,9 +147,9 @@ impl Store for PgStore {
             for job in finished {
                 let taken_back = i32::try_from(job.taken_back).unwrap_or(i32::MAX);
                 tx.execute(
-                    "INSERT INTO ci_jobs (scale_set, request_id, owner, repo, run_id, result,
+                    "INSERT INTO ci_jobs (team, scale_set, request_id, owner, repo, run_id, result,
                          runner, taken_back, vcpus, mem_mib, first_seen, started_at, finished_at)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+                     VALUES ($14, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
                          to_timestamp($11::bigint), to_timestamp($12::bigint), to_timestamp($13::bigint))
                      ON CONFLICT (scale_set, request_id) DO NOTHING",
                     &[
@@ -160,6 +166,7 @@ impl Store for PgStore {
                         &secs(Some(job.first_seen)),
                         &secs(job.started_at),
                         &secs(job.finished_at),
+                        &self.team,
                     ],
                 )
                 .await?;
@@ -183,7 +190,7 @@ pub struct ControlMachines<R: HostRpc, P: IdentityProvider> {
 }
 
 impl<R: HostRpc + 'static, P: IdentityProvider + 'static> Machines for ControlMachines<R, P> {
-    async fn reserve(&self, name: &str) -> hearth_actions::Result<bool> {
+    async fn reserve(&self, name: &str, seed: Option<&str>) -> hearth_actions::Result<bool> {
         let request = NewMachine {
             name: name.to_string(),
             image: self.set.image.clone(),
@@ -194,7 +201,15 @@ impl<R: HostRpc + 'static, P: IdentityProvider + 'static> Machines for ControlMa
         };
         self.app
             .control
-            .ci_reserve(self.set.runs_as, &self.set.team, &request)
+            .ci_reserve(self.set.runs_as, &self.set.team, &request, seed)
+            .await
+            .map_err(to_actions)
+    }
+
+    async fn keep(&self, name: &str) -> hearth_actions::Result<()> {
+        self.app
+            .control
+            .ci_keep(self.set.runs_as, &self.set.team, name)
             .await
             .map_err(to_actions)
     }
@@ -354,12 +369,16 @@ async fn serve_session<R: HostRpc + 'static, P: IdentityProvider + 'static>(
         scale_set: scale_set.id,
     });
 
-    let limits = Limits::new(set.max_runners, set.max_job_minutes.saturating_mul(60));
+    let mut limits = Limits::new(set.max_runners, set.max_job_minutes.saturating_mul(60));
+    if set.cache {
+        limits.cache_ref = Some(format!("refs/heads/{}", repository.default_branch));
+    }
     let mut driver = Driver::resume(
         github.clone(),
         PgStore {
             pool: pool.clone(),
             key: set.key(),
+            team: set.team.clone(),
             vcpus: i32::from(set.vcpus),
             mem_mib: i32::try_from(set.mem_mib).unwrap_or(i32::MAX),
         },
@@ -445,4 +464,44 @@ fn report(label: &str, notes: &[Note]) {
             }
         }
     }
+}
+
+/// A team's finished CI jobs, newest first, with what each one used.
+///
+/// # Errors
+///
+/// The database failed.
+pub async fn recent_jobs(
+    client: &impl crate::db::GenericClient,
+    team: &str,
+    limit: i64,
+) -> Result<Vec<serde_json::Value>> {
+    let rows = client
+        .query(
+            "SELECT owner, repo, run_id, result, runner, vcpus, mem_mib, taken_back,
+                    extract(epoch FROM started_at)::bigint, extract(epoch FROM finished_at)::bigint,
+                    GREATEST(extract(epoch FROM finished_at - started_at), 0)::bigint
+               FROM ci_jobs WHERE team = $1
+              ORDER BY finished_at DESC NULLS LAST LIMIT $2",
+            &[&team, &limit],
+        )
+        .await?;
+    Ok(rows
+        .iter()
+        .map(|row| {
+            serde_json::json!({
+                "owner": row.get::<_, String>(0),
+                "repo": row.get::<_, String>(1),
+                "run_id": row.get::<_, i64>(2),
+                "result": row.get::<_, Option<String>>(3),
+                "runner": row.get::<_, Option<String>>(4),
+                "vcpus": row.get::<_, i32>(5),
+                "mem_mib": row.get::<_, i32>(6),
+                "taken_back": row.get::<_, i32>(7),
+                "started_at_unix": row.get::<_, Option<i64>>(8),
+                "finished_at_unix": row.get::<_, Option<i64>>(9),
+                "seconds": row.get::<_, Option<i64>>(10),
+            })
+        })
+        .collect())
 }

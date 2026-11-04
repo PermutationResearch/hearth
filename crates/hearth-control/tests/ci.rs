@@ -53,6 +53,7 @@ fn store(w: &World) -> PgStore {
     PgStore {
         pool: w.db.pool.clone(),
         key: "https://github.com/acme/app#hearth".into(),
+        team: "acme".into(),
         vcpus: 2,
         mem_mib: 2048,
     }
@@ -81,7 +82,12 @@ async fn the_runner_only_makes_machines_that_get_the_ci_class() {
 
     let refused = w
         .control
-        .ci_reserve(alice_id(&w), "acme", &request("ci-hearth-1", "ubuntu"))
+        .ci_reserve(
+            alice_id(&w),
+            "acme",
+            &request("ci-hearth-1", "ubuntu"),
+            None,
+        )
         .await
         .unwrap_err();
 
