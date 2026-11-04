@@ -113,6 +113,11 @@ impl<G: GitHub, S: Store, M: Machines, C: Clock> Driver<G, S, M, C> {
         &self.ledger
     }
 
+    /// The last message acknowledged, to pass to the next poll.
+    pub fn last(&self) -> Option<MessageId> {
+        self.last
+    }
+
     pub fn github(&self) -> &G {
         &self.github
     }
@@ -237,6 +242,36 @@ fn failed(what: String, error: &Error) -> Note {
     Note::Failed {
         what,
         error: error.to_string(),
+    }
+}
+
+impl<T: GitHub + Send + Sync> GitHub for std::sync::Arc<T> {
+    async fn get_message(
+        &self,
+        last: Option<MessageId>,
+        max_capacity: u32,
+    ) -> Result<Option<Message>> {
+        (**self).get_message(last, max_capacity).await
+    }
+
+    async fn delete_message(&self, id: MessageId) -> Result<()> {
+        (**self).delete_message(id).await
+    }
+
+    async fn acquire_jobs(&self, ids: &[RequestId]) -> Result<Vec<RequestId>> {
+        (**self).acquire_jobs(ids).await
+    }
+
+    async fn generate_jit_config(&self, runner_name: &str) -> Result<JitConfig> {
+        (**self).generate_jit_config(runner_name).await
+    }
+
+    async fn remove_runner(&self, name: &str) -> Result<()> {
+        (**self).remove_runner(name).await
+    }
+
+    async fn run_completed(&self, run: &RunRef) -> Result<bool> {
+        (**self).run_completed(run).await
     }
 }
 

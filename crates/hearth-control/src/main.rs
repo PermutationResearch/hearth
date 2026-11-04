@@ -813,6 +813,16 @@ async fn serve(config: &Config) -> Result<()> {
             }
         }
     }));
+    // The GitHub Actions runner: one loop per scale set, when configured.
+    if let Some(settings) = config.github_actions.clone() {
+        for set in hearth_control::ci::scale_sets(&settings) {
+            let control = app.control.clone();
+            let pool = pool.clone();
+            loops.push(tokio::spawn(async move {
+                hearth_control::ci::serve(set, control, pool).await;
+            }));
+        }
+    }
     // Routines (T-D16): each due one starts a thread as the person it runs as;
     // then each free teammate takes its next ask.
     let routines = app.clone();

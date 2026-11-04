@@ -430,6 +430,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "egress_retention",
         sql: include_str!("../migrations/0091_egress_retention.sql"),
     },
+    Migration {
+        version: 92,
+        name: "github_actions",
+        sql: include_str!("../migrations/0092_github_actions.sql"),
+    },
 ];
 
 /// The role a serving control plane can act as (`database_role` in the

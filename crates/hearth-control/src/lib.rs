@@ -27,6 +27,7 @@ pub mod audit;
 pub mod auth;
 pub mod authz;
 pub mod billing;
+pub mod ci;
 pub mod commerce;
 pub mod config;
 pub mod console;

@@ -30,6 +30,14 @@ const ADMIN_TOKEN_MARGIN: Duration = Duration::from_secs(60);
 /// alone also retries these.
 const REGISTRATION_RETRIES: &[u16] = &[401, 403];
 
+/// What GitHub says about a repository.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub struct Repository {
+    pub id: i64,
+    #[serde(default)]
+    pub private: bool,
+}
+
 pub struct ClientConfig {
     pub target: Target,
     /// The App's client ID (its numeric App ID also works).
@@ -227,6 +235,25 @@ impl Client {
             .await?
             .expect(204)?;
         Ok(())
+    }
+
+    /// The repository this client serves: its id, for the job gate, and whether
+    /// it is private. Only a repository target has one.
+    pub async fn repository(&self) -> Result<Repository> {
+        let crate::target::Scope::Repository { owner, repo } = self.inner.target.scope() else {
+            return Err(Error::Invalid(
+                "this target is an organization, not a repository".into(),
+            ));
+        };
+        let installation = self.installation_token().await?;
+        let call = Call::new(
+            Method::GET,
+            self.api_url(&format!("/repos/{owner}/{repo}"))?,
+        )
+        .header("accept", "application/vnd.github+json")
+        .header("authorization", format!("Bearer {}", installation.expose()))
+        .header("user-agent", self.user_agent());
+        self.send(&call).await?.json(200)
     }
 
     /// Whether a workflow run is over. The App needs Actions read permission.

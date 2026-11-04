@@ -28,6 +28,7 @@ use crate::{Error, Result};
 
 mod approval_rules;
 mod billing;
+pub mod ci;
 pub mod egress;
 mod heartbox;
 mod notes;

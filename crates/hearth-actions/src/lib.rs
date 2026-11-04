@@ -24,7 +24,7 @@ mod session;
 mod target;
 mod wire;
 
-pub use client::{Client, ClientConfig};
+pub use client::{Client, ClientConfig, Repository};
 pub use error::{ApiError, ApiKind, Error, RateLimitClass, Result};
 pub use http::RetryOptions;
 pub use secret::Secret;

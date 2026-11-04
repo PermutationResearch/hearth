@@ -57,6 +57,9 @@ pub struct Config {
     /// Optional disposable execution; project bindings belong to the installation.
     #[serde(default)]
     pub fleet: Option<crate::fleet::runtime::FleetConfig>,
+    /// Optional GitHub Actions runner. Omitted means no session and no machines.
+    #[serde(default)]
+    pub github_actions: Option<crate::ci::Settings>,
     /// Optional upstream sync: the allowlist of public upstream hosts.
     #[serde(default)]
     pub upstream: Option<crate::upstream::Settings>,
