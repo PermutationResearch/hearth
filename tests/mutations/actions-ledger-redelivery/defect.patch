@@ -1,5 +1,5 @@
 diff --git a/crates/hearth-actions/src/ledger.rs b/crates/hearth-actions/src/ledger.rs
-index 006f224f..197273a9 100644
+index 0a7c97ca..197273a9 100644
 --- a/crates/hearth-actions/src/ledger.rs
 +++ b/crates/hearth-actions/src/ledger.rs
 @@ -155,7 +155,7 @@ impl Ledger {
@@ -11,12 +11,3 @@ index 006f224f..197273a9 100644
              return;
          }
          self.last_applied = Some(message.id);
-@@ -273,6 +273,8 @@ impl Ledger {
-         {
-             runner.state = RunnerState::Registered;
-             runner.since = now;
-+            // Its spare time counts from here: it could not take a job before.
-+            runner.idle_since = Some(now);
-             runner.registered_with_github = true;
-         }
-     }

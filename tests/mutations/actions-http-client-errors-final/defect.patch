@@ -1,5 +1,5 @@
 diff --git a/crates/hearth-actions/src/http.rs b/crates/hearth-actions/src/http.rs
-index 0a3a63c7..4329989f 100644
+index 308a29a3..84d8bbc1 100644
 --- a/crates/hearth-actions/src/http.rs
 +++ b/crates/hearth-actions/src/http.rs
 @@ -155,7 +155,7 @@ impl Http {

@@ -1,12 +1,12 @@
 diff --git a/crates/hearth-actions/src/ledger.rs b/crates/hearth-actions/src/ledger.rs
-index 006f224f..466455d4 100644
+index 0a7c97ca..466455d4 100644
 --- a/crates/hearth-actions/src/ledger.rs
 +++ b/crates/hearth-actions/src/ledger.rs
-@@ -273,6 +273,7 @@ impl Ledger {
-         {
+@@ -274,7 +274,6 @@ impl Ledger {
              runner.state = RunnerState::Registered;
              runner.since = now;
-+            // Its spare time counts from here: it could not take a job before.
+             // Its spare time counts from here: it could not take a job before.
+-            runner.idle_since = Some(now);
              runner.registered_with_github = true;
          }
      }

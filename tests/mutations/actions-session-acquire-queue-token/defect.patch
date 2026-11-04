@@ -1,5 +1,5 @@
 diff --git a/crates/hearth-actions/src/session.rs b/crates/hearth-actions/src/session.rs
-index 2dcb8c1b..5046b5f9 100644
+index 6db833c2..84bcbcad 100644
 --- a/crates/hearth-actions/src/session.rs
 +++ b/crates/hearth-actions/src/session.rs
 @@ -219,8 +219,6 @@ impl Session {

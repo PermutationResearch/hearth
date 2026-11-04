@@ -1,5 +1,5 @@
 diff --git a/crates/hearth-actions/src/client.rs b/crates/hearth-actions/src/client.rs
-index a46ae5ab..3df561a5 100644
+index 0bf836d4..45add2df 100644
 --- a/crates/hearth-actions/src/client.rs
 +++ b/crates/hearth-actions/src/client.rs
 @@ -291,7 +291,8 @@ impl Client {

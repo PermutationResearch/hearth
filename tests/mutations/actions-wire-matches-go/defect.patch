@@ -1,5 +1,5 @@
 diff --git a/crates/hearth-actions/src/client.rs b/crates/hearth-actions/src/client.rs
-index a46ae5ab..78b8f4b9 100644
+index 0bf836d4..74a35ec6 100644
 --- a/crates/hearth-actions/src/client.rs
 +++ b/crates/hearth-actions/src/client.rs
 @@ -427,7 +427,7 @@ fn service_url(base: &str, path: &str, query: &[(&str, &str)]) -> Result<Url> {
