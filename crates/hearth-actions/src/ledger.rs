@@ -18,7 +18,7 @@ use crate::wire::{Job, JobEvent, Message, MessageId, RequestId, Statistics};
 /// Seconds, from any fixed origin. Passed in so tests control time.
 pub type Secs = u64;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Limits {
     pub max_runners: usize,
     /// A runner must be registered this long after being reserved.
@@ -112,6 +112,12 @@ pub struct RunnerRow {
     pub destroying: bool,
     /// The registration was handed over, so GitHub must be told it is gone.
     pub registered_with_github: bool,
+    /// It ran a successful push, so its disk may become the seed.
+    #[serde(default)]
+    pub may_seed: bool,
+    /// The workflow ref of that push: `owner/repo/.github/workflows/x.yml@refs/heads/main`.
+    #[serde(default)]
+    pub seed_ref: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
