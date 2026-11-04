@@ -54,6 +54,15 @@ pub struct World {
     pub carol: String,
 }
 
+/// One journal event and who wrote it.
+#[derive(Debug)]
+pub struct Written {
+    pub kind: String,
+    pub actor_kind: String,
+    pub actor_user: Option<String>,
+    pub payload: Value,
+}
+
 /// An outside tool standing for anything that leaves the machine.
 pub fn deploy_tool(count: Arc<AtomicUsize>) -> Extra {
     Extra {
@@ -576,6 +585,27 @@ impl World {
             .unwrap()
             .iter()
             .map(|r| (r.get(0), r.get(1)))
+            .collect()
+    }
+
+    /// The thread's journal with who wrote each event.
+    pub async fn written(&self, id: &str) -> Vec<Written> {
+        let client = self.h.db.connect().await;
+        client
+            .query(
+                "SELECT kind, actor_kind, actor_user::text, payload FROM thread_events
+                  WHERE thread_id = $1::text::uuid ORDER BY seq",
+                &[&id],
+            )
+            .await
+            .unwrap()
+            .iter()
+            .map(|r| Written {
+                kind: r.get(0),
+                actor_kind: r.get(1),
+                actor_user: r.get(2),
+                payload: r.get(3),
+            })
             .collect()
     }
 

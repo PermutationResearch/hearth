@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/agents.rs b/crates/hearth-control/src/threads/agents.rs
+--- a/crates/hearth-control/src/threads/agents.rs
++++ b/crates/hearth-control/src/threads/agents.rs
+@@ -260,7 +260,7 @@
+                 self.publish(child.id, Live::Event(event));
+                 drop(client);
+                 if state == "waiting_approval" {
+-                    match self.end_waiting(&child, &Principal::System).await {
++                    match self.end_waiting(&child, &thread.starter()).await {
+                         Ok(()) | Err(Error::Conflict(_)) => {}
+                         Err(error) => return Err(error),
+                     }

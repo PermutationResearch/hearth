@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/journal.rs b/crates/hearth-control/src/threads/journal.rs
+--- a/crates/hearth-control/src/threads/journal.rs
++++ b/crates/hearth-control/src/threads/journal.rs
+@@ -364,7 +364,7 @@
+         "SELECT actor_kind, actor_user FROM thread_events WHERE thread_id = $1 AND kind = 'turn.cancel_requested' AND seq > coalesce((SELECT max(seq) FROM thread_events WHERE thread_id = $1 AND kind = ANY($2)), 0) ORDER BY seq DESC LIMIT 1",
+         &[&id, &RUN_INPUTS.as_slice()],
+     ).await?.map(|row| match (row.get::<_, &str>(0), row.get::<_, Option<Uuid>>(1)) {
+-        ("user", Some(id)) => Principal::User { id, instance_admin: false },
++        (_, Some(id)) => Principal::User { id, instance_admin: false },
+         _ => Principal::System,
+     }))
+ }

@@ -760,6 +760,11 @@ function JournalItem({ item, steer, team, onChanges, revertThread }: { item: Ite
             {item.to && item.to.length > 0 && (
               <span className="j-to small">To {item.to.map((h) => `@${h}`).join(", ")} · </span>
             )}
+            {item.byThread && (
+              <span className="j-to small">
+                From <Link to={`/threads/${encodeURIComponent(item.byThread)}`}>another thread's agent</Link> ·{" "}
+              </span>
+            )}
             {item.text}
           </div>
           <div className="j-actions">

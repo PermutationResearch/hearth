@@ -377,6 +377,14 @@ impl Thread {
         }
     }
 
+    /// The thread's agent as the author of what it writes to another thread.
+    fn as_agent(&self) -> Author {
+        Author::Agent {
+            person: self.started_by,
+            thread: self.id,
+        }
+    }
+
     fn system(&self) -> String {
         self.system_with(SYSTEM, prompts::VIEW_DOC, self.notes.as_deref())
     }
@@ -471,6 +479,8 @@ pub(super) struct Origin {
     pub configuration_reload: bool,
     /// The parent's `spawn_agent` request that started it ([`agents`]).
     pub spawn: Option<agents::Spawn>,
+    /// The thread whose agent asked a teammate for this work ([`teammates`]).
+    pub asked_by_agent: Option<Uuid>,
 }
 
 /// What a person may set when starting a thread on a task (TS-D2); the
@@ -1362,13 +1372,22 @@ impl Threads {
         if let Some(notes) = &notes {
             payload["notes_sha256"] = json!(hex(&Sha256::digest(notes.as_bytes())));
         }
-        let created = insert_event(&tx, row.id, actor, "thread.created", payload).await?;
+        // An agent wrote a thread it started, under its person's authority:
+        // the audit row below stays the person's, the journal says who wrote it.
+        let author = match row.parent.or(row.origin.asked_by_agent) {
+            Some(by) => Author::Agent {
+                person: row.started_by,
+                thread: by,
+            },
+            None => actor.into(),
+        };
+        let created = insert_event_by(&tx, row.id, author, "thread.created", payload).await?;
         let owner = self.claim(&tx, row.id).await?;
         let mut message = json!({"text": text});
         if let Some(turn) = turn_id {
             message["turn_id"] = json!(turn);
         }
-        let initial = insert_event(&tx, row.id, actor, "user.message", message).await?;
+        let initial = insert_event_by(&tx, row.id, author, "user.message", message).await?;
         let succeeded = match &handover {
             Some(handover) => Some(
                 insert_event(
@@ -2378,6 +2397,32 @@ impl Threads {
         if who.user_id().is_none() {
             return Err(Error::Denied("only people send messages".into()));
         }
+        self.start_turn(
+            id,
+            who.into(),
+            text,
+            turn_id,
+            audit_thread.map(|t| (who, t)),
+        )
+        .await
+    }
+
+    /// A parent's message to its subagent: the same turn, written as the
+    /// parent's agent. It is not a message from a person, so it is not audited
+    /// as one.
+    async fn steer(&self, child: Uuid, parent: &Thread, text: &str) -> Result<()> {
+        self.start_turn(child, parent.as_agent(), text, None, None)
+            .await
+    }
+
+    async fn start_turn(
+        &self,
+        id: Uuid,
+        author: Author,
+        text: &str,
+        turn_id: Option<String>,
+        audit: Option<(&Principal, &Thread)>,
+    ) -> Result<()> {
         if self.fleet_command(id).await?.is_some() {
             return Err(Error::Conflict(
                 "fleet worker continuation requires a new fenced attempt from its coordinator"
@@ -2410,8 +2455,8 @@ impl Threads {
         if let Some(turn) = turn_id {
             payload["turn_id"] = json!(turn);
         }
-        let event = insert_event(&tx, id, who, "user.message", payload).await?;
-        if let Some(thread) = audit_thread {
+        let event = insert_event_by(&tx, id, author, "user.message", payload).await?;
+        if let Some((who, thread)) = audit {
             Self::audit_message(&tx, who, thread).await?;
         }
         tx.commit().await?;

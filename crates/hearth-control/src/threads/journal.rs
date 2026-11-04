@@ -63,6 +63,30 @@ pub(super) async fn lock_current_run(tx: &impl GenericClient) -> Result<()> {
     Ok(())
 }
 
+/// Who wrote a journal event. This is not who is allowed to do something: a
+/// [`Principal`] answers that, and an agent's authority stays its person's
+/// ([`Thread::starter`]). An `Author` cannot be passed where a person decides.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Author {
+    Person(Uuid),
+    /// A thread's agent, writing for the person it runs under
+    /// (docs/plans/child-agent-governance.md, slice 1).
+    Agent {
+        person: Uuid,
+        thread: Uuid,
+    },
+    System,
+}
+
+impl From<&Principal> for Author {
+    fn from(actor: &Principal) -> Self {
+        match actor {
+            Principal::User { id, .. } => Author::Person(*id),
+            Principal::System | Principal::LocalAdmin => Author::System,
+        }
+    }
+}
+
 /// Append one journal event. Call it holding the thread's row lock
 /// ([`lock`]), inside a transaction: the event takes the thread's next seq and
 /// its machine's next number, whose counter row stays locked until commit
@@ -74,12 +98,33 @@ pub(super) async fn insert_event(
     thread: Uuid,
     actor: &Principal,
     kind: &str,
+    payload: Value,
+) -> Result<StoredEvent> {
+    insert_event_by(client, thread, actor.into(), kind, payload).await
+}
+
+/// The same, naming the event's author. An agent's event also carries the
+/// acting thread as `by_thread`, in the payload the integrity chain covers.
+pub(super) async fn insert_event_by(
+    client: &impl GenericClient,
+    thread: Uuid,
+    author: Author,
+    kind: &str,
     mut payload: Value,
 ) -> Result<StoredEvent> {
     keep_out_nul(&mut payload);
-    let (actor_kind, actor_user) = match actor {
-        Principal::User { id, .. } => ("user", Some(*id)),
-        Principal::System | Principal::LocalAdmin => ("system", None),
+    let (actor_kind, actor_user) = match author {
+        Author::Person(person) => ("user", Some(person)),
+        Author::Agent { person, thread: by } => {
+            let Value::Object(fields) = &mut payload else {
+                return Err(Error::Internal(format!(
+                    "an agent's {kind} event has no object payload"
+                )));
+            };
+            fields.insert("by_thread".into(), json!(by));
+            ("agent", Some(person))
+        }
+        Author::System => ("system", None),
     };
     let counter = client
         .query_one(
@@ -309,15 +354,17 @@ pub(super) fn now() -> i64 {
 }
 
 /// A cancellation belongs to the current run input and survives process loss.
+/// Only a person's request ends a turn in that person's name: when an agent
+/// asked, Hearth ends the turn, and the request itself names the agent.
 pub(super) async fn requested_cancel(
     client: &impl GenericClient,
     id: Uuid,
 ) -> Result<Option<Principal>> {
     Ok(client.query_opt(
-        "SELECT actor_user FROM thread_events WHERE thread_id = $1 AND kind = 'turn.cancel_requested' AND seq > coalesce((SELECT max(seq) FROM thread_events WHERE thread_id = $1 AND kind = ANY($2)), 0) ORDER BY seq DESC LIMIT 1",
+        "SELECT actor_kind, actor_user FROM thread_events WHERE thread_id = $1 AND kind = 'turn.cancel_requested' AND seq > coalesce((SELECT max(seq) FROM thread_events WHERE thread_id = $1 AND kind = ANY($2)), 0) ORDER BY seq DESC LIMIT 1",
         &[&id, &RUN_INPUTS.as_slice()],
-    ).await?.map(|row| match row.get::<_, Option<Uuid>>(0) {
-        Some(id) => Principal::User { id, instance_admin: false },
-        None => Principal::System,
+    ).await?.map(|row| match (row.get::<_, &str>(0), row.get::<_, Option<Uuid>>(1)) {
+        ("user", Some(id)) => Principal::User { id, instance_admin: false },
+        _ => Principal::System,
     }))
 }

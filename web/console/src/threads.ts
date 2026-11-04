@@ -19,7 +19,7 @@ export type CallStatus =
 export type RenderSize = { scheme: "light" | "dark"; width: number; height: number };
 
 export type Item =
-  | { kind: "user"; seq: number; text: string; at: number; to?: string[] }
+  | { kind: "user"; seq: number; text: string; at: number; to?: string[]; byThread?: string }
   | { kind: "mention"; seq: number; handle: string; thread?: string; reason?: string }
   | { kind: "agent"; seq: number; text: string }
   | {
@@ -213,7 +213,14 @@ export function timeline(events: ThreadEvent[]): Item[] {
         break;
       case "user.message":
         ended = false;
-        items.push({ kind: "user", seq: e.seq, text: str(p.text), at: e.at_unix });
+        items.push({
+          kind: "user",
+          seq: e.seq,
+          text: str(p.text),
+          at: e.at_unix,
+          // Another thread's agent wrote it, for the same person.
+          ...(e.actor_kind === "agent" ? { byThread: str(p.by_thread) } : {}),
+        });
         break;
       case "provider.session.started": {
         const next = scopeOf(p.scope);
