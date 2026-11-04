@@ -109,7 +109,7 @@ impl Response {
         if self.status == expected {
             Ok(self)
         } else {
-            Err(Error::Api(self.into_error()))
+            Err(Error::Api(Box::new(self.into_error())))
         }
     }
 

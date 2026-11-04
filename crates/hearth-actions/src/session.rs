@@ -181,7 +181,7 @@ impl Session {
                 .map(Some)
                 .map_err(|message| response.decode_error(message)),
             401 => Err(expired(response.into_error())),
-            _ => Err(Error::Api(response.into_error())),
+            _ => Err(Error::Api(Box::new(response.into_error()))),
         }
     }
 
@@ -199,7 +199,7 @@ impl Session {
         match response.status {
             204 => Ok(()),
             401 => Err(expired(response.into_error())),
-            _ => Err(Error::Api(response.into_error())),
+            _ => Err(Error::Api(Box::new(response.into_error()))),
         }
     }
 
@@ -234,7 +234,7 @@ impl Session {
 
 fn expired(mut error: crate::error::ApiError) -> Error {
     error.kind = ApiKind::QueueTokenExpired;
-    Error::Api(error)
+    Error::Api(Box::new(error))
 }
 
 fn state_from(session: WireSession) -> Result<State> {

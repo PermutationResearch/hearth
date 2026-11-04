@@ -371,7 +371,7 @@ impl Client {
         let response = self.send(&call).await?;
         // Any 2xx is success for this exchange, as in the Go client.
         if !(200..300).contains(&response.status) {
-            return Err(Error::Api(response.into_error()));
+            return Err(Error::Api(Box::new(response.into_error())));
         }
         let connection: Connection = crate::wire::decode(&response.body)
             .map_err(|message| response.decode_error(message))?;

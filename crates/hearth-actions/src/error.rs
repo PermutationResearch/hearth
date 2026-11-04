@@ -15,7 +15,7 @@ pub enum Error {
         message: String,
     },
     /// GitHub answered with something other than what the call expects.
-    Api(ApiError),
+    Api(Box<ApiError>),
     /// GitHub's answer had the expected status but could not be read.
     Decode { url: String, message: String },
 }
