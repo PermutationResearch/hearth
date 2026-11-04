@@ -8,6 +8,8 @@
   broken,
   discarding,
   nftablesHost,
+  edge,
+  classed,
 }:
 let
   has = sub: s: lib.hasInfix sub s;
