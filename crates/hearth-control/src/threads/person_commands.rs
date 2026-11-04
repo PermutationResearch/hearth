@@ -259,6 +259,7 @@ impl Threads {
         let who = Principal::User {
             id: person,
             instance_admin: false,
+            via: crate::principal::Via::Internal,
         };
         let command = payload["command"].as_str().unwrap_or_default().to_owned();
         let timeout = payload["timeout_secs"].as_u64().unwrap_or(120);

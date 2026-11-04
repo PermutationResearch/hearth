@@ -83,6 +83,11 @@ export function createApi(deps: ApiDeps) {
       deps.signIn(deps.here());
       throw new ApiError(401, "Signed out");
     }
+    if (res.status === 403 && (data as { code?: unknown } | undefined)?.code === "recent_sign_in_required") {
+      // Signing in again makes the session recent; the person then retries.
+      deps.signIn(deps.here());
+      throw new ApiError(403, "Sign in again to do this");
+    }
     if (!res.ok) {
       const message = (data as { error?: unknown } | undefined)?.error;
       throw new ApiError(res.status, typeof message === "string" ? message : `${res.status} ${res.statusText}`);

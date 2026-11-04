@@ -247,8 +247,13 @@ impl Threads {
         let provider = new.provider.unwrap_or_else(|| "builtin".into());
         self.check_provider_selection(Some(&provider), model.as_deref(), machine.id)
             .await?;
-        let mode = new.mode.unwrap_or_else(|| "auto".into());
+        let mode = who
+            .mode_for_token(new.mode)?
+            .unwrap_or_else(|| "auto".into());
         check_mode(&mode)?;
+        if mode == "auto" {
+            who.require_recent_sign_in("Auto mode on a teammate")?;
+        }
         // `~`: each thread works in the home of the person it acts for.
         let workdir = new.workdir.unwrap_or_else(|| "~".into());
         check_workdir(&workdir)?;
@@ -486,6 +491,7 @@ impl Threads {
         let who = Principal::User {
             id: settings.runs_as,
             instance_admin: false,
+            via: crate::principal::Via::Internal,
         };
         let m = self
             .mate_for(
@@ -703,6 +709,7 @@ impl Threads {
             let who = Principal::User {
                 id: ask.asked_by,
                 instance_admin: false,
+                via: crate::principal::Via::Internal,
             };
             let new = NewThread {
                 message: ask.message.clone(),

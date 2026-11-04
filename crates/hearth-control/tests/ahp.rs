@@ -61,9 +61,33 @@ async fn dial(addr: std::net::SocketAddr, token: &str) -> Result<WebSocketStream
 }
 
 impl Ahp {
+    /// With the CLI token: what a client holding the person's token file gets.
     async fn connect(addr: std::net::SocketAddr, token: &str) -> Ahp {
+        Ahp::over(dial(addr, token).await.expect("upgrade"))
+    }
+
+    /// From the person's browser: their cookie, with this site's Origin.
+    async fn in_browser(w: &World, addr: std::net::SocketAddr, token: &str) -> Ahp {
+        let session = w.h.browsers.lock().unwrap().get(token).cloned().unwrap();
+        let mut request = format!("ws://{addr}/api/v1/teams/acme/machines/dev/ahp")
+            .into_client_request()
+            .unwrap();
+        let headers = request.headers_mut();
+        headers.insert(
+            "cookie",
+            format!("hearth_session={session}").parse().unwrap(),
+        );
+        headers.insert("origin", w.h.app.web.origin.parse().unwrap());
+        let stream = TcpStream::connect(addr).await.unwrap();
+        let (ws, _) = tokio_tungstenite::client_async(request, stream)
+            .await
+            .unwrap();
+        Ahp::over(ws)
+    }
+
+    fn over(ws: WebSocketStream<TcpStream>) -> Ahp {
         Ahp {
-            ws: dial(addr, token).await.expect("upgrade"),
+            ws,
             next_id: 1,
             next_seq: 1,
             inbox: VecDeque::new(),
@@ -440,7 +464,7 @@ async fn a_tool_call_waits_for_confirmation_and_a_viewer_is_refused() {
     w.settled(&id).await;
     let chat = format!("ahp-chat:/{id}");
 
-    let mut alice = Ahp::connect(addr, &w.alice).await;
+    let mut alice = Ahp::in_browser(&w, addr, &w.alice).await;
     alice.initialize(json!([])).await;
     let snapshot = chat_of(&alice.subscribe(&chat).await);
     assert_eq!(snapshot.status, 24, "input needed");
@@ -456,7 +480,7 @@ async fn a_tool_call_waits_for_confirmation_and_a_viewer_is_refused() {
         "{card}"
     );
 
-    let mut bob = Ahp::connect(addr, &w.bob).await;
+    let mut bob = Ahp::in_browser(&w, addr, &w.bob).await;
     bob.initialize(json!([chat])).await;
     let seq = bob
         .dispatch(
@@ -621,7 +645,7 @@ async fn reconnecting_from_every_server_seq_gives_the_same_history() {
 
     // A client that follows from the start: an AHP session, two turns, an
     // approval in the middle.
-    let mut first = Ahp::connect(addr, &w.alice).await;
+    let mut first = Ahp::in_browser(&w, addr, &w.alice).await;
     first.initialize(json!([])).await;
     let id = uuid::Uuid::new_v4();
     let chat = format!("ahp-chat:/{id}");
@@ -693,7 +717,7 @@ async fn reconnecting_from_every_server_seq_gives_the_same_history() {
             .map(|a| a["serverSeq"].as_u64().unwrap()),
     );
     for last in points {
-        let mut again = Ahp::connect(addr, &w.alice).await;
+        let mut again = Ahp::in_browser(&w, addr, &w.alice).await;
         let reply = again
             .request(
                 "reconnect",
@@ -712,7 +736,7 @@ async fn reconnecting_from_every_server_seq_gives_the_same_history() {
     }
 
     // A fresh subscriber's snapshot is the folded history.
-    let mut late = Ahp::connect(addr, &w.alice).await;
+    let mut late = Ahp::in_browser(&w, addr, &w.alice).await;
     late.initialize(json!([])).await;
     let snapshot = late.subscribe(&chat).await;
     assert_eq!(chat_of(&snapshot), final_chat);
@@ -724,7 +748,7 @@ async fn reconnecting_from_every_server_seq_gives_the_same_history() {
     assert!(snapshot["fromSeq"].as_u64().unwrap() >= max);
 
     // A client from a host whose history it got ahead of gets snapshots.
-    let mut ahead = Ahp::connect(addr, &w.alice).await;
+    let mut ahead = Ahp::in_browser(&w, addr, &w.alice).await;
     let reply = ahead
         .request(
             "reconnect",
@@ -785,7 +809,9 @@ async fn strangers_cannot_connect_and_access_is_checked_while_connected() {
     w.settled(&id).await;
     let mut alice = Ahp::connect(addr, &w.alice).await;
     alice.initialize(json!([chat])).await;
-    let (status, _) = w.call(&w.alice, "POST", "/auth/logout", None).await;
+    let (status, _, _) =
+        w.h.call_cli("POST", "/auth/logout", Some(&w.alice), None)
+            .await;
     assert!(status.is_success(), "{status}");
     let model_requests = w.chat.requests().len();
     assert_eq!(model_requests, 2, "both authorized turns finished");
@@ -897,4 +923,42 @@ async fn session_directories_resolve_before_the_first_turn_and_stay_consistent()
             expected_uris
         );
     }
+}
+
+#[tokio::test]
+async fn a_token_cannot_approve_over_the_socket() {
+    let w = world(
+        vec![
+            Reply::tool("d1", "deploy", json!({"env": "prod"})),
+            Reply::text("deployed").expecting("deployed prod"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let addr = serve(&w).await;
+    let id = w.start("ship it", json!({})).await;
+    w.settled(&id).await;
+    let chat = format!("ahp-chat:/{id}");
+    let mut token = Ahp::connect(addr, &w.alice).await;
+    token.initialize(json!([])).await;
+    let snapshot = chat_of(&token.subscribe(&chat).await);
+    let turn = snapshot.active_turn.clone().expect("the paused run");
+    let seq = token
+        .dispatch(
+            &chat,
+            json!({"type": "chat/toolCallConfirmed", "turnId": turn.id, "toolCallId": "d1",
+                   "approved": true, "confirmed": "user-action"}),
+        )
+        .await;
+    let refused = token.action().await;
+    assert_eq!(refused["origin"]["clientSeq"], seq);
+    assert!(
+        refused["rejectionReason"]
+            .as_str()
+            .unwrap()
+            .contains("needs a browser"),
+        "{refused}"
+    );
+    assert_eq!(w.call_state(&id, "d1").await, "pending_approval");
+    assert_eq!(w.deploys.load(Ordering::SeqCst), 0);
 }

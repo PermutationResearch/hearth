@@ -201,8 +201,11 @@ impl Threads {
         let mode = new
             .mode
             .or_else(|| mate.as_ref().map(|m| m.mode.clone()))
-            .unwrap_or_else(|| "auto".into());
+            .unwrap_or_else(|| "ask".into());
         check_mode(&mode)?;
+        if mode == "auto" {
+            who.require_recent_sign_in("Auto mode on a routine")?;
+        }
         let workdir = new
             .workdir
             .or_else(|| mate.as_ref().map(|m| m.workdir.clone()))
@@ -277,6 +280,11 @@ impl Threads {
         control
             .require_on(who, Action::UpdateRoutine, r.team, r.machine)
             .await?;
+        // An `auto` routine runs what it says with nobody present, so changing
+        // anything about one is as strong as switching it on.
+        if r.mode == "auto" || change.mode.as_deref() == Some("auto") {
+            who.require_recent_sign_in("Changing an auto routine")?;
+        }
         if r.requires_verify_review && change.verify.is_none() {
             return Err(Error::Invalid(
                 "review and explicitly save this routine's verification command first".into(),
@@ -481,6 +489,9 @@ impl Threads {
             control
                 .require_on(who, Action::RunRoutine, r.team, r.machine)
                 .await?;
+            if r.mode == "auto" {
+                who.require_browser("Running an auto routine")?;
+            }
             if busy(&tx, id).await? {
                 return Err(Error::Conflict(format!(
                     "{}'s last thread is still working",
@@ -571,6 +582,7 @@ impl Threads {
             let who = Principal::User {
                 id: r.runs_as,
                 instance_admin: false,
+                via: crate::principal::Via::Internal,
             };
             match self
                 .start_firing(control, &who, &r, firing, Some(due))

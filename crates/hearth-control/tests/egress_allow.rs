@@ -167,6 +167,7 @@ async fn someone_who_may_not_view_the_machine_cannot_ask() {
     let outsider = Principal::User {
         id: Uuid::new_v4(),
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     };
     let asked = w
         .control

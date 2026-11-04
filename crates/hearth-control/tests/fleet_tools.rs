@@ -166,6 +166,7 @@ async fn fixture(replies: Vec<Reply>) -> (World, Threads, ScriptedModel, Uuid, P
     let who = Principal::User {
         id: user,
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     };
     drop(c);
     let chat = ScriptedModel::start(replies).await.unwrap();

@@ -641,6 +641,7 @@ async fn due_owner_retention_preserves_home_diagnostics_before_discarding_uncoll
     let owner = Principal::User {
         id: row.get(3),
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     };
     let coordinator: Uuid = row.get(4);
     let machine: Uuid = row.get(5);

@@ -34,9 +34,9 @@ use crate::secret::constant_time_eq;
 use crate::service::{AuditFilter, Control, EmailScope, MachineResize, NewMachine};
 use crate::service::{IssuedCertificate, TunnelTicket};
 use crate::threads::{
-    Live, MachineAccess, NewAsk, NewBoard, NewGoal, NewGoalRun, NewLoop, NewPost, NewRoutine,
-    NewRun, NewTeammate, NewThread, Revert, RoutineChange, StartTask, Successor, TeammateChange,
-    Threads,
+    DecisionKind, Live, MachineAccess, NewAsk, NewBoard, NewGoal, NewGoalRun, NewLoop, NewPost,
+    NewRoutine, NewRun, NewTeammate, NewThread, Revert, RoutineChange, StartTask, Successor,
+    TeammateChange, Threads,
 };
 
 pub struct App<R: HostRpc, P: IdentityProvider> {
@@ -80,6 +80,8 @@ type Shared<R, P> = State<Arc<App<R, P>>>;
 pub enum ApiError {
     Unauthenticated,
     Service(Error),
+    /// A token asked to approve: here is where a person can.
+    DecisionLink(String),
 }
 
 impl From<Error> for ApiError {
@@ -91,6 +93,31 @@ impl From<Error> for ApiError {
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let (status, message) = match self {
+            ApiError::DecisionLink(url) => {
+                return (
+                    StatusCode::FORBIDDEN,
+                    Json(json!({
+                        "error": format!("Approving needs a browser: a CLI token cannot do this. Open {url}"),
+                        "code": "browser_required",
+                        "decision_url": url,
+                    })),
+                )
+                    .into_response();
+            }
+            ApiError::Service(Error::BrowserRequired(m)) => {
+                return (
+                    StatusCode::FORBIDDEN,
+                    Json(json!({"error": m, "code": "browser_required"})),
+                )
+                    .into_response();
+            }
+            ApiError::Service(Error::RecentSignInRequired(m)) => {
+                return (
+                    StatusCode::FORBIDDEN,
+                    Json(json!({"error": m, "code": "recent_sign_in_required"})),
+                )
+                    .into_response();
+            }
             ApiError::Unauthenticated => (
                 StatusCode::UNAUTHORIZED,
                 "sign in first: hearth login".to_string(),
@@ -101,6 +128,10 @@ impl IntoResponse for ApiError {
                 Error::Conflict(m) => (StatusCode::CONFLICT, m),
                 Error::Invalid(m) => (StatusCode::BAD_REQUEST, m),
                 Error::Host(m) => (StatusCode::BAD_GATEWAY, m),
+                Error::TooMany(m) => (StatusCode::TOO_MANY_REQUESTS, m),
+                Error::BrowserRequired(m) | Error::RecentSignInRequired(m) => {
+                    (StatusCode::FORBIDDEN, m)
+                }
                 Error::Internal(m) => {
                     // Internal details (SQL, paths) stay in the server log.
                     eprintln!("hearth-control: internal error: {m}");
@@ -457,6 +488,14 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         .route(
             "/api/v1/threads/{id}/tool-calls/{call}/approve",
             post(approve_tool::<R, P>),
+        )
+        .route(
+            "/api/v1/decision-links/{token}",
+            get(show_decision_link::<R, P>),
+        )
+        .route(
+            "/api/v1/decision-links/{token}/approve",
+            post(approve_decision_link::<R, P>),
         )
         .route(
             "/api/v1/threads/{id}/tool-calls/{call}/deny",
@@ -1585,7 +1624,8 @@ async fn grant<R: HostRpc, P: IdentityProvider>(
     let user = app.control.user_by_email_for(&who, scope, &email).await?;
     app.control
         .grant(&who, &team, &machine, user, req.role)
-        .await?;
+        .await
+        .map_err(in_console(&app, format!("/machines/{team}/{machine}")))?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -2519,6 +2559,7 @@ async fn create_router<R: HostRpc, P: IdentityProvider>(
     Json(req): Json<CreateRouterBody>,
 ) -> ApiResult<(StatusCode, Json<Value>)> {
     let who = principal(&app, &headers).await?;
+    who.require_browser("Creating a router")?;
     let thread = app
         .threads
         .create_router(
@@ -2644,7 +2685,8 @@ async fn patch_thread<R: HostRpc, P: IdentityProvider>(
             req.mode.as_deref(),
             req.token_budget,
         )
-        .await?;
+        .await
+        .map_err(in_console(&app, format!("/threads/{id}")))?;
     Ok(Json(json!(thread)))
 }
 
@@ -2813,10 +2855,73 @@ async fn approve_tool<R: HostRpc, P: IdentityProvider>(
     Path((id, call)): Path<(uuid::Uuid, String)>,
 ) -> ApiResult<StatusCode> {
     let who = principal(&app, &headers).await?;
+    if who.is_token() {
+        return Err(decision_link(&app, &who, id, DecisionKind::ToolCall, &call).await?);
+    }
     app.threads
         .decide(&app.control, &who, id, &call, true)
         .await?;
     Ok(StatusCode::ACCEPTED)
+}
+
+/// Where a token is sent to have a person make this decision.
+async fn decision_link<R: HostRpc, P: IdentityProvider>(
+    app: &App<R, P>,
+    who: &Principal,
+    thread: uuid::Uuid,
+    kind: DecisionKind,
+    target: &str,
+) -> ApiResult<ApiError> {
+    let token = app
+        .threads
+        .mint_decision_link(&app.control, who, thread, kind, target)
+        .await?;
+    Ok(ApiError::DecisionLink(format!(
+        "{}/decide/{token}",
+        app.web.origin
+    )))
+}
+
+/// A token's refusal, with the console page where a person can do it.
+fn in_console<R: HostRpc, P: IdentityProvider>(
+    app: &App<R, P>,
+    path: String,
+) -> impl FnOnce(Error) -> Error {
+    let origin = app.web.origin.clone();
+    move |err| match err {
+        Error::BrowserRequired(message) => {
+            Error::BrowserRequired(format!("{message} Open {origin}{path}"))
+        }
+        other => other,
+    }
+}
+
+/// `GET /api/v1/decision-links/{token}`: what the link would decide. Uses nothing up.
+async fn show_decision_link<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(token): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(
+        app.threads
+            .decision_link(&app.control, &who, &token)
+            .await?,
+    ))
+}
+
+/// `POST /api/v1/decision-links/{token}/approve`: never on a GET.
+async fn approve_decision_link<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(token): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let thread = app
+        .threads
+        .approve_decision_link(&app.control, &who, &token)
+        .await?;
+    Ok(Json(json!({ "thread": thread })))
 }
 
 async fn deny_tool<R: HostRpc, P: IdentityProvider>(
@@ -2848,7 +2953,8 @@ async fn answer_tool<R: HostRpc, P: IdentityProvider>(
     let who = principal(&app, &headers).await?;
     app.threads
         .answer(&app.control, &who, id, &call, &req.answers)
-        .await?;
+        .await
+        .map_err(in_console(&app, format!("/threads/{id}")))?;
     Ok(StatusCode::ACCEPTED)
 }
 
@@ -2923,6 +3029,12 @@ async fn approve_provider_permission<R: HostRpc, P: IdentityProvider>(
     Path((id, permission)): Path<(uuid::Uuid, uuid::Uuid)>,
 ) -> ApiResult<StatusCode> {
     let who = principal(&app, &headers).await?;
+    if who.is_token() {
+        let target = permission.to_string();
+        return Err(
+            decision_link(&app, &who, id, DecisionKind::ProviderPermission, &target).await?,
+        );
+    }
     app.threads
         .provider_sessions()?
         .decide_permission(&app.control, &who, id, permission, true)
@@ -4223,7 +4335,8 @@ async fn add_approval_rule<R: HostRpc, P: IdentityProvider>(
     let rules = app
         .control
         .add_approval_rule(&who, &team, &rule, &tools)
-        .await?;
+        .await
+        .map_err(in_console(&app, format!("/rules/{team}")))?;
     Ok((StatusCode::CREATED, Json(rules)))
 }
 
@@ -4233,7 +4346,10 @@ async fn remove_approval_rule<R: HostRpc, P: IdentityProvider>(
     Path((team, id)): Path<(String, i64)>,
 ) -> ApiResult<StatusCode> {
     let who = principal(&app, &headers).await?;
-    app.control.remove_approval_rule(&who, &team, id).await?;
+    app.control
+        .remove_approval_rule(&who, &team, id)
+        .await
+        .map_err(in_console(&app, format!("/rules/{team}")))?;
     Ok(StatusCode::NO_CONTENT)
 }
 

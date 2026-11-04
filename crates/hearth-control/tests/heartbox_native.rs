@@ -64,6 +64,7 @@ impl Fixture {
         let who = Principal::User {
             id: user,
             instance_admin: false,
+            via: hearth_control::principal::Via::Internal,
         };
         let run = store
             .create(
@@ -265,6 +266,7 @@ async fn ordinary_machine_deletion_cannot_bypass_heartbox_artifact_preservation(
     let who = Principal::User {
         id: f.user,
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     };
     let error =
         f.h.app
@@ -400,6 +402,7 @@ async fn native_start_refuses_cancellation_while_the_environment_is_still_creati
             &Principal::User {
                 id: f.user,
                 instance_admin: false,
+                via: hearth_control::principal::Via::Internal,
             },
             f.attempt.run,
         )
@@ -440,6 +443,7 @@ async fn historical_binding_allows_owned_cleanup_after_membership_revocation() {
     let former_member = Principal::User {
         id: f.user,
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     };
     let before = f.h.app.control.rpc().calls().len();
     assert!(
@@ -637,6 +641,7 @@ async fn ordinary_start_cannot_revive_a_cancelled_native_worker() {
     let who = Principal::User {
         id: f.user,
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     };
     f.store.cancel(&who, f.attempt.run).await.unwrap();
     let before = f.h.app.control.rpc().calls().len();
@@ -662,6 +667,7 @@ async fn ordinary_tunnel_cannot_wake_a_cancelled_native_worker() {
     let who = Principal::User {
         id: f.user,
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     };
     f.store.cancel(&who, f.attempt.run).await.unwrap();
     let before = f.h.app.control.rpc().calls().len();

@@ -765,6 +765,9 @@ impl<R: HostRpc> Control<R> {
         id: Uuid,
         allow: bool,
     ) -> Result<AllowOutcome> {
+        if allow {
+            who.require_browser("Allowing a network destination")?;
+        }
         self.require(who, Action::ManageEgress, Target::default())
             .await?;
         let decider = match who {

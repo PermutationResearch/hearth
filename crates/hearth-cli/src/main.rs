@@ -51,6 +51,7 @@ TEAMS
 
 MACHINES (named <team>/<machine>)
   machine list <team>
+  (create, stop, resize, clone and delete need the console; a CLI token can only start)
   machine create <team>/<name> --image <image> [--vcpus 2] [--mem-mib 1024] [--disk-gib N]
   machine show <team>/<name>
   machine start <team>/<name>           boots it and waits for SSH
@@ -86,9 +87,9 @@ THREADS (the machine's agent; a thread is named by its id)
                                         following later turns)
   thread send <id> '<message>' [--attach]
   thread calls <id>                     tool calls, with the ids approve and deny take
-  thread approve <id> <call> [--attach]
-  thread deny <id> <call> [--attach]
-  thread mode <id> auto|ask
+  thread approve <id> <call> [--attach]  prints a link: a person approves in a browser
+  thread deny <id> <call> [--attach]     works from the CLI: it only reduces authority
+  thread mode <id> auto|ask              auto needs the console
   thread budget <id> <tokens>|none
   thread cancel <id>
 

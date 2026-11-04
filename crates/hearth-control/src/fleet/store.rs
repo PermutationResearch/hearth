@@ -960,6 +960,7 @@ pub(super) async fn event(
         Principal::User {
             id: user,
             instance_admin: false,
+            via: crate::principal::Via::Internal,
         }
     } else {
         Principal::System

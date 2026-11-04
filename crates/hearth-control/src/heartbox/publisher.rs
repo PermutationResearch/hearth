@@ -676,6 +676,7 @@ fn owner(p: &Publication) -> Principal {
     Principal::User {
         id: p.owner_id,
         instance_admin: false,
+        via: crate::principal::Via::Internal,
     }
 }
 async fn join(handles: Vec<JoinHandle<()>>) -> Result<()> {

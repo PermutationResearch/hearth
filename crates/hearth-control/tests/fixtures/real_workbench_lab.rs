@@ -198,6 +198,7 @@ impl Lab {
         let who = Principal::User {
             id: Uuid::new_v4(),
             instance_admin: false,
+            via: hearth_control::principal::Via::Internal,
         };
         let team = format!("wb-{}", tag.simple());
         let root = format!(

@@ -93,10 +93,12 @@ impl Database {
         let alice = Principal::User {
             id: alice,
             instance_admin: false,
+            via: hearth_control::principal::Via::Internal,
         };
         let bob = Principal::User {
             id: bob,
             instance_admin: false,
+            via: hearth_control::principal::Via::Internal,
         };
         let store = HeartboxStore::new(pool.clone());
         let session = store

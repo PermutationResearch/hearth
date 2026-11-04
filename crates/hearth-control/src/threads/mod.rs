@@ -61,6 +61,7 @@ mod calls;
 mod changes;
 mod compaction;
 mod configuration;
+mod decision_links;
 mod eval;
 mod evals;
 mod evaluation_grants;
@@ -80,6 +81,7 @@ mod person_commands;
 mod previews;
 mod progress;
 mod providers;
+pub use decision_links::DecisionKind;
 mod questions;
 mod recovery;
 mod redaction;
@@ -381,6 +383,7 @@ impl Thread {
         Principal::User {
             id: self.started_by,
             instance_admin: false,
+            via: crate::principal::Via::Internal,
         }
     }
 
@@ -1059,6 +1062,10 @@ impl Threads {
         origin: Origin,
         provider: Option<&str>,
     ) -> Result<Thread> {
+        let new = NewThread {
+            mode: who.mode_for_token(new.mode)?,
+            ..new
+        };
         let user = who
             .user_id()
             .ok_or_else(|| Error::Denied("only people start threads".into()))?;
@@ -1672,6 +1679,9 @@ impl Threads {
         let thread = thread.expect("at least one setting was requested");
         if let Some(mode) = mode {
             check_mode(mode)?;
+            if mode == "auto" && thread.mode != "auto" {
+                who.require_recent_sign_in("Switching a thread to auto")?;
+            }
         }
         if budget.flatten().is_some_and(|value| value <= 0) {
             return Err(Error::Invalid("token_budget must be positive".into()));
@@ -1756,6 +1766,9 @@ impl Threads {
         call_id: &str,
         approve: bool,
     ) -> Result<()> {
+        if approve {
+            who.require_browser("Approving a tool call")?;
+        }
         let action = if approve {
             Action::ApproveTool
         } else {
@@ -1811,7 +1824,7 @@ impl Threads {
                 } else {
                     "tool.denied"
                 },
-                json!({"call_id": call_id, "tool": tool}),
+                json!({"call_id": call_id, "tool": tool, "session": who.session_kind()}),
             )
             .await?,
         ];
