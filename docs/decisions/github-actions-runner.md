@@ -87,6 +87,16 @@ Knowingly left open:
 - Pooled connections survive an owner's removal until they idle out (60 s).
 - `?k=` links live 7 days for a person, and revoking one means revoking the route.
 
+**A merged candidate exists: `feat/integration-candidate`,** `feat/router-workers`
+merged with `codex/hearth-combined`, per `docs/operations/source-integration.md`.
+Both sides were kept in all ten conflicts. The migrations do not collide: 0079 to 0086
+come from that branch and 0089 to 0094 from this stack. On it, natively: `ci`, `mcp`,
+`router`, `hosting`, `github_issue_trigger`, `app_ingest`, `improvement`, `previews`,
+`teammates`, `service`, `web_auth` and `egress_allow` pass, as do the console's `tsc`
+and 568 vitest. Strict clippy stops at two findings in `github_issue_event.rs` and
+`improvement.rs`, which came from that branch. Red proofs were not replayed on the
+candidate. Nothing of it has run on Linux or a real host.
+
 ## Evidence
 
 | Check | State |
