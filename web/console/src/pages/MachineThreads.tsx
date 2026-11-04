@@ -11,6 +11,7 @@ import {
   useCreateRoutine,
   useCreateThread,
   useMachine,
+  useLandWorktree,
   useRemoveWorktree,
   useRoutine,
   useRoutines,
@@ -203,6 +204,7 @@ function Tasks({ team, m }: { team: string; m: Machine }) {
 function Worktrees({ team, m }: { team: string; m: Machine }) {
   const trees = useWorktrees(team, m.name);
   const [removing, setRemoving] = useState<Worktree | null>(null);
+  const [landing, setLanding] = useState<Worktree | null>(null);
   if (!trees.data?.length && !trees.error) return null;
   return (
     <section aria-labelledby="worktrees" className="card">
@@ -223,6 +225,12 @@ function Worktrees({ team, m }: { team: string; m: Machine }) {
               {w.checked_at_unix != null && ` (as of ${ago(w.checked_at_unix)})`}
             </span>
             <div className="mono small dim">{w.path}</div>
+            <LandingState tree={w} />
+            {can(m.my_role, "steer") && w.target_ref && (
+              <button type="button" className="secondary small" onClick={() => setLanding(w)}>
+                Land…
+              </button>
+            )}{" "}
             {can(m.my_role, "steer") && (
               <button type="button" className="secondary small" onClick={() => setRemoving(w)}>
                 Remove…
@@ -232,9 +240,87 @@ function Worktrees({ team, m }: { team: string; m: Machine }) {
         ))}
       </ul>
       {can(m.my_role, "steer") && (
-        <RemoveWorktreeDialog team={team} machine={m.name} tree={removing} onClose={() => setRemoving(null)} />
+        <>
+          <RemoveWorktreeDialog team={team} machine={m.name} tree={removing} onClose={() => setRemoving(null)} />
+          {landing && <LandWorktreeDialog team={team} machine={m.name} tree={landing} onClose={() => setLanding(null)} />}
+        </>
       )}
     </section>
+  );
+}
+
+function LandingState({ tree }: { tree: Worktree }) {
+  const landing = tree.landing;
+  if (!landing) return null;
+  if (landing.state === "published") {
+    return <div className="small dim">Landed on {shortRef(tree.target_ref)} as <span className="mono">{landing.commit?.slice(0, 12)}</span></div>;
+  }
+  if (landing.state === "publishing") {
+    return <div className="small" role="status">It may have merged. Both threads stay held until you check the result.</div>;
+  }
+  if (landing.state === "reserved") return <div className="small dim" role="status">Landing…</div>;
+  return <div className="small dim">Last try: {landing.reason ?? "did not finish"}</div>;
+}
+
+function shortRef(ref?: string | null) {
+  return ref?.replace(/^refs\/heads\//, "") ?? "its branch";
+}
+
+/** A person confirms the check, then the branch merges. Code the subagent wrote
+ * can run during the check, under this person's account. */
+function LandWorktreeDialog({
+  team,
+  machine,
+  tree,
+  onClose,
+}: {
+  team: string;
+  machine: string;
+  tree: Worktree;
+  onClose: () => void;
+}) {
+  const land = useLandWorktree(team, machine);
+  const [check, setCheck] = useState(tree.root_check ?? "");
+  const settling = tree.landing?.state === "publishing";
+  const target = shortRef(tree.target_ref);
+  function close() {
+    land.reset();
+    onClose();
+  }
+  return (
+    <Dialog title={`Land ${tree.branch}`} open onClose={close}>
+      {settling ? (
+        <p>The last try lost its connection and may have merged. This looks at {target} and runs nothing.</p>
+      ) : (
+        <>
+          <p>
+            Merges its commits into <span className="mono">{target}</span> on this machine. Nothing is pushed. See{" "}
+            <Link to={`/threads/${encodeURIComponent(tree.thread)}`}>its changes</Link> first.
+          </p>
+          <label>
+            Check to run first
+            <textarea rows={3} className="mono" value={check} onChange={(e) => setCheck(e.target.value)} />
+          </label>
+          <p className="dim small">
+            It runs in a separate copy, under your account, and can run code this subagent wrote. If it fails, nothing lands.
+          </p>
+        </>
+      )}
+      {land.error && <ErrorNote error={land.error} what="the landing" />}
+      <div className="dialog-foot">
+        <button type="button" className="secondary" onClick={close}>
+          Cancel
+        </button>
+        <button
+          type="button"
+          disabled={land.isPending || (!settling && !check.trim())}
+          onClick={() => land.mutate({ id: tree.id, check: settling ? "" : check }, { onSuccess: close })}
+          data-autofocus
+        >
+          {settling ? "Check the result" : land.isPending ? "Landing…" : "Land"}
+        </button>
+      </div>
+    </Dialog>
   );
 }
 
