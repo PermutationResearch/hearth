@@ -487,6 +487,7 @@ crate builds on any host. `scripts/gate-egress.sh` replays them all.
 - `egress-dns-refusal-logged`: a name refused by the allowlist writes its one line.
 - `egress-dns-one-question`: a second question cannot ride behind a listed one.
 - `egress-dns-reads-the-live-list`: a name approved or removed while the forwarder runs takes effect at once.
+- `egress-guest-no-timesyncd`: the NixOS guest does not run `timesyncd`, because NTP has no route out.
 - `egress-dns-limit`: a query over the minute's budget is refused and never reaches upstream.
 - `egress-dns-tcp-answer`: a TCP query is forwarded over TCP, so a truncated UDP answer can be retried whole.
 - `egress-tap-rule-names-guest-and-host`: a TAP's egress accepts name its guest and host addresses.

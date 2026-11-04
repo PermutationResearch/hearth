@@ -64,6 +64,8 @@
             "guest: login shells take the proxy only from a checked file" =
               has "/run/hearth/egress.env" config.environment.extraInit
               && has "http://172.30.*:3128)" config.environment.extraInit;
+            "guest: timesyncd is off, because NTP has no route out" =
+              !config.services.timesyncd.enable && config.networking.timeServers == [ ];
             "guest: the root disk is trimmed daily, catching up after a stop" =
               config.services.fstrim.enable
               && config.services.fstrim.interval == "daily"

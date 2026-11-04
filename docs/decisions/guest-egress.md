@@ -371,3 +371,34 @@ but no further than that resolver chooses to pass them.
 Proofs: `egress-dns-unlisted-refused`, `egress-dns-listed-name-resolves`,
 `egress-dns-refusal-logged`, `egress-dns-one-question`,
 `egress-dns-reads-the-live-list`.
+
+## 2026-11-03 — `timesyncd` is off in the NixOS guest
+
+The owner decided what the entry above left open. A guest's TAP accepts the proxy
+and DNS and nothing else, so UDP 123 has no route out, by design, and `timesyncd`
+could only fail. Since the forwarder started refusing unlisted names, it also
+wrote `allowlist` rows that spent `dns_per_minute`. `images/nixos/guest.nix` now
+turns it off and clears `networking.timeServers`, and an evaluation check holds both.
+
+**Where the clock comes from.** The VMM, read at boot. On aarch64 that is the
+PL031: the first-boot log in `docs/fixtures/slice-3-piece-0/` has
+`rtc-pl031 … setting system clock`. That log is from an earlier NixOS boot, not
+this branch, and the tree holds no x86_64 boot log, so x86_64 is unverified.
+
+**A machine never resumes.** `hearth-host` has no snapshot load or VM resume. A
+checkpoint is a ZFS snapshot, a restore swaps the disk, and every run is a cold
+boot that reads the clock again. Stale time after a resume is therefore not a case
+Hearth has today. If VM resume is ever added, it has to answer this.
+
+**Checked at boot.** `scripts/smoke-slice1.sh` now asserts that a guest's clock
+matches the host's at boot and after stop and start, on both images; on the NixOS
+guest, that `timesyncd` is inactive; and on aarch64, that the PL031 line is in the
+serial log. This needs root on Linux with KVM and **has not run**.
+
+**Residual.** Drift over a long uptime has not been measured. If it turns out to
+matter, the fix is time served by the host, with UDP 123 allowed to the host only,
+never internet NTP. The Ubuntu guest image is supplied by the operator and is not
+in this tree, so nothing here changes it: if it runs `timesyncd`, its lookups are
+refused and show up as papercuts until that image turns it off.
+
+Proof: `egress-guest-no-timesyncd`.

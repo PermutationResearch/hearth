@@ -49,6 +49,12 @@
   networking.firewall.enable = false;
   networking.usePredictableInterfaceNames = false;
 
+  # NTP has no route out: a guest's TAP accepts only the proxy and DNS, and that
+  # is the design, so timesyncd could never sync. The clock comes from the VMM at
+  # boot (docs/decisions/guest-egress.md).
+  services.timesyncd.enable = false;
+  networking.timeServers = lib.mkForce [ ];
+
   # Same convention as Firecracker's fcnet-setup.sh: the guest MAC is
   # 06:00:<ipv4 bytes>, and the address is the second of a /30.
   #
