@@ -319,14 +319,14 @@ pub async fn evaluate_session(
     reply: Option<(&EventRef, &str)>,
     judge: &dyn SessionJudge,
 ) -> OutcomeDecision {
-    if let Some((reply_ref, text)) = reply {
-        if cheap_failed(text).is_some() {
-            let mut decision = resolve_outcome(Some(text), None);
-            if let Some(evidence) = decision.evidence.as_mut() {
-                evidence.reply = *reply_ref;
-            }
-            return decision;
+    if let Some((reply_ref, text)) = reply
+        && cheap_failed(text).is_some()
+    {
+        let mut decision = resolve_outcome(Some(text), None);
+        if let Some(evidence) = decision.evidence.as_mut() {
+            evidence.reply = *reply_ref;
         }
+        return decision;
     }
     let Some((reply_ref, text)) = reply else {
         return OutcomeDecision::unknown("no next user reply");
