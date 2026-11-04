@@ -17,6 +17,10 @@
 //! connection of its own, relayed both ways until either side closes or the
 //! person's access ends. The guest never receives Hearth's cookies, nor an
 //! `Authorization` header that is a Hearth session.
+//!
+//! Published apps (docs/plans/permanent-hosting.md) are served here too, with no
+//! console and no session: the row and its machine are read on every request, and
+//! the app sees the public `Host`. Their names are matched first and exactly.
 
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
@@ -39,6 +43,7 @@ use uuid::Uuid;
 use crate::auth::{IdentityProvider, SessionKind, check_return_to};
 use crate::authz::Action;
 use crate::db::GenericClient;
+use crate::hosting::{self, Visibility};
 use crate::hostrpc::HostRpc;
 use crate::http::{ApiError, App, LOGIN_STATE_COOKIE, SESSION_COOKIE, principal, session_cookie};
 use crate::previews::{self, COOKIE, ENTER_PATH, Preview, Site};
@@ -113,10 +118,19 @@ pub async fn dispatch<R: HostRpc + 'static, P: IdentityProvider + 'static>(
     request: Request,
     next: Next,
 ) -> Response {
+    let host = request_host(&request);
+    if let Some(name) = app
+        .threads
+        .hosting_site()
+        .zip(host.as_deref())
+        .and_then(|(site, host)| site.name_of(host))
+    {
+        return serve_published(app, name, request).await;
+    }
     let Some(site) = app.threads.preview_site() else {
         return next.run(request).await;
     };
-    let Some(token) = request_host(&request).and_then(|host| site.token_of(&host)) else {
+    let Some(token) = host.and_then(|host| site.token_of(&host)) else {
         return next.run(request).await;
     };
     let site = site.clone();
@@ -167,7 +181,241 @@ async fn serve<R: HostRpc + 'static, P: IdentityProvider + 'static>(
     if let Err(why) = allowed(&app, &preview, session).await {
         return text(StatusCode::FORBIDDEN, why);
     }
-    forward(app, site, preview, session, request).await
+    let front = Front::Preview {
+        session,
+        scheme: site.scheme().to_owned(),
+    };
+    forward(app, front, preview, request).await
+}
+
+/// Serves a published app. Anything that is not a live route is a plain 404, the
+/// same for a name never used as for a revoked one.
+async fn serve_published<R: HostRpc + 'static, P: IdentityProvider + 'static>(
+    app: Arc<App<R, P>>,
+    name: String,
+    request: Request,
+) -> Response {
+    let not_found = || text(StatusCode::NOT_FOUND, "There is no app here.");
+    let client = match app.control.pool.get().await {
+        Ok(client) => client,
+        Err(err) => return failed(&err.into()),
+    };
+    let route = match hosting::by_name(&client, &name).await {
+        Ok(Some(route)) if route.live => route,
+        Ok(_) => return not_found(),
+        Err(err) => return failed(&err),
+    };
+    if route.visibility == Visibility::Link {
+        // A capability in the URL becomes a cookie, and the URL loses it, so it
+        // does not stay in history or reach the app in a Referer.
+        if let Some(secret) = query_value(request.uri(), hosting::LINK_PARAM) {
+            return match hosting::link_is_live(&client, route.id, &secret).await {
+                Ok(true) => enter_link(request.uri(), &secret),
+                Ok(false) => not_found(),
+                Err(err) => failed(&err),
+            };
+        }
+        let held = link_cookie(request.headers());
+        let live = match held {
+            Some(secret) => hosting::link_is_live(&client, route.id, &secret).await,
+            None => Ok(false),
+        };
+        match live {
+            Ok(true) => {}
+            Ok(false) => return not_found(),
+            Err(err) => return failed(&err),
+        }
+    }
+    drop(client);
+    let scheme = app
+        .threads
+        .hosting_site()
+        .map_or("https", |site| site.scheme())
+        .to_owned();
+    let preview = route_as_upstream(&route);
+    forward(
+        app,
+        Front::Published {
+            route: route.id,
+            scheme,
+        },
+        preview,
+        request,
+    )
+    .await
+}
+
+/// The fields the forwarding reads, for a route. It has no token or expiry to
+/// check here: `Front::Published` rechecks the route itself.
+fn route_as_upstream(route: &hosting::Route) -> Preview {
+    Preview {
+        id: route.id,
+        token: String::new(),
+        team_id: route.team_id,
+        machine_id: route.machine_id,
+        thread_id: route.thread_id.unwrap_or(route.id),
+        call_id: String::new(),
+        port: route.port,
+        started_by: route.owner_id,
+        created_at_unix: route.created_at_unix,
+        expires_at_unix: route.expires_at_unix.unwrap_or(i64::MAX),
+        revoked_at_unix: route.revoked_at_unix,
+        live: route.live,
+    }
+}
+
+fn query_value(uri: &Uri, name: &str) -> Option<String> {
+    url::form_urlencoded::parse(uri.query()?.as_bytes())
+        .find(|(key, _)| key == name)
+        .map(|(_, value)| value.into_owned())
+}
+
+fn link_cookie(headers: &HeaderMap) -> Option<String> {
+    headers
+        .get_all(header::COOKIE)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(';'))
+        .filter_map(|pair| pair.trim().split_once('='))
+        .find(|(name, _)| *name == hosting::LINK_COOKIE)
+        .map(|(_, value)| value.to_owned())
+}
+
+/// Sets the capability's cookie, and sends the browser to the same page without it.
+fn enter_link(uri: &Uri, secret: &str) -> Response {
+    let kept: Vec<(String, String)> = uri
+        .query()
+        .map(|query| {
+            url::form_urlencoded::parse(query.as_bytes())
+                .filter(|(key, _)| key != hosting::LINK_PARAM)
+                .map(|(key, value)| (key.into_owned(), value.into_owned()))
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut location = uri.path().to_owned();
+    if !kept.is_empty() {
+        location.push('?');
+        location.push_str(
+            &url::form_urlencoded::Serializer::new(String::new())
+                .extend_pairs(kept)
+                .finish(),
+        );
+    }
+    let mut response = redirect(&location);
+    let cookie = format!(
+        "{}={secret}; Path=/; Secure; HttpOnly; SameSite=Lax",
+        hosting::LINK_COOKIE
+    );
+    if let Ok(value) = HeaderValue::from_str(&cookie) {
+        response.headers_mut().insert(header::SET_COOKIE, value);
+    }
+    response.headers_mut().insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("no-referrer"),
+    );
+    response
+}
+
+/// What a request came in through, which decides what the app sees and what keeps
+/// a relayed connection open.
+enum Front {
+    /// Rechecks the preview, the person's session and their access.
+    Preview { session: Uuid, scheme: String },
+    /// Rechecks the route. The app sees its public `Host`.
+    Published { route: Uuid, scheme: String },
+}
+
+/// `GET /api/internal/tls/ask?domain=`: whether the edge proxy may get a certificate
+/// for a name. Only a live route gets one, so Hearth cannot be made to request
+/// certificates for arbitrary names. A route's name is public by intention, so
+/// answering for it reveals nothing.
+pub async fn tls_ask<R: HostRpc + 'static, P: IdentityProvider + 'static>(
+    State(app): State<Arc<App<R, P>>>,
+    Query(query): Query<TlsAsk>,
+) -> StatusCode {
+    let Some(name) = app
+        .threads
+        .hosting_site()
+        .and_then(|site| site.name_of(&query.domain))
+    else {
+        return StatusCode::NOT_FOUND;
+    };
+    let live = match app.control.pool.get().await {
+        Ok(client) => matches!(hosting::by_name(&client, &name).await, Ok(Some(r)) if r.live),
+        Err(_) => false,
+    };
+    if live {
+        StatusCode::NO_CONTENT
+    } else {
+        StatusCode::NOT_FOUND
+    }
+}
+
+#[derive(Deserialize)]
+pub struct TlsAsk {
+    domain: String,
+}
+
+/// `GET /api/v1/teams/{team}/machines/{machine}/routes`: a machine's published apps.
+pub async fn routes<R: HostRpc + 'static, P: IdentityProvider + 'static>(
+    State(app): State<Arc<App<R, P>>>,
+    headers: HeaderMap,
+    Path((team, machine)): Path<(String, String)>,
+) -> std::result::Result<Response, ApiError> {
+    let who = principal(&app, &headers).await?;
+    let (record, _, _) = app
+        .control
+        .machine_for(&who, &team, &machine, Action::ViewMachine)
+        .await?;
+    let site = app.threads.hosting_site();
+    let client = app.control.pool.get().await.map_err(Error::from)?;
+    let live = hosting::live_on(&client, record.id).await?;
+    let shown: Vec<_> = live
+        .iter()
+        .map(|r| {
+            json!({
+                "id": r.id,
+                "name": r.name,
+                "port": r.port,
+                "url": site.map(|s| s.url(&r.name)),
+                "visibility": r.visibility,
+                "thread_id": r.thread_id,
+                "owner": r.owner_id,
+                "created_at_unix": r.created_at_unix,
+                "expires_at_unix": r.expires_at_unix,
+            })
+        })
+        .collect();
+    Ok(Json(json!({ "routes": shown })).into_response())
+}
+
+/// `DELETE /api/v1/teams/{team}/machines/{machine}/routes/{id}`: unpublish now. Its
+/// owner may, and so may anyone who may log in to the machine.
+pub async fn revoke_route<R: HostRpc + 'static, P: IdentityProvider + 'static>(
+    State(app): State<Arc<App<R, P>>>,
+    headers: HeaderMap,
+    Path((team, machine, id)): Path<(String, String, Uuid)>,
+) -> std::result::Result<Response, ApiError> {
+    let who = principal(&app, &headers).await?;
+    let (record, _, _) = app
+        .control
+        .machine_for(&who, &team, &machine, Action::ViewMachine)
+        .await?;
+    let client = app.control.pool.get().await.map_err(Error::from)?;
+    let route = hosting::get(&client, id)
+        .await?
+        .filter(|r| r.machine_id == record.id)
+        .ok_or_else(|| Error::NotFound("no such app on this machine".into()))?;
+    drop(client);
+    if who.user_id() != Some(route.owner_id) {
+        app.control
+            .machine_for(&who, &team, &machine, Action::Ssh)
+            .await?;
+    }
+    match app.threads.revoke_route(&route, &who).await? {
+        Some(_) => Ok(StatusCode::NO_CONTENT.into_response()),
+        None => Err(Error::NotFound("the app was already unpublished".into()).into()),
+    }
 }
 
 /// Whether the person behind `session` may still view `preview`'s machine;
@@ -387,9 +635,8 @@ async fn enter<R: HostRpc, P: IdentityProvider>(
 /// Send `request` to the preview's port and return what the guest answers.
 async fn forward<R: HostRpc + 'static, P: IdentityProvider + 'static>(
     app: Arc<App<R, P>>,
-    site: &Site,
+    front: Front,
     preview: Preview,
-    session: Uuid,
     mut request: Request,
 ) -> Response {
     let upgrade = wants_upgrade(request.headers());
@@ -398,13 +645,18 @@ async fn forward<R: HostRpc + 'static, P: IdentityProvider + 'static>(
     let (mut parts, body) = request.into_parts();
     scrub_request(&app, &mut parts.headers, upgrade).await;
     let headers = &mut parts.headers;
-    if let Ok(value) = HeaderValue::from_str(&format!("localhost:{}", preview.port)) {
+    // A preview looks local to its server; a published app sees its public name.
+    let (shown_host, scheme) = match &front {
+        Front::Preview { scheme, .. } => (format!("localhost:{}", preview.port), scheme),
+        Front::Published { scheme, .. } => (host.clone(), scheme),
+    };
+    if let Ok(value) = HeaderValue::from_str(&shown_host) {
         headers.insert(header::HOST, value);
     }
     if let Ok(value) = HeaderValue::from_str(&host) {
         headers.insert(HeaderName::from_static("x-forwarded-host"), value);
     }
-    if let Ok(value) = HeaderValue::from_str(site.scheme()) {
+    if let Ok(value) = HeaderValue::from_str(scheme) {
         headers.insert(HeaderName::from_static("x-forwarded-proto"), value);
     }
     parts.uri = parts
@@ -459,7 +711,7 @@ async fn forward<R: HostRpc + 'static, P: IdentityProvider + 'static>(
     if response.status() == StatusCode::SWITCHING_PROTOCOLS {
         if let (Some(downstream), Some(keep)) = (downstream, keep) {
             let upstream = hyper::upgrade::on(&mut response);
-            tokio::spawn(relay(app, preview, session, downstream, upstream, keep));
+            tokio::spawn(relay(app, preview, front, downstream, upstream, keep));
         }
     } else if !upgrade {
         give_back(preview.id, sender);
@@ -565,7 +817,7 @@ fn give_back(preview: Uuid, sender: SendRequest<Body>) {
 async fn relay<R: HostRpc, P: IdentityProvider>(
     app: Arc<App<R, P>>,
     preview: Preview,
-    session: Uuid,
+    front: Front,
     downstream: hyper::upgrade::OnUpgrade,
     upstream: hyper::upgrade::OnUpgrade,
     keep: Arc<Keep>,
@@ -580,14 +832,22 @@ async fn relay<R: HostRpc, P: IdentityProvider>(
         let authority = async {
             loop {
                 tokio::time::sleep(RECHECK).await;
-                let live = match app.control.pool.get().await {
-                    Ok(client) => matches!(
-                        previews::get(&client, preview.id).await,
-                        Ok(Some(p)) if p.live
+                let live = match (&front, app.control.pool.get().await) {
+                    (Front::Preview { session, .. }, Ok(client)) => {
+                        let live = matches!(
+                            previews::get(&client, preview.id).await,
+                            Ok(Some(p)) if p.live
+                        );
+                        drop(client);
+                        live && allowed(&app, &preview, *session).await.is_ok()
+                    }
+                    (Front::Published { route, .. }, Ok(client)) => matches!(
+                        hosting::get(&client, *route).await,
+                        Ok(Some(r)) if r.live
                     ),
-                    Err(_) => false,
+                    (_, Err(_)) => false,
                 };
-                if !live || allowed(&app, &preview, session).await.is_err() {
+                if !live {
                     break;
                 }
             }
@@ -664,7 +924,10 @@ async fn scrub_request<R: HostRpc, P: IdentityProvider>(
         .filter(|pair| !pair.is_empty())
         .filter(|pair| {
             let name = pair.split_once('=').map_or(*pair, |(name, _)| name);
-            name != COOKIE && name != SESSION_COOKIE && name != LOGIN_STATE_COOKIE
+            name != COOKIE
+                && name != hosting::LINK_COOKIE
+                && name != SESSION_COOKIE
+                && name != LOGIN_STATE_COOKIE
         })
         .map(str::to_owned)
         .collect();
@@ -717,7 +980,7 @@ fn scrub_response(headers: &mut HeaderMap, status: StatusCode) {
                 .and_then(|v| v.split(';').next())
                 .and_then(|pair| pair.split_once('='))
                 .map(|(name, _)| name.trim());
-            name != Some(COOKIE)
+            name != Some(COOKIE) && name != Some(hosting::LINK_COOKIE)
         })
         .cloned()
         .collect();

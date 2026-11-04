@@ -162,6 +162,9 @@ impl Threads {
                     if tool == tools::expose_port::NAME {
                         text.push_str(&self.lost_preview(thread, &call_id).await);
                     }
+                    if tool == tools::publish_port::NAME {
+                        text.push_str(&self.lost_route(thread, &call_id).await);
+                    }
                     let seq = self
                         .call_result(
                             thread,
@@ -733,6 +736,8 @@ impl Threads {
                 .await?
         } else if tool == tools::expose_port::NAME {
             self.expose_port(thread, call_id, arguments).await?
+        } else if tool == tools::publish_port::NAME {
+            self.publish_port(thread, call_id, arguments).await?
         } else {
             self.run_local(thread, tool, arguments, cancelled).await
         };

@@ -184,6 +184,18 @@ pub struct Config {
     /// not offered.
     #[serde(default)]
     pub preview: Option<PreviewConfig>,
+    /// Where `publish_port` apps are served (`docs/plans/permanent-hosting.md`).
+    /// Omitted: the tool is not offered and no published host answers.
+    #[serde(default)]
+    pub hosting: Option<HostingConfig>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct HostingConfig {
+    /// Apps are served at `<name>.<domain>`. Needs wildcard or exact DNS records
+    /// pointing at the edge proxy (`deploy/systemd/hearth-edge.service`).
+    pub domain: String,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]

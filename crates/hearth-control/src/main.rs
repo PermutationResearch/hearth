@@ -668,6 +668,13 @@ async fn serve(config: &Config) -> Result<()> {
         )?),
         None => threads,
     };
+    let threads = match &config.hosting {
+        Some(hosting) => threads.with_hosting(hearth_control::hosting::HostingSite::new(
+            &hosting.domain,
+            public_url,
+        )?),
+        None => threads,
+    };
     let auth = Auth::new(
         pool.clone(),
         oidc,

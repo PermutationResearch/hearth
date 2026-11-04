@@ -857,6 +857,21 @@ export type MachinePreview = {
   expires_at_unix: number;
 };
 
+/** A guest port published to the internet by `publish_port`
+ * (`GET .../machines/{machine}/routes`). */
+export type HostingRoute = {
+  id: string;
+  name: string;
+  port: number;
+  /** Absent when this Hearth no longer serves published apps. */
+  url: string | null;
+  visibility: "public" | "link";
+  thread_id: string | null;
+  owner: string;
+  created_at_unix: number;
+  expires_at_unix: number | null;
+};
+
 /** One request or DNS lookup a machine made through its host's proxy
  * (`GET .../machines/{machine}/egress`). */
 export type OutboundRequest = {

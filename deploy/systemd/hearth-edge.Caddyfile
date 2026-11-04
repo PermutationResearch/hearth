@@ -1,0 +1,18 @@
+# The edge proxy for published apps (docs/plans/permanent-hosting.md). It ends TLS
+# and forwards to the control plane, which alone decides what a Host may reach.
+#
+# A certificate is requested only for a name the control plane says is a live
+# route. Without `ask` anyone could make this host request certificates for any
+# name that points at it, and spend the CA's rate limit.
+{
+	on_demand_tls {
+		ask http://{$HEARTH_CONTROL_ADDR}/api/internal/tls/ask
+	}
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+	reverse_proxy {$HEARTH_CONTROL_ADDR}
+}

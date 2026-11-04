@@ -69,6 +69,7 @@ mod fleet_wakeup;
 mod goals;
 mod heartbox;
 mod history_search;
+mod hosting;
 mod journal;
 mod loops;
 mod memory_check;
@@ -655,6 +656,8 @@ struct Inner {
     /// Where previews are served; `None`: `expose_port` is not offered
     /// (`[preview]`).
     previews: Option<crate::previews::Site>,
+    /// Where apps are published; `None`: `publish_port` is not offered.
+    hosting: Option<crate::hosting::HostingSite>,
     /// What placement counts for a machine created without a disk size
     /// (`[placement] assumed_disk_gib`): `machine_status` shows quota headroom
     /// the way placement decides it.
@@ -770,6 +773,7 @@ impl Threads {
                 checkpointed: StdMutex::new(HashMap::new()),
                 renderer: None,
                 previews: None,
+                hosting: None,
                 assumed_disk_gib: crate::placement::Policy::default().assumed_disk_gib,
             }),
         }
@@ -890,6 +894,9 @@ impl Threads {
         }
         if self.inner.previews.is_some() {
             specs.push(tools::expose_port::spec());
+        }
+        if self.inner.hosting.is_some() {
+            specs.push(tools::publish_port::spec());
         }
         if self.inner.tool_setup.integration_factory.is_some() {
             specs.push(tools::integration_spec());

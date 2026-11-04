@@ -35,6 +35,7 @@ mod fleet;
 mod integration;
 mod lsp;
 pub mod machine_status;
+pub mod publish_port;
 mod spec_catalog;
 pub mod specs;
 pub mod try_in_clone;

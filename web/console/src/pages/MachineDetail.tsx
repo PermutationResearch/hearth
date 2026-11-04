@@ -15,6 +15,7 @@ import { MachineActivity } from "./MachineActivity";
 import { MachineCheckpoints } from "./MachineCheckpoints";
 import { MachineOutbound } from "./MachineOutbound";
 import { MachinePreviews } from "./MachinePreviews";
+import { MachineRoutes } from "./MachineRoutes";
 import { Accounts, CloneDialog, DeleteDialog, IdleLimit, ResizeDialog } from "./MachineSettings";
 import { PowerButton } from "./PowerButton";
 import { ShareDialog } from "./ShareDialog";
@@ -133,6 +134,7 @@ function Loaded({ team, m, me, teamAdmin, open, setOpen }: {
             </details>
           </section>
           <MachinePreviews team={team} m={m} canRevoke={can(m.my_role, "ssh")} />
+          <MachineRoutes team={team} m={m} canRevoke={can(m.my_role, "ssh")} />
           <MachineOutbound team={team} m={m} />
           <DurableState team={team} name={m.name} me={me} />
           <section aria-labelledby="facts" className="machine-facts">

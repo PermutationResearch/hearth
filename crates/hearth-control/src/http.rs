@@ -337,6 +337,18 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         )
         .route("/preview/{token}", get(crate::preview_proxy::open::<R, P>))
         .route(
+            "/api/v1/teams/{team}/machines/{machine}/routes",
+            get(crate::preview_proxy::routes::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/routes/{id}",
+            delete(crate::preview_proxy::revoke_route::<R, P>),
+        )
+        .route(
+            "/api/internal/tls/ask",
+            get(crate::preview_proxy::tls_ask::<R, P>),
+        )
+        .route(
             "/api/v1/teams/{team}/machines/{machine}/durable",
             get(list_durable::<R, P>).post(record_durable::<R, P>),
         )

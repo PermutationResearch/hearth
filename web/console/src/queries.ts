@@ -4,6 +4,7 @@ import { accountResponse } from "./account/response";
 import { machinePath, pollEvery } from "./queryPaths";
 import type { Answer } from "./questions";
 import type {
+  HostingRoute,
   MachinePreview,
   EgressAllowOutcome,
   EgressAllowOverview,
@@ -188,6 +189,23 @@ export function useRemoveAllowed() {
     mutationFn: (name: { host_id: string; name: string }) =>
       api.del<EgressAllowOutcome>(`/api/v1/egress/hosts/${p(name.host_id)}/allowed/${p(name.name)}`),
     onSettled: () => qc.invalidateQueries({ queryKey: keys.egressAllow }),
+  });
+}
+
+/** A machine's published apps (docs/plans/permanent-hosting.md). */
+export function useRoutes(team: string, name: string) {
+  return useQuery({
+    queryKey: keys.routes(team, name),
+    queryFn: async () => (await api.get<{ routes: HostingRoute[] }>(`${machinePath(team, name)}/routes`)).routes,
+    refetchInterval: 60_000,
+  });
+}
+
+export function useRevokeRoute(team: string, name: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.del(`${machinePath(team, name)}/routes/${p(id)}`),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.routes(team, name) }),
   });
 }
 
