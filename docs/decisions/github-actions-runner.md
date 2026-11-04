@@ -58,20 +58,53 @@ decision; the owner's goal asked for it, so it exists and stays opt-in.
 `feat/hosting-routes`, `feat/mcp-cards` and `feat/router-workers`. All are local and
 unpushed. Migrations 0092 to 0094 are unreconciled with other branches.
 
+**A security review on 2026-11-04 found what 25 caught proofs and every test had
+missed**, so nothing here should be trusted because its tests pass. Fixed since:
+
+- Seed poisoning: a branch named `x@refs/heads/main` passed a suffix match, and a
+  reusable workflow's ref can name another branch than the push. Now the ref is
+  compared whole, must be this repository's, and GitHub confirms the run.
+- A published app could set cookies the console reads. `Domain` is stripped and
+  Hearth's names dropped, but JavaScript in an app can still set them, so the apps'
+  domain may no longer share a parent with the console. **An operator must use a
+  separate domain**, as github.io is to github.com.
+- `publish_port` put a 7-day link secret in its result, and every tool result is
+  journaled. A person now mints a link from the machine's page.
+- A guest's own poweroff was never seen, because `machines.state` is written only on
+  operations, and the fake hid it. `ci_list` now asks the host each pass.
+- The session advisory lock stayed on a pooled connection; registration could hang
+  the loop; labels `x` and `x-large` destroyed each other's machines; a person could
+  clone a CI machine and get its egress class; an egress class could name any image;
+  a captured webhook body could be replayed under a new delivery id; any team's Router
+  could hear the configured repository; a link gave an open redirect.
+
+Knowingly left open:
+
+- A long boot blocks that scale set's loop for up to 2 minutes (R-9 is unaffected).
+- Published apps have their own connection pool, but no cap per route, so one busy app
+  can starve other apps, though no longer previews.
+- The job can read the runner's environment. By then the registration is spent.
+- Pooled connections survive an owner's removal until they idle out (60 s).
+- `?k=` links live 7 days for a person, and revoking one means revoking the route.
+
 ## Evidence
 
 | Check | State |
 | --- | --- |
-| `hearth-actions`: 75 tests, including driver and cache, natively at `feat/router-workers` | Passed |
-| `hearth-actions`, `hearth-ci-gate`: 18 red proofs at `9ee5c1d2` | Passed then; proofs not remade for later ledger changes |
+| `hearth-actions`: 77 tests, natively at `feat/router-workers` | Passed |
+| `hearth-ci-gate`: 10 tests | Passed |
+| Red proofs | See the last line of this table |
 | Rust client's requests match the Go client's (21 exchanges, stand-in) | Passed |
 | `cargo check` of `hearth-egress`, `hearth-host`, `hearth-control` with all slices stacked | Passed |
-| `hearth-control` unit tests of the new modules (16, private Postgres) | Passed |
-| `hearth-control` integration tests `ci`, `hosting`, `mcp`, `router` | Written, not compiled |
+| `hearth-control` unit tests of the new modules (22, private Postgres) | Passed |
+| `hearth-control` integration tests `ci` 6, `hosting` 8 (real sshd), `mcp` 6, `router` 8 | Passed natively |
+| Regression: `previews`, `teammates`, `service`, `web_auth`, `egress_*` | Passed before the review's fixes; rerun needed |
+| `thread_tools` on macOS | 23 of 41 fail. Most show `/usr/bin/setpriv` missing, but this is not proven: needs a Linux run |
+| Console: `tsc`, 547 vitest | `tsc` passed after the fixes; vitest ran before them. New components have no tests of their own |
+| Strict clippy on `hearth-control`, `hearth-egress` | Passed before the review's fixes; rerun needed |
 | A real job through GitHub | Not run: needs the owner's App |
 | CI image | `nix eval` checks pass, derivation resolves; not built or booted |
 | A job in a real machine, isolation workflow, egress classes on a host | Not run: needs root on Linux KVM |
-| Slice 4b, the PR comment trigger | Not written: extends code only on `codex/hearth-combined` |
-| Watchdog's bounded model turn | Not written: it records interventions only |
-| Console view of CI jobs | Not written: the API exists |
+| Slice 4b through a real GitHub webhook | Not run: signed bodies in tests only |
+| Watchdog's nudge reaching a model on a really stalled thread | Not run: a held turn refuses the message |
 | Slice 3 in a real MCP client | Not run |
