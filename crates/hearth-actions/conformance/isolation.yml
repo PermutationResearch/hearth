@@ -15,7 +15,10 @@ jobs:
           fi
       - name: A second registration is refused
         run: |
-          answer=$(printf '1\nabc\n' | timeout 5 socat - VSOCK-CONNECT:1:7701 2>/dev/null || true)
+          # Without socat this step would pass while proving nothing.
+          command -v socat >/dev/null || { echo "socat is missing from the image"; exit 1; }
+          answer=$(printf '1\nabc\n' | timeout 5 socat - VSOCK-CONNECT:1:7701 2>&1 || true)
+          echo "the guest answered: $answer"
           case "$answer" in ok*) echo "accepted a second registration"; exit 1 ;; esac
       - name: No model or git credentials are offered
         run: |

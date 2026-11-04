@@ -95,6 +95,7 @@ in
       gcc
       nodejs
       python3
+      socat
     ];
 
     systemd.sockets.hearth-ci-register = {
@@ -122,7 +123,7 @@ in
     systemd.services.hearth-ci-runner = {
       description = "GitHub's runner, for one job";
       after = [ "hearth-net.service" ];
-      path = with pkgs; [ gitMinimal curl gnutar gzip gnumake gcc nodejs python3 coreutils bash ];
+      path = with pkgs; [ gitMinimal curl gnutar gzip gnumake gcc nodejs python3 socat coreutils bash ];
       environment = {
         RUNNER_ROOT = "/var/lib/hearth-ci";
         HOME = "/var/lib/hearth-ci";
