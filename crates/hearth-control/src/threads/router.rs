@@ -41,8 +41,8 @@ impl Threads {
     ) -> Result<Outcome> {
         match tool {
             router::RECALL => self.recall(thread, arguments).await,
-            router::SUBSCRIBE => self.subscribe(thread, arguments).await,
-            router::UNSUBSCRIBE => self.unsubscribe(thread, arguments).await,
+            router::SUBSCRIBE => self.subscribe_source(thread, arguments).await,
+            router::UNSUBSCRIBE => self.unsubscribe_source(thread, arguments).await,
             other => Ok(Outcome::error(format!("There is no tool called {other}."))),
         }
     }
@@ -88,7 +88,7 @@ impl Threads {
         Ok(Outcome::ok(format!("{kind}: {payload}")))
     }
 
-    async fn subscribe(&self, thread: &Thread, arguments: &Value) -> Result<Outcome> {
+    async fn subscribe_source(&self, thread: &Thread, arguments: &Value) -> Result<Outcome> {
         let source = match check_source(arguments) {
             Ok(source) => source,
             Err(why) => return Ok(Outcome::error(why)),
@@ -104,7 +104,7 @@ impl Threads {
         Ok(Outcome::ok(format!("Subscribed to {source}.")))
     }
 
-    async fn unsubscribe(&self, thread: &Thread, arguments: &Value) -> Result<Outcome> {
+    async fn unsubscribe_source(&self, thread: &Thread, arguments: &Value) -> Result<Outcome> {
         let source = match check_source(arguments) {
             Ok(source) => source,
             Err(why) => return Ok(Outcome::error(why)),
