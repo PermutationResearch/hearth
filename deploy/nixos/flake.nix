@@ -151,6 +151,14 @@
                 services.hearth.host.firecracker = pkgs.writeShellScriptBin "firecracker-1.17.0" "exit 1";
               }
             )).config;
+          nftablesHost =
+            (example system (
+              { ... }:
+              {
+                imports = [ hostModule ];
+                networking.nftables.enable = true;
+              }
+            )).config;
           # Missing hostId and control plane key: must be refused.
           broken =
             (example system (

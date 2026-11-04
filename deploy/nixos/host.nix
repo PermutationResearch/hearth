@@ -86,7 +86,6 @@ let
   # of strings is also a valid TOML value.
   egressConfig = ''
     [egress]
-    state_dir = "/var/lib/hearth-egress"
     allow = ${builtins.toJSON cfg.egress.allow}
   ''
   + lib.optionalString (cfg.egress.resolver != null) ''
@@ -335,6 +334,27 @@ in
       };
     };
     services.hearth.network.allowedTCPPorts = [ 22 ];
+    # Hearth's own table accepts a guest's proxy and DNS traffic, but an accept in
+    # one nftables chain does not stop a later chain, and the firewall's input
+    # chain runs later with a default of drop. So the firewall has to allow the
+    # same ports on the machines' TAPs. Hearth's table still decides which
+    # traffic gets this far: only a TAP's own guest, to its own host address.
+    networking.firewall = mkIf cfg.egress.enable (
+      if config.networking.nftables.enable then
+        {
+          extraInputRules = ''
+            iifname "hth*" tcp dport { 53, 3128 } accept comment "Hearth guest egress"
+            iifname "hth*" udp dport 53 accept comment "Hearth guest egress"
+          '';
+        }
+      else
+        {
+          interfaces."hth+" = {
+            allowedTCPPorts = [ 53 3128 ];
+            allowedUDPPorts = [ 53 ];
+          };
+        }
+    );
     users.users.root.openssh.authorizedKeys.keys = map (
       key: "restrict,${from}command=\"${hostEnv}/bin/hearth-host-env rpc\" ${key}"
     ) cfg.controlPlaneKeys;

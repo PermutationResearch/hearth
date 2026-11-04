@@ -5,6 +5,8 @@ mod lease;
 pub use lease::*;
 mod supervisor;
 pub use supervisor::*;
+mod proxy_env;
+pub use proxy_env::*;
 #[cfg(target_os = "linux")]
 mod launcher_types;
 #[cfg(target_os = "linux")]

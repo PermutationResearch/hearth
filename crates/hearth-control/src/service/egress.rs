@@ -48,6 +48,13 @@ const JOURNALED: [&str; 6] = [
     "tunnels",
     "dns_rate",
 ];
+/// How long a proxied request stays in `egress_requests`, and a DNS lookup,
+/// which is far more common and worth less after a week. The host's own log
+/// keeps seven days as well, and refusals stay in the audit chain for good.
+const KEEP_REQUEST_DAYS: i32 = 30;
+const KEEP_DNS_DAYS: i32 = 7;
+/// Rows removed per kind per tick, so a backlog cannot hold a long transaction.
+const PRUNE_BATCH: i64 = 5000;
 /// What the operator edits; a denial's papercut names it.
 const CONFIG_FILE: &str = "/etc/hearth/egress.toml";
 /// Approved names per host. The whole list travels in one host request, which
@@ -233,6 +240,29 @@ impl Denials {
 }
 
 impl<R: HostRpc> Control<R> {
+    /// Removes egress rows past their retention, a bounded batch at a time.
+    /// Returns how many went.
+    ///
+    /// # Errors
+    /// A database failure; the next tick tries again.
+    pub async fn prune_egress(&self) -> Result<u64> {
+        let client = self.pool.get().await?;
+        let mut removed = 0;
+        for (kind, days) in [("request", KEEP_REQUEST_DAYS), ("dns", KEEP_DNS_DAYS)] {
+            removed += client
+                .execute(
+                    "DELETE FROM egress_requests WHERE id IN (
+                       SELECT id FROM egress_requests
+                        WHERE at < clock_timestamp() - make_interval(days => $2)
+                          AND kind = $1
+                        LIMIT $3)",
+                    &[&kind, &days, &PRUNE_BATCH],
+                )
+                .await?;
+        }
+        Ok(removed)
+    }
+
     /// Brings in what `host`'s request log has new, up to [`MAX_READS`] reads.
     ///
     /// # Errors

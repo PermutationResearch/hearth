@@ -11,11 +11,12 @@
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
+use std::path::Path;
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
 
 use hearth_egress::allowlist::{SharedAllowlist, effective, read_approved};
-use hearth_egress::config::{Config, DNS_PORT, Egress};
+use hearth_egress::config::{Config, DNS_PORT, EVENTS_SOCKET, Egress, PROXY_PORT, STATE_DIR};
 use hearth_egress::dns::Forwarder;
 use hearth_egress::guard::SystemResolver;
 use hearth_egress::ledger::Ledger;
@@ -62,22 +63,21 @@ async fn run(path: &str) -> Result<(), Box<dyn std::error::Error>> {
     let config = Config::load(path)?;
     // A bad approved file costs the approved names, never the operator's own.
     let base = config.egress.allow.clone();
-    let approved = read_approved(&config.egress.state_dir).unwrap_or_else(|err| {
+    let approved = read_approved(Path::new(STATE_DIR)).unwrap_or_else(|err| {
         eprintln!("hearth-egress: ignoring the approved names: {err}");
         Vec::new()
     });
     let allowlist = SharedAllowlist::from(effective(&base, &approved)?);
-    let ledger = Ledger::open(&config.egress.state_dir)?;
+    let ledger = Ledger::open(STATE_DIR)?;
     let resolv_conf = std::fs::read_to_string("/etc/resolv.conf").unwrap_or_default();
     let upstream = config.egress.upstream(&resolv_conf)?;
     println!(
-        "hearth-egress: {} allowlist entries, proxy port {}, resolver {upstream}, log {}",
+        "hearth-egress: {} allowlist entries, proxy port {PROXY_PORT}, resolver {upstream}, log {}",
         allowlist.current().len(),
-        config.egress.proxy_port,
         ledger.dir().display()
     );
 
-    let events = bind_events(&config.egress.events)?;
+    let events = bind_events(Path::new(EVENTS_SOCKET))?;
     let slots = Arc::new(Slots {
         settings: Settings {
             egress: config.egress,
@@ -133,7 +133,7 @@ async fn run(path: &str) -> Result<(), Box<dyn std::error::Error>> {
 
 /// Binds the events socket, replacing a stale one, readable only by root:
 /// whoever can write to it decides which addresses this process listens on.
-fn bind_events(path: &std::path::Path) -> std::io::Result<tokio::net::UnixListener> {
+fn bind_events(path: &Path) -> std::io::Result<tokio::net::UnixListener> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -198,7 +198,7 @@ impl Slots {
         let settings = &self.settings;
         if let Err(err) = settings
             .allowlist
-            .reload(&settings.base, &settings.egress.state_dir)
+            .reload(&settings.base, Path::new(STATE_DIR))
         {
             eprintln!("hearth-egress: keeping the last allowlist: {err}");
         }
@@ -227,7 +227,7 @@ impl Slots {
             settings.ledger.clone(),
             limits,
         ));
-        let proxy_at = SocketAddr::new(ip, settings.egress.proxy_port);
+        let proxy_at = SocketAddr::new(ip, PROXY_PORT);
         let dns_at = SocketAddr::new(ip, DNS_PORT);
 
         let mut tasks = JoinSet::new();

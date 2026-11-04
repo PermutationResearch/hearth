@@ -209,6 +209,11 @@ impl<R: HostRpc> Control<R> {
                 Err(e) => sampled.failed.push((host.name.clone(), e.to_string())),
             }
         }
+        if let Err(e) = self.prune_egress().await {
+            sampled
+                .egress_failed
+                .push(("(retention)".to_owned(), e.to_string()));
+        }
         Ok(sampled)
     }
 

@@ -7,6 +7,7 @@
   control,
   broken,
   discarding,
+  nftablesHost,
 }:
 let
   has = sub: s: lib.hasInfix sub s;
@@ -116,8 +117,22 @@ let
       has "crates.io" text
       && has "*.github.com" text
       && has "allow = [\"crates.io\",\"*.github.com\"]" text
-      && has "/var/lib/hearth-egress" text
+      && !(has "state_dir" text)
       && !(has "resolver" text);
+    "host: the firewall lets a guest reach its proxy and DNS on the TAPs only" =
+      let
+        tap = host.networking.firewall.interfaces."hth+";
+      in
+      tap.allowedTCPPorts == [ 53 3128 ]
+      && tap.allowedUDPPorts == [ 53 ]
+      && !(lib.elem 3128 host.networking.firewall.allowedTCPPorts)
+      && !(lib.elem 53 host.networking.firewall.allowedUDPPorts);
+    "host on the nftables firewall: the same, in its own syntax" =
+      has ''iifname "hth*" tcp dport { 53, 3128 } accept'' nftablesHost.networking.firewall.extraInputRules
+      && has ''iifname "hth*" udp dport 53 accept'' nftablesHost.networking.firewall.extraInputRules
+      && !(nftablesHost.networking.firewall.interfaces ? "hth+");
+    "host without egress: the firewall opens nothing for guests" =
+      !(broken.networking.firewall.interfaces ? "hth+");
     "host without egress: no unit and no config" =
       !(broken.systemd.services ? hearth-egress)
       && !(broken.environment.etc ? "hearth/egress.toml");

@@ -2,9 +2,8 @@
 //!
 //! Three limits, all per machine: how many tunnels may be open at once, how
 //! many bytes may cross in the current minute, and how many DNS queries may be
-//! forwarded in it. A spent minute refuses new tunnels; it does not cut one
-//! already running, because cutting a download half way through is worse for
-//! the guest than refusing the next one.
+//! forwarded in it. A spent minute refuses new tunnels and ends open ones, so
+//! the budget is a rate and not only a gate at the door.
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};

@@ -6,7 +6,6 @@
 
 use std::fmt;
 use std::net::{IpAddr, SocketAddr};
-use std::path::PathBuf;
 
 use serde::Deserialize;
 
@@ -24,24 +23,14 @@ pub struct Config {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Egress {
-    /// Where the daily log files live. Must be an absolute path.
-    pub state_dir: PathBuf,
-    /// The port the proxy listens on, on each running machine's host-side
-    /// address. Which machines are running comes from `hearth-host`, over
-    /// [`Egress::events`], not from this file.
-    #[serde(default = "default_proxy_port")]
-    pub proxy_port: u16,
-    /// The unix socket `hearth-host` writes slot events to.
-    #[serde(default = "default_events")]
-    pub events: PathBuf,
     /// Host names the proxy may reach. Empty refuses everything.
     #[serde(default)]
     pub allow: Vec<String>,
     /// Concurrent tunnels per listener.
     #[serde(default = "default_max_tunnels")]
     pub max_tunnels: usize,
-    /// Bytes per listener per minute, counted over established tunnels.
-    /// A minute already spent refuses new tunnels; open ones are not cut.
+    /// Bytes per machine per minute. A spent minute refuses new tunnels and
+    /// ends open ones.
     #[serde(default = "default_bytes_per_minute")]
     pub bytes_per_minute: u64,
     /// DNS queries per machine per minute, over UDP and TCP together.
@@ -51,14 +40,6 @@ pub struct Egress {
     /// host's `/etc/resolv.conf`, port 53, read once at start.
     #[serde(default)]
     pub resolver: Option<SocketAddr>,
-}
-
-fn default_proxy_port() -> u16 {
-    3128
-}
-
-fn default_events() -> PathBuf {
-    PathBuf::from("/run/hearth/egress.sock")
 }
 
 fn default_max_tunnels() -> usize {
@@ -75,6 +56,19 @@ fn default_dns_per_minute() -> u64 {
 
 /// The port every machine's resolver listens on, on its host-side address.
 pub const DNS_PORT: u16 = 53;
+
+/// The port every machine's proxy listens on, on its host-side address. Not
+/// configurable: the host's firewall rule, the guest's proxy file and the login
+/// dispatcher's check all name it too.
+pub const PROXY_PORT: u16 = 3128;
+
+/// Where the request log and the approved names live. Not configurable:
+/// hearth-host reads and writes here too, and has no TOML parser to learn
+/// another place from.
+pub const STATE_DIR: &str = "/var/lib/hearth-egress";
+
+/// The unix socket `hearth-host` writes slot events to; it names this too.
+pub const EVENTS_SOCKET: &str = "/run/hearth/egress.sock";
 
 /// Why a configuration was refused. Every variant names the entry a person
 /// has to edit.
@@ -137,30 +131,12 @@ impl Config {
 }
 
 impl Egress {
-    /// Checks the fields the type system cannot: absolute paths, a proxy port
-    /// that is neither 0 nor DNS's, positive limits, a usable resolver.
+    /// Checks the fields the type system cannot: positive limits and a usable
+    /// resolver.
     ///
     /// # Errors
     /// Returns [`Error::Invalid`] naming the first field that fails.
     pub fn validate(&self) -> Result<(), Error> {
-        if !self.state_dir.is_absolute() {
-            return Err(Error::Invalid {
-                field: "state_dir",
-                why: format!("must be absolute, got {}", self.state_dir.display()),
-            });
-        }
-        if !self.events.is_absolute() {
-            return Err(Error::Invalid {
-                field: "events",
-                why: format!("must be absolute, got {}", self.events.display()),
-            });
-        }
-        if self.proxy_port == 0 || self.proxy_port == DNS_PORT {
-            return Err(Error::Invalid {
-                field: "proxy_port",
-                why: format!("must be a port other than 0 and {DNS_PORT}"),
-            });
-        }
         if self.max_tunnels == 0 {
             return Err(Error::Invalid {
                 field: "max_tunnels",
@@ -275,18 +251,13 @@ mod tests {
             .map(|entry| format!("{entry:?}"))
             .collect::<Vec<_>>()
             .join(", ");
-        format!("[egress]\nstate_dir = \"/var/lib/hearth-egress\"\nallow = [{list}]\n")
+        format!("[egress]\nallow = [{list}]\n")
     }
 
     #[test]
     fn minimal_config_parses_with_defaults() {
         let config = Config::parse(&document(&[])).expect("minimal config");
         assert_eq!(config.egress.max_tunnels, 64);
-        assert_eq!(config.egress.proxy_port, 3128);
-        assert_eq!(
-            config.egress.events,
-            PathBuf::from("/run/hearth/egress.sock")
-        );
         assert_eq!(config.egress.bytes_per_minute, 200 * 1024 * 1024);
         assert!(
             !config
@@ -299,32 +270,17 @@ mod tests {
 
     #[test]
     fn unknown_field_is_refused() {
-        assert!(Config::parse(&document(&[]).replace("state_dir", "state_directory")).is_err());
-        let retired = format!("{}listeners = [\"172.30.0.5:3128\"]\n", document(&[]));
-        assert!(
-            Config::parse(&retired).is_err(),
-            "listeners come from hearth-host now; the old key must not be silently ignored"
-        );
-    }
-
-    #[test]
-    fn the_proxy_port_cannot_be_zero_or_dns() {
-        for port in [0, 53] {
-            let text = format!("{}proxy_port = {port}\n", document(&[]));
-            assert!(Config::parse(&text).is_err(), "port {port}");
+        assert!(Config::parse(&document(&[]).replace("allow", "allowed")).is_err());
+        // Each of these is fixed now; setting one must not look like it worked.
+        for retired in [
+            "listeners = [\"172.30.0.5:3128\"]",
+            "proxy_port = 8888",
+            "state_dir = \"/srv/egress\"",
+            "events = \"/run/other.sock\"",
+        ] {
+            let text = format!("{}{retired}\n", document(&[]));
+            assert!(Config::parse(&text).is_err(), "{retired}");
         }
-    }
-
-    #[test]
-    fn a_relative_events_socket_is_refused() {
-        let text = format!("{}events = \"egress.sock\"\n", document(&[]));
-        assert!(Config::parse(&text).is_err());
-    }
-
-    #[test]
-    fn relative_state_dir_is_refused() {
-        let text = document(&[]).replace("/var/lib/hearth-egress", "egress");
-        assert!(Config::parse(&text).is_err());
     }
 
     #[test]
@@ -354,7 +310,7 @@ mod tests {
     #[test]
     fn the_file_the_nixos_module_writes_parses() {
         // deploy/nixos/host.nix writes this shape: JSON strings and arrays.
-        let text = "[egress]\nstate_dir = \"/var/lib/hearth-egress\"\n\
+        let text = "[egress]\n\
                     allow = [\"crates.io\",\"*.github.com\"]\nresolver = \"192.0.2.53:53\"\n";
         let config = Config::parse(text).expect("the module's file");
         let allow = config.egress.allowlist().expect("allowlist");

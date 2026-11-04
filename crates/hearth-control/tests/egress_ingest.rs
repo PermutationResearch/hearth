@@ -524,8 +524,81 @@ async fn the_list_shows_refusals_by_default_newest_first_and_dns_only_when_asked
     );
 }
 
+/// One row `age` days old, of `kind`, at `offset`.
+async fn aged(w: &World, host: Uuid, kind: &str, age: i32, offset: i64) {
+    w.db.connect()
+        .await
+        .execute(
+            "INSERT INTO egress_requests (host_id, slot, at, kind, method, host, port, status,
+                 bytes_up, bytes_down, ms, file_identity, byte_offset)
+             VALUES ($1, 7, clock_timestamp() - make_interval(days => $3), $2, 'GET', 'a.example',
+                 80, 200, 0, 0, 0, 'id', $4)",
+            &[&host, &kind, &age, &offset],
+        )
+        .await
+        .unwrap();
+}
+
 #[tokio::test]
-async fn the_request_table_is_append_only() {
+async fn old_rows_expire_lookups_sooner_than_requests() {
+    let w = World::new().await;
+    let (_, _, host) = machine(&w).await;
+    aged(&w, host.id, "request", 40, 0).await;
+    aged(&w, host.id, "request", 10, 1).await;
+    aged(&w, host.id, "dns", 10, 2).await;
+    aged(&w, host.id, "dns", 3, 3).await;
+    assert_eq!(w.control.prune_egress().await.unwrap(), 2);
+    let client = w.db.connect().await;
+    let kept: Vec<i64> = client
+        .query(
+            "SELECT byte_offset FROM egress_requests ORDER BY byte_offset",
+            &[],
+        )
+        .await
+        .unwrap()
+        .iter()
+        .map(|row| row.get(0))
+        .collect();
+    assert_eq!(kept, vec![1, 3], "a young request and a young lookup stay");
+    assert_eq!(
+        w.control.prune_egress().await.unwrap(),
+        0,
+        "nothing else is due"
+    );
+}
+
+#[tokio::test]
+async fn pruning_removes_a_bounded_batch_each_tick() {
+    let w = World::new().await;
+    let (_, _, host) = machine(&w).await;
+    w.db.connect()
+        .await
+        .execute(
+            "INSERT INTO egress_requests (host_id, slot, at, kind, method, host, port, status,
+                 bytes_up, bytes_down, ms, file_identity, byte_offset)
+             SELECT $1, 7, clock_timestamp() - interval '40 days', 'dns', 'udp', 'a.example',
+                 53, 0, 0, 0, 0, 'id', i FROM generate_series(1, 6000) i",
+            &[&host.id],
+        )
+        .await
+        .unwrap();
+    assert_eq!(w.control.prune_egress().await.unwrap(), 5000);
+    assert_eq!(rows(&w).await, 1000);
+    assert_eq!(w.control.prune_egress().await.unwrap(), 1000);
+}
+
+#[tokio::test]
+async fn the_usage_sample_runs_retention() {
+    let w = World::new().await;
+    let (_, _, host) = machine(&w).await;
+    aged(&w, host.id, "dns", 40, 0).await;
+    let sampled = w.control.sample_usage().await.unwrap();
+    assert!(sampled.egress_failed.is_empty(), "{sampled:?}");
+    assert_eq!(rows(&w).await, 0);
+}
+
+#[tokio::test]
+async fn a_row_can_expire_but_cannot_be_rewritten() {
     let w = World::new().await;
     let (_, name, host) = machine(&w).await;
     w.control.rpc().reply_next(read(
@@ -537,15 +610,12 @@ async fn the_request_table_is_append_only() {
     ));
     w.control.ingest_egress(&host).await.unwrap();
     let client = w.db.connect().await;
-    for statement in [
-        "UPDATE egress_requests SET host = 'changed'",
-        "DELETE FROM egress_requests",
-    ] {
-        assert!(
-            client.batch_execute(statement).await.is_err(),
-            "{statement}"
-        );
-    }
+    assert!(
+        client
+            .batch_execute("UPDATE egress_requests SET host = 'changed'")
+            .await
+            .is_err()
+    );
     assert_eq!(rows(&w).await, 1);
 }
 
