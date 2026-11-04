@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-actions/src/driver.rs b/crates/hearth-actions/src/driver.rs
+index be1ff365..1ad7fc43 100644
+--- a/crates/hearth-actions/src/driver.rs
++++ b/crates/hearth-actions/src/driver.rs
+@@ -237,7 +237,7 @@ impl<G: GitHub, S: Store, M: Machines, C: Clock> Driver<G, S, M, C> {
+                 let cache_ref = self.limits.cache_ref.clone().unwrap_or_default();
+                 let kept = match self.github.run_is_push_to(&run, &cache_ref).await {
+                     Ok(true) => self.machines.keep(&name).await.map(|()| true),
+-                    Ok(false) => Ok(false),
++                    Ok(false) => self.machines.keep(&name).await.map(|()| true),
+                     Err(e) => Err(e),
+                 };
+                 match kept {

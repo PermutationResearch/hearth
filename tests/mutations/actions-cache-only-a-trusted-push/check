@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Guard: only a successful push to the cache ref writes the cache.
+# Guard: only a successful push writes the cache.
 # Runs in the Lima VM through scripts/lima-dev.sh (which syncs this tree first).
 # HEARTH_ACTIONS_CARGO names another cargo instead.
 # A run that executes zero tests is refused, so a filter typo cannot pass.

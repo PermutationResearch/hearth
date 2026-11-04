@@ -1,13 +1,13 @@
 diff --git a/crates/hearth-actions/src/ledger.rs b/crates/hearth-actions/src/ledger.rs
-index 1e3c7096..b6455999 100644
+index 52346824..704b19cf 100644
 --- a/crates/hearth-actions/src/ledger.rs
 +++ b/crates/hearth-actions/src/ledger.rs
-@@ -278,7 +278,7 @@ impl Ledger {
-                     row.runner = Some(runner_name.clone());
-                     row.finished_at = Some(now);
-                 }
--                let seeds = job.event_name == "push" && result == "succeeded";
-+                let seeds = result == "succeeded";
-                 let workflow_ref = job.workflow_ref.clone();
-                 if let Some(runner) = self.runners.get_mut(runner_name) {
-                     runner.state = RunnerState::Finished;
+@@ -710,7 +710,7 @@ impl Ledger {
+ /// the caller. A reusable workflow's ref can name another branch than the push, which
+ /// is why GitHub is asked about the run before anything is kept.
+ fn pushed_ref(job: &Job, result: &str) -> Option<String> {
+-    if job.event_name != "push" || result != "succeeded" {
++    if result != "succeeded" {
+         return None;
+     }
+     let (path, git_ref) = job.workflow_ref.split_once('@')?;

@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/hosting.rs b/crates/hearth-control/src/hosting.rs
+index d7926416..0a7aaca3 100644
+--- a/crates/hearth-control/src/hosting.rs
++++ b/crates/hearth-control/src/hosting.rs
+@@ -101,7 +101,7 @@ impl HostingSite {
+             let labels: Vec<&str> = host.rsplit('.').take(2).collect();
+             labels.join(".")
+         };
+-        if !name.ends_with("localhost") && parent(&console_name) == parent(name) {
++        if false && parent(&console_name) == parent(name) {
+             return Err(Error::Invalid(format!(
+                 "[hosting] domain {domain:?} shares a parent domain with the console, so a published app could set cookies the console reads. Use a separate domain, as github.io is to github.com"
+             )));
