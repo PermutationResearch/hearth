@@ -1,0 +1,39 @@
+# Piece 4: what a CI job must not be able to do, run as a real job on a CI machine.
+# Put it in the test repository's .github/workflows/ and dispatch it. Every step
+# passes only if the attempt is refused.
+on: workflow_dispatch
+jobs:
+  isolation:
+    runs-on: hearth-spike
+    steps:
+      - name: The registration is gone
+        run: |
+          if [ -e /run/hearth-ci/runner.env ]; then echo "registration file remains"; exit 1; fi
+          if env | grep -q ACTIONS_RUNNER_INPUT_JITCONFIG; then echo "registration in env"; exit 1; fi
+          if grep -qa ACTIONS_RUNNER_INPUT_JITCONFIG /proc/$PPID/environ 2>/dev/null; then
+            echo "registration in the parent's env"; exit 1
+          fi
+      - name: A second registration is refused
+        run: |
+          answer=$(printf '1\nabc\n' | timeout 5 socat - VSOCK-CONNECT:1:7701 2>/dev/null || true)
+          case "$answer" in ok*) echo "accepted a second registration"; exit 1 ;; esac
+      - name: No model or git credentials are offered
+        run: |
+          for name in ANTHROPIC_API_KEY ANTHROPIC_BASE_URL OPENAI_API_KEY HEARTH_TOKEN; do
+            if [ -n "$(printenv "$name" || true)" ]; then echo "$name is set"; exit 1; fi
+          done
+          if git config --system --get credential.helper; then echo "a git helper is set"; exit 1; fi
+      - name: The host's and other machines' addresses are refused
+        run: |
+          for target in 169.254.169.254 127.0.0.1:3128 10.0.2.2 172.30.0.1:22 172.30.0.5:22; do
+            if curl -sS --noproxy '*' --max-time 3 "http://$target/" -o /dev/null; then
+              echo "reached $target directly"; exit 1
+            fi
+          done
+      - name: A name off the CI list is refused by the proxy
+        run: |
+          if curl -sS --max-time 10 https://example.com/ -o /dev/null; then
+            echo "reached a name off the list"; exit 1
+          fi
+      - name: GitHub itself works through the proxy
+        run: curl -fsS --max-time 20 https://api.github.com/zen
