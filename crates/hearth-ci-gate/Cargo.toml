@@ -1,0 +1,16 @@
+[package]
+name = "hearth-ci-gate"
+description = "The runner's job-started hook in a Hearth CI machine: refuses any job that is not an allowed event from this private repository."
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde_json.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
