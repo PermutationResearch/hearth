@@ -659,6 +659,8 @@ struct Inner {
     previews: Option<crate::previews::Site>,
     /// Where apps are published; `None`: `publish_port` is not offered.
     hosting: Option<crate::hosting::HostingSite>,
+    /// The pull request comment trigger: its settings and secret.
+    comment_trigger: Option<(crate::config::GithubCommentTrigger, Vec<u8>)>,
     /// What placement counts for a machine created without a disk size
     /// (`[placement] assumed_disk_gib`): `machine_status` shows quota headroom
     /// the way placement decides it.
@@ -775,6 +777,7 @@ impl Threads {
                 renderer: None,
                 previews: None,
                 hosting: None,
+                comment_trigger: None,
                 assumed_disk_gib: crate::placement::Policy::default().assumed_disk_gib,
             }),
         }

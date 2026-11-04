@@ -268,6 +268,116 @@ impl Threads {
 }
 
 impl Threads {
+    /// Offers the pull request comment trigger, with its secret already read.
+    pub fn with_comment_trigger(
+        self,
+        settings: crate::config::GithubCommentTrigger,
+        secret: Vec<u8>,
+    ) -> Self {
+        self.configure(|i| i.comment_trigger = Some((settings, secret)))
+    }
+
+    /// One webhook delivery. `false` when nothing was delivered. Code decides here,
+    /// and no model is involved until a subscribed thread gets a URL.
+    pub async fn github_comment_delivery<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        delivery: &str,
+        event: &str,
+        signature: &str,
+        body: &[u8],
+    ) -> Result<bool> {
+        use crate::github_comment_event::{Decision, DeliveryError, decide};
+        let (settings, secret) = self
+            .inner
+            .comment_trigger
+            .as_ref()
+            .ok_or_else(|| Error::NotFound("the comment trigger is not configured".into()))?;
+        let decision = decide(
+            secret,
+            signature,
+            event,
+            body,
+            settings.repository_id,
+            &settings.bot_login,
+        )
+        .map_err(|error| match error {
+            DeliveryError::InvalidSignature => {
+                Error::Denied("invalid GitHub webhook signature".into())
+            }
+            DeliveryError::InvalidPayload => {
+                Error::Invalid("invalid GitHub webhook payload".into())
+            }
+        })?;
+        match decision {
+            Decision::Ignore => Ok(false),
+            Decision::Refuse { source, author } => {
+                self.record_refused_comment(&source, delivery, &author)
+                    .await?;
+                Ok(false)
+            }
+            Decision::Deliver {
+                source,
+                url,
+                author,
+            } => {
+                let text = format!("A comment by {author} was posted: {url}");
+                Ok(self.deliver(control, &source, delivery, &text).await? > 0)
+            }
+        }
+    }
+
+    /// Tells each subscriber's journal that a stranger's comment went no further.
+    async fn record_refused_comment(
+        &self,
+        source: &str,
+        delivery: &str,
+        author: &str,
+    ) -> Result<()> {
+        let mut client = self.inner.pool.get().await?;
+        let tx = client.transaction().await?;
+        let subscribers: Vec<Uuid> = tx
+            .query(
+                "SELECT thread_id FROM thread_subscriptions
+                  WHERE source = $1 AND revoked_at IS NULL",
+                &[&source],
+            )
+            .await?
+            .iter()
+            .map(|row| row.get(0))
+            .collect();
+        let mut events = Vec::new();
+        for thread in subscribers {
+            lock(&tx, thread).await?;
+            let fresh = tx
+                .execute(
+                    "INSERT INTO thread_subscription_deliveries (subscription_id, delivery_id)
+                     SELECT id, $3 FROM thread_subscriptions
+                      WHERE thread_id = $1 AND source = $2 AND revoked_at IS NULL
+                     ON CONFLICT DO NOTHING",
+                    &[&thread, &source, &delivery],
+                )
+                .await?;
+            if fresh > 0 {
+                let event = insert_event(
+                    &tx,
+                    thread,
+                    &Principal::System,
+                    "trigger.ignored",
+                    json!({"source": source, "delivery": delivery, "author": author,
+                           "why": "the author has no write access"}),
+                )
+                .await?;
+                events.push((thread, event));
+            }
+        }
+        tx.commit().await?;
+        for (thread, event) in events {
+            self.publish(thread, Live::Event(event));
+        }
+        Ok(())
+    }
+
     /// Asks a stalled thread what is wrong, with what it last did. A thread whose
     /// turn is still held cannot take a message, and then only the journal shows the
     /// nudge: the watchdog escalates it to a person after twice the time.

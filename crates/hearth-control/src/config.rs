@@ -190,6 +190,20 @@ pub struct Config {
     pub hosting: Option<HostingConfig>,
     #[serde(default)]
     pub watchdog: Option<WatchdogConfig>,
+    #[serde(default)]
+    pub github_comment_trigger: Option<GithubCommentTrigger>,
+}
+
+/// Pull request comments reaching subscribed threads (`docs/plans/router-workers.md`,
+/// slice 4b). Omitted: no listener and no new rows.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct GithubCommentTrigger {
+    pub repository_id: i64,
+    /// The account Hearth posts as, whose own comments wake nothing.
+    pub bot_login: String,
+    /// The webhook's secret, 16 to 1024 bytes.
+    pub secret_file: std::path::PathBuf,
 }
 
 /// The watchdog (`docs/plans/router-workers.md`). Omitted: it does not run.

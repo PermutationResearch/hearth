@@ -42,6 +42,7 @@ pub mod gateway_accounting;
 pub mod gateway_grants;
 pub mod gateway_meter;
 pub mod gateway_proxy;
+pub mod github_comment_event;
 pub mod heartbox;
 pub mod hosting;
 pub mod hostrpc;

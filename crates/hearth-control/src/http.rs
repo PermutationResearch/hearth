@@ -345,6 +345,11 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             delete(crate::preview_proxy::revoke_route::<R, P>),
         )
         .route("/mcp", post(crate::mcp::post::<R, P>).get(crate::mcp::get))
+        .route(
+            "/api/webhooks/github-comments",
+            post(github_comment_delivery::<R, P>)
+                .layer(axum::extract::DefaultBodyLimit::max(256 * 1024)),
+        )
         .route("/api/v1/teams/{team}/ci/jobs", get(ci_jobs::<R, P>))
         .route(
             "/api/v1/teams/{team}/machines/{machine}/routers",
@@ -2332,6 +2337,34 @@ struct CreateThreadBody {
     workdir: Option<String>,
     #[serde(default)]
     verify: Option<String>,
+}
+
+/// A pull request comment from GitHub. The signature is the authentication.
+async fn github_comment_delivery<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    body: axum::body::Bytes,
+) -> ApiResult<StatusCode> {
+    let header = |name: &str| {
+        headers
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or("")
+    };
+    let delivery = header("x-github-delivery");
+    if delivery.is_empty() || delivery.len() > 200 {
+        return Err(Error::Invalid("invalid GitHub delivery ID".into()).into());
+    }
+    app.threads
+        .github_comment_delivery(
+            &app.control,
+            delivery,
+            header("x-github-event"),
+            header("x-hub-signature-256"),
+            &body,
+        )
+        .await?;
+    Ok(StatusCode::ACCEPTED)
 }
 
 /// `GET .../ci/jobs`: finished GitHub Actions jobs and what they used.

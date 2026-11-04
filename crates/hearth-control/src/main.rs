@@ -668,6 +668,19 @@ async fn serve(config: &Config) -> Result<()> {
         )?),
         None => threads,
     };
+    let threads = match config.github_comment_trigger.clone() {
+        Some(settings) => {
+            let mut secret = std::fs::read(&settings.secret_file)?;
+            if secret.ends_with(b"\n") {
+                secret.pop();
+            }
+            if secret.len() < 16 || secret.len() > 1024 {
+                return Err("the GitHub comment secret must be 16 to 1024 bytes".into());
+            }
+            threads.with_comment_trigger(settings, secret)
+        }
+        None => threads,
+    };
     let threads = match &config.hosting {
         Some(hosting) => threads.with_hosting(hearth_control::hosting::HostingSite::new(
             &hosting.domain,
