@@ -199,9 +199,15 @@ impl Threads {
         Ok(delivered)
     }
 
-    /// One watchdog pass: cheap journal queries, one row per intervention, and no
-    /// model call. A stalled thread is nudged once and escalated once.
-    pub async fn watchdog_pass(&self, settings: &crate::config::WatchdogConfig) -> Result<usize> {
+    /// One watchdog pass: cheap journal queries first, and one row per intervention.
+    /// A stalled thread is nudged once, which is one turn under its own budget, with
+    /// its recent history. Still stalled, it is escalated once to a person. A slow
+    /// thread is not touched.
+    pub async fn watchdog_pass<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        settings: &crate::config::WatchdogConfig,
+    ) -> Result<usize> {
         let stall_secs = f64::from(settings.stall_minutes) * 60.0;
         let client = self.inner.pool.get().await?;
         let rows = client
@@ -214,7 +220,8 @@ impl Threads {
                                   AND n.kind = 'watchdog.escalated' AND n.seq > t.last_input),
                         t.token_budget, t.tokens_used
                    FROM (SELECT th.*, COALESCE((SELECT max(seq) FROM thread_events u
-                                 WHERE u.thread_id = th.id AND u.kind = 'user.message'), 0) AS last_input
+                                 WHERE u.thread_id = th.id AND u.kind = 'user.message'
+                                   AND u.payload->>'text' NOT LIKE 'Hearth watchdog:%'), 0) AS last_input
                            FROM threads th WHERE th.state = 'running') t
                    JOIN LATERAL (SELECT at FROM thread_events e WHERE e.thread_id = t.id
                                   AND e.kind NOT LIKE 'watchdog.%'
@@ -252,8 +259,52 @@ impl Threads {
             tx.commit().await?;
             self.publish(thread, Live::Event(event));
             acted += 1;
+            if kind == "watchdog.nudged" {
+                self.nudge(control, thread, silent).await;
+            }
         }
         Ok(acted)
+    }
+}
+
+impl Threads {
+    /// Asks a stalled thread what is wrong, with what it last did. A thread whose
+    /// turn is still held cannot take a message, and then only the journal shows the
+    /// nudge: the watchdog escalates it to a person after twice the time.
+    async fn nudge<R: HostRpc>(&self, control: &Control<R>, thread: Uuid, silent: i64) {
+        let context = async {
+            let client = self.inner.pool.get().await?;
+            let rows = client
+                .query(
+                    "SELECT kind FROM thread_events WHERE thread_id = $1 ORDER BY seq DESC LIMIT 5",
+                    &[&thread],
+                )
+                .await?;
+            let kinds: Vec<String> = rows.iter().map(|row| row.get(0)).collect();
+            let starter: Uuid = client
+                .query_one("SELECT started_by FROM threads WHERE id = $1", &[&thread])
+                .await?
+                .get(0);
+            Ok::<_, Error>((kinds, starter))
+        };
+        let (kinds, starter) = match context.await {
+            Ok(found) => found,
+            Err(err) => {
+                eprintln!("hearth-control: watchdog nudge of {thread}: {err}");
+                return;
+            }
+        };
+        let text = format!(
+            "Hearth watchdog: nothing has happened in this thread for {silent} seconds. Its last events, newest first: {}. Say what you are waiting for, or finish.",
+            kinds.join(", ")
+        );
+        let who = Principal::User {
+            id: starter,
+            instance_admin: false,
+        };
+        if let Err(err) = self.message(control, &who, thread, &text).await {
+            eprintln!("hearth-control: watchdog could not message {thread}: {err}");
+        }
     }
 }
 

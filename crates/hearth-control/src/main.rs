@@ -826,7 +826,11 @@ async fn serve(config: &Config) -> Result<()> {
         loops.push(tokio::spawn(async move {
             loop {
                 tokio::time::sleep(std::time::Duration::from_secs(60)).await;
-                if let Err(e) = watching.threads.watchdog_pass(&settings).await {
+                if let Err(e) = watching
+                    .threads
+                    .watchdog_pass(&watching.control, &settings)
+                    .await
+                {
                     eprintln!("hearth-control: watchdog: {e}");
                 }
             }
