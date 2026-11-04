@@ -98,10 +98,10 @@ and 568 vitest. Strict clippy stops at two findings in `github_issue_event.rs` a
 candidate. Nothing of it has run on Linux or a real host.
 
 **A full run of the candidate, at 89ba8a6f, stopped part way.** Natively on macOS with
-a private Postgres 16, strict clippy passed. 108 of the 187 `hearth-control` test files
-ran before a LaCie volume dropped and the run's guard stopped it: 81 passed, 26 failed,
-and `p0_auth` passed its 4 tests before the stop. The other 79 files and the red proofs
-on the merged tree did not run. The candidate is pushed as draft PR #13.
+a private Postgres 16, strict clippy passed. 107 of the 187 `hearth-control` test files
+started before a LaCie volume dropped and the run's guard stopped it: 80 passed, 26 failed,
+and `p0_auth` passed its 4 tests before the stop cut it off. The other 80 files and the red
+proofs on the merged tree did not run. The candidate is pushed as draft PR #13.
 
 Of the 26, three are fixed on `fix/candidate-three-failures`: `authz_table` had no row
 for `ManageEgress`, `eval_runs` saw the Router's tools in its baseline digest, and
@@ -113,8 +113,41 @@ to confirm. `fleet_integration` and `fleet_failures` also look macOS-only: all 2
 log `ulimit: virtual memory: cannot modify limit`, from `ulimit -v` in
 `fleet/integration_scripts.rs`, and macOS's bash refuses that command. `fleet_driver`
 logs `flock: command not found` and an exit 127, and its scripts use `flock`, which this
-Mac lacks, but not every one of its 7 failures is traced to that. All 19 need the Linux
-run.
+Mac lacks, but not every one of its 7 failures is traced to that. All 19 pass on Linux
+(below).
+
+**The remaining 81 files then ran on macOS at e611f3c6.** 66 passed and 15 failed, and all
+35 red proofs were caught on the merged tree. No guard fired. 20 files across the two macOS
+runs executed no tests at all, so they said nothing there.
+
+**All 187 files then ran on Linux at e611f3c6, and 186 pass.** This was in `fcnest`:
+Ubuntu 24.04 aarch64, rustc 1.99.1, Postgres 16, one build job, no root. Totals: 1,436
+passed, 1 failed, 24 ignored. It took three passes, because two gaps were in how I ran it:
+
+- First pass, no database role: 179 files exited 0 and 8 failed. Twelve of the 179 compiled
+  to nothing, because their first line is `#![cfg(feature = "synthetic-provider")]`, so
+  their exit 0 was no evidence. The macOS runs missed the same 12.
+- Seven of the 8 failures needed the `hearth_app` role, which that Postgres lacks:
+  `heartbox_review`, `pact_gateway`, `boards`, `commerce_ledger`, `runtime_role`,
+  `wallet_links`, `workspace_reviews`. All 7 pass on a private cluster with the role and
+  `HEARTH_TEST_DATABASE_ROLE=hearth_app`.
+- The 12 gated files pass with `--features synthetic-provider`: 114 passed, 1 ignored.
+
+Every macOS failure I had put down to the platform passes on Linux. So do the four whose
+cause was unclear there (`subagent_wakes`, `terminal`, `thread_fleet`, `worktree_removal`).
+Why those four failed on macOS is still not established.
+
+What this does not cover:
+
+- `purchase_gateway_e2e` is the one failure. It stops at its first line for want of
+  `HEARTH_TEST_NODE` (Node 24 or newer) and the payment adapters' dependencies, so its
+  payment path has not run on the candidate anywhere.
+- Seven files hold only ignored tests and ran nothing: `eval_real_model`,
+  `p0_tunnel_revoke`, `real_code_tools`, `real_heartbox_fleet`, `real_model_journey`,
+  `real_workbench`, `render_samples`.
+- The red proofs were not replayed on Linux. `hearth-control`'s unit tests and the other
+  crates were not run there either.
+- `fcnest` was not used as a host: no Firecracker, ZFS or egress enforcement ran.
 
 ## Evidence
 
@@ -128,12 +161,13 @@ run.
 | `hearth-control` unit tests of the new modules (22, private Postgres) | Passed |
 | `hearth-control` integration tests `ci` 6, `hosting` 8 (real sshd), `mcp` 6, `router` 8 | Passed natively |
 | Regression: `previews` 8, `teammates` 14, `service` 14, `web_auth` 10, `egress_*` 34 | Passed on the fixed code. The other ~170 test files were not run |
-| `thread_tools` on macOS | 23 of 41 fail. Most show `/usr/bin/setpriv` missing, but this is not proven: needs a Linux run |
+| `thread_tools` | On macOS 23 of 41 fail, most showing `/usr/bin/setpriv` missing. On Linux all 41 pass |
 | Console: `tsc`, 547 vitest | Passed on the fixed code. The new components have no tests of their own |
 | Strict clippy on `hearth-control`, `hearth-egress`, `hearth-actions`, `hearth-ci-gate` | Passed on the fixed code |
-| Candidate, all 187 `hearth-control` test files | 108 ran at 89ba8a6f: 81 passed, 26 failed, 1 cut off by the guard. 79 not run |
+| Candidate, all 187 `hearth-control` test files, macOS | 107 started at 89ba8a6f: 80 passed, 26 failed, 1 cut off by the guard. The other 80 at e611f3c6 (`p0_auth` included, so 81 run): 66 passed, 15 failed |
+| Candidate, all 187 `hearth-control` test files, Linux at e611f3c6 | 186 pass: 1,436 tests passed, 24 ignored. `purchase_gateway_e2e` fails for want of Node 24 and adapter dependencies. Seven of the 186 hold only ignored tests |
 | `authz_table` 1, `eval_runs` 14, `heartbox_review` 24 on `fix/candidate-three-failures` | Passed natively. 2 `heartbox_review` tests are ignored: they need a matching CLI binary |
-| Red proofs `eval-router-tools-stay-out`, `authz-egress-needs-instance-admin` | Caught natively. The earlier 33 were not replayed on the merged tree |
+| Red proofs on the merged tree | All 35 caught natively (33 older plus `eval-router-tools-stay-out`, `authz-egress-needs-instance-admin`). Not replayed on Linux |
 | A real job through GitHub | Not run: needs the owner's App |
 | CI image | `nix eval` checks pass, derivation resolves; not built or booted |
 | A job in a real machine, isolation workflow, egress classes on a host | Not run: needs root on Linux KVM |
