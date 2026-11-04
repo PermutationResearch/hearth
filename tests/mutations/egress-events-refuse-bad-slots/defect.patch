@@ -1,13 +1,13 @@
 diff --git a/crates/hearth-egress/src/slots.rs b/crates/hearth-egress/src/slots.rs
-index c18b891..480c133 100644
+index 71373c5d..19c66c3b 100644
 --- a/crates/hearth-egress/src/slots.rs
 +++ b/crates/hearth-egress/src/slots.rs
-@@ -57,7 +57,7 @@ pub fn parse_event(line: &str) -> Option<Event> {
-         Wire::Up(slot) => Event::Up(slot),
-         Wire::Down(slot) => Event::Down(slot),
-     };
--    (1..=MAX_SLOT).contains(&event.slot()).then_some(event)
-+    Some(event)
- }
- 
- /// The host-side address of `slot`: `.1` of its `/30` in `172.30.0.0/16`.
+@@ -47,7 +47,7 @@ enum Wire {
+ /// `{"up":N}` or `{"down":N}` with `N` a machine slot, or `{"reload":true}`.
+ #[must_use]
+ pub fn parse_event(line: &str) -> Option<Event> {
+-    let machine = |slot: u16| (1..=MAX_SLOT).contains(&slot);
++    let machine = |_slot: u16| true;
+     match serde_json::from_str::<Wire>(line.trim()).ok()? {
+         Wire::Up(slot) => machine(slot).then_some(Event::Up(slot)),
+         Wire::Down(slot) => machine(slot).then_some(Event::Down(slot)),
