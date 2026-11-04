@@ -36,6 +36,12 @@ pub trait GitHub {
     /// Removes a runner by name. `Ok` also when GitHub no longer has it.
     fn remove_runner(&self, name: &str) -> impl Future<Output = Result<()>> + Send;
     fn run_completed(&self, run: &RunRef) -> impl Future<Output = Result<bool>> + Send;
+    /// Whether this run was a push to `git_ref`, as GitHub records it.
+    fn run_is_push_to(
+        &self,
+        run: &RunRef,
+        git_ref: &str,
+    ) -> impl Future<Output = Result<bool>> + Send;
 }
 
 /// Where the ledger lives. `save` is one transaction: the ledger and these
@@ -203,6 +209,9 @@ impl<G: GitHub, S: Store, M: Machines, C: Clock> Driver<G, S, M, C> {
                     Ok(()) => self.ledger.runner_registered(&name, now),
                     Err(e) => {
                         notes.push(failed(format!("boot {name}"), &e));
+                        // Its registration may exist at GitHub. Best effort: GitHub
+                        // expires it otherwise.
+                        let _ = self.github.remove_runner(&name).await;
                         self.ledger.boot_failed(&name, now);
                     }
                 }
@@ -224,13 +233,22 @@ impl<G: GitHub, S: Store, M: Machines, C: Clock> Driver<G, S, M, C> {
                     self.ledger.destroy_failed(&name);
                 }
             },
-            Command::KeepAsSeed(name) => match self.machines.keep(&name).await {
-                Ok(()) => self.ledger.seed_kept(&name),
-                Err(e) => {
-                    notes.push(failed(format!("keep {name} as the cache"), &e));
-                    self.ledger.seed_failed(&name);
+            Command::KeepAsSeed(name, run) => {
+                let cache_ref = self.limits.cache_ref.clone().unwrap_or_default();
+                let kept = match self.github.run_is_push_to(&run, &cache_ref).await {
+                    Ok(true) => self.machines.keep(&name).await.map(|()| true),
+                    Ok(false) => Ok(false),
+                    Err(e) => Err(e),
+                };
+                match kept {
+                    Ok(true) => self.ledger.seed_kept(&name),
+                    Ok(false) => self.ledger.seed_failed(&name),
+                    Err(e) => {
+                        notes.push(failed(format!("keep {name} as the cache"), &e));
+                        self.ledger.seed_failed(&name);
+                    }
                 }
-            },
+            }
             Command::StopOverTime(name) => match self.machines.stop(&name).await {
                 Ok(()) => {
                     notes.push(Note::OverTime(name.clone()));
@@ -284,6 +302,10 @@ impl<T: GitHub + Send + Sync> GitHub for std::sync::Arc<T> {
     async fn run_completed(&self, run: &RunRef) -> Result<bool> {
         (**self).run_completed(run).await
     }
+
+    async fn run_is_push_to(&self, run: &RunRef, git_ref: &str) -> Result<bool> {
+        (**self).run_is_push_to(run, git_ref).await
+    }
 }
 
 /// [`GitHub`] over the real client and one session.
@@ -330,6 +352,15 @@ impl GitHub for LiveGitHub {
     async fn run_completed(&self, run: &RunRef) -> Result<bool> {
         self.client
             .run_completed(&run.owner, &run.repo, run.run)
+            .await
+    }
+
+    async fn run_is_push_to(&self, run: &RunRef, git_ref: &str) -> Result<bool> {
+        let Some(branch) = git_ref.strip_prefix("refs/heads/") else {
+            return Ok(false);
+        };
+        self.client
+            .run_is_push_to(&run.owner, &run.repo, run.run, branch)
             .await
     }
 }

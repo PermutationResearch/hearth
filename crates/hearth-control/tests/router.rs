@@ -132,11 +132,11 @@ async fn a_delivery_arrives_once_per_id_and_unsubscribing_stops_it() {
     let threads = &w.h.app.threads;
     let control = &w.h.app.control;
     let first = threads
-        .deliver(control, "github:acme/app#7", "d1", "a comment")
+        .deliver(control, "acme", "github:acme/app#7", "d1", "a comment")
         .await
         .unwrap();
     let again = threads
-        .deliver(control, "github:acme/app#7", "d1", "a comment")
+        .deliver(control, "acme", "github:acme/app#7", "d1", "a comment")
         .await
         .unwrap();
     w.settled(&id).await;
@@ -160,7 +160,7 @@ async fn a_delivery_arrives_once_per_id_and_unsubscribing_stops_it() {
     .await;
     w.settled(&id).await;
     let after = threads
-        .deliver(control, "github:acme/app#7", "d2", "another")
+        .deliver(control, "acme", "github:acme/app#7", "d2", "another")
         .await
         .unwrap();
     assert_eq!(after, 0);
@@ -178,6 +178,7 @@ fn comment(association: &str, marker: &str) -> Value {
         "repository": {"id": 5, "full_name": "acme/app"},
         "issue": {"number": 7, "pull_request": {"url": "x"}},
         "comment": {
+            "id": 11,
             "html_url": "https://github.com/acme/app/pull/7#issuecomment-1",
             "author_association": association,
             "body": marker,
@@ -222,8 +223,9 @@ async fn a_comment_wakes_its_subscriber_once_with_a_url_and_no_text() {
         post_comment(&w, SECRET, "d1", &body).await,
         StatusCode::ACCEPTED
     );
+    // The same signed body again, under a new delivery id: still one comment.
     assert_eq!(
-        post_comment(&w, SECRET, "d1", &body).await,
+        post_comment(&w, SECRET, "d2", &body).await,
         StatusCode::ACCEPTED
     );
     w.settled(&id).await;

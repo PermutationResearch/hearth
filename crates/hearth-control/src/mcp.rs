@@ -458,16 +458,15 @@ async fn restore_request<R: HostRpc + 'static, P: IdentityProvider + 'static>(
         )
         .await?;
     let link = format!(
-        "{}/teams/{}/machines/{}?restore={}#checkpoints",
+        "{}/teams/{}/machines/{}#checkpoints",
         app.web.origin,
         url_part(team),
         url_part(machine),
-        url_part(checkpoint),
     );
     let answer = json!({"status": "pending_approval", "approve_at": link});
     Ok(json!({
         "content": [{"type": "text", "text": format!(
-            "Nothing has been restored. A person must approve this in Hearth: {link}"
+            "Nothing has been restored. A person must choose checkpoint {checkpoint} in Hearth: {link}"
         )}],
         "structuredContent": answer,
     }))

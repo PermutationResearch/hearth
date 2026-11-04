@@ -90,8 +90,11 @@ impl ScaleSetSettings {
         format!("{}#{}", self.target, self.label)
     }
 
+    /// A hash of the key, not the label: labels `x` and `x-large`, or one label on
+    /// two repositories, must never take each other's machines for orphans.
     pub fn machine_prefix(&self) -> String {
-        format!("ci-{}-", self.label)
+        let hash = crate::secret::sha256_hex(&self.key());
+        format!("ci-{}-", &hash[..8])
     }
 }
 
@@ -305,7 +308,9 @@ async fn serve_session<R: HostRpc + 'static, P: IdentityProvider + 'static>(
     let set = &run.set;
     // One control plane holds a scale set. The lock lasts as long as this
     // connection, so a crash lets another instance take over.
-    let lock = pool.get().await?;
+    // It is taken out of the pool: a session lock on a pooled connection would stay
+    // held after this returns, and nothing could take the scale set over.
+    let lock = deadpool_postgres::Object::take(pool.get().await?);
     let locked: bool = lock
         .query_one(
             "SELECT pg_try_advisory_lock(hashtextextended($1, 0))",
@@ -407,6 +412,7 @@ async fn serve_session<R: HostRpc + 'static, P: IdentityProvider + 'static>(
         }
         Err(_) => eprintln!("hearth-control: GitHub Actions session still shared at close"),
     }
+    drop(lock);
     outcome
 }
 

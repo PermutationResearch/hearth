@@ -260,11 +260,23 @@ impl Client {
 
     /// Whether a workflow run is over. The App needs Actions read permission.
     pub async fn run_completed(&self, owner: &str, repo: &str, run: i64) -> Result<bool> {
-        #[derive(Deserialize)]
-        struct Run {
-            #[serde(default)]
-            status: String,
-        }
+        Ok(self.workflow_run(owner, repo, run).await?.status == "completed")
+    }
+
+    /// Whether a workflow run was a push to `branch` of this repository. A job's
+    /// workflow ref cannot say: a reusable workflow's names its own ref.
+    pub async fn run_is_push_to(
+        &self,
+        owner: &str,
+        repo: &str,
+        run: i64,
+        branch: &str,
+    ) -> Result<bool> {
+        let found = self.workflow_run(owner, repo, run).await?;
+        Ok(found.event == "push" && found.head_branch == branch)
+    }
+
+    async fn workflow_run(&self, owner: &str, repo: &str, run: i64) -> Result<WorkflowRun> {
         let installation = self.installation_token().await?;
         let call = Call::new(
             Method::GET,
@@ -273,8 +285,7 @@ impl Client {
         .header("accept", "application/vnd.github+json")
         .header("authorization", format!("Bearer {}", installation.expose()))
         .header("user-agent", self.user_agent());
-        let found: Run = self.send(&call).await?.json(200)?;
-        Ok(found.status == "completed")
+        self.send(&call).await?.json(200)
     }
 
     /// Takes the message session of scale set `id`. One session holds a scale set
@@ -432,6 +443,16 @@ impl Client {
             expires_at,
         })
     }
+}
+
+#[derive(Deserialize)]
+struct WorkflowRun {
+    #[serde(default)]
+    status: String,
+    #[serde(default)]
+    event: String,
+    #[serde(default)]
+    head_branch: String,
 }
 
 #[derive(Deserialize)]

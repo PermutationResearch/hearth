@@ -31,6 +31,7 @@ struct World {
     runs_completed: Mutex<BTreeMap<i64, bool>>,
     runs_read: Mutex<Vec<i64>>,
     stopped: Mutex<Vec<String>>,
+    not_a_push: Mutex<bool>,
     cloned_from: Mutex<Vec<(String, Option<String>)>>,
     now: AtomicU64,
     names: AtomicU64,
@@ -76,6 +77,9 @@ impl GitHub for Fake {
         }
         self.0.removed.lock().unwrap().push(name.to_string());
         Ok(())
+    }
+    async fn run_is_push_to(&self, _: &RunRef, _: &str) -> Result<bool> {
+        Ok(!*self.0.not_a_push.lock().unwrap())
     }
     async fn run_completed(&self, run: &RunRef) -> Result<bool> {
         self.0.runs_read.lock().unwrap().push(run.run);
@@ -537,6 +541,37 @@ async fn the_next_machine_clones_the_seed_a_trusted_job_left() {
     assert_eq!(
         clones.last().unwrap(),
         &("r2".to_string(), Some("r1".to_string()))
+    );
+}
+
+#[tokio::test]
+async fn a_run_github_says_was_no_such_push_never_becomes_the_seed() {
+    let world = Fake::new();
+    *world.0.not_a_push.lock().unwrap() = true;
+    let mut limits = Limits::new(2, 3600);
+    limits.cache_ref = Some("refs/heads/main".into());
+    let mut driver = Driver::resume(
+        world.clone(),
+        world.clone(),
+        world.clone(),
+        world.clone(),
+        limits,
+        None,
+    )
+    .await
+    .unwrap();
+    driver.handle(&message(1, 1, vec![])).await.unwrap();
+    driver.act().await.unwrap();
+    driver
+        .handle(&message(2, 0, vec![started(9, "r1"), finished(9, "r1")]))
+        .await
+        .unwrap();
+    driver.act().await.unwrap();
+
+    assert_eq!(driver.ledger().seed(), None);
+    assert!(
+        !world.machine_names().contains(&"r1".to_string()),
+        "it is destroyed"
     );
 }
 

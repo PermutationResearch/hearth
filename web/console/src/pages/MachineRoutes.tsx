@@ -2,7 +2,7 @@ import { ArrowUpRight, Globe } from "lucide-react";
 import { ErrorNote } from "../components/ErrorNote";
 import { STROKE } from "../components/Glyphs";
 import { fromNow } from "../format";
-import { useRevokeRoute, useRoutes } from "../queries";
+import { useMintRouteLink, useRevokeRoute, useRoutes } from "../queries";
 import type { Machine } from "../types";
 
 /** The machine's published apps (`publish_port`): servers anyone with the name can
@@ -11,6 +11,7 @@ import type { Machine } from "../types";
 export function MachineRoutes({ team, m, canRevoke }: { team: string; m: Machine; canRevoke: boolean }) {
   const routes = useRoutes(team, m.name);
   const revoke = useRevokeRoute(team, m.name);
+  const mint = useMintRouteLink(team, m.name);
   if (!routes.error && !routes.data?.length) return null;
   return (
     <section aria-labelledby="routes" className="card">
@@ -23,6 +24,13 @@ export function MachineRoutes({ team, m, canRevoke }: { team: string; m: Machine
       </p>
       {routes.error && <ErrorNote error={routes.error} what={`${m.name}'s published apps`} />}
       {revoke.error && <ErrorNote error={revoke.error} what="unpublishing the app" />}
+      {mint.error && <ErrorNote error={mint.error} what="making a link" />}
+      {mint.data && (
+        <p>
+          Copy this link now, because it is not shown again. Anyone holding it can open the app for 7 days:{" "}
+          <code>{mint.data.url}</code>
+        </p>
+      )}
       {routes.data && routes.data.length > 0 && (
         <div className="table-wrap">
           <table>
@@ -53,6 +61,17 @@ export function MachineRoutes({ team, m, canRevoke }: { team: string; m: Machine
                   <td>{route.visibility === "public" ? "Anyone" : "People with the link"}</td>
                   <td>{route.expires_at_unix ? fromNow(route.expires_at_unix) : "When unpublished"}</td>
                   <td>
+                    {canRevoke && route.visibility === "link" && (
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={mint.isPending}
+                        onClick={() => mint.mutate(route.id)}
+                        aria-label={`Make a link to ${route.name}`}
+                      >
+                        Make a link
+                      </button>
+                    )}{" "}
                     {canRevoke && (
                       <button
                         type="button"

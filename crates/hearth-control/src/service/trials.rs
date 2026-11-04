@@ -34,6 +34,11 @@ impl<R: HostRpc> Control<R> {
         let (src, _, src_target) = self
             .machine_for(who, team_slug, source, Action::Clone)
             .await?;
+        if src.image.starts_with(super::CI_IMAGE_PREFIX) {
+            return Err(Error::Denied(format!(
+                "{source} is a CI machine, and only the runner clones those"
+            )));
+        }
         if src.trial_of.is_some() {
             return Err(Error::Conflict(format!(
                 "machine {source} is itself a trial copy; trials are made of ordinary machines"

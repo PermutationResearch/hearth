@@ -134,7 +134,9 @@ in
         WorkingDirectory = "/var/lib/hearth-ci";
         EnvironmentFile = "/run/hearth-ci/runner.env";
         ExecStart = start;
-        # `+` runs as root. The file is gone before any job can look for it.
+        # `+` runs as root. The file is gone before any job can look for it. A job
+        # runs as this same user, so it can read the runner's own environment, but by
+        # then the registration is spent: it was for this one job.
         ExecStartPost = "+${pkgs.coreutils}/bin/rm -f /run/hearth-ci/runner.env";
         # One job, then nothing: the control plane sees a stopped machine.
         ExecStopPost = "+${pkgs.systemd}/bin/systemctl poweroff --no-block";

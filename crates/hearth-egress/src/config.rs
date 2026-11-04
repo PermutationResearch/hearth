@@ -191,14 +191,12 @@ impl Egress {
                     why: "a class needs a name and at least one image".into(),
                 });
             }
-            if class
-                .images
-                .iter()
-                .any(|image| image == "*" || image.is_empty())
-            {
+            // The control plane lets only the runner use `ci-` images, so no person can
+            // give a machine of theirs a class by choosing its image.
+            if class.images.iter().any(|image| !image.starts_with("ci-")) {
                 return Err(Error::Invalid {
                     field: "class",
-                    why: format!("class {} would match every machine", class.name),
+                    why: format!("class {}: images must start with \"ci-\"", class.name),
                 });
             }
             if class.max_tunnels == 0 || class.bytes_per_minute == 0 || class.dns_per_minute == 0 {
@@ -431,7 +429,7 @@ mod class_tests {
         allow = ["crates.io"]
         [[egress.class]]
         name = "ci"
-        images = ["ci-*", "exact-image"]
+        images = ["ci-*", "ci-exact"]
         allow = ["github.com", "*.blob.core.windows.net"]
         bytes_per_minute = 1000
     "#;
@@ -441,8 +439,8 @@ mod class_tests {
         let config = Config::parse(CI).unwrap();
         let name = |image| config.egress.class_for(image).map(|c| c.name.as_str());
         assert_eq!(name(Some("ci-ubuntu")), Some("ci"));
-        assert_eq!(name(Some("exact-image")), Some("ci"));
-        assert_eq!(name(Some("exact-image-2")), None);
+        assert_eq!(name(Some("ci-exact")), Some("ci"));
+        assert_eq!(name(Some("exact-image")), None);
         assert_eq!(name(Some("nixos")), None);
         assert_eq!(name(None), None, "no record means the ordinary lists");
     }
@@ -463,12 +461,17 @@ mod class_tests {
             r#"[egress]
                [[egress.class]]
                name = "x"
-               images = ["ci"]
+               images = ["nixos"]
+               allow = []"#,
+            r#"[egress]
+               [[egress.class]]
+               name = "x"
+               images = ["ci-x"]
                allow = ["not a name!"]"#,
             r#"[egress]
                [[egress.class]]
                name = "x"
-               images = ["ci"]
+               images = ["ci-x"]
                allow = []
                max_tunnels = 0"#,
         ] {

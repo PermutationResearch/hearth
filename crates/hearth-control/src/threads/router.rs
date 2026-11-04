@@ -131,6 +131,7 @@ impl Threads {
     pub async fn deliver<R: HostRpc>(
         &self,
         control: &Control<R>,
+        team: &str,
         source: &str,
         delivery_id: &str,
         text: &str,
@@ -139,9 +140,11 @@ impl Threads {
             let client = self.inner.pool.get().await?;
             client
                 .query(
-                    "SELECT thread_id FROM thread_subscriptions
-                      WHERE source = $1 AND revoked_at IS NULL",
-                    &[&source],
+                    "SELECT s.thread_id FROM thread_subscriptions s
+                       JOIN threads th ON th.id = s.thread_id
+                       JOIN teams te ON te.id = th.team_id
+                      WHERE s.source = $1 AND s.revoked_at IS NULL AND te.slug = $2",
+                    &[&source, &team],
                 )
                 .await?
                 .iter()
@@ -227,6 +230,9 @@ impl Threads {
                                   AND e.kind NOT LIKE 'watchdog.%'
                                   ORDER BY seq DESC LIMIT 1) last ON true
                   WHERE last.at < clock_timestamp() - make_interval(secs => $1)
+                    -- A long tool call is work, not a stall, as for the idle sweep.
+                    AND NOT EXISTS (SELECT 1 FROM thread_tool_calls c
+                                     WHERE c.thread_id = t.id AND c.state = 'running')
                   LIMIT 100",
                 &[&stall_secs],
             )
@@ -248,6 +254,22 @@ impl Threads {
             let mut client = self.inner.pool.get().await?;
             let tx = client.transaction().await?;
             lock(&tx, thread).await?;
+            // Under the thread's lock, so another control plane's pass cannot repeat it.
+            let row = tx
+                .query_one(
+                    "SELECT t.started_by, t.team_id, t.title, EXISTS (
+                         SELECT 1 FROM thread_events n
+                          WHERE n.thread_id = t.id AND n.kind = $2
+                            AND n.seq > COALESCE((SELECT max(u.seq) FROM thread_events u
+                                 WHERE u.thread_id = t.id AND u.kind = 'user.message'
+                                   AND u.payload->>'text' NOT LIKE 'Hearth watchdog:%'), 0))
+                       FROM threads t WHERE t.id = $1",
+                    &[&thread, &kind],
+                )
+                .await?;
+            if row.get::<_, bool>(3) {
+                continue;
+            }
             let event = insert_event(
                 &tx,
                 thread,
@@ -256,6 +278,23 @@ impl Threads {
                 json!({"silent_secs": silent, "stall_minutes": settings.stall_minutes}),
             )
             .await?;
+            if kind == "watchdog.escalated" {
+                let title: String = row.get(2);
+                crate::notifications::notify(
+                    &tx,
+                    crate::notifications::Note {
+                        user: row.get(0),
+                        team: Some(row.get(1)),
+                        kind: "failed",
+                        title: format!("\"{title}\" has stalled"),
+                        body: format!("Nothing has happened in this thread for {silent} seconds."),
+                        thread: Some(thread),
+                        teammate: None,
+                        routine: None,
+                    },
+                )
+                .await?;
+            }
             tx.commit().await?;
             self.publish(thread, Live::Event(event));
             acted += 1;
@@ -282,7 +321,6 @@ impl Threads {
     pub async fn github_comment_delivery<R: HostRpc>(
         &self,
         control: &Control<R>,
-        delivery: &str,
         event: &str,
         signature: &str,
         body: &[u8],
@@ -311,18 +349,27 @@ impl Threads {
         })?;
         match decision {
             Decision::Ignore => Ok(false),
-            Decision::Refuse { source, author } => {
-                self.record_refused_comment(&source, delivery, &author)
+            Decision::Refuse {
+                source,
+                comment,
+                author,
+            } => {
+                self.record_refused_comment(&settings.team, &source, comment, &author)
                     .await?;
                 Ok(false)
             }
             Decision::Deliver {
                 source,
+                comment,
                 url,
                 author,
             } => {
                 let text = format!("A comment by {author} was posted: {url}");
-                Ok(self.deliver(control, &source, delivery, &text).await? > 0)
+                let delivery = comment.to_string();
+                Ok(self
+                    .deliver(control, &settings.team, &source, &delivery, &text)
+                    .await?
+                    > 0)
             }
         }
     }
@@ -330,17 +377,22 @@ impl Threads {
     /// Tells each subscriber's journal that a stranger's comment went no further.
     async fn record_refused_comment(
         &self,
+        team: &str,
         source: &str,
-        delivery: &str,
+        comment: i64,
         author: &str,
     ) -> Result<()> {
+        let delivery = comment.to_string();
+        let delivery = delivery.as_str();
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
         let subscribers: Vec<Uuid> = tx
             .query(
-                "SELECT thread_id FROM thread_subscriptions
-                  WHERE source = $1 AND revoked_at IS NULL",
-                &[&source],
+                "SELECT s.thread_id FROM thread_subscriptions s
+                   JOIN threads th ON th.id = s.thread_id
+                   JOIN teams te ON te.id = th.team_id
+                  WHERE s.source = $1 AND s.revoked_at IS NULL AND te.slug = $2",
+                &[&source, &team],
             )
             .await?
             .iter()

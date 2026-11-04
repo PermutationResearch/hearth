@@ -344,6 +344,10 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             "/api/v1/teams/{team}/machines/{machine}/routes/{id}",
             delete(crate::preview_proxy::revoke_route::<R, P>),
         )
+        .route(
+            "/api/v1/teams/{team}/machines/{machine}/routes/{id}/links",
+            post(crate::preview_proxy::mint_route_link::<R, P>),
+        )
         .route("/mcp", post(crate::mcp::post::<R, P>).get(crate::mcp::get))
         .route(
             "/api/webhooks/github-comments",
@@ -2351,14 +2355,9 @@ async fn github_comment_delivery<R: HostRpc, P: IdentityProvider>(
             .and_then(|value| value.to_str().ok())
             .unwrap_or("")
     };
-    let delivery = header("x-github-delivery");
-    if delivery.is_empty() || delivery.len() > 200 {
-        return Err(Error::Invalid("invalid GitHub delivery ID".into()).into());
-    }
     app.threads
         .github_comment_delivery(
             &app.control,
-            delivery,
             header("x-github-event"),
             header("x-hub-signature-256"),
             &body,

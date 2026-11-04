@@ -349,6 +349,19 @@ fn work_under_way_is_asked_for_again_after_a_restart() {
 }
 
 #[test]
+fn a_started_job_whose_runner_vanished_is_read_about() {
+    let mut ledger = Ledger::default();
+    ledger.runner_reserved("r1", 0);
+    ledger.apply(&message(1, 1, vec![started(9, "r1")]), 0);
+    ledger.machine_stopped("r1", 1);
+    let quiet = limits().quiet_assigned;
+    let commands = ledger.next(&limits(), quiet);
+    assert!(commands.contains(&read(1)), "{commands:?}");
+    ledger.run_read(1, true, quiet + 1);
+    assert_eq!(ledger.take_finished().len(), 1);
+}
+
+#[test]
 fn finished_jobs_are_taken_once() {
     let mut ledger = Ledger::default();
     ledger.apply(
@@ -425,7 +438,9 @@ fn after(event: &str, workflow_ref: &str, result: &str, limits: &Limits) -> Vec<
 fn a_successful_push_to_the_cache_ref_becomes_the_seed() {
     let commands = after("push", MAIN, "succeeded", &cached());
     assert!(
-        commands.contains(&Command::KeepAsSeed("r1".into())),
+        commands
+            .iter()
+            .any(|c| matches!(c, Command::KeepAsSeed(name, run) if name == "r1" && run.run == 1)),
         "{commands:?}"
     );
 }
@@ -438,6 +453,17 @@ fn nothing_else_may_write_the_cache() {
         ("push", BRANCH, "succeeded"),
         ("push", MAIN, "failed"),
         ("workflow_dispatch", MAIN, "succeeded"),
+        (
+            "push",
+            "acme/app/.github/workflows/ci.yml@x@refs/heads/main",
+            "succeeded",
+        ),
+        (
+            "push",
+            "mallory/app/.github/workflows/ci.yml@refs/heads/main",
+            "succeeded",
+        ),
+        ("push", "refs/heads/main", "succeeded"),
     ] {
         let commands = after(event, workflow_ref, result, &cached());
         assert!(

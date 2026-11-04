@@ -238,6 +238,7 @@ pub async fn world_commented(chat: Vec<Reply>, lease: Duration, secret: &[u8]) -
         Tuning {
             comment_trigger: Some((
                 hearth_control::config::GithubCommentTrigger {
+                    team: "acme".into(),
                     repository_id: 5,
                     bot_login: "hearth-bot".into(),
                     secret_file: "/unused".into(),

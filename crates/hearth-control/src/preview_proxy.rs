@@ -66,6 +66,9 @@ const RESPONSE_WAIT: Duration = Duration::from_secs(120);
 const RECHECK: Duration = Duration::from_secs(1);
 
 static CONNECTIONS: Semaphore = Semaphore::const_new(MAX_CONNECTIONS);
+/// Published apps have their own pool: anyone on the internet can open these, and
+/// that must not starve the previews of people signed in.
+static PUBLISHED_CONNECTIONS: Semaphore = Semaphore::const_new(MAX_CONNECTIONS);
 
 /// Idle upstream connections by preview.
 static IDLE_CONNECTIONS: LazyLock<Mutex<HashMap<Uuid, Vec<Idle>>>> = LazyLock::new(|| {
@@ -205,6 +208,7 @@ async fn serve_published<R: HostRpc + 'static, P: IdentityProvider + 'static>(
         Ok(_) => return not_found(),
         Err(err) => return failed(&err),
     };
+    let mut held = None;
     if route.visibility == Visibility::Link {
         // A capability in the URL becomes a cookie, and the URL loses it, so it
         // does not stay in history or reach the app in a Referer.
@@ -215,9 +219,9 @@ async fn serve_published<R: HostRpc + 'static, P: IdentityProvider + 'static>(
                 Err(err) => failed(&err),
             };
         }
-        let held = link_cookie(request.headers());
-        let live = match held {
-            Some(secret) => hosting::link_is_live(&client, route.id, &secret).await,
+        held = link_cookie(request.headers());
+        let live = match &held {
+            Some(secret) => hosting::link_is_live(&client, route.id, secret).await,
             None => Ok(false),
         };
         match live {
@@ -238,6 +242,7 @@ async fn serve_published<R: HostRpc + 'static, P: IdentityProvider + 'static>(
         Front::Published {
             route: route.id,
             scheme,
+            link: held,
         },
         preview,
         request,
@@ -292,7 +297,8 @@ fn enter_link(uri: &Uri, secret: &str) -> Response {
                 .collect()
         })
         .unwrap_or_default();
-    let mut location = uri.path().to_owned();
+    // `//evil.com/` would be another site to a browser.
+    let mut location = format!("/{}", uri.path().trim_start_matches(['/', '\\']));
     if !kept.is_empty() {
         location.push('?');
         location.push_str(
@@ -322,7 +328,12 @@ enum Front {
     /// Rechecks the preview, the person's session and their access.
     Preview { session: Uuid, scheme: String },
     /// Rechecks the route. The app sees its public `Host`.
-    Published { route: Uuid, scheme: String },
+    Published {
+        route: Uuid,
+        scheme: String,
+        /// The capability this connection came in on.
+        link: Option<String>,
+    },
 }
 
 /// `GET /api/internal/tls/ask?domain=`: whether the edge proxy may get a certificate
@@ -350,6 +361,41 @@ pub async fn tls_ask<R: HostRpc + 'static, P: IdentityProvider + 'static>(
         StatusCode::NOT_FOUND
     }
 }
+
+/// `POST .../routes/{id}/links`: a new capability for a `link` app, shown once. Its
+/// owner may, and so may anyone who may log in to the machine. A tool's result is
+/// journaled, so `publish_port` cannot hand one out; this answer is never stored.
+pub async fn mint_route_link<R: HostRpc + 'static, P: IdentityProvider + 'static>(
+    State(app): State<Arc<App<R, P>>>,
+    headers: HeaderMap,
+    Path((team, machine, id)): Path<(String, String, Uuid)>,
+) -> std::result::Result<Response, ApiError> {
+    let who = principal(&app, &headers).await?;
+    let (record, _, _) = app
+        .control
+        .machine_for(&who, &team, &machine, Action::ViewMachine)
+        .await?;
+    let client = app.control.pool.get().await.map_err(Error::from)?;
+    let route = hosting::get(&client, id)
+        .await?
+        .filter(|r| r.machine_id == record.id && r.live && r.visibility == Visibility::Link)
+        .ok_or_else(|| Error::NotFound("no such link app on this machine".into()))?;
+    if who.user_id() != Some(route.owner_id) {
+        app.control
+            .machine_for(&who, &team, &machine, Action::Ssh)
+            .await?;
+    }
+    let site = app
+        .threads
+        .hosting_site()
+        .ok_or_else(|| Error::NotFound("published apps are not served here".into()))?;
+    let secret = hosting::mint_link(&client, route.id, who.user_id(), LINK_MINUTES).await?;
+    let url = format!("{}?{}={secret}", site.url(&route.name), hosting::LINK_PARAM);
+    Ok(Json(json!({ "url": url })).into_response())
+}
+
+/// How long a link from [`mint_route_link`] lasts: long enough to share a demo.
+const LINK_MINUTES: i32 = 7 * 24 * 60;
 
 #[derive(Deserialize)]
 pub struct TlsAsk {
@@ -639,6 +685,7 @@ async fn forward<R: HostRpc + 'static, P: IdentityProvider + 'static>(
     preview: Preview,
     mut request: Request,
 ) -> Response {
+    let published = matches!(front, Front::Published { .. });
     let upgrade = wants_upgrade(request.headers());
     let downstream = upgrade.then(|| hyper::upgrade::on(&mut request));
     let host = request_host(&request).unwrap_or_default();
@@ -673,10 +720,13 @@ async fn forward<R: HostRpc + 'static, P: IdentityProvider + 'static>(
         None => match tokio::time::timeout(CONNECT_WAIT, connect(&app, &preview)).await {
             Ok(Ok((sender, keep))) => (sender, Some(keep)),
             Ok(Err(err)) => {
-                return text(
-                    StatusCode::BAD_GATEWAY,
-                    &format!("The preview could not reach its machine: {}", err.message()),
-                );
+                // Anonymous visitors of a published app learn nothing of the host.
+                let why = if published {
+                    "This app could not reach its machine.".to_owned()
+                } else {
+                    format!("The preview could not reach its machine: {}", err.message())
+                };
+                return text(StatusCode::BAD_GATEWAY, &why);
             }
             Err(_) => {
                 return text(
@@ -718,6 +768,9 @@ async fn forward<R: HostRpc + 'static, P: IdentityProvider + 'static>(
     }
     let (mut parts, body) = response.into_parts();
     scrub_response(&mut parts.headers, parts.status);
+    if published {
+        scrub_published_cookies(&mut parts.headers);
+    }
     Response::from_parts(parts, Body::new(body))
 }
 
@@ -726,7 +779,13 @@ async fn connect<R: HostRpc + 'static, P: IdentityProvider>(
     app: &App<R, P>,
     preview: &Preview,
 ) -> Result<(SendRequest<Body>, Arc<Keep>)> {
-    let permit = CONNECTIONS.try_acquire().map_err(|_| {
+    // A route's stand-in has no token.
+    let pool = if preview.token.is_empty() {
+        &PUBLISHED_CONNECTIONS
+    } else {
+        &CONNECTIONS
+    };
+    let permit = pool.try_acquire().map_err(|_| {
         Error::Conflict("too many preview connections are open; try again shortly".into())
     })?;
     let starter = app.auth.user_principal(preview.started_by).await?;
@@ -841,10 +900,36 @@ async fn relay<R: HostRpc, P: IdentityProvider>(
                         drop(client);
                         live && allowed(&app, &preview, *session).await.is_ok()
                     }
-                    (Front::Published { route, .. }, Ok(client)) => matches!(
-                        hosting::get(&client, *route).await,
-                        Ok(Some(r)) if r.live
-                    ),
+                    (Front::Published { route, link, .. }, Ok(client)) => {
+                        let route_live = matches!(
+                            hosting::get(&client, *route).await,
+                            Ok(Some(r)) if r.live
+                        );
+                        let link_live = match link {
+                            Some(secret) => matches!(
+                                hosting::link_is_live(&client, *route, secret).await,
+                                Ok(true)
+                            ),
+                            None => true,
+                        };
+                        drop(client);
+                        // The forwarding logs in as its owner, who must still have access.
+                        let owner_allowed = match app.auth.user_principal(preview.started_by).await
+                        {
+                            Ok(owner) => app
+                                .control
+                                .require_on(
+                                    &owner,
+                                    Action::ViewMachine,
+                                    preview.team_id,
+                                    preview.machine_id,
+                                )
+                                .await
+                                .is_ok(),
+                            Err(_) => false,
+                        };
+                        route_live && link_live && owner_allowed
+                    }
                     (_, Err(_)) => false,
                 };
                 if !live {
@@ -983,6 +1068,41 @@ fn scrub_response(headers: &mut HeaderMap, status: StatusCode) {
             name != Some(COOKIE) && name != Some(hosting::LINK_COOKIE)
         })
         .cloned()
+        .collect();
+    headers.remove(header::SET_COOKIE);
+    for value in kept {
+        headers.append(header::SET_COOKIE, value);
+    }
+}
+
+/// A published app's cookies stay on its own host: `Domain` goes, so one team's app
+/// cannot set cookies on another's, and Hearth's own names are dropped.
+fn scrub_published_cookies(headers: &mut HeaderMap) {
+    let kept: Vec<HeaderValue> = headers
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .filter_map(|value| {
+            let text = value.to_str().ok()?;
+            let mut parts = text.split(';');
+            let pair = parts.next()?.trim();
+            let name = pair.split_once('=').map_or(pair, |(name, _)| name).trim();
+            if name == SESSION_COOKIE
+                || name == LOGIN_STATE_COOKIE
+                || name.starts_with("__Host-hearth")
+            {
+                return None;
+            }
+            let attributes: Vec<&str> = parts
+                .map(str::trim)
+                .filter(|a| !a.to_ascii_lowercase().starts_with("domain"))
+                .collect();
+            let mut out = pair.to_owned();
+            for attribute in attributes {
+                out.push_str("; ");
+                out.push_str(attribute);
+            }
+            HeaderValue::from_str(&out).ok()
+        })
         .collect();
     headers.remove(header::SET_COOKIE);
     for value in kept {

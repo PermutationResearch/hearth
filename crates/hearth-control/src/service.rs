@@ -1736,6 +1736,26 @@ impl<R: HostRpc> Control<R> {
         source: &str,
         new_name: &str,
     ) -> Result<Machine> {
+        // A clone keeps its source's image, and so its egress class, and a seed's disk.
+        let (src, _, _) = self
+            .machine_for(who, team_slug, source, Action::Clone)
+            .await?;
+        if src.image.starts_with(CI_IMAGE_PREFIX) {
+            return Err(Error::Denied(format!(
+                "{source} is a CI machine, and only the runner clones those"
+            )));
+        }
+        self.clone_admitted(who, team_slug, source, new_name).await
+    }
+
+    /// [`Control::clone_machine`], past the check for CI images.
+    pub(crate) async fn clone_admitted(
+        &self,
+        who: &Principal,
+        team_slug: &str,
+        source: &str,
+        new_name: &str,
+    ) -> Result<Machine> {
         validate_label("machine", new_name)?;
         // The clone's host is the source's; placement checks it has room.
         let (src, _, src_target) = self

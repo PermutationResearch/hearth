@@ -1,12 +1,10 @@
 //! `publish_port` for a thread (docs/plans/permanent-hosting.md): the route and its
 //! `host.published` event commit together, so the journal never misses a public
-//! name. The link's secret reaches the call's result and no event.
+//! name. A `link` app's capability is not made here: every tool result is journaled,
+//! so a person mints one from the machine's page, and it is shown once.
 use super::*;
-use crate::hosting::{self, HostingSite, NewRoute, Route, Visibility};
+use crate::hosting::{self, HostingSite, NewRoute, Route};
 use crate::tools::publish_port;
-
-/// How long a publish's own link lasts: long enough to share a demo.
-const LINK_MINUTES: i32 = 7 * 24 * 60;
 
 impl Threads {
     /// Offer `publish_port`, with apps served at `site` (`[hosting]` in the config).
@@ -61,13 +59,6 @@ impl Threads {
             Err(err) => return Err(err),
         };
         let base = site.url(&route.name);
-        let url = match route.visibility {
-            Visibility::Public => base.clone(),
-            Visibility::Link => {
-                let secret = hosting::mint_link(&tx, route.id, None, LINK_MINUTES).await?;
-                format!("{base}?{}={secret}", hosting::LINK_PARAM)
-            }
-        };
         let event = insert_event(
             &tx,
             thread.id,
@@ -88,7 +79,7 @@ impl Threads {
         .await?;
         tx.commit().await?;
         self.publish(thread.id, Live::Event(event));
-        Ok(Outcome::ok(publish_port::render(&machine, &route, &url)))
+        Ok(Outcome::ok(publish_port::render(&machine, &route, &base)))
     }
 
     /// For a `publish_port` call a restart cut short: whether it published.

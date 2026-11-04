@@ -92,7 +92,21 @@ impl HostingSite {
             (Some(host), None) => host.to_ascii_lowercase(),
             (None, _) => return Err(Error::Invalid("public_url has no host".into())),
         };
-        if console_host == domain || console_host.ends_with(&format!(".{domain}")) {
+        // JavaScript on a published app can set a cookie for its parent domain, which
+        // no proxy can scrub. So the apps' domain must not share one with the console.
+        // Comparing the last two labels also refuses `a.co.uk` beside `b.co.uk`, which
+        // errs on the safe side.
+        let console_name = url.host_str().unwrap_or_default().to_ascii_lowercase();
+        let parent = |host: &str| {
+            let labels: Vec<&str> = host.rsplit('.').take(2).collect();
+            labels.join(".")
+        };
+        if !name.ends_with("localhost") && parent(&console_name) == parent(name) {
+            return Err(Error::Invalid(format!(
+                "[hosting] domain {domain:?} shares a parent domain with the console, so a published app could set cookies the console reads. Use a separate domain, as github.io is to github.com"
+            )));
+        }
+        if console_name == name || console_name.ends_with(&format!(".{name}")) {
             return Err(Error::Invalid(
                 "public_url's host is inside [hosting] domain".into(),
             ));
@@ -236,7 +250,8 @@ pub async fn create(client: &impl GenericClient, new: &NewRoute<'_>) -> Result<R
     let counts = client
         .query_one(
             "SELECT count(*) FILTER (WHERE machine_id = $2), count(*)
-               FROM hosting_routes WHERE team_id = $1 AND revoked_at IS NULL",
+               FROM hosting_routes WHERE team_id = $1 AND revoked_at IS NULL
+                AND (expires_at IS NULL OR expires_at > clock_timestamp())",
             &[&new.team_id, &new.machine_id],
         )
         .await?;
@@ -359,6 +374,12 @@ pub async fn mint_link(
     let secret = random_token(32)?;
     client
         .execute(
+            "DELETE FROM hosting_links WHERE route_id = $1 AND expires_at < clock_timestamp()",
+            &[&route],
+        )
+        .await?;
+    client
+        .execute(
             "INSERT INTO hosting_links (id, route_id, hash, person_id, expires_at)
              VALUES ($1, $2, $3, $4, clock_timestamp() + make_interval(mins => $5))",
             &[
@@ -391,23 +412,23 @@ mod tests {
     use super::*;
 
     fn site() -> HostingSite {
-        HostingSite::new("apps.example.org", "https://hearth.example.org").unwrap()
+        HostingSite::new("apps.example.net", "https://hearth.example.org").unwrap()
     }
 
     #[test]
     fn a_route_name_is_one_label_before_the_domain() {
         let site = site();
         assert_eq!(
-            site.name_of("nextcloud.apps.example.org").as_deref(),
+            site.name_of("nextcloud.apps.example.net").as_deref(),
             Some("nextcloud")
         );
         assert_eq!(
-            site.name_of("NextCloud.Apps.Example.Org.").as_deref(),
+            site.name_of("NextCloud.Apps.Example.Net.").as_deref(),
             Some("nextcloud")
         );
-        assert_eq!(site.name_of("a.b.apps.example.org"), None);
-        assert_eq!(site.name_of("apps.example.org"), None);
-        assert_eq!(site.name_of("nextcloudapps.example.org"), None);
+        assert_eq!(site.name_of("a.b.apps.example.net"), None);
+        assert_eq!(site.name_of("apps.example.net"), None);
+        assert_eq!(site.name_of("nextcloudapps.example.net"), None);
         assert_eq!(site.name_of("hearth.example.org"), None);
     }
 
@@ -425,14 +446,17 @@ mod tests {
     }
 
     #[test]
-    fn the_console_cannot_be_inside_the_hosting_domain() {
+    fn the_console_cannot_share_a_parent_with_the_hosting_domain() {
         assert!(HostingSite::new("example.org", "https://hearth.example.org").is_err());
         assert!(HostingSite::new("hearth.example.org", "https://hearth.example.org").is_err());
+        assert!(HostingSite::new("apps.example.org", "https://hearth.example.org").is_err());
+        assert!(HostingSite::new("example.org", "https://hearth.example.org:8443").is_err());
+        assert!(HostingSite::new("apps.localhost", "http://control.localhost").is_ok());
     }
 
     #[test]
     fn a_published_host_answers_for_no_preview_token() {
         let token = "abcdefghijklmnopqrstuvwxyz";
-        assert_eq!(site().name_of(&format!("{token}.apps.example.org")), None);
+        assert_eq!(site().name_of(&format!("{token}.apps.example.net")), None);
     }
 }

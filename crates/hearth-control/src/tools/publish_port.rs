@@ -14,7 +14,7 @@ pub const MAX_HOURS: u32 = 24 * 365;
 pub fn spec() -> Spec {
     Spec {
         name: NAME,
-        description: "Publish a server on this machine to the whole internet at https://<name>.<hosting domain>/. Anyone who has the name can reach it, with no sign-in: Hearth adds no password, and what the server shows is what they see. Use expose_port to show a dev server to your team. With visibility \"link\", only people given the returned link can open it.",
+        description: "Publish a server on this machine to the whole internet at https://<name>.<hosting domain>/. Anyone who has the name can reach it, with no sign-in: Hearth adds no password, and what the server shows is what they see. Use expose_port to show a dev server to your team. With visibility \"link\", only people with a link can open it, and a person makes one on the machine's page.",
         parameters: json!({
             "type": "object",
             "properties": {
@@ -76,7 +76,7 @@ pub fn arguments(args: &Value) -> Result<Asked, String> {
     })
 }
 
-/// The result text. A link's secret is in this text once, and in no event.
+/// The result text. It holds no secret, because every tool result is journaled.
 pub fn render(machine: &str, route: &Route, url: &str) -> String {
     let lasting = match route.expires_at_unix {
         Some(_) => "until it expires or is revoked",
@@ -88,7 +88,7 @@ pub fn render(machine: &str, route: &Route, url: &str) -> String {
             port = route.port,
         ),
         Visibility::Link => format!(
-            "Port {port} on {machine} is published for people with this link, which is shown once: {url} It stays open {lasting}, and anyone holding the link can reach it.",
+            "Port {port} on {machine} is published at {url} for people with a link, and it stays open {lasting}. Tell the person to make a link on the machine's page: it is shown once, and anyone holding it can reach the app.",
             port = route.port,
         ),
     }

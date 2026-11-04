@@ -201,6 +201,13 @@ export function useRoutes(team: string, name: string) {
   });
 }
 
+/** A new capability for a link app. The answer is the only place it is ever shown. */
+export function useMintRouteLink(team: string, name: string) {
+  return useMutation({
+    mutationFn: (id: string) => api.post<{ url: string }>(`${machinePath(team, name)}/routes/${p(id)}/links`, {}),
+  });
+}
+
 export function useRevokeRoute(team: string, name: string) {
   const qc = useQueryClient();
   return useMutation({

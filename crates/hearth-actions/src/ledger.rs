@@ -112,12 +112,12 @@ pub struct RunnerRow {
     pub destroying: bool,
     /// The registration was handed over, so GitHub must be told it is gone.
     pub registered_with_github: bool,
-    /// It ran a successful push, so its disk may become the seed.
-    #[serde(default)]
-    pub may_seed: bool,
-    /// The workflow ref of that push: `owner/repo/.github/workflows/x.yml@refs/heads/main`.
+    /// The ref a successful push of this repository ran on, if that is what it
+    /// ran: its disk may become the seed if GitHub confirms the run.
     #[serde(default)]
     pub seed_ref: Option<String>,
+    #[serde(default)]
+    pub seed_run: Option<RunRef>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -133,17 +133,18 @@ pub enum Command {
     RemoveRunner(String),
     /// Destroy the machine and its disk.
     DestroyMachine(String),
-    /// Stop the machine and keep its disk as the seed. Report
-    /// [`Ledger::seed_kept`]; the seed it replaces gets its own `DestroyMachine`.
-    KeepAsSeed(String),
+    /// If GitHub confirms this run was a push to the cache's branch, stop the machine
+    /// and keep its disk as the seed, and report [`Ledger::seed_kept`]. Otherwise
+    /// report [`Ledger::seed_failed`], and the machine is destroyed.
+    KeepAsSeed(String, RunRef),
     /// Stop a job over its time limit. The only time Hearth ends a running job.
     StopOverTime(String),
     /// Read a workflow run GitHub has been quiet about.
     ReadRun(RunRef),
 }
 
-/// A workflow run, for asking GitHub whether it is over.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A workflow run, for asking GitHub about it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RunRef {
     pub owner: String,
     pub repo: String,
@@ -278,14 +279,18 @@ impl Ledger {
                     row.runner = Some(runner_name.clone());
                     row.finished_at = Some(now);
                 }
-                let seeds = job.event_name == "push" && result == "succeeded";
-                let workflow_ref = job.workflow_ref.clone();
+                let seed_ref = pushed_ref(job, result);
+                let seed_run = RunRef {
+                    owner: job.owner.clone(),
+                    repo: job.repository.clone(),
+                    run: job.workflow_run_id,
+                };
                 if let Some(runner) = self.runners.get_mut(runner_name) {
                     runner.state = RunnerState::Finished;
                     runner.since = now;
                     runner.idle_since = None;
-                    runner.may_seed = seeds && !workflow_ref.is_empty();
-                    runner.seed_ref = seeds.then_some(workflow_ref);
+                    runner.seed_run = seed_ref.is_some().then_some(seed_run);
+                    runner.seed_ref = seed_ref;
                 }
             }
         }
@@ -320,8 +325,8 @@ impl Ledger {
             removing: false,
             destroying: false,
             registered_with_github: false,
-            may_seed: false,
             seed_ref: None,
+            seed_run: None,
         });
     }
 
@@ -393,8 +398,8 @@ impl Ledger {
     /// optimization, and the old seed stays in force.
     pub fn seed_failed(&mut self, name: &str) {
         if let Some(runner) = self.runners.get_mut(name) {
-            runner.may_seed = false;
             runner.seed_ref = None;
+            runner.seed_run = None;
             runner.destroying = false;
         }
     }
@@ -416,7 +421,7 @@ impl Ledger {
         let waiting = |state| {
             matches!(
                 state,
-                JobState::Available | JobState::Assigned | JobState::TakenBack
+                JobState::Available | JobState::Assigned | JobState::TakenBack | JobState::Started
             )
         };
         for row in self.jobs.values_mut().filter(|r| r.run == run) {
@@ -600,17 +605,14 @@ impl Ledger {
             }
             if runner.state == RunnerState::Finished && !runner.destroying {
                 runner.destroying = true;
-                let wanted = limits.cache_ref.as_deref().is_some_and(|cache_ref| {
-                    runner.may_seed
-                        && runner
-                            .seed_ref
-                            .as_deref()
-                            .is_some_and(|workflow| workflow.ends_with(&format!("@{cache_ref}")))
-                });
-                commands.push(if wanted {
-                    Command::KeepAsSeed(runner.name.clone())
-                } else {
-                    Command::DestroyMachine(runner.name.clone())
+                let keep = limits
+                    .cache_ref
+                    .as_ref()
+                    .filter(|cache_ref| runner.seed_ref.as_ref() == Some(*cache_ref))
+                    .and(runner.seed_run.clone());
+                commands.push(match keep {
+                    Some(run) => Command::KeepAsSeed(runner.name.clone(), run),
+                    None => Command::DestroyMachine(runner.name.clone()),
                 });
             }
         }
@@ -661,6 +663,12 @@ impl Ledger {
                 .saturating_sub(self.run_reads.len()),
         );
         let mut asked = BTreeSet::new();
+        let live: BTreeSet<&String> = self
+            .runners
+            .values()
+            .filter(|r| r.state != RunnerState::Finished)
+            .map(|r| &r.name)
+            .collect();
         let mut rows: Vec<&mut JobRow> = self.jobs.values_mut().collect();
         rows.sort_by_key(|r| r.read_at.unwrap_or(r.heard_at));
         for row in rows {
@@ -670,6 +678,10 @@ impl Ledger {
             let (quiet, recheck) = match row.state {
                 JobState::Assigned => (limits.quiet_assigned, limits.recheck_assigned),
                 JobState::TakenBack => (limits.quiet_taken_back, limits.recheck_taken_back),
+                // Started, and its runner is gone: the completion may never come.
+                JobState::Started if row.runner.as_ref().is_none_or(|r| !live.contains(r)) => {
+                    (limits.quiet_assigned, limits.recheck_assigned)
+                }
                 _ => continue,
             };
             let silent = now.saturating_sub(row.heard_at) >= quiet;
@@ -690,6 +702,21 @@ impl Ledger {
             }
         }
     }
+}
+
+/// The ref a job ran on, if it was a successful push of its own repository. The
+/// workflow ref is `owner/repo/path@ref`. A ref may itself hold `@` (a branch can be
+/// named `x@refs/heads/main`), so it is split at the first one and compared whole by
+/// the caller. A reusable workflow's ref can name another branch than the push, which
+/// is why GitHub is asked about the run before anything is kept.
+fn pushed_ref(job: &Job, result: &str) -> Option<String> {
+    if job.event_name != "push" || result != "succeeded" {
+        return None;
+    }
+    let (path, git_ref) = job.workflow_ref.split_once('@')?;
+    let own = format!("{}/{}/", job.owner, job.repository);
+    (!job.owner.is_empty() && !job.repository.is_empty() && path.starts_with(&own))
+        .then(|| git_ref.to_owned())
 }
 
 #[cfg(test)]

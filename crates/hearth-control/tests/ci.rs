@@ -94,6 +94,61 @@ async fn the_runner_only_makes_machines_that_get_the_ci_class() {
     assert!(matches!(refused, Error::Invalid(_)), "{refused:?}");
 }
 
+/// A machine named `name` on the fake host, which has only the `ubuntu` image.
+async fn machine(w: &World, name: &str) {
+    w.control
+        .create_machine(&w.alice, "acme", &request(name, "ubuntu"))
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_ci_machine_cannot_be_cloned_by_a_person() {
+    let w = World::new().await;
+    machine(&w, "ci-x-1").await;
+    w.db.connect()
+        .await
+        .execute(
+            "UPDATE machines SET image = 'ci-ubuntu' WHERE name = 'ci-x-1'",
+            &[],
+        )
+        .await
+        .unwrap();
+
+    let cloned = w
+        .control
+        .clone_machine(&w.alice, "acme", "ci-x-1", "mine")
+        .await
+        .unwrap_err();
+
+    assert!(matches!(cloned, Error::Denied(_)), "{cloned:?}");
+}
+
+#[tokio::test]
+async fn a_guests_own_poweroff_is_seen_on_the_next_list() {
+    let w = World::new().await;
+    let id = alice_id(&w);
+    machine(&w, "ci-x-1").await;
+    w.control
+        .start_machine(&w.alice, "acme", "ci-x-1")
+        .await
+        .unwrap();
+    let running = w.control.ci_list(id, "acme", "ci-x-").await.unwrap();
+    assert_eq!(running, [("ci-x-1".to_string(), true)]);
+
+    // The guest powers off. Nothing tells the control plane.
+    let host_name = w
+        .control
+        .show_machine(&w.alice, "acme", "ci-x-1")
+        .await
+        .unwrap()
+        .host_machine_name;
+    w.control.rpc().crash(&host_name);
+
+    let stopped = w.control.ci_list(id, "acme", "ci-x-").await.unwrap();
+    assert_eq!(stopped, [("ci-x-1".to_string(), false)]);
+}
+
 #[tokio::test]
 async fn the_ledger_comes_back_as_it_was_stored() {
     let w = World::new().await;

@@ -194,17 +194,23 @@ async fn a_link_app_needs_its_link_and_its_secret_is_in_no_event() {
         "a wrong link"
     );
 
-    let result = w
-        .results(&id)
-        .await
-        .into_iter()
-        .find(|r| r["call_id"] == "p0")
-        .unwrap();
-    let text = result["output"].as_str().unwrap();
-    let secret = text
+    let (_, listed) = w
+        .call(
+            &w.alice,
+            "GET",
+            "/api/v1/teams/acme/machines/dev/routes",
+            None,
+        )
+        .await;
+    let route = listed["routes"][0]["id"].as_str().unwrap().to_owned();
+    let path = format!("/api/v1/teams/acme/machines/dev/routes/{route}/links");
+    let (minted, link) = w.call(&w.alice, "POST", &path, None).await;
+    assert_eq!(minted, StatusCode::OK, "{link}");
+    let secret = link["url"]
+        .as_str()
+        .unwrap()
         .split("?k=")
         .nth(1)
-        .and_then(|rest| rest.split_whitespace().next())
         .unwrap()
         .to_owned();
 
@@ -239,13 +245,82 @@ async fn a_link_app_needs_its_link_and_its_secret_is_in_no_event() {
     let client = w.h.db.connect().await;
     let journaled: i64 = client
         .query_one(
-            "SELECT count(*) FROM thread_events WHERE kind = 'host.published' AND payload::text LIKE '%' || $1 || '%'",
+            "SELECT count(*) FROM thread_events WHERE payload::text LIKE '%' || $1 || '%'",
             &[&secret],
         )
         .await
         .unwrap()
         .get(0);
     assert_eq!(journaled, 0, "the secret is in no event");
+}
+
+/// Answers with a cookie that tries to reach beyond its own host.
+fn cookie_guest() -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { return };
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut line = String::new();
+            while reader.read_line(&mut line).unwrap_or(0) > 0 && line != "\r\n" {
+                line.clear();
+            }
+            let reply = "HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\
+                set-cookie: mine=1; Domain=apps.localhost; Path=/\r\n\
+                set-cookie: hearth_session=stolen; Domain=localhost; Path=/\r\n\r\nok";
+            let _ = stream.write_all(reply.as_bytes());
+        }
+    });
+    port
+}
+
+#[tokio::test]
+async fn an_apps_cookies_stay_on_its_own_host() {
+    let (w, _) = published(cookie_guest(), "app", "public").await;
+
+    let (status, _, headers) = fetch(&w, "app", "/", None).await;
+
+    assert_eq!(status, StatusCode::OK);
+    let cookies: Vec<&str> = headers
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .map(|v| v.to_str().unwrap())
+        .collect();
+    assert_eq!(
+        cookies,
+        ["mine=1; Path=/"],
+        "Domain goes, and Hearth's name is dropped"
+    );
+}
+
+#[tokio::test]
+async fn a_link_cannot_be_used_to_redirect_to_another_site() {
+    let guest = Guest::start();
+    let (w, _) = published(guest.port, "demo", "link").await;
+    let (_, listed) = w
+        .call(
+            &w.alice,
+            "GET",
+            "/api/v1/teams/acme/machines/dev/routes",
+            None,
+        )
+        .await;
+    let route = listed["routes"][0]["id"].as_str().unwrap().to_owned();
+    let path = format!("/api/v1/teams/acme/machines/dev/routes/{route}/links");
+    let (_, link) = w.call(&w.alice, "POST", &path, None).await;
+    let secret = link["url"]
+        .as_str()
+        .unwrap()
+        .split("?k=")
+        .nth(1)
+        .unwrap()
+        .to_owned();
+
+    let (_, _, headers) = fetch(&w, "demo", &format!("//evil.example/?k={secret}"), None).await;
+
+    let location = headers.get(header::LOCATION).unwrap().to_str().unwrap();
+    assert!(!location.starts_with("//"), "{location}");
 }
 
 #[tokio::test]

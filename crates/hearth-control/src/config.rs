@@ -199,6 +199,8 @@ pub struct Config {
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct GithubCommentTrigger {
+    /// Only this team's threads hear this repository's comments.
+    pub team: String,
     pub repository_id: i64,
     /// The account Hearth posts as, whose own comments wake nothing.
     pub bot_login: String,
