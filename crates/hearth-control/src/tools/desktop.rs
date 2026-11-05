@@ -38,8 +38,8 @@ pub fn specs() -> Vec<Spec> {
     let target = json!({"type": "string", "maxLength": MAX_NAME});
     vec![
         Spec {
-            name: LOOK,
-            description: "Look at the desktop of your machine through the accessibility tree (no pixels). `status`: whether a desktop is running and its windows. `windows`: every app window. `snapshot`: one window's elements as a tree; each element you can act on has a reference like s1a2b3c4:e7, valid until your next snapshot or find. `find`: only the actionable elements whose name or role contains `name`. `get`: one element of the latest snapshot, with its current value. Choose the window with `app` and `window` (substrings of the app name and title); without them, the active window.",
+            name: LOOK.into(),
+            description: "Look at the desktop of your machine through the accessibility tree (no pixels). `status`: whether a desktop is running and its windows. `windows`: every app window. `snapshot`: one window's elements as a tree; each element you can act on has a reference like s1a2b3c4:e7, valid until your next snapshot or find. `find`: only the actionable elements whose name or role contains `name`. `get`: one element of the latest snapshot, with its current value. Choose the window with `app` and `window` (substrings of the app name and title); without them, the active window.".into(),
             parameters: object(
                 json!({
                     "what": {"type": "string", "enum": ["status", "windows", "snapshot", "find", "get"]},
@@ -56,8 +56,8 @@ pub fn specs() -> Vec<Spec> {
             replay: Replay::Safe,
         },
         Spec {
-            name: ACT,
-            description: "Change something on your machine's desktop. `start` it (once; `stop` ends it), `launch` an app (`command` as a list of arguments; `wait_app` waits for its window), act on an element of your latest snapshot by `ref` (`click`, `select`, `toggle`, `type` text at the caret, `set_value` to replace its text or number, `focus`, `scroll_to`), or `press` keys on whatever has the focus (`keys` like ctrl+s, Return, shift+Tab). Actions go through the element's own accessibility interface; `physical` uses the real pointer and keyboard instead, after checking the element is under the pointer. The reply's `delivery` says how far it got: only `not_delivered` is safe to try again. Shortcuts that act on the desktop itself (Alt+F4, Alt+Tab, Super, Ctrl+Alt+F1…) are refused.",
+            name: ACT.into(),
+            description: "Change something on your machine's desktop. `start` it (once; `stop` ends it), `launch` an app (`command` as a list of arguments; `wait_app` waits for its window), act on an element of your latest snapshot by `ref` (`click`, `select`, `toggle`, `type` text at the caret, `set_value` to replace its text or number, `focus`, `scroll_to`), or `press` keys on whatever has the focus (`keys` like ctrl+s, Return, shift+Tab). Actions go through the element's own accessibility interface; `physical` uses the real pointer and keyboard instead, after checking the element is under the pointer. The reply's `delivery` says how far it got: only `not_delivered` is safe to try again. Shortcuts that act on the desktop itself (Alt+F4, Alt+Tab, Super, Ctrl+Alt+F1…) are refused.".into(),
             parameters: object(
                 json!({
                     "action": {"type": "string", "enum": ["start", "stop", "launch", "click", "select", "toggle", "type", "set_value", "focus", "scroll_to", "press"]},
@@ -76,8 +76,8 @@ pub fn specs() -> Vec<Spec> {
             replay: Replay::Never,
         },
         Spec {
-            name: WAIT,
-            description: "Wait until a window whose title contains `window`, or text containing `text`, appears on your machine's desktop; at most `timeout_ms` (default 10000, at most 60000). Waiting does not change your latest snapshot.",
+            name: WAIT.into(),
+            description: "Wait until a window whose title contains `window`, or text containing `text`, appears on your machine's desktop; at most `timeout_ms` (default 10000, at most 60000). Waiting does not change your latest snapshot.".into(),
             parameters: object(
                 json!({
                     "window": target, "text": target, "app": target,

@@ -51,6 +51,14 @@ use crate::{Error, Result};
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
+    /// Opt into experimental script execution on provisioned machines.
+    #[cfg(feature = "script-exec")]
+    #[serde(default)]
+    pub script_exec: bool,
+    /// Optional operator-scoped MCP gateway; available with `script-exec`.
+    #[cfg(feature = "script-exec")]
+    #[serde(default)]
+    pub mcp_gateway: Option<crate::threads::mcp_http::McpHttpConfig>,
     /// Optional standalone tools; fixed clean image and resource limits.
     #[serde(default)]
     pub heartbox: Option<crate::heartbox::Settings>,

@@ -1,0 +1,1 @@
+{"schema":{"type":"object","properties":{"x":{"$ref":"file:///etc/passwd"}}},"args":{"x":1}}

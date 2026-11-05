@@ -45,6 +45,44 @@
           ];
         };
 
+      scriptedRunner =
+        system: runner:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+          machine = {
+            aarch64-linux = "ARM aarch64";
+            x86_64-linux = "x86-64";
+          }.${system};
+        in
+        pkgs.runCommand "hearth-script-runner" { nativeBuildInputs = [ pkgs.file ]; } ''
+          export LC_ALL=C
+          description=$(file -b ${runner})
+          case "$description" in
+            "ELF 64-bit LSB executable, ${machine},"*|"ELF 64-bit LSB pie executable, ${machine},"*) ;;
+            *) echo "runner is not a 64-bit ${machine} ELF executable" >&2; exit 1 ;;
+          esac
+          case "$description" in
+            *"interpreter "*) echo "runner must not require an ELF interpreter" >&2; exit 1 ;;
+          esac
+          case "$description" in
+            *"statically linked"*|*"static-pie linked"*) ;;
+            *) echo "runner must be statically linked" >&2; exit 1 ;;
+          esac
+          install -Dm555 ${runner} $out/bin/hearth-script
+        '';
+
+      scriptedGuest =
+        system: runner:
+        nixpkgs.lib.nixosSystem {
+          inherit system;
+          modules = [
+            self.nixosModules.guest
+            ({ ... }: {
+              services.hearth.scriptRunner.package = scriptedRunner system runner;
+            })
+          ];
+        };
+
       rootfsOf =
         pkgs: toplevel:
         pkgs.callPackage "${nixpkgs}/nixos/lib/make-ext4-fs.nix" {
@@ -64,6 +102,14 @@
       nixosModules.guest = ./guest.nix;
       nixosModules.ciRunner = ./ci-runner.nix;
 
+      lib.scriptedRunner = { system, runner }: scriptedRunner system runner;
+
+      # The caller supplies a runner built for `system`; this does not enable
+      # script execution in the control plane.
+      lib.scriptedRootfs =
+        { system, runner }:
+        rootfsOf nixpkgs.legacyPackages.${system} (scriptedGuest system runner).config.system.build.toplevel;
+
       # What the guest module must produce, checked by evaluation alone:
       # `nix eval .#evalChecks.aarch64-linux --json` prints {"checked":…,"failures":[],"ok":true}.
       evalChecks = forAllSystems (
@@ -73,6 +119,9 @@
           ci = (ciSystem system).config;
           ciRegister = ci.systemd.services."hearth-ci-register@".serviceConfig;
           ciRunner = ci.systemd.services.hearth-ci-runner;
+          pkgs = nixpkgs.legacyPackages.${system};
+          fixtureRunner = pkgs.writeText "fixture-runner" "fixture";
+          scripted = (scriptedGuest system fixtureRunner).config;
           timer = config.systemd.timers.fstrim.timerConfig;
           net = config.systemd.services.hearth-net;
           has = nixpkgs.lib.hasInfix;
@@ -118,6 +167,15 @@
               config.services.fstrim.enable
               && config.services.fstrim.interval == "daily"
               && (timer.Persistent or false);
+            "guest: the script runner is absent by default" =
+              config.services.hearth.scriptRunner.package == null;
+            "guest: an opted-in runner uses the fixed path" =
+              builtins.elem
+                "L+ /usr/local/libexec/hearth-script - - - - ${scripted.services.hearth.scriptRunner.package}/bin/hearth-script"
+                scripted.systemd.tmpfiles.rules;
+            "guest: the scripted image has a distinct system closure" =
+              (self.lib.scriptedRootfs { inherit system; runner = fixtureRunner; }).drvPath
+              != (rootfsOf pkgs config.system.build.toplevel).drvPath;
           };
           failures = builtins.attrNames (nixpkgs.lib.filterAttrs (_: ok: !ok) checks);
         in

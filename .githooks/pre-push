@@ -1,9 +1,9 @@
 #!/bin/sh
-# Refuse a push carrying a change to the configuration digest that no eval
-# verdict covers (scripts/eval_verdict_guard.py). git runs hooks from the
-# working tree's root and passes the remote's name and URL; what is pushed
-# comes on stdin.
-#
-# Nothing installs this. To use it in a checkout:
-#   git config core.hooksPath .githooks
-exec python3 scripts/eval_verdict_guard.py --pre-push "$1"
+# Preserve git's pre-push input for both independent checks.
+# Install explicitly with: git config core.hooksPath .githooks
+set -eu
+push_input=$(mktemp)
+trap 'rm -f "$push_input"' EXIT HUP INT TERM
+cat > "$push_input"
+python3 scripts/eval_verdict_guard.py --pre-push "$1" < "$push_input"
+python3 scripts/hearth_main_push_gate.py < "$push_input"

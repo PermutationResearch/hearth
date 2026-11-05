@@ -34,8 +34,8 @@ fn builtin(name: &str) -> Spec {
 
 fn outside() -> Spec {
     Spec {
-        name: "deploy",
-        description: "Deploy.",
+        name: "deploy".into(),
+        description: "Deploy.".into(),
         parameters: json!({"type": "object"}),
         class: Class::Outside,
         changes: true,

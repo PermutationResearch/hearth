@@ -224,10 +224,19 @@ impl Drop for TempDir {
 /// What [`FakeRpc::on_made`] calls.
 type MadeHook = Box<dyn Fn(&str) + Send + Sync>;
 
+#[derive(Clone)]
+struct SnapshotSshFixture {
+    rpc: hearth_control::hostrpc::SshHostRpc,
+    address: std::net::SocketAddr,
+    host_key: String,
+}
+
 pub struct FakeRpc {
     host: Mutex<Host<FakeSys>>,
     calls: Mutex<Vec<Value>>,
     fail_next: Mutex<Option<String>>,
+    lost_snapshot_reply: Mutex<Option<String>>,
+    snapshot_pause: Mutex<Option<std::sync::Arc<SnapshotPause>>>,
     reply_next: Mutex<Option<Value>>,
     /// Replies for the calls after `reply_next`, in order.
     replies_after: Mutex<std::collections::VecDeque<Value>>,
@@ -237,12 +246,155 @@ pub struct FakeRpc {
     start_reply: Mutex<Option<std::result::Result<Value, String>>>,
     /// Where `connect` (the host's vsock relay) leads, when set.
     relay_to: Mutex<Option<std::net::SocketAddr>>,
+    /// Optional disposable guest for real-ZFS snapshot RPCs in qualification tests.
+    snapshot_relay_to: Mutex<Option<std::net::SocketAddr>>,
+    snapshot_ssh: Mutex<Option<SnapshotSshFixture>>,
     /// Called with each new disk's host name (create, clone, trial clone).
     on_made: Mutex<Option<MadeHook>>,
     _dir: TempDir,
 }
 
+#[derive(Default)]
+pub struct SnapshotPause {
+    pub reached: tokio::sync::Notify,
+    pub release: tokio::sync::Notify,
+}
+
 impl FakeRpc {
+    pub fn ssh_script_snapshots_to(
+        &self,
+        address: std::net::SocketAddr,
+        key: PathBuf,
+        known_hosts_dir: PathBuf,
+        host_key: String,
+    ) {
+        assert!(address.ip().is_loopback());
+        *self.snapshot_ssh.lock().unwrap() = Some(SnapshotSshFixture {
+            rpc: hearth_control::hostrpc::SshHostRpc {
+                key,
+                known_hosts_dir,
+                timeout: Duration::from_secs(30),
+            },
+            address,
+            host_key,
+        });
+    }
+
+    pub fn relay_script_snapshots_to(&self, address: std::net::SocketAddr) {
+        assert!(address.ip().is_loopback());
+        *self.snapshot_relay_to.lock().unwrap() = Some(address);
+    }
+
+    pub async fn snapshot_relay_call(
+        address: std::net::SocketAddr,
+        request: &Value,
+    ) -> Result<Value> {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        tokio::time::timeout(Duration::from_secs(30), async {
+            let mut stream = tokio::net::TcpStream::connect(address)
+                .await
+                .map_err(|e| Error::Host(e.to_string()))?;
+            stream
+                .write_all(request.to_string().as_bytes())
+                .await
+                .map_err(|e| Error::Host(e.to_string()))?;
+            stream
+                .shutdown()
+                .await
+                .map_err(|e| Error::Host(e.to_string()))?;
+            let mut reply = Vec::new();
+            stream
+                .take(1024 * 1024)
+                .read_to_end(&mut reply)
+                .await
+                .map_err(|e| Error::Host(e.to_string()))?;
+            let reply = std::str::from_utf8(&reply).map_err(|e| Error::Host(e.to_string()))?;
+            parse_reply(reply)
+        })
+        .await
+        .map_err(|_| Error::Host("snapshot relay timed out".into()))?
+    }
+
+    /// Whether the fixture host actually published a content-addressed script blob.
+    pub fn has_published_script_snapshot(&self) -> bool {
+        let host = self.host.lock().unwrap();
+        let directory = host.layout().root().join("script-snapshots");
+        std::fs::read_dir(directory).unwrap().any(|entry| {
+            let entry = entry.unwrap();
+            let name = entry.file_name();
+            let Some(name) = name.to_str() else {
+                return false;
+            };
+            name.len() == 64 && name.bytes().all(|byte| byte.is_ascii_hexdigit())
+        })
+    }
+
+    /// Simulate a validly encoded but damaged stored snapshot.
+    pub fn corrupt_script_snapshot(&self, hash: &str) {
+        let host = self.host.lock().unwrap();
+        let path = host.layout().root().join("script-snapshots").join(hash);
+        let original = std::fs::read(&path).unwrap();
+        let mut snapshot: Value = serde_json::from_slice(&original).unwrap();
+        let fuel = snapshot["machine"]["fuel"].as_u64().unwrap();
+        snapshot["machine"]["fuel"] = serde_json::json!(fuel ^ 1);
+        let damaged = serde_json::to_vec(&snapshot).unwrap();
+        assert_eq!(
+            damaged.len(),
+            original.len(),
+            "fixture must isolate digest checking"
+        );
+        std::fs::write(path, damaged).unwrap();
+    }
+
+    /// Make the snapshot directory fail the host's private-directory check.
+    pub fn make_script_snapshots_unavailable(&self) {
+        use std::os::unix::fs::PermissionsExt;
+        let host = self.host.lock().unwrap();
+        let directory = host.layout().root().join("script-snapshots");
+        std::fs::set_permissions(directory, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    /// Give a fixture an isolated directory behind the real host RPC methods.
+    pub fn enable_script_snapshots(&self) {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        let mut host = self.host.lock().unwrap();
+        let directory = std::fs::canonicalize(host.layout().root())
+            .unwrap()
+            .join("script-snapshots");
+        std::fs::create_dir_all(&directory).unwrap();
+        std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o700)).unwrap();
+        host.sys().set_output(
+            "id -u",
+            &format!("{}\n", std::fs::metadata(&directory).unwrap().uid()),
+        );
+        host.sys().set_output(
+            "zfs list -H -o name,type,mountpoint tank/script-snapshots",
+            &format!(
+                "tank/script-snapshots\tfilesystem\t{}\n",
+                directory.display()
+            ),
+        );
+        host.sys().set_output(
+            "zfs get -H -o value sync tank/script-snapshots",
+            "standard\n",
+        );
+        host.sys().set_output(
+            &format!("findmnt -n -T {} -o SOURCE,FSTYPE", directory.display()),
+            "tank/script-snapshots zfs\n",
+        );
+        host.enable_script_snapshots();
+    }
+
+    /// Fixture-only access for a replacement process sharing snapshot bytes.
+    pub fn script_snapshot_dir(&self) -> PathBuf {
+        self.host
+            .lock()
+            .unwrap()
+            .layout()
+            .root()
+            .join("script-snapshots")
+    }
+
     pub fn new() -> FakeRpc {
         let dir = TempDir::new();
         let fake = FakeSys::new();
@@ -278,12 +430,16 @@ impl FakeRpc {
             host: Mutex::new(host),
             calls: Mutex::new(Vec::new()),
             fail_next: Mutex::new(None),
+            lost_snapshot_reply: Mutex::new(None),
+            snapshot_pause: Mutex::new(None),
             reply_next: Mutex::new(None),
             replies_after: Mutex::new(Default::default()),
             fail_ops: Mutex::new(Default::default()),
             partial_resources: Mutex::new(Default::default()),
             start_reply: Mutex::new(None),
             relay_to: Mutex::new(None),
+            snapshot_relay_to: Mutex::new(None),
+            snapshot_ssh: Mutex::new(None),
             on_made: Mutex::new(None),
             _dir: dir,
         }
@@ -335,6 +491,15 @@ impl FakeRpc {
 
     pub fn fail_next(&self, error: &str) {
         *self.fail_next.lock().unwrap() = Some(error.to_string());
+    }
+
+    /// Drop one successful snapshot RPC reply after the host has performed it.
+    pub fn lose_snapshot_reply(&self, operation: &str) {
+        *self.lost_snapshot_reply.lock().unwrap() = Some(operation.into());
+    }
+
+    pub fn pause_snapshot_finish(&self, pause: std::sync::Arc<SnapshotPause>) {
+        *self.snapshot_pause.lock().unwrap() = Some(pause);
     }
 
     /// Model an exact unrecorded dataset/state resource after failed creation.
@@ -393,7 +558,7 @@ impl HostRpc for FakeRpc {
         ))
     }
 
-    async fn call(&self, _host: &registry::Host, request: &Value) -> Result<Value> {
+    async fn call(&self, host: &registry::Host, request: &Value) -> Result<Value> {
         self.calls.lock().unwrap().push(request.clone());
         if let Some(error) = request["op"]
             .as_str()
@@ -416,6 +581,24 @@ impl HostRpc for FakeRpc {
                 .ok_or_else(|| Error::Host("retirement needs a native name".into()))?;
             if self.partial_resources.lock().unwrap().contains(name) {
                 return Ok(Value::Bool(false));
+            }
+        }
+        if matches!(
+            request["op"].as_str(),
+            Some("script_snapshot_append" | "script_snapshot_finish" | "script_snapshot_read")
+        ) {
+            let snapshot_ssh = self.snapshot_ssh.lock().unwrap().clone();
+            if let Some(snapshot_ssh) = snapshot_ssh {
+                let mut target = host.clone();
+                target.ssh_user = "root".into();
+                target.ssh_address = snapshot_ssh.address.ip().to_string();
+                target.ssh_port = i32::from(snapshot_ssh.address.port());
+                target.ssh_host_key = snapshot_ssh.host_key;
+                return snapshot_ssh.rpc.call(&target, request).await;
+            }
+            let snapshot_relay = *self.snapshot_relay_to.lock().unwrap();
+            if let Some(address) = snapshot_relay {
+                return Self::snapshot_relay_call(address, request).await;
             }
         }
         if request["op"] == "resource_presence" {
@@ -457,7 +640,22 @@ impl HostRpc for FakeRpc {
         {
             return reply.map_err(Error::Host);
         }
-        parse_reply(&reply)
+        let result = parse_reply(&reply);
+        let pause = if request["op"] == "script_snapshot_finish" && result.is_ok() {
+            self.snapshot_pause.lock().unwrap().take()
+        } else {
+            None
+        };
+        if let Some(pause) = pause {
+            pause.reached.notify_one();
+            pause.release.notified().await;
+        }
+        let mut lost = self.lost_snapshot_reply.lock().unwrap();
+        if result.is_ok() && lost.as_deref() == request["op"].as_str() {
+            *lost = None;
+            return Err(Error::Host("injected lost snapshot reply".into()));
+        }
+        result
     }
 }
 

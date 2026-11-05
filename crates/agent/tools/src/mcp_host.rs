@@ -8,13 +8,17 @@
 
 use std::collections::BTreeMap;
 
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::mcp_config::{McpServer, McpServerSet};
 use crate::mcp_protocol::{
-    deferred_entries_for_page, McpClientSession, McpDiscoveredTool, McpProtocolError, McpToolsPage,
+    deferred_entries_for_page, McpClientSession, McpDiscoveredTool, McpProtocolError,
+    McpToolCallResult, McpToolsPage,
 };
 use crate::tool_search::{DeferredCatalog, SearchResponse};
+
+/// A tool schema is metadata, not an unlimited data channel.
+const MAX_INPUT_SCHEMA_BYTES: usize = 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum McpHostState {
@@ -37,6 +41,12 @@ pub enum McpHostError {
     Protocol(#[from] McpProtocolError),
     #[error("MCP tool search failed: {0}")]
     Search(String),
+    #[error("MCP tool is not activated: `{0}`")]
+    ToolNotActive(String),
+    #[error("MCP tool input schema is invalid, unsupported, or too large")]
+    InvalidInputSchema,
+    #[error("MCP tool arguments do not match its input schema")]
+    InvalidArguments,
 }
 
 /// One request the host must send over its own governed transport.
@@ -44,6 +54,20 @@ pub enum McpHostError {
 pub struct McpDiscoveryRequest {
     pub server: String,
     pub message: Value,
+}
+
+/// A call for the embedder's governed transport; it has not been sent.
+#[derive(Clone, Debug)]
+pub struct McpCallRequest {
+    pub server: String,
+    pub message: Value,
+}
+
+/// Parsed and original MCP result. The original preserves extension metadata.
+#[derive(Clone, Debug)]
+pub struct McpCallResponse {
+    pub parsed: McpToolCallResult,
+    pub raw: Value,
 }
 
 pub struct LazyMcpHost {
@@ -59,6 +83,7 @@ pub struct LazyMcpHost {
     partial: BTreeMap<String, Vec<McpDiscoveredTool>>,
     sessions: BTreeMap<String, McpClientSession>,
     catalog: DeferredCatalog,
+    input_validators: BTreeMap<String, jsonschema::Validator>,
 }
 
 impl LazyMcpHost {
@@ -89,6 +114,7 @@ impl LazyMcpHost {
             configs,
             partial: BTreeMap::new(),
             sessions: BTreeMap::new(),
+            input_validators: BTreeMap::new(),
         }
     }
 
@@ -199,6 +225,103 @@ impl LazyMcpHost {
     #[must_use]
     pub fn available_definitions(&self) -> Vec<crate::ToolDefinition> {
         self.catalog.available_definitions()
+    }
+
+    /// Declare only activated tools using their canonical names and result schemas.
+    /// This does not activate tools or grant execution authority.
+    pub fn script_declarations(&self) -> Result<String, crate::mcp_types::DeclarationError> {
+        crate::mcp_types::generate_tool_types(&self.catalog.available_definitions())
+    }
+
+    /// Prepare a call to an activated tool on its discovered server.
+    ///
+    /// This performs no I/O and grants no authority. Before sending, the
+    /// embedder must complete its access, approval and journal admission
+    /// checks for this exact call before sending it.
+    ///
+    /// # Errors
+    /// Returns an error if the name was not activated, the schema or arguments
+    /// are invalid, or the session cannot start a call.
+    pub fn tool_call_request(
+        &mut self,
+        canonical_name: &str,
+        arguments: Map<String, Value>,
+    ) -> Result<McpCallRequest, McpHostError> {
+        self.validate_tool_arguments(canonical_name, &arguments)?;
+        let entry = self
+            .catalog
+            .active_entry(canonical_name)
+            .ok_or_else(|| McpHostError::ToolNotActive(canonical_name.to_owned()))?;
+        let server = entry.server_name.clone();
+        let message = self
+            .session_mut(&server)?
+            .tool_call_request(&entry.remote_name, arguments)?;
+        Ok(McpCallRequest { server, message })
+    }
+
+    /// Check an activated tool's arguments before journal admission. The
+    /// schema is compiled once per host; unsupported patterns, unresolved
+    /// external references and oversized schemas fail closed. No schema
+    /// reference is fetched from the network or filesystem.
+    ///
+    /// # Errors
+    /// Returns an error for an inactive tool, unusable schema or invalid input.
+    pub fn validate_tool_arguments(
+        &mut self,
+        canonical_name: &str,
+        arguments: &Map<String, Value>,
+    ) -> Result<(), McpHostError> {
+        self.prepare_tool_schema(canonical_name)?;
+        let instance = Value::Object(arguments.clone());
+        if !self.input_validators[canonical_name].is_valid(&instance) {
+            return Err(McpHostError::InvalidArguments);
+        }
+        Ok(())
+    }
+
+    /// Compile one activated tool's input schema without initiating a call.
+    /// Embedders can perform this work before admitting a live turn.
+    ///
+    /// # Errors
+    /// Returns an error for an inactive tool or unusable schema.
+    pub fn prepare_tool_schema(&mut self, canonical_name: &str) -> Result<(), McpHostError> {
+        let entry = self
+            .catalog
+            .active_entry(canonical_name)
+            .ok_or_else(|| McpHostError::ToolNotActive(canonical_name.to_owned()))?;
+        if !self.input_validators.contains_key(canonical_name) {
+            let schema = &entry.definition.parameters;
+            let bytes = serde_json::to_vec(schema).map_err(|_| McpHostError::InvalidInputSchema)?;
+            if bytes.len() > MAX_INPUT_SCHEMA_BYTES {
+                return Err(McpHostError::InvalidInputSchema);
+            }
+            let validator = jsonschema::options()
+                .offline()
+                .with_pattern_options(jsonschema::PatternOptions::regex().size_limit(1024 * 1024))
+                .build(schema)
+                .map_err(|_| McpHostError::InvalidInputSchema)?;
+            self.input_validators
+                .insert(canonical_name.to_owned(), validator);
+        }
+        Ok(())
+    }
+
+    /// Validate a reply against the named server's pending call and retain its
+    /// original result envelope for the caller.
+    ///
+    /// # Errors
+    /// Returns a protocol error for a mismatched, malformed or remote error.
+    pub fn accept_tool_call(
+        &mut self,
+        server: &str,
+        response: &Value,
+    ) -> Result<McpCallResponse, McpHostError> {
+        let parsed = self.session_mut(server)?.accept_tool_call(response)?;
+        let raw = response
+            .get("result")
+            .cloned()
+            .ok_or(McpProtocolError::MissingResult)?;
+        Ok(McpCallResponse { parsed, raw })
     }
 
     fn session_mut(&mut self, server: &str) -> Result<&mut McpClientSession, McpHostError> {
@@ -318,6 +441,39 @@ mod tests {
     fn tool(name: &str) -> serde_json::Value {
         json!({"name": name, "description": format!("The {name} tool"),
                "inputSchema": {"type": "object", "properties": {}}})
+    }
+
+    #[test]
+    fn script_declarations_expose_only_activated_tools_and_the_result_wrapper() {
+        let mut host = host();
+        assert_eq!(
+            host.script_declarations().unwrap(),
+            "declare const tools: {\n};\n"
+        );
+        assert!(first_page(&mut host, json!({"tools": [
+            {"name":"calendar_lookup", "description":"calendar events", "inputSchema":{"type":"object"},
+             "outputSchema":{"type":"object", "properties":{"found":{"type":"boolean"}}, "required":["found"], "additionalProperties":false}},
+            tool("mail_search"),
+        ]})).is_none());
+        assert_eq!(
+            host.script_declarations().unwrap(),
+            "declare const tools: {\n};\n"
+        );
+        assert_eq!(host.search("calendar", None).unwrap().tools.len(), 1);
+        let declarations = host.script_declarations().unwrap();
+        assert!(
+            declarations.contains("\"mcp__demo__calendar_lookup\""),
+            "{declarations}"
+        );
+        assert!(!declarations.contains("mail_search"), "{declarations}");
+        assert!(
+            declarations.contains("\"content\": Array<"),
+            "{declarations}"
+        );
+        assert!(
+            declarations.contains("\"structuredContent\"?: { \"found\": boolean; }"),
+            "{declarations}"
+        );
     }
 
     /// Initialize `demo` and answer its first tools/list with `first`.

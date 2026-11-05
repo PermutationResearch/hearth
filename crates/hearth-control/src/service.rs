@@ -33,6 +33,7 @@ pub mod egress;
 mod heartbox;
 mod improvement;
 mod notes;
+mod script_collection;
 mod skills;
 pub mod task_evidence;
 mod templates;

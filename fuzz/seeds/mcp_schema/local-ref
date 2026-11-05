@@ -1,0 +1,1 @@
+{"schema":{"type":"object","properties":{"x":{"$ref":"#/$defs/x"}},"$defs":{"x":{"type":"number"}}},"args":{"x":"bad"}}

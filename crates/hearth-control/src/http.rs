@@ -3892,6 +3892,34 @@ impl<R: HostRpc + 'static, P: IdentityProvider + 'static> MachineAccess for App<
             .await
     }
 
+    async fn publish_script_snapshot(
+        &self,
+        who: &Principal,
+        team: &str,
+        machine: &str,
+        bytes: &[u8],
+    ) -> crate::Result<crate::hostrpc::script_snapshot::SnapshotReference> {
+        let (_, host, _) = self
+            .control
+            .machine_for(who, team, machine, crate::authz::Action::MessageThread)
+            .await?;
+        crate::hostrpc::script_snapshot::publish(self.control.rpc(), &host, bytes).await
+    }
+
+    async fn load_script_snapshot(
+        &self,
+        who: &Principal,
+        team: &str,
+        machine: &str,
+        reference: &crate::hostrpc::script_snapshot::SnapshotReference,
+    ) -> crate::Result<Vec<u8>> {
+        let (_, host, _) = self
+            .control
+            .machine_for(who, team, machine, crate::authz::Action::MessageThread)
+            .await?;
+        crate::hostrpc::script_snapshot::load(self.control.rpc(), &host, reference).await
+    }
+
     async fn checkpoint_turn(
         &self,
         turn: crate::threads::CheckpointTurn<'_>,
@@ -4219,10 +4247,9 @@ async fn add_approval_rule<R: HostRpc, P: IdentityProvider>(
     Json(rule): Json<crate::approval_rules::NewRule>,
 ) -> ApiResult<(StatusCode, Json<Value>)> {
     let who = principal(&app, &headers).await?;
-    let tools = app.threads.tool_names();
     let rules = app
         .control
-        .add_approval_rule(&who, &team, &rule, &tools)
+        .add_approval_rule(&who, &team, &rule, &app.threads)
         .await?;
     Ok((StatusCode::CREATED, Json(rules)))
 }

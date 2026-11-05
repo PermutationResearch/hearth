@@ -1038,7 +1038,45 @@ impl Threads {
             &[&id],
         )
         .await?;
-        let mut uncertain_events = Vec::new();
+        let mut tool_events = Vec::new();
+        if matches!(ending, Ending::CancelledWaiting(_)) {
+            let parents = tx.query(
+                "UPDATE thread_tool_calls c SET state='cancelled', finished_at=clock_timestamp()
+                  WHERE c.thread_id=$1 AND c.tool='exec' AND c.state='running'
+                    AND EXISTS (SELECT 1 FROM thread_events e WHERE e.thread_id=c.thread_id
+                      AND e.kind='script.child.proposed' AND e.payload->>'parent_call_id'=c.call_id)
+                  RETURNING c.call_id",
+                &[&id],
+            ).await?;
+            for parent in parents {
+                tool_events.push(insert_event(&tx, id, &Principal::System, "tool.result", json!({
+                    "call_id":parent.get::<_, String>(0), "tool":"exec", "state":"cancelled",
+                    "is_error":true, "output":"Script cancelled while waiting for approval.",
+                    "reconciliation_required":false,
+                })).await?);
+            }
+        }
+        // A crash can occur after an uncertain child result commits but before
+        // its parent settles. Preserve that uncertainty when recovery stops.
+        if matches!(&ending, Ending::Failed(reason) if reason == RECONCILIATION) {
+            let parents = tx.query(
+                "UPDATE thread_tool_calls c SET state='uncertain', finished_at=clock_timestamp()
+                  WHERE c.thread_id=$1 AND c.tool='exec' AND c.state='running'
+                    AND EXISTS (SELECT 1 FROM thread_events e JOIN thread_tool_calls child
+                      ON child.thread_id=e.thread_id AND child.call_id=e.payload->>'call_id'
+                      WHERE e.thread_id=c.thread_id AND e.kind='script.child.proposed'
+                        AND e.payload->>'parent_call_id'=c.call_id AND child.state='uncertain')
+                  RETURNING c.call_id",
+                &[&id],
+            ).await?;
+            for parent in parents {
+                tool_events.push(insert_event(&tx, id, &Principal::System, "tool.result", json!({
+                    "call_id":parent.get::<_, String>(0), "tool":"exec", "state":"uncertain",
+                    "is_error":true, "output":"Script child outcome requires reconciliation.",
+                    "reconciliation_required":true,
+                })).await?);
+            }
+        }
         if thread.execution_block_reason().is_some() {
             let calls = tx
                 .query(
@@ -1051,7 +1089,7 @@ impl Threads {
                 )
                 .await?;
             for call in calls {
-                uncertain_events.push(
+                tool_events.push(
                     insert_event(
                         &tx,
                         id,
@@ -1122,7 +1160,7 @@ impl Threads {
         )
         .await?;
         tx.commit().await?;
-        for event in uncertain_events {
+        for event in tool_events {
             self.publish(id, Live::Event(event));
         }
         self.publish(id, Live::Event(event));
@@ -1471,6 +1509,7 @@ pub(super) fn run_messages(
     state: &HashMap<i64, Vec<hearth_agent_transport::ReasoningItem>>,
 ) -> Vec<ChatMessage> {
     let mut messages = Vec::new();
+    let nested = script_child_ids(events);
     for event in events {
         match event.kind.as_str() {
             "assistant.message" => {
@@ -1485,6 +1524,9 @@ pub(super) fn run_messages(
                 messages.push(message);
             }
             "tool.result" => {
+                if event.payload["call_id"].as_str().is_some_and(|id| nested.contains(id)) {
+                    continue;
+                }
                 let output = event.payload["output"].as_str().unwrap_or_default();
                 let text = if event.payload["is_error"].as_bool() == Some(true) {
                     format!("[error] {output}")
@@ -1520,6 +1562,7 @@ pub(super) fn run_messages(
 pub(super) fn turn_entries(text: &str, at: i64, events: &[StoredEvent]) -> Vec<LogEntry> {
     let mut entries = vec![LogEntry::new(MessageKind::User, text, at)];
     let mut names: HashMap<String, (String, String)> = HashMap::new();
+    let nested = script_child_ids(events);
     for event in events {
         match event.kind.as_str() {
             "assistant.message" => {
@@ -1533,6 +1576,9 @@ pub(super) fn turn_entries(text: &str, at: i64, events: &[StoredEvent]) -> Vec<L
             }
             "tool.result" => {
                 let call = event.payload["call_id"].as_str().unwrap_or_default();
+                if nested.contains(call) {
+                    continue;
+                }
                 let (name, arguments) = names.get(call).cloned().unwrap_or_default();
                 let output = event.payload["output"].as_str().unwrap_or_default();
                 entries.push(LogEntry::new(
@@ -1561,6 +1607,15 @@ pub(super) fn turn_entries(text: &str, at: i64, events: &[StoredEvent]) -> Vec<L
         }
     }
     entries
+}
+
+/// Child results stay in the journal; the model sees the parent exec result.
+fn script_child_ids(events: &[StoredEvent]) -> HashSet<&str> {
+    events
+        .iter()
+        .filter(|event| event.actor_kind == "system" && event.kind == "script.child.proposed")
+        .filter_map(|event| event.payload["call_id"].as_str())
+        .collect()
 }
 
 pub(super) fn usage_json(usage: &crate::models::Usage) -> Value {
@@ -1595,4 +1650,58 @@ async fn window_refusal(model: &Model, estimate: u64) -> Option<String> {
             model.config.name, window.tokens, window.source
         )
     })
+}
+
+#[cfg(test)]
+mod script_transcript_tests {
+    use super::*;
+
+    fn event(seq: i64, kind: &str, payload: Value) -> StoredEvent {
+        StoredEvent {
+            seq,
+            at_unix: seq,
+            actor_kind: "system".into(),
+            actor_user: None,
+            kind: kind.into(),
+            payload,
+            machine_seq: seq,
+        }
+    }
+
+    #[test]
+    fn child_results_stay_out_of_model_messages_and_memory() {
+        let events = vec![
+            event(
+                1,
+                "assistant.message",
+                json!({"text":"", "tool_calls":[{"id":"parent", "name":"exec", "arguments":"{}"}]}),
+            ),
+            event(
+                2,
+                "script.child.proposed",
+                json!({"parent_call_id":"parent", "call_id":"child"}),
+            ),
+            event(
+                3,
+                "tool.result",
+                json!({"call_id":"child", "output":"nested", "is_error":false}),
+            ),
+            event(
+                4,
+                "tool.result",
+                json!({"call_id":"parent", "output":"finished", "is_error":false}),
+            ),
+        ];
+        let messages = run_messages(&events, &HashMap::new());
+        assert_eq!(messages.len(), 2);
+        assert_eq!(messages[0].tool_calls[0].id, "parent");
+        assert_eq!(messages[1].tool_call_id.as_deref(), Some("parent"));
+        let entries = turn_entries("request", 0, &events);
+        let tools: Vec<_> = entries
+            .iter()
+            .filter(|entry| entry.kind == MessageKind::Tool)
+            .collect();
+        assert_eq!(tools.len(), 1);
+        assert!(tools[0].text.as_deref().unwrap().starts_with("exec "));
+    }
 }

@@ -59,6 +59,10 @@ pub use tool_policy::{
     TOOL_POLICY_DECISION_SCHEMA,
 };
 
+/// Governed code-mode wire and nested-call policy. The host supplies execution.
+#[cfg(feature = "code-mode")]
+pub mod code_mode;
+
 /// Deferred-tool discovery with BM25 `tool_search` (nanocodex adoption
 /// Phase 6). Sans-transport: catalog, activation-on-search, and a
 /// dependency-free Okapi BM25. MCP transports land separately.
@@ -78,6 +82,10 @@ pub mod mcp_config;
 /// transport.
 #[cfg(feature = "mcp")]
 pub mod mcp_protocol;
+
+/// Type declarations for model-visible MCP tools.
+#[cfg(feature = "mcp")]
+pub mod mcp_types;
 
 /// Lazy MCP host state machine. It creates protocol sessions only after an
 /// explicit discovery or tool-search demand; it never starts a process or

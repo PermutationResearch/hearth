@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc dadd8aa91fff5b5986dfedc4f36832749ebee689f83416ec06c30712dcff0456 # shrinks to value = -6, extra = false
+# Captured from an intentional validation-bypass negative control; the correct implementation accepts no invalid range.

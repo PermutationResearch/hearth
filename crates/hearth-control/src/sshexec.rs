@@ -29,6 +29,16 @@ pub use duplex::{
 
 /// Bytes kept from each of stdout and stderr; the rest is read and dropped.
 const KEEP_BYTES: usize = 4 * 1024 * 1024;
+/// Encoded script snapshots and their call proposals must fit in this bound.
+#[cfg(feature = "script-exec")]
+const SCRIPT_RESPONSE_BYTES: usize = hearth_script_experiment::protocol::MAX_RESPONSE_BYTES;
+#[cfg(not(feature = "script-exec"))]
+const SCRIPT_RESPONSE_BYTES: usize = 32 * 1024 * 1024;
+#[cfg(feature = "script-exec")]
+const SCRIPT_REQUEST_BYTES: usize = hearth_script_experiment::protocol::MAX_REQUEST_BYTES;
+#[cfg(not(feature = "script-exec"))]
+const SCRIPT_REQUEST_BYTES: usize = 24 * 1024 * 1024;
+const SCRIPT_RUNNER: &str = "/usr/local/libexec/hearth-script 134217728";
 const PGID_PREFIX: &str = "hearth-pgid=";
 /// How long a cancel or timeout waits for a starting command to report its
 /// process group, so it can be ended rather than left running.
@@ -134,11 +144,104 @@ impl AgentKey {
         timeout: Duration,
         cancel: &mut watch::Receiver<bool>,
     ) -> Result<Output> {
+        self.run_capped(target, script, stdin, timeout, cancel, KEEP_BYTES)
+            .await
+            .map(|(output, _)| output)
+    }
+
+    /// Exchange one bounded request with the fixed guest script runner.
+    /// The returned proposal still requires Hearth admission and journaling.
+    pub async fn run_script_runner(
+        &self,
+        target: &SshTarget,
+        request: Vec<u8>,
+        timeout: Duration,
+        cancel: &mut watch::Receiver<bool>,
+    ) -> Result<serde_json::Value> {
+        if request.len() > SCRIPT_REQUEST_BYTES {
+            return Err(Error::Invalid(
+                "script runner request exceeds size limit".into(),
+            ));
+        }
+        let (output, stdin_complete) = self
+            .run_capped(
+                target,
+                &group_script("/", SCRIPT_RUNNER),
+                Some(request),
+                timeout,
+                cancel,
+                SCRIPT_RESPONSE_BYTES,
+            )
+            .await?;
+        if output.status != Some(0)
+            || output.timed_out
+            || output.cancelled
+            || output.dropped != 0
+            || !stdin_complete
+        {
+            return Err(Error::Internal(
+                "script runner did not return a complete successful response".into(),
+            ));
+        }
+        tokio::task::spawn_blocking(move || serde_json::from_slice(&output.stdout))
+            .await
+            .map_err(|error| Error::Internal(format!("script response decoder failed: {error}")))?
+            .map_err(|_| Error::Internal("script runner returned invalid JSON".into()))
+    }
+
+    /// Exchange and validate a cell-bound response. Tool admission remains separate.
+    #[cfg(feature = "script-exec")]
+    pub async fn run_verified_script_runner(
+        &self,
+        target: &SshTarget,
+        request: Vec<u8>,
+        cell_id: u64,
+        timeout: Duration,
+        cancel: &mut watch::Receiver<bool>,
+    ) -> Result<hearth_script_experiment::protocol::ValidatedResponse> {
+        if request.len() > SCRIPT_REQUEST_BYTES {
+            return Err(Error::Invalid(
+                "script runner request exceeds size limit".into(),
+            ));
+        }
+        let request = tokio::task::spawn_blocking(move || {
+            let parsed: serde_json::Value = serde_json::from_slice(&request)
+                .map_err(|_| Error::Invalid("invalid script runner request".into()))?;
+            if parsed["cell_id"].as_u64() != Some(cell_id) {
+                return Err(Error::Invalid("script runner request cell mismatch".into()));
+            }
+            Ok(request)
+        })
+        .await
+        .map_err(|error| Error::Internal(format!("script request validator failed: {error}")))??;
+        let response = self
+            .run_script_runner(target, request, timeout, cancel)
+            .await?;
+        tokio::task::spawn_blocking(move || {
+            hearth_script_experiment::protocol::validate_response(response, cell_id)
+        })
+        .await
+        .map_err(|error| Error::Internal(format!("script response validator failed: {error}")))?
+        .map_err(|error| Error::Internal(format!("invalid script runner response: {error}")))
+    }
+
+    async fn run_capped(
+        &self,
+        target: &SshTarget,
+        script: &str,
+        stdin: Option<Vec<u8>>,
+        timeout: Duration,
+        cancel: &mut watch::Receiver<bool>,
+        stdout_limit: usize,
+    ) -> Result<(Output, bool)> {
         if *cancel.borrow() {
-            return Ok(Output {
-                cancelled: true,
-                ..Output::default()
-            });
+            return Ok((
+                Output {
+                    cancelled: true,
+                    ..Output::default()
+                },
+                false,
+            ));
         }
         let scratch = Scratch::new(target)?;
         // A process-group exit cannot join descendants that changed sessions.
@@ -168,11 +271,14 @@ impl AgentKey {
             .spawn()?;
         let mut pipe_in = child.stdin.take().expect("stdin is piped");
         let input = stdin.unwrap_or_default();
-        let writer = tokio::spawn(async move {
-            let _ = pipe_in.write_all(&input).await;
-            let _ = pipe_in.shutdown().await;
+        let mut writer = tokio::spawn(async move {
+            pipe_in.write_all(&input).await?;
+            pipe_in.shutdown().await
         });
-        let stdout = tokio::spawn(read_capped(child.stdout.take().expect("stdout is piped")));
+        let stdout = tokio::spawn(read_stdout(
+            child.stdout.take().expect("stdout is piped"),
+            stdout_limit,
+        ));
         // Stderr: the first line may be the process group id.
         let (pgid_tx, mut pgid_rx) = watch::channel(None::<i64>);
         let stderr = tokio::spawn(read_stderr(
@@ -217,17 +323,27 @@ impl AgentKey {
             let _ = finish_cleanup(channel, None).await;
         }
         output.status = waited.and_then(|s| s.code());
-        writer.abort();
-        let _ = writer.await;
-        let (out, out_dropped) = stdout.await.unwrap_or_default();
+        let stdin_complete = match tokio::time::timeout(Duration::from_secs(1), &mut writer).await {
+            Ok(Ok(Ok(()))) => true,
+            Ok(_) => false,
+            Err(_) => {
+                writer.abort();
+                let _ = writer.await;
+                false
+            }
+        };
+        let stdout = stdout
+            .await
+            .map_err(|error| Error::Internal(format!("SSH stdout reader failed: {error}")));
         let (err, err_dropped) = stderr.await.unwrap_or_default();
+        let (out, out_dropped) = stdout??;
         // Fast commands may finish before the marker reader is scheduled.
         output.group_started = pgid_rx.borrow().is_some();
         output.stdout = out;
         output.stderr = err;
         output.dropped = out_dropped + err_dropped;
         drop(scratch);
-        Ok(output)
+        Ok((output, stdin_complete))
     }
 
     fn command(&self, target: &SshTarget, scratch: &Scratch) -> Command {
@@ -264,6 +380,25 @@ impl AgentKey {
             .arg("--");
         command
     }
+}
+
+async fn read_stdout(
+    mut pipe: impl tokio::io::AsyncRead + Unpin,
+    limit: usize,
+) -> std::io::Result<(Vec<u8>, usize)> {
+    let mut kept = Vec::new();
+    let mut dropped = 0usize;
+    let mut buffer = [0u8; 16 * 1024];
+    loop {
+        let n = pipe.read(&mut buffer).await?;
+        if n == 0 {
+            break;
+        }
+        let count = n.min(limit.saturating_sub(kept.len()));
+        kept.extend_from_slice(&buffer[..count]);
+        dropped = dropped.saturating_add(n - count);
+    }
+    Ok((kept, dropped))
 }
 
 /// The wrapper that runs `command` in `workdir` as its own process group and

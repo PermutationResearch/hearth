@@ -485,6 +485,31 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "router_workers",
         sql: include_str!("../migrations/0094_router_workers.sql"),
     },
+    Migration {
+        version: 97,
+        name: "history_passage_linear",
+        sql: include_str!("../migrations/0097_history_passage_linear.sql"),
+    },
+    Migration {
+        version: 98,
+        name: "script_snapshot_publications",
+        sql: include_str!("../migrations/0098_script_snapshot_publications.sql"),
+    },
+    Migration {
+        version: 99,
+        name: "script_snapshot_references",
+        sql: include_str!("../migrations/0099_script_snapshot_references.sql"),
+    },
+    Migration {
+        version: 100,
+        name: "script_snapshot_fence",
+        sql: include_str!("../migrations/0100_script_snapshot_fence.sql"),
+    },
+    Migration {
+        version: 101,
+        name: "script_snapshot_deletions",
+        sql: include_str!("../migrations/0101_script_snapshot_deletions.sql"),
+    },
 ];
 
 /// The role a serving control plane can act as (`database_role` in the
@@ -777,6 +802,20 @@ pub async fn apply_runtime_grants(client: &impl tokio_postgres::GenericClient) -
         client
             .batch_execute(&format!(
                 "REVOKE INSERT, UPDATE, DELETE ON history_search_passages FROM {role}"
+            ))
+            .await?;
+    }
+    let has_snapshot_fence: bool = client
+        .query_one(
+            "SELECT to_regclass('public.script_snapshot_gc_fence') IS NOT NULL",
+            &[],
+        )
+        .await?
+        .get(0);
+    if has_snapshot_fence {
+        client
+            .batch_execute(&format!(
+                "REVOKE INSERT, UPDATE, DELETE ON script_snapshot_gc_fence FROM {role}"
             ))
             .await?;
     }

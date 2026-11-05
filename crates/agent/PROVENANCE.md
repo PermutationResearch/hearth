@@ -37,7 +37,7 @@ Twelve files derive from [nanocodex](https://github.com/gakonst/nanocodex) at co
 - **Names.** Package and crate names `hsm-agent-*` / `hsm_agent_*` became `hearth-agent-*` / `hearth_agent_*`; path dependencies point at the new directories. No other identifiers, wire strings or schema names were changed.
 - **TLS.** `provider-http` uses the workspace's `reqwest` 0.13 (rustls without a bundled provider) instead of `reqwest` 0.12 with its default TLS, and `ReqwestTransport::new` installs rustls's `ring` provider if none is installed. The test servers use the workspace's `axum` 0.8 instead of 0.7.
 - **Left out:**
-  - `tools`: the `code-mode` protocol (`code_mode.rs`) and the `web-search` wire (`web_search_wire.rs`), with their features;
+  - `tools`: the `web-search` wire (`web_search_wire.rs`) and its feature;
   - `provider-http`: the browser Fetch and WASI transports (`js_fetch.rs`, `wasi_http.rs`), their wasm dependencies and features, the WASI probe example and its live test script;
   - `transport`: the `observation_projection_experiment` example.
 - **Not lifted at all:** `hsm-agent-cli` (its ACP server is agent-side and carries Company OS scopes and handoff), `hsm-agent-adapters`, `-bindings`, `-web`, and `company-os-run-capability`.
@@ -50,6 +50,19 @@ In the dev VM on 2026-10-17, `cargo test` over the seven crates: 354 passed, 0 f
 Fixes found later should be made here; nothing syncs these copies with Company OS.
 
 ## Changed here since the lift
+
+- `tools/src/code_mode.rs`: subsequently copied from the committed Company OS
+  source at `67891e70ad5ee85510f4a4a00e34fed24bd269b1` (blob
+  `c73a495232a2eefafe55b35792d31ff6243486e0`, SHA-256
+  `3c1acf07e1c5f15c26e40726ac96f19c7dcdef89db300bf22fd9029fb4eaded7`). Its
+  existing nanocodex provenance header and the accompanying license texts are
+  retained. This is a sans-I/O protocol, not an enabled script runtime.
+  Its byte-derived output counts use Hearth's shared agent-context token
+  helpers instead of a duplicate local estimator. `RuntimeEvent` also derives
+  serialization for the experimental Hearth-owned runner. The result wire is
+  v3, which adds policy, projection and reconciliation evidence beyond Company
+  OS v2; nested-call admission returns a distinct action for allow versus
+  prompt or deny.
 
 - `provider-http/src/openai.rs`: optional Anthropic-style prompt caching on OpenAI-compatible routes (`prompt_cache`: a breakpoint after the system prompt and the top-level marker, as OpenRouter accepts for Claude models), and cache writes read from `prompt_tokens_details.cache_write_tokens` too ([plan](../../docs/plans/slice-threads.md) T-D15).
 - `provider-http/src/generic.rs`: an empty completed reply that the provider cut off at its output-token limit is refused as "provider hit its output-token limit before producing any content" (the executor's wording) instead of the generic "neither message content nor tool calls" (Hearth finding A25, 2026-10-20). Still refused either way.

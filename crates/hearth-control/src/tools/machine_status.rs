@@ -43,8 +43,8 @@ const SECTION: &str = "@@";
 
 pub fn spec() -> Spec {
     Spec {
-        name: NAME,
-        description: "What this machine has left: free space and free inodes on the filesystems holding the working directory and /, memory available, CPUs and load, the machine's size and how much its disk volume holds, the team's quota headroom, and how full the host is (ok, low or critical). The first line says what is low, if anything. Call it with no arguments, before a large build or download, or when a command fails with an I/O or space error. The host level does not see a full disk underneath the host itself: a guest can get I/O errors while the host still shows ok.",
+        name: NAME.into(),
+        description: "What this machine has left: free space and free inodes on the filesystems holding the working directory and /, memory available, CPUs and load, the machine's size and how much its disk volume holds, the team's quota headroom, and how full the host is (ok, low or critical). The first line says what is low, if anything. Call it with no arguments, before a large build or download, or when a command fails with an I/O or space error. The host level does not see a full disk underneath the host itself: a guest can get I/O errors while the host still shows ok.".into(),
         parameters: json!({
             "type": "object",
             "properties": {},

@@ -13,8 +13,8 @@ pub const MAX_HOURS: u32 = 24 * 365;
 
 pub fn spec() -> Spec {
     Spec {
-        name: NAME,
-        description: "Publish a server on this machine to the whole internet at https://<name>.<hosting domain>/. Anyone who has the name can reach it, with no sign-in: Hearth adds no password, and what the server shows is what they see. Use expose_port to show a dev server to your team. With visibility \"link\", only people with a link can open it, and a person makes one on the machine's page.",
+        name: NAME.into(),
+        description: "Publish a server on this machine to the whole internet at https://<name>.<hosting domain>/. Anyone who has the name can reach it, with no sign-in: Hearth adds no password, and what the server shows is what they see. Use expose_port to show a dev server to your team. With visibility \"link\", only people with a link can open it, and a person makes one on the machine's page.".into(),
         parameters: json!({
             "type": "object",
             "properties": {

@@ -825,19 +825,22 @@ fn stream_decode_error(error: impl std::fmt::Display) -> TransportError {
     ))
 }
 
+/// Incrementally decode server-sent event records. Callers must bound the
+/// total bytes they feed to the decoder.
 #[derive(Default)]
-pub(crate) struct SseDecoder {
+pub struct SseDecoder {
     pending: Vec<u8>,
 }
 
 #[cfg_attr(any(test, fuzzing), derive(Debug, PartialEq))]
-pub(crate) struct SseFrame {
-    pub(crate) event: Option<String>,
-    pub(crate) data: String,
+pub struct SseFrame {
+    pub event: Option<String>,
+    pub data: String,
 }
 
 impl SseDecoder {
-    pub(crate) fn push(&mut self, chunk: &[u8]) -> Result<Vec<SseFrame>, String> {
+    /// Feed a byte chunk and return completed records.
+    pub fn push(&mut self, chunk: &[u8]) -> Result<Vec<SseFrame>, String> {
         self.pending.extend_from_slice(chunk);
         let mut frames = Vec::new();
         while let Some((end, delimiter_len)) = find_sse_delimiter(&self.pending) {
@@ -850,7 +853,8 @@ impl SseDecoder {
         Ok(frames)
     }
 
-    pub(crate) fn finish(&self) -> Result<(), String> {
+    /// Reject an incomplete trailing record at end of stream.
+    pub fn finish(&self) -> Result<(), String> {
         if self.pending.iter().all(u8::is_ascii_whitespace) {
             Ok(())
         } else {
@@ -861,12 +865,19 @@ impl SseDecoder {
 
 fn find_sse_delimiter(bytes: &[u8]) -> Option<(usize, usize)> {
     for index in 0..bytes.len() {
-        if bytes.get(index..index + 2) == Some(b"\n\n") {
-            return Some((index, 2));
-        }
-        if bytes.get(index..index + 4) == Some(b"\r\n\r\n") {
-            return Some((index, 4));
-        }
+        let first = match bytes[index] {
+            b'\n' => 1,
+            b'\r' if bytes.get(index + 1) == Some(&b'\n') => 2,
+            b'\r' => 1,
+            _ => continue,
+        };
+        let second = match bytes.get(index + first) {
+            Some(b'\n') => 1,
+            Some(b'\r') if bytes.get(index + first + 1) == Some(&b'\n') => 2,
+            Some(b'\r') => 1,
+            _ => continue,
+        };
+        return Some((index, first + second));
     }
     None
 }
@@ -875,8 +886,7 @@ fn parse_sse_frame(record: &[u8]) -> Result<Option<SseFrame>, String> {
     let record = std::str::from_utf8(record).map_err(|error| error.to_string())?;
     let mut event = None;
     let mut data = Vec::new();
-    for line in record.lines() {
-        let line = line.trim_end_matches('\r');
+    for line in record.split(['\r', '\n']) {
         if line.starts_with(':') || line.is_empty() {
             continue;
         }
@@ -1029,27 +1039,40 @@ mod sse_properties {
     }
 
     /// An SSE stream: records of `event:`, `data:` and comment lines, each
-    /// ended by `\n\n` or `\r\n\r\n`, as providers send them.
+    /// ended by LF, CRLF or CR line endings.
     fn stream() -> impl Strategy<Value = Vec<u8>> {
         let line = prop_oneof![
             "[a-z{}\":, ]{0,12}".prop_map(|d| format!("data: {d}")),
             "[a-z_]{1,8}".prop_map(|e| format!("event: {e}")),
             "[a-z ]{0,8}".prop_map(|c| format!(":{c}")),
         ];
-        let record = (prop::collection::vec(line, 1..4), any::<bool>());
+        let record = (prop::collection::vec(line, 1..4), 0u8..3);
         prop::collection::vec(record, 0..6).prop_map(|records| {
             let mut out = String::new();
-            for (lines, crlf) in records {
-                let (eol, end) = if crlf {
-                    ("\r\n", "\r\n\r\n")
-                } else {
-                    ("\n", "\n\n")
+            for (lines, style) in records {
+                let (eol, end) = match style {
+                    0 => ("\n", "\n\n"),
+                    1 => ("\r\n", "\r\n\r\n"),
+                    _ => ("\r", "\r\r"),
                 };
                 out.push_str(&lines.join(eol));
                 out.push_str(end);
             }
             out.into_bytes()
         })
+    }
+
+    #[test]
+    fn cr_only_records_decode_across_chunk_boundaries() {
+        let bytes = b"event: message\rdata: first\rdata: second\r\r";
+        let expected = decode(bytes, &[]).unwrap();
+        assert_eq!(expected.0.len(), 1);
+        assert_eq!(expected.0[0].event.as_deref(), Some("message"));
+        assert_eq!(expected.0[0].data, "first\nsecond");
+        assert!(expected.1);
+        for cut in 0..=bytes.len() {
+            assert_eq!(decode(bytes, &[cut]).unwrap(), expected, "cut {cut}");
+        }
     }
 
     proptest! {
