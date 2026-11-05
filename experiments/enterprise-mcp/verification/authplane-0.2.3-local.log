@@ -4,6 +4,8 @@
 {"check": "signed_access_token_identity_issuer", "passed": true, "status": 200, "error": null}
 {"check": "signed_access_token_scope", "passed": true, "status": 200, "error": null}
 {"check": "access_token_short_lived", "passed": true, "status": 200, "error": null}
+{"check": "live_hearth_jwks_available", "passed": true, "status": 200, "error": null}
+{"check": "hearth_verifies_live_provider_token", "passed": true, "status": 0, "error": null}
 {"check": "issued_token_introspects_active", "passed": true, "status": 200, "error": null}
 {"check": "mcp_resource_initializes_with_access_token", "passed": true, "status": 200, "error": null}
 {"check": "mcp_resource_accepts_scoped_call", "passed": true, "status": 200, "error": null}

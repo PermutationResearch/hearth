@@ -90,13 +90,26 @@ pub struct InboundVerifier {
     authorization_issuer: String,
     identity_issuer: String,
     resource: String,
+    profile: InboundProfile,
+}
+
+#[derive(Clone, Copy)]
+enum InboundProfile {
+    AssertionIssuer,
+    AuthPlaneFederated,
 }
 
 #[derive(Deserialize)]
 struct InboundClaims {
     sub: String,
-    assertion_iss: String,
+    assertion_iss: Option<String>,
+    act: Option<InboundActor>,
     scope: String,
+}
+
+#[derive(Deserialize)]
+struct InboundActor {
+    sub: String,
 }
 
 impl InboundVerifier {
@@ -118,7 +131,29 @@ impl InboundVerifier {
             authorization_issuer,
             identity_issuer,
             resource,
+            profile: InboundProfile::AssertionIssuer,
         })
+    }
+
+    /// Verify AuthPlane's federated `sub` and `act.sub` identity profile.
+    /// Explicit AuthPlane local-user mappings use a different subject form
+    /// and are refused until that mapping is separately configured.
+    pub fn new_authplane(
+        key: DecodingKey,
+        algorithm: Algorithm,
+        authorization_issuer: String,
+        identity_issuer: String,
+        resource: String,
+    ) -> Result<Self> {
+        let mut verifier = Self::new(
+            key,
+            algorithm,
+            authorization_issuer,
+            identity_issuer,
+            resource,
+        )?;
+        verifier.profile = InboundProfile::AuthPlaneFederated;
+        Ok(verifier)
     }
 
     pub fn verify(&self, token: &str, required_scope: &str) -> Result<InboundIdentity> {
@@ -134,18 +169,39 @@ impl InboundVerifier {
         let claims = decode::<InboundClaims>(token, &self.key, &validation)
             .map_err(|_| Error::Denied("MCP access token rejected".into()))?
             .claims;
-        if claims.sub.is_empty()
-            || claims.assertion_iss != self.identity_issuer
-            || !claims
-                .scope
-                .split_ascii_whitespace()
-                .any(|scope| scope == required_scope)
+        let subject = match self.profile {
+            InboundProfile::AssertionIssuer
+                if claims.assertion_iss.as_deref() == Some(self.identity_issuer.as_str()) =>
+            {
+                Some(claims.sub.as_str())
+            }
+            InboundProfile::AuthPlaneFederated
+                if claims.act.as_ref().map(|actor| actor.sub.as_str())
+                    == Some(self.identity_issuer.as_str())
+                    && claims
+                        .assertion_iss
+                        .as_deref()
+                        .is_none_or(|issuer| issuer == self.identity_issuer) =>
+            {
+                claims
+                    .sub
+                    .strip_prefix(&format!("{}:", self.identity_issuer))
+            }
+            _ => None,
+        };
+        let Some(subject) = subject.filter(|subject| !subject.is_empty()) else {
+            return Err(Error::Denied("MCP access token rejected".into()));
+        };
+        if !claims
+            .scope
+            .split_ascii_whitespace()
+            .any(|scope| scope == required_scope)
         {
             return Err(Error::Denied("MCP access token rejected".into()));
         }
         Ok(InboundIdentity {
-            identity_issuer: claims.assertion_iss,
-            subject: claims.sub,
+            identity_issuer: self.identity_issuer.clone(),
+            subject: subject.to_owned(),
         })
     }
 }
@@ -503,6 +559,100 @@ mod tests {
                     .is_err(),
                 "accepted invalid trust or scope"
             );
+        }
+    }
+
+    #[test]
+    fn authplane_identity_requires_pinned_provenance_and_federated_subject() {
+        use jsonwebtoken::{EncodingKey, Header, encode};
+        use serde_json::json;
+        let key = b"a long test-only shared secret for JWT signing";
+        let verifier = InboundVerifier::new_authplane(
+            DecodingKey::from_secret(key),
+            Algorithm::HS256,
+            "https://as.example/".into(),
+            "https://idp.example/".into(),
+            "https://mcp.example/".into(),
+        )
+        .unwrap();
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let sign = |subject: &str, actor: &str| {
+            encode(
+                &Header::new(Algorithm::HS256),
+                &json!({
+                    "iss": "https://as.example/", "aud": "https://mcp.example/",
+                    "sub": subject, "act": {"sub": actor}, "scope": "read", "exp": now + 300,
+                }),
+                &EncodingKey::from_secret(key),
+            )
+            .unwrap()
+        };
+        let good = sign("https://idp.example/:alice", "https://idp.example/");
+        assert_eq!(
+            verifier.verify(&good, "read").unwrap(),
+            InboundIdentity {
+                identity_issuer: "https://idp.example/".into(),
+                subject: "alice".into(),
+            }
+        );
+        for (subject, actor) in [
+            ("https://idp.example/:alice", "https://other-idp.example/"),
+            ("alice", "https://idp.example/"),
+            ("https://idp.example/:", "https://idp.example/"),
+        ] {
+            assert!(verifier.verify(&sign(subject, actor), "read").is_err());
+        }
+        let conflicting = encode(
+            &Header::new(Algorithm::HS256),
+            &json!({
+                "iss": "https://as.example/", "aud": "https://mcp.example/",
+                "sub": "https://idp.example/:alice", "act": {"sub": "https://idp.example/"},
+                "assertion_iss": "https://other-idp.example/", "scope": "read", "exp": now + 300,
+            }),
+            &EncodingKey::from_secret(key),
+        )
+        .unwrap();
+        assert!(verifier.verify(&conflicting, "read").is_err());
+        let legacy = InboundVerifier::new(
+            DecodingKey::from_secret(key),
+            Algorithm::HS256,
+            "https://as.example/".into(),
+            "https://idp.example/".into(),
+            "https://mcp.example/".into(),
+        )
+        .unwrap();
+        assert!(legacy.verify(&good, "read").is_err());
+
+        if let Ok(token) = std::env::var("HEARTH_TEST_AUTHPLANE_TOKEN") {
+            let jwks: jsonwebtoken::jwk::JwkSet = serde_json::from_str(
+                &std::env::var("HEARTH_TEST_AUTHPLANE_JWKS").expect("live test JWKS"),
+            )
+            .unwrap();
+            let header = jsonwebtoken::decode_header(&token).unwrap();
+            assert_eq!(header.alg, Algorithm::ES256);
+            let jwk = jwks
+                .find(header.kid.as_deref().expect("live token key id"))
+                .unwrap();
+            let live = InboundVerifier::new_authplane(
+                DecodingKey::from_jwk(jwk).unwrap(),
+                Algorithm::ES256,
+                "http://127.0.0.1:19000".into(),
+                "https://8.8.8.8:18443".into(),
+                "https://resource.example.test/mcp".into(),
+            )
+            .unwrap();
+            assert_eq!(
+                live.verify(&token, "tools/echo").unwrap(),
+                InboundIdentity {
+                    identity_issuer: "https://8.8.8.8:18443".into(),
+                    subject: "alice".into(),
+                }
+            );
+            assert!(live.verify(&token, "tools/write").is_err());
+            println!("AUTHPLANE_LIVE_VERIFIER_OK");
         }
     }
 

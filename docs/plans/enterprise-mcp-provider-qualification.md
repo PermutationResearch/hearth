@@ -21,7 +21,10 @@ The reproducible probe and secret-free result are
 A signed ID-JAG yielded a five-minute access token whose verified issuer,
 audience, federated subject and scope were checked. A local MCP-style JSON-RPC
 resource accepted initialize and a scoped call, and rejected an independently
-issued token for a different audience. The provider rejected a mismatched
+issued token for a different audience. Hearth's explicitly selected AuthPlane
+verifier validated the live signed token and recovered the pinned IdP subject;
+the same fixture failed when that profile was removed and passed after it was
+restored. The provider rejected a mismatched
 resource, disallowed resource or scope, wrong audience, expired assertion,
 unknown issuer, invalid signature and unmapped subject. Reuse of the same
 assertion was refused by a second AuthPlane process and after a restart. Both
@@ -39,17 +42,21 @@ JWKS rotation without manual refresh and multi-node database behavior have not
 been qualified. The IdP and resource here are fixtures; this is not an actual
 Hearth gateway exchange or a production MCP server. AuthPlane's signed token
 used the federated `{idp issuer}:{idp subject}` as `sub` and `act.sub` for
-issuer provenance. The current unwired Hearth verifier expects a different
-`assertion_iss` claim, so it cannot accept this provider without an explicit,
-reviewed subject-mapping profile. Keep enterprise MCP off.
+issuer provenance. Hearth's separate, unwired AuthPlane profile checks the
+pinned provenance and requires that exact federated subject form; it rejects
+AuthPlane local-user mappings until a separate mapping policy exists. This is
+not account linking or an active authorization route. Keep enterprise MCP off.
 
 To reproduce, place the checksum-verified `authserver` v0.2.3 ARM64 binary at
 `$HOME/hearth-authplane-qualification/authserver` in a disposable Linux VM
-with Python `cryptography`, then run the probe in a fresh network namespace.
-For the test VM's `cno` account, the invocation is:
+with Python `cryptography`. Build Hearth's `enterprise-mcp` library test binary
+with the `synthetic-provider,enterprise-mcp` features, then copy the probe to
+that directory and run it in a fresh network namespace. The example below uses
+the test binary path from this run; set it to the binary Cargo reports for the
+current build. For the test VM's `cno` account, the invocation is:
 
 ```sh
-sudo unshare --net bash -c 'set -e; ip link set lo up; ip addr add 8.8.8.8/32 dev lo; test "$(ip -o link show | wc -l)" -eq 1; exec runuser -u cno -- env HOME=/home/cno.guest PATH=/usr/bin:/bin HEARTH_QUALIFICATION_NETNS=1 /usr/bin/python3 /home/cno.guest/hearth-authplane-qualification/probe.py'
+sudo unshare --net bash -c 'set -e; ip link set lo up; ip addr add 8.8.8.8/32 dev lo; test "$(ip -o link show | wc -l)" -eq 1; exec runuser -u cno -- env HOME=/home/cno.guest PATH=/usr/bin:/bin HEARTH_QUALIFICATION_NETNS=1 HEARTH_AUTHPLANE_TEST_BIN=/home/cno.guest/hearth-script-debug-target-20261105/debug/deps/hearth_control-52234c85c6b428b2 /usr/bin/python3 /home/cno.guest/hearth-authplane-qualification/probe.py'
 ```
 
 The probe creates a temporary private fixture directory and removes it after

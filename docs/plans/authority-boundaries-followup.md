@@ -54,18 +54,18 @@ of enterprise-provider policy.
 ## Enterprise prototype verification, 2026-11-05
 
 The isolated candidate contains a compile-time `enterprise-mcp` prototype with
-no runtime route or gateway integration. Its nine focused tests passed after
+no runtime route or gateway integration. Its ten focused tests passed after
 the resource exchange was corrected to send only the IdP-granted scope. Both
 the ordinary and narrowed-scope assertions failed before that fix and passed
-afterward. The non-test feature build passed with 18 unused-code warnings
+afterward. The latest non-test feature build passed with 20 unused-code warnings
 because the prototype is unwired; the default build passed without the feature.
-These mock-server tests do not prove provider policy, real token
-interoperability, account linking, journaled exchanges or revocation.
-
-AuthPlane is another candidate to investigate: its published documentation
-describes ID-JAG replay checks and resource-audience binding. That is vendor
-documentation, not qualification evidence; pin and test a concrete version and
-production topology before selection.
+A separate AuthPlane profile validates pinned IdP provenance and the provider's
+federated subject form. It verified a live v0.2.3 token in a loopback-only
+fixture; that fixture failed without the profile and passed with it restored.
+These checks do not establish account linking, journaled exchanges or a
+production gateway. The provider fixture found that deleting a subject mapping
+did not revoke an already-issued token, so production offboarding and topology
+remain unqualified.
 
 Sources: https://modelcontextprotocol.io/extensions/auth/enterprise-managed-authorization
 and https://github.com/AuthPlane/authserver/blob/main/docs/reference/compliance.md

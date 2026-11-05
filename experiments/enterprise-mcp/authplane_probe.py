@@ -176,6 +176,12 @@ with tempfile.TemporaryDirectory(prefix='fixture-',dir=BASE) as d:
             return req(ISSUER+path,'POST',headers={'Authorization':'Basic '+auth},form={'token':token})
         good=assertion(); status,body=exchange(good); check('allowed_exchange',status==200,status,body.get('error'))
         access=body['access_token']; verify_access(access)
+        status,keys=req(ISSUER+'/.well-known/jwks.json');check('live_hearth_jwks_available',status==200,status)
+        test_bin=os.environ.get('HEARTH_AUTHPLANE_TEST_BIN')
+        if not test_bin: raise RuntimeError('set HEARTH_AUTHPLANE_TEST_BIN to the compiled Hearth unit-test binary')
+        test_env=dict(os.environ,HEARTH_TEST_AUTHPLANE_TOKEN=access,HEARTH_TEST_AUTHPLANE_JWKS=json.dumps(keys))
+        live=subprocess.run([test_bin,'--exact','enterprise_mcp::tests::authplane_identity_requires_pinned_provenance_and_federated_subject','--nocapture'],env=test_env,capture_output=True,text=True,timeout=30)
+        check('hearth_verifies_live_provider_token',live.returncode==0 and 'AUTHPLANE_LIVE_VERIFIER_OK' in live.stdout,live.returncode)
         status,body=token_operation('/oauth/introspect',access)
         check('issued_token_introspects_active',status==200 and body.get('active') is True,status,body.get('error'))
         def call_resource(token,method):

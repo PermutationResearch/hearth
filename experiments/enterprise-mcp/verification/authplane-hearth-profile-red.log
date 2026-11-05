@@ -1,0 +1,15 @@
+{"check": "allowed_exchange", "passed": true, "status": 200, "error": null}
+{"check": "signed_access_token_bound_to_resource", "passed": true, "status": 200, "error": null}
+{"check": "signed_access_token_subject", "passed": true, "status": 200, "error": null}
+{"check": "signed_access_token_identity_issuer", "passed": true, "status": 200, "error": null}
+{"check": "signed_access_token_scope", "passed": true, "status": 200, "error": null}
+{"check": "access_token_short_lived", "passed": true, "status": 200, "error": null}
+{"check": "live_hearth_jwks_available", "passed": true, "status": 200, "error": null}
+{"check": "hearth_verifies_live_provider_token", "passed": false, "status": 101, "error": null}
+Traceback (most recent call last):
+  File "/home/cno.guest/hearth-authplane-qualification/probe.py", line 184, in <module>
+    check('hearth_verifies_live_provider_token',live.returncode==0 and 'AUTHPLANE_LIVE_VERIFIER_OK' in live.stdout,live.returncode)
+  File "/home/cno.guest/hearth-authplane-qualification/probe.py", line 46, in check
+    if not condition: raise RuntimeError('check failed: ' + label)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: check failed: hearth_verifies_live_provider_token
