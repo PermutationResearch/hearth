@@ -1,0 +1,37 @@
+{"check": "allowed_exchange", "passed": true, "status": 200, "error": null}
+{"check": "signed_access_token_bound_to_resource", "passed": true, "status": 200, "error": null}
+{"check": "signed_access_token_subject", "passed": true, "status": 200, "error": null}
+{"check": "signed_access_token_identity_issuer", "passed": true, "status": 200, "error": null}
+{"check": "signed_access_token_scope", "passed": true, "status": 200, "error": null}
+{"check": "access_token_short_lived", "passed": true, "status": 200, "error": null}
+{"check": "issued_token_introspects_active", "passed": true, "status": 200, "error": null}
+{"check": "mcp_resource_initializes_with_access_token", "passed": true, "status": 200, "error": null}
+{"check": "mcp_resource_accepts_scoped_call", "passed": true, "status": 200, "error": null}
+{"check": "cross_process_replay_denied", "passed": true, "status": 400, "error": "invalid_grant"}
+{"check": "wrong_resource_denied", "passed": true, "status": 400, "error": "invalid_scope"}
+{"check": "policy_resource_denied", "passed": true, "status": 403, "error": "access_denied"}
+{"check": "scope_escalation_denied", "passed": true, "status": 400, "error": "invalid_scope"}
+{"check": "wrong_audience_denied", "passed": true, "status": 400, "error": "invalid_grant"}
+{"check": "expired_assertion_denied", "passed": true, "status": 400, "error": "invalid_grant"}
+{"check": "unknown_issuer_denied", "passed": true, "status": 400, "error": "invalid_grant"}
+{"check": "tampered_signature_denied", "passed": true, "status": 400, "error": "invalid_grant"}
+{"check": "unmapped_subject_denied", "passed": true, "status": 400, "error": "access_denied"}
+{"check": "second_resource_token_issued", "passed": true, "status": 200, "error": null}
+{"check": "mcp_resource_rejects_other_audience", "passed": true, "status": 401, "error": null}
+{"check": "restart_replay_denied", "passed": true, "status": 400, "error": "invalid_grant"}
+{"check": "rotated_idp_key_accepted_after_refresh", "passed": true, "status": 200, "error": null}
+{"check": "retired_idp_key_denied_after_refresh", "passed": true, "status": 400, "error": "invalid_grant"}
+{"check": "deleted_subject_mapping_denied", "passed": true, "status": 400, "error": "access_denied"}
+{"check": "offline_resource_accepts_previous_token_until_expiry", "passed": true, "status": 200, "error": null}
+{"check": "introspection_available_after_mapping_deletion", "passed": true, "status": 200, "error": null}
+{"observation": "token_active_after_mapping_deletion", "active": true}
+{"check": "explicit_token_revocation_accepted", "passed": true, "status": 200, "error": null}
+{"check": "revoked_token_introspects_inactive", "passed": true, "status": 200, "error": null}
+{"check": "offline_resource_accepts_revoked_token_until_expiry", "passed": true, "status": 200, "error": null}
+{"check": "signed_access_token_bound_to_resource", "passed": true, "status": 200, "error": null}
+{"check": "signed_access_token_subject", "passed": true, "status": 200, "error": null}
+{"check": "signed_access_token_identity_issuer", "passed": true, "status": 200, "error": null}
+{"check": "signed_access_token_scope", "passed": true, "status": 200, "error": null}
+{"check": "access_token_short_lived", "passed": true, "status": 200, "error": null}
+{"check": "previous_access_token_offboarding_window", "seconds": 296, "note": "offline JWT validation cannot observe revocation; real enterprise IdP offboarding not tested"}
+AUTHPLANE_FIXTURE_COMPLETE

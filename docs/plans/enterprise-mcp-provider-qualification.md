@@ -4,6 +4,58 @@ Status: **not qualified**. A disposable Janssen instance was tested on
 2026-11-04. Both exchanges succeeded, but the observed access token did not
 meet the resource-audience qualification gate in this configuration.
 
+## AuthPlane resource authorization server — 2026-11-05
+
+AuthPlane v0.2.3 was tested as a resource authorization server in a disposable
+ARM64 Linux network namespace with only loopback. The release archive SHA-256
+was `5e33791cc306aa441c1cf5e7b4c76602c6d6ecc3a32b275cbeaaa0c20b7f3d7c`;
+the extracted binary was `fc4dc645f3db70cd0b4c3b0b40649fa033cdfafb5d1222533b4092b657366179`.
+A synthetic HTTPS IdP used a test-only CA and generated signing keys. The public
+address `8.8.8.8` was assigned only to the namespace's loopback; the namespace
+had no external interface. The test fixture rejects a normal network namespace.
+No assertions, access tokens, keys or credentials are retained in the log.
+The reproducible probe and secret-free result are
+`experiments/enterprise-mcp/authplane_probe.py` and
+`experiments/enterprise-mcp/verification/authplane-0.2.3-local.log`.
+
+A signed ID-JAG yielded a five-minute access token whose verified issuer,
+audience, federated subject and scope were checked. A local MCP-style JSON-RPC
+resource accepted initialize and a scoped call, and rejected an independently
+issued token for a different audience. The provider rejected a mismatched
+resource, disallowed resource or scope, wrong audience, expired assertion,
+unknown issuer, invalid signature and unmapped subject. Reuse of the same
+assertion was refused by a second AuthPlane process and after a restart. Both
+processes shared one local SQLite database and signing-key directory; this is
+not a multi-host or PostgreSQL production-topology test. Explicit JWKS refresh
+accepted a rotated IdP key and rejected the retired key.
+
+**Offboarding gate remains unresolved.** Deleting the test subject mapping
+stopped new exchanges, but introspection still reported the previously issued
+token active. Explicitly revoking that token made introspection report it
+inactive; a resource that validated the JWT offline still accepted it until
+expiry, with 296 seconds remaining in this run. An actual enterprise IdP's
+user-disable policy, propagation, production resource-server enforcement,
+JWKS rotation without manual refresh and multi-node database behavior have not
+been qualified. The IdP and resource here are fixtures; this is not an actual
+Hearth gateway exchange or a production MCP server. AuthPlane's signed token
+used the federated `{idp issuer}:{idp subject}` as `sub` and `act.sub` for
+issuer provenance. The current unwired Hearth verifier expects a different
+`assertion_iss` claim, so it cannot accept this provider without an explicit,
+reviewed subject-mapping profile. Keep enterprise MCP off.
+
+To reproduce, place the checksum-verified `authserver` v0.2.3 ARM64 binary at
+`$HOME/hearth-authplane-qualification/authserver` in a disposable Linux VM
+with Python `cryptography`, then run the probe in a fresh network namespace.
+For the test VM's `cno` account, the invocation is:
+
+```sh
+sudo unshare --net bash -c 'set -e; ip link set lo up; ip addr add 8.8.8.8/32 dev lo; test "$(ip -o link show | wc -l)" -eq 1; exec runuser -u cno -- env HOME=/home/cno.guest PATH=/usr/bin:/bin HEARTH_QUALIFICATION_NETNS=1 /usr/bin/python3 /home/cno.guest/hearth-authplane-qualification/probe.py'
+```
+
+The probe creates a temporary private fixture directory and removes it after
+joining both provider processes and both local HTTP servers. It must not be
+pointed at real IdP credentials or a shared database.
+
 ## Cross-issuer resource-server experiment — 2026-11-04
 
 Janssen AIO 2.5.0-1 was used as the test IdP and FastMCP 4.0.0 as a distinct
