@@ -3016,7 +3016,7 @@ struct LandWorktreeBody {
     check: String,
 }
 
-async fn land_worktree<R: HostRpc, P: IdentityProvider>(
+async fn land_worktree<R: HostRpc + 'static, P: IdentityProvider + 'static>(
     State(app): Shared<R, P>,
     headers: HeaderMap,
     Path((team, machine, id)): Path<(String, String, i64)>,
