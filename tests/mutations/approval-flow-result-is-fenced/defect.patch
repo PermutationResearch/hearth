@@ -1,0 +1,12 @@
+diff --git a/docs/formal/ApprovalFlow.tla b/docs/formal/ApprovalFlow.tla
+--- a/docs/formal/ApprovalFlow.tla
++++ b/docs/formal/ApprovalFlow.tla
+@@ -244,7 +244,7 @@
+ \* finish_call (calls.rs:765) through call_result, which takes the fenced lock.
+ RecordsResult(g) ==
+     LET c == busy[g] IN
+-    /\ Owner(g) /\ c # 0
++    /\ g \in alive /\ c # 0
+     /\ \E st \in {"done", "failed", "failed_rec", "cancelled"} :
+         /\ st = "done" => did[g]
+         /\ st = "failed_rec" => did[g]          \* require_activity failed (calls.rs:717)

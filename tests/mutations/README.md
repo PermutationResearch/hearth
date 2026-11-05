@@ -40,6 +40,12 @@ has not been replayed. The grouped-flag change has no proof of its own here.
 `read_only.rs` and `tests/read_only_commands.rs` are identical on `96164af9`
 and on `5777d1dd`, where this was cherry-picked.
 
+## Approval-flow model — 2026-11-05
+
+`tests/mutations/approval-flow-*` patch `docs/formal/ApprovalFlow.tla`, not Hearth's
+code: they show that an invariant can fail, not that the Rust holds it. Replay them
+with `scripts/gate-approval-flow.sh`, which needs Java and no VM.
+
 ## Published apps and anonymous visitors — 2026-11-04
 
 `tests/mutations/hosting-visitor-*`, `hosting-connection-budget-is-taken` and
