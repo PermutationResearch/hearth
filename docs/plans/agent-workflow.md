@@ -150,7 +150,7 @@ changed; landing twice.
 #### As built (slice 1, 2026-11-04)
 
 Owner's go-ahead: "Yes, build slice 1". The branch is `feat/land-worktree`, off PR #13's head
-`5766560a`, so it depends on that merge. It compiles and its Mac checks pass, but **its own tests have not passed anywhere yet**: they need Linux.
+`5766560a`, so it depends on that merge. It passes on Linux, below.
 
 Where it differs from the slice above:
 
@@ -174,22 +174,34 @@ Where it differs from the slice above:
   without anyone noticing. Files matched by `.gitignore` do not count.
 - **No undo,** as the plan says.
 
-Checks so far, natively on macOS with a private Postgres 16 (`-E UTF8`) and
-`HEARTH_TEST_DATABASE_ROLE=hearth_app`:
+Checks, on 2026-11-04.
 
-- `cargo clippy -D warnings` for the library, `worktree_landing` and `authz_table` passes.
-- `authz_table` 1, `migrations` 10, `runtime_role` 3, `eval_configuration` 1, `eval_runs` 14 pass.
-- `purchase_gateway_e2e` 1 passes, with Node 24 and the payment adapters' dependencies.
-- Console: `tsc` is clean, and `tests/pages.test.tsx` passes 82 of 82, including the 2 new tests.
-  The rest of the console suite was not run.
-- `worktree_landing`: **0 of 10 pass on macOS**, all at setup, because `spawn_agent` makes no
-  worktree there. `worktree_removal` showed the same symptom on macOS at `e611f3c6`, so this
-  looks like the platform, but it is not established until they run on Linux.
+On Linux in `fcnest` (Ubuntu 24.04 aarch64, rustc 1.99.1, Postgres 16, `-j1`, no root):
 
-Not run: `worktree_landing` on Linux, the 9 red proofs (written and they apply, but none is
-proven, and their `expect` patterns are unconfirmed), `worktree_removal`, `subagents` and
-`fleet_integration` on this branch, and a real browser. `hearth-control`'s other test files
-have not been run on this branch.
+- `worktree_landing` 11 of 11, on the clean tree before and after the proofs. These use a real
+  sshd and git, including planted hooks and merge drivers, a conflict, a reply lost after the
+  merge and a publish lost before it.
+- `worktree_removal` 1, `subagents` 9, `subagent_wakes` 4, `authz_table` 1, `migrations` 10,
+  `runtime_role` 3, `fleet_integration` 26, `fleet_worker` 9, at the commit before the last test
+  was added. Only the test file changed after that.
+- 10 of 10 red proofs caught, each with its expected message. They were replayed by a local
+  driver (apply, run `check`, restore) with the clean check first and last, not through
+  `scripts/regression-mutation-check.sh`, which rebuilds the clean tree for every proof.
+  Replaying found two proofs that proved nothing: one aimed at a branch no test reached, which
+  now has a test, and one that did not compile.
+
+Natively on macOS, with a private Postgres 16 (`-E UTF8`) and `HEARTH_TEST_DATABASE_ROLE=hearth_app`:
+
+- `cargo clippy -D warnings` for the library, `worktree_landing` and `authz_table`, before the
+  last test was added. Not re-run since.
+- `authz_table` 1, `migrations` 10, `runtime_role` 3, `eval_configuration` 1, `eval_runs` 14,
+  `purchase_gateway_e2e` 1 (Node 24, payment adapters' dependencies).
+- `worktree_landing` cannot run there: `spawn_agent` makes no worktree on macOS.
+- Console: `tsc` is clean, and `tests/pages.test.tsx` passes 82 of 82, including 2 new tests.
+
+Not run: `hearth-control`'s other test files on this branch, the rest of the console suite, the
+Land dialog in a real browser, the settling path past its 3-minute wait, a control plane that
+actually stops mid-landing, and anything on a real Firecracker host.
 
 ### Slice 2: a worktree by default (W-D3)
 
