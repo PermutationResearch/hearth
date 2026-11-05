@@ -274,6 +274,17 @@ impl TunnelTicket {
     }
 }
 
+/// Who a tunnel is opened for, which decides what happens to a stopped machine.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TunnelFor {
+    /// A person asking in their own name: a stopped machine is started.
+    Person,
+    /// Anonymous traffic to a published app. Nobody decided to start anything: this
+    /// would undo the owner's stop, and a failed start quarantines the machine's
+    /// accounts, locking everyone out until the owner reprovisions.
+    PublishedApp,
+}
+
 impl Drop for TunnelTicket {
     fn drop(&mut self) {
         if !self.closed {
@@ -2119,6 +2130,35 @@ impl<R: HostRpc> Control<R> {
     where
         R: 'static,
     {
+        self.tunnel_for(who, team, name, TunnelFor::Person).await
+    }
+
+    /// [`Self::open_tunnel`] for a visitor to a published app, carried as `owner`, the
+    /// route's owner. A machine that is not running stays that way and this is a
+    /// `Conflict`: see [`TunnelFor::PublishedApp`].
+    pub async fn open_app_tunnel(
+        &self,
+        owner: &Principal,
+        team: &str,
+        name: &str,
+    ) -> Result<TunnelTicket>
+    where
+        R: 'static,
+    {
+        self.tunnel_for(owner, team, name, TunnelFor::PublishedApp)
+            .await
+    }
+
+    async fn tunnel_for(
+        &self,
+        who: &Principal,
+        team: &str,
+        name: &str,
+        purpose: TunnelFor,
+    ) -> Result<TunnelTicket>
+    where
+        R: 'static,
+    {
         let (machine, host, target) = self.machine_for(who, team, name, Action::Ssh).await?;
         self.require_heartbox_machine_current(machine.id).await?;
         let lock = self.activity.lock_for(machine.id);
@@ -2199,6 +2239,9 @@ impl<R: HostRpc> Control<R> {
                     "{team}/{name} is still being created"
                 )));
             }
+            _ if purpose == TunnelFor::PublishedApp => {
+                return Err(Error::Conflict(format!("{team}/{name} is not running")));
+            }
             _ => {
                 let (request, owners) = self.start_request_in(&guard, &current, false).await?;
                 let result = self.rpc.call(&host, &request).await.and_then(|reply| {
@@ -2276,15 +2319,13 @@ impl<R: HostRpc> Control<R> {
                 &[&machine.id],
             )
             .await?;
-        self.audit_in(
-            &guard,
-            who,
-            Action::Ssh,
-            Outcome::Ok,
-            target,
-            json!({"tunnel": "open"}),
-        )
-        .await?;
+        // The chain names the owner, so it says when the owner did not ask for this.
+        let detail = match purpose {
+            TunnelFor::Person => json!({"tunnel": "open"}),
+            TunnelFor::PublishedApp => json!({"tunnel": "open", "for": "published_app"}),
+        };
+        self.audit_in(&guard, who, Action::Ssh, Outcome::Ok, target, detail)
+            .await?;
         guard.commit().await?;
         Ok(ticket)
     }

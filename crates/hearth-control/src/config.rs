@@ -225,6 +225,16 @@ pub struct HostingConfig {
     /// Apps are served at `<name>.<domain>`. Needs wildcard or exact DNS records
     /// pointing at the edge proxy (`deploy/systemd/hearth-edge.service`).
     pub domain: String,
+    /// New upstream connections one app may open per minute; an instance gets four
+    /// times this. Past it, visitors get a 503. A WebSocket is one connection, while
+    /// plain requests mostly reuse pooled ones. Each new connection writes permanent
+    /// rows, so raising this raises what an anonymous visitor can write.
+    #[serde(default = "default_new_connections_per_minute")]
+    pub new_connections_per_minute: std::num::NonZeroU32,
+}
+
+fn default_new_connections_per_minute() -> std::num::NonZeroU32 {
+    crate::hosting::DEFAULT_NEW_CONNECTIONS_PER_MINUTE
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]

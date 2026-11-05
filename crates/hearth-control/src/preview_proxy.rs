@@ -47,6 +47,7 @@ use crate::hosting::{self, Visibility};
 use crate::hostrpc::HostRpc;
 use crate::http::{ApiError, App, LOGIN_STATE_COOKIE, SESSION_COOKIE, principal, session_cookie};
 use crate::previews::{self, COOKIE, ENTER_PATH, Preview, Site};
+use crate::principal::Principal;
 use crate::service::TunnelTicket;
 use crate::terminal::{self, ForwardProcess, SessionKey};
 use crate::{Error, Result};
@@ -380,11 +381,7 @@ pub async fn mint_route_link<R: HostRpc + 'static, P: IdentityProvider + 'static
         .await?
         .filter(|r| r.machine_id == record.id && r.live && r.visibility == Visibility::Link)
         .ok_or_else(|| Error::NotFound("no such link app on this machine".into()))?;
-    if who.user_id() != Some(route.owner_id) {
-        app.control
-            .machine_for(&who, &team, &machine, Action::Ssh)
-            .await?;
-    }
+    may_mint_link(&app, &who, &team, &machine, &route).await?;
     let site = app
         .threads
         .hosting_site()
@@ -392,6 +389,23 @@ pub async fn mint_route_link<R: HostRpc + 'static, P: IdentityProvider + 'static
     let secret = hosting::mint_link(&client, route.id, who.user_id(), LINK_MINUTES).await?;
     let url = format!("{}?{}={secret}", site.url(&route.name), hosting::LINK_PARAM);
     Ok(Json(json!({ "url": url })).into_response())
+}
+
+/// Who may mint a capability for `route`: its owner, and anyone who may log in to the
+/// machine. Seeing the machine is not enough. Every path that mints one comes here.
+pub(crate) async fn may_mint_link<R: HostRpc + 'static, P: IdentityProvider + 'static>(
+    app: &App<R, P>,
+    who: &Principal,
+    team: &str,
+    machine: &str,
+    route: &hosting::Route,
+) -> Result<()> {
+    if who.user_id() != Some(route.owner_id) {
+        app.control
+            .machine_for(who, team, machine, Action::Ssh)
+            .await?;
+    }
+    Ok(())
 }
 
 /// How long a link from [`mint_route_link`] lasts: long enough to share a demo.
@@ -719,6 +733,18 @@ async fn forward<R: HostRpc + 'static, P: IdentityProvider + 'static>(
         Some(sender) => (sender, None),
         None => match tokio::time::timeout(CONNECT_WAIT, connect(&app, &preview)).await {
             Ok(Ok((sender, keep))) => (sender, Some(keep)),
+            // A stopped machine or a spent budget, neither of which a visitor can fix
+            // by trying at once.
+            Ok(Err(Error::Conflict(_))) if published => {
+                let mut response = text(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "This app is not available right now.",
+                );
+                response
+                    .headers_mut()
+                    .insert(header::RETRY_AFTER, HeaderValue::from_static("30"));
+                return response;
+            }
             Ok(Err(err)) => {
                 // Anonymous visitors of a published app learn nothing of the host.
                 let why = if published {
@@ -780,7 +806,8 @@ async fn connect<R: HostRpc + 'static, P: IdentityProvider>(
     preview: &Preview,
 ) -> Result<(SendRequest<Body>, Arc<Keep>)> {
     // A route's stand-in has no token.
-    let pool = if preview.token.is_empty() {
+    let published = preview.token.is_empty();
+    let pool = if published {
         &PUBLISHED_CONNECTIONS
     } else {
         &CONNECTIONS
@@ -788,19 +815,36 @@ async fn connect<R: HostRpc + 'static, P: IdentityProvider>(
     let permit = pool.try_acquire().map_err(|_| {
         Error::Conflict("too many preview connections are open; try again shortly".into())
     })?;
+    // Before anything below can call the host or write a row.
+    if published
+        && !app
+            .threads
+            .hosting_site()
+            .is_some_and(|site| site.may_connect(preview.id))
+    {
+        return Err(Error::Conflict(
+            "this app has opened too many connections; try again shortly".into(),
+        ));
+    }
     let starter = app.auth.user_principal(preview.started_by).await?;
     let (team, machine) = names(app, preview).await?;
-    let ticket = app.control.open_tunnel(&starter, &team, &machine).await?;
+    let (ticket, note) = if published {
+        (
+            app.control
+                .open_app_tunnel(&starter, &team, &machine)
+                .await?,
+            format!("published={}", preview.id),
+        )
+    } else {
+        (
+            app.control.open_tunnel(&starter, &team, &machine).await?,
+            format!("preview={}", preview.id),
+        )
+    };
     let key = SessionKey::generate().await?;
     let issued = app
         .control
-        .issue_noted_certificate(
-            &starter,
-            &team,
-            &machine,
-            &key.public_key,
-            &format!("preview={}", preview.id),
-        )
+        .issue_noted_certificate(&starter, &team, &machine, &key.public_key, &note)
         .await?;
     let target = app.threads.login_target(
         ticket.guest_addr,

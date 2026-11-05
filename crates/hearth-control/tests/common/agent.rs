@@ -226,6 +226,31 @@ pub async fn world_hosted(chat: Vec<Reply>, lease: Duration) -> World {
     .await
 }
 
+/// [`world_hosted`] whose apps may open `per_minute` new connections a minute.
+pub async fn world_hosted_budgeted(
+    chat: Vec<Reply>,
+    lease: Duration,
+    per_minute: std::num::NonZeroU32,
+) -> World {
+    build(
+        chat,
+        vec![],
+        lease,
+        ModelKind::OpenaiCompatible,
+        false,
+        None,
+        Tuning {
+            hosting: Some(
+                hearth_control::hosting::HostingSite::new(HOSTING_DOMAIN, super::harness::ORIGIN)
+                    .unwrap()
+                    .with_new_connections_per_minute(per_minute),
+            ),
+            ..Tuning::default()
+        },
+    )
+    .await
+}
+
 /// [`world`] that takes pull request comments for repository 5, as `hearth-bot`.
 pub async fn world_commented(chat: Vec<Reply>, lease: Duration, secret: &[u8]) -> World {
     build(
