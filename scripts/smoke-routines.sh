@@ -86,17 +86,18 @@ started() { [ "$(sql "SELECT count(*) FROM routine_firings WHERE outcome = 'star
 idle() { [ "$(sql "SELECT count(*) FROM threads WHERE state <> 'idle'")" = 0 ]; }
 lines() { as "$ALICE" ssh acme/dev -- wc -l /home/alice/routine.log 2>/dev/null | awk '{print $1}'; }
 
-as "$ALICE" machine create acme/dev --image ubuntu --mem-mib 1024 > /dev/null
-as "$ALICE" machine share acme/dev bob@example.test --role viewer > /dev/null
+e2e_in_browser "$ALICE" machine create acme/dev --image ubuntu --mem-mib 1024 > /dev/null
+e2e_in_browser "$ALICE" machine share acme/dev bob@example.test --role viewer > /dev/null
 
 # --- a routine fires on its minute --------------------------------------------------------------
-R=$(as "$ALICE" routine add acme/dev logger '* * * * *' 'write the time to /home/alice/routine.log' 2> "$WORK/add.err")
+# A routine asks unless a person chose auto, and that takes a browser.
+R=$(e2e_in_browser "$ALICE" routine add acme/dev logger '* * * * *' 'write the time to /home/alice/routine.log' --mode auto)
 check "the routine was added ($R)" test -n "$R"
-check "the CLI says when it fires next" grep -q "^next: " "$WORK/add.err"
+check "the CLI says when it fires next" bash -c "XDG_CONFIG_HOME='$ALICE' '$HEARTH' routine list acme/dev | grep logger | grep -qE '[0-9]{4}-[0-9]{2}-[0-9]{2}'"
 check "it is listed as alice's" bash -c "XDG_CONFIG_HOME='$ALICE' '$HEARTH' routine list acme/dev | grep logger | grep -q alice@example.test"
 check "the scheduler fired it within a minute and a bit" until_true 80 started 1
 # Paused at once, so the next minute does not fire while the first thread runs.
-as "$ALICE" routine pause "$R" > /dev/null
+e2e_in_browser "$ALICE" routine pause "$R" > /dev/null
 check "its thread finished its turn" until_true 120 idle
 check "the command ran on the machine" test "$(lines)" = 1
 T1=$(sql "SELECT t.id FROM threads t JOIN routine_firings f ON f.id = t.routine_firing_id WHERE f.manual_by IS NULL")
@@ -108,8 +109,8 @@ check "the thread is titled after the routine" test "$(as "$ALICE" thread show "
 check "it ran as alice" test "$(as "$ALICE" thread show "$T1" | jq -r .started_by)" = "$(sql "SELECT id FROM users WHERE email = 'alice@example.test'")"
 
 # --- paused, then run by hand ----------------------------------------------------------------------
-check "a viewer cannot run it" bash -c "! XDG_CONFIG_HOME='$BOB' '$HEARTH' routine run '$R' 2>/dev/null"
-T2=$(as "$ALICE" routine run "$R")
+check "a viewer cannot run it" e2e_refused_in_browser "$BOB" routine run "$R"
+T2=$(e2e_in_browser "$ALICE" routine run "$R")
 check "run now started a thread ($T2)" test -n "$T2"
 check "and it finished" until_true 120 idle
 check "the command ran again" test "$(lines)" = 2
@@ -141,8 +142,8 @@ for action in routine.create routine.update routine.run routine.remove; do
 done
 check "every model call has a ledger row" test "$(sql "SELECT count(*) FROM model_calls")" = "$(wc -l < "$WORK/requests.jsonl")"
 
-as "$ALICE" machine stop acme/dev > /dev/null
-as "$ALICE" machine delete acme/dev > /dev/null
+e2e_in_browser "$ALICE" machine stop acme/dev > /dev/null
+e2e_in_browser "$ALICE" machine delete acme/dev > /dev/null
 
 echo
 echo "screenshots: $(find "$OUT/screens" -name '*.png' 2>/dev/null | wc -l) in $OUT/screens"

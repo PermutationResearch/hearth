@@ -117,11 +117,11 @@ plan() { # what the selected operations would run; no host needed
   echo "rootfs: $SQUASH"
   echo "iterations: $ITER (warm-up $WARMUP discarded)"
   case " $OPS " in *" cold_start "*|*" machine_create "*|*" machine_start "*)
-    echo "cold_start:       hearth machine create acme/lat-cold-N --image ubuntu --mem-mib 512"
+    echo "cold_start:       POST .../teams/acme/machines (in a browser session) --image ubuntu --mem-mib 512"
     echo "                  hearth machine start acme/lat-cold-N   (waits for SSH)"
     echo "                  hearth machine stop + delete            (untimed cleanup)" ;; esac
   case " $OPS " in *" wake "*|*" ssh_cert_first_command "*)
-    echo "wake:             hearth machine stop acme/lat"
+    echo "wake:             POST .../machines/lat/stop (in a browser session)"
     echo "                  ssh -F \$ALICE/hearth/ssh_config lat.acme.hearth true" ;; esac
   case " $OPS " in *" tool_roundtrip "*|*" thread_open_sse "*)
     echo "tool_roundtrip:   hearth thread new acme/lat \"call N\" --attach   (scripted model)"
@@ -346,7 +346,7 @@ if wanted cold_start || wanted machine_create || wanted machine_start; then
   for i in $(seq 1 $((ITER + WARMUP))); do
     name="lat-cold-$i"
     a=$(now_us)
-    as_alice machine create "acme/$name" --image ubuntu --mem-mib 512 >/dev/null
+    e2e_in_browser "$ALICE" machine create "acme/$name" --image ubuntu --mem-mib 512 >/dev/null
     b=$(now_us)
     as_alice machine start "acme/$name" >/dev/null
     c=$(now_us)
@@ -357,13 +357,13 @@ if wanted cold_start || wanted machine_create || wanted machine_start; then
       host_id=$(as_alice machine show "acme/$name" | jq -r .id | tr -d - | cut -c1-12)
       record_phases cold "$i" "$(host_timings "m-$host_id")" "$(guest_uptime_ms "$name")"
     fi
-    as_alice machine stop "acme/$name" >/dev/null 2>&1 || true
-    as_alice machine delete "acme/$name" >/dev/null 2>&1 || true
+    e2e_in_browser "$ALICE" machine stop "acme/$name" >/dev/null 2>&1 || true
+    e2e_in_browser "$ALICE" machine delete "acme/$name" >/dev/null 2>&1 || true
   done
 fi
 
 # --- the long-lived machine for the remaining operations ----------------------
-as_alice machine create "acme/$MACHINE" --image ubuntu --mem-mib 512 >/dev/null
+e2e_in_browser "$ALICE" machine create "acme/$MACHINE" --image ubuntu --mem-mib 512 >/dev/null
 as_alice machine start "acme/$MACHINE" >/dev/null
 # The host knows it as m-<first 12 hex of its id> (hearth-control host_machine_name).
 HOST_MACHINE="m-$(as_alice machine show "acme/$MACHINE" | jq -r .id | tr -d - | cut -c1-12)"
@@ -426,7 +426,7 @@ fi
 
 if wanted wake; then
   for i in $(seq 1 $((ITER + WARMUP))); do
-    as_alice machine stop "acme/$MACHINE" >/dev/null 2>&1 || true
+    e2e_in_browser "$ALICE" machine stop "acme/$MACHINE" >/dev/null 2>&1 || true
     until_true 120 test "$(machine_state)" = stopped || {
       record wake "$i" 0 0 "the machine did not stop"; continue; }
     a=$(now_us)
@@ -524,11 +524,12 @@ if [ "$WANT_RESTORE" = yes ]; then
   if [ -z "$CP" ]; then
     record restore 0 0 0 "no published checkpoint: the turn did not publish one"
   else
-    as_alice machine stop "acme/$MACHINE" >/dev/null 2>&1 || true
+    e2e_in_browser "$ALICE" machine stop "acme/$MACHINE" >/dev/null 2>&1 || true
     for i in $(seq 1 "$ITER"); do
       a=$(now_us)
       body=$(curl -sS -o "$WORK/restore.json" -w '%{http_code}' -X POST \
-        -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+        -b "$ALICE/browser-cookies" -H "Origin: $E2E_SERVER" -H "X-Hearth-CSRF: $(cat "$ALICE/browser-csrf")" \
+        -H 'Content-Type: application/json' \
         --data "{\"checkpoint\":\"$CP\"}" \
         "$E2E_SERVER/api/v1/teams/acme/machines/$MACHINE/restore" || true)
       b=$(now_us)
