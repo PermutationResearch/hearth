@@ -70,3 +70,39 @@ plane or in a Rust test.**
 
 The gate is not in `.githooks/pre-push`: `core.hooksPath` is unset in `~/hearth`, so
 nothing installed would run it.
+
+## 2026-11-05: The gap fixed, and reproduced in Rust
+
+`Threads::finish` now marks every `running` row `uncertain`, with a `tool.result` and a
+papercut, not only on execution-blocked threads. `open_run` stops at any `TERMINAL` event,
+including `turn.stopped`, so no later run would read such a row. The recovery path's
+cleanup moved to `lost_call_note`, which `finish` also uses, so a trial's copy is deleted
+here too. `finish` takes those notes before its transaction, because deleting a copy
+reaches a host, and takes the fenced `lock` first, so a stale generation deletes nothing.
+
+Red proofs ran on fcnest (Linux):
+
+| Proof | Result |
+| --- | --- |
+| `turn-end-settles-running-call` | Caught: `left: "running"`, `right: "uncertain"` |
+| `turn-end-deletes-lost-trial` | Caught, on its second version; the first did not compile, and `expect` refused it |
+
+The first proof is the reproduction: with the old behaviour restored, a real control plane
+leaves the call `running` after a cancel beats recovery.
+
+`NoRunningCallAfterTurnEnds` moved into `ApprovalFlow.cfg`, and `ApprovalFlow_orphan.cfg`
+and its gate step are gone. On the Mac the full gate passed: 11,552,828 distinct states,
+8 of 8 model defects caught.
+
+**Not run:** the wider test files, strict clippy and `--release` on anything beyond these
+two tests. `/Volumes/LaCie` and `/Volumes/HearthVM` dropped during the build of the wider
+files at about 11:35, and fcnest returned `Input/output error`. That build never compiled
+to a test, so it says nothing about the code either way. The lost-access and `drive`-error
+paths reach the same code but have no Rust test of their own.
+
+**Limit:** a detached command still running on the machine stays running after this. The
+call is `uncertain` and its text says to check the machine, but nothing stops the process.
+
+**Correction to the first entry's session report:** "critic" does exist on this branch:
+`CriticVerdict` and `gate()` in `crates/hearth-control/src/improvement.rs`. The search that
+missed it used `critic\b`, which cannot match `CriticVerdict`. This model does not cover it.

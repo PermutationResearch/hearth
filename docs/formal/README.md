@@ -35,6 +35,7 @@ Nothing here covers these, so no result says anything about them:
 - provider-native sessions (`threads/sessions/permissions.rs`), which are not
   decided by team rules
 - the purchase broker and guest egress, which have their own approval paths
+- the improvement critic (`CriticVerdict` and `gate` in `improvement.rs`)
 - further model replies and later turns: one reply's calls, one turn
 - budgets, verify, subagents, fleet workers, person commands, legacy
   execution-blocked threads

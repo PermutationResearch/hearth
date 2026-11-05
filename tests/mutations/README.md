@@ -46,6 +46,10 @@ and on `5777d1dd`, where this was cherry-picked.
 code: they show that an invariant can fail, not that the Rust holds it. Replay them
 with `scripts/gate-approval-flow.sh`, which needs Java and no VM.
 
+`tests/mutations/turn-end-*` patch the Rust: they guard `Threads::finish` settling a call
+left `running` ([decision log](../../docs/decisions/approval-flow-spec.md)). Both were
+caught on fcnest.
+
 ## Published apps and anonymous visitors — 2026-11-04
 
 `tests/mutations/hosting-visitor-*`, `hosting-connection-budget-is-taken` and
