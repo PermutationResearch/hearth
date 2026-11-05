@@ -1,0 +1,20 @@
+[package]
+name = "hearth-nix-cache"
+description = "Checks a Nix binary cache before Hearth publishes it: strict narinfo parsing, signatures by a team's key, NAR hashes, an exact closure of a build's outputs, and what a reader may answer."
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+base64.workspace = true
+ed25519-dalek = "=2.2.0"
+libc = "0.2"
+sha2.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+tempfile = "3"
+
+[lints]
+workspace = true

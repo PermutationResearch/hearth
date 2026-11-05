@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-nix-cache/src/request.rs b/crates/hearth-nix-cache/src/request.rs
+index 227b481..ac4555e 100644
+--- a/crates/hearth-nix-cache/src/request.rs
++++ b/crates/hearth-nix-cache/src/request.rs
+@@ -22,6 +22,7 @@ impl Request {
+     #[must_use]
+     pub fn parse(path: &str) -> Option<Self> {
+         let path = path.strip_prefix('/').unwrap_or(path);
++        let path = path.split('?').next().unwrap_or(path);
+         if path == "nix-cache-info" {
+             return Some(Self::CacheInfo);
+         }

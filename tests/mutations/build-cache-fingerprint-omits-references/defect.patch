@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-nix-cache/src/narinfo.rs b/crates/hearth-nix-cache/src/narinfo.rs
+index b3bcf3a..e463f02 100644
+--- a/crates/hearth-nix-cache/src/narinfo.rs
++++ b/crates/hearth-nix-cache/src/narinfo.rs
+@@ -194,7 +194,7 @@ impl NarInfo {
+             self.store_path.full(),
+             self.nar_hash,
+             self.nar_size,
+-            references.join(",")
++            String::new()
+         )
+     }
+ 

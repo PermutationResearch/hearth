@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-nix-cache/src/staged.rs b/crates/hearth-nix-cache/src/staged.rs
+index 6a85388..029b72a 100644
+--- a/crates/hearth-nix-cache/src/staged.rs
++++ b/crates/hearth-nix-cache/src/staged.rs
+@@ -304,7 +304,7 @@ fn check_closure(
+     let mut pending = Vec::new();
+     for root in roots {
+         if !paths.contains_key(root) {
+-            return Err(Refusal::MissingRoot { root: root.full() });
++            continue;
+         }
+         pending.push(root);
+     }

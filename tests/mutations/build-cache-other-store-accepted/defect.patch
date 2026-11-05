@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-nix-cache/src/staged.rs b/crates/hearth-nix-cache/src/staged.rs
+index 6a85388..69c2159 100644
+--- a/crates/hearth-nix-cache/src/staged.rs
++++ b/crates/hearth-nix-cache/src/staged.rs
+@@ -339,7 +339,7 @@ fn check_cache_info(text: &str) -> Result<(), Refusal> {
+             .ok_or_else(|| Refusal::malformed(CACHE_INFO, "has a line without a field"))?;
+         match key {
+             "StoreDir" if value == STORE_DIR => store_dir = true,
+-            "StoreDir" => return Err(Refusal::malformed(CACHE_INFO, "names another store")),
++            "StoreDir" => store_dir = true,
+             "WantMassQuery" | "Priority" => {}
+             _ => return Err(Refusal::malformed(CACHE_INFO, "has an unknown field")),
+         }

@@ -1,0 +1,15 @@
+diff --git a/crates/hearth-nix-cache/src/narinfo.rs b/crates/hearth-nix-cache/src/narinfo.rs
+index b3bcf3a..db1f197 100644
+--- a/crates/hearth-nix-cache/src/narinfo.rs
++++ b/crates/hearth-nix-cache/src/narinfo.rs
+@@ -172,8 +172,8 @@ impl NarInfo {
+         let signatures = fields
+             .signatures
+             .into_iter()
+-            .filter_map(|line| line.parse().ok())
+-            .collect();
++            .map(str::parse)
++            .collect::<Result<Vec<Signature>, Refusal>>()?;
+ 
+         Ok(Self {
+             store_path,

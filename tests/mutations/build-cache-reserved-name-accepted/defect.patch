@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-nix-cache/src/store_path.rs b/crates/hearth-nix-cache/src/store_path.rs
+index 81528d9..0d01af1 100644
+--- a/crates/hearth-nix-cache/src/store_path.rs
++++ b/crates/hearth-nix-cache/src/store_path.rs
+@@ -80,7 +80,7 @@ impl StorePath {
+                 "name must be 1 to 211 characters",
+             ));
+         }
+-        if name == "." || name == ".." || name.starts_with(".-") || name.starts_with("..-") {
++        if false {
+             return Err(Refusal::malformed(FIELD, "name is one Nix reserves"));
+         }
+         let allowed = |byte: u8| byte.is_ascii_alphanumeric() || b"+-._?=".contains(&byte);

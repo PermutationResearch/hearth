@@ -1,0 +1,22 @@
+diff --git a/crates/hearth-nix-cache/src/key.rs b/crates/hearth-nix-cache/src/key.rs
+index 1c0980d..f1f22c5 100644
+--- a/crates/hearth-nix-cache/src/key.rs
++++ b/crates/hearth-nix-cache/src/key.rs
+@@ -4,7 +4,7 @@ use std::str::FromStr;
+ 
+ use base64::Engine;
+ use base64::engine::general_purpose::STANDARD;
+-use ed25519_dalek::{Signature as DalekSignature, VerifyingKey};
++use ed25519_dalek::{Signature as DalekSignature, Verifier, VerifyingKey};
+ 
+ use crate::error::Refusal;
+ 
+@@ -102,7 +102,7 @@ impl TrustedKeys {
+     pub(crate) fn accepts(&self, message: &str, signature: &Signature) -> bool {
+         self.0.get(&signature.key_name).is_some_and(|key| {
+             let parsed = DalekSignature::from_bytes(&signature.bytes);
+-            key.verify_strict(message.as_bytes(), &parsed).is_ok()
++            key.verify(message.as_bytes(), &parsed).is_ok()
+         })
+     }
+ }

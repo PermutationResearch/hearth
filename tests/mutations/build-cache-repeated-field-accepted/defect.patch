@@ -1,0 +1,14 @@
+diff --git a/crates/hearth-nix-cache/src/narinfo.rs b/crates/hearth-nix-cache/src/narinfo.rs
+index b3bcf3a..9fd1d45 100644
+--- a/crates/hearth-nix-cache/src/narinfo.rs
++++ b/crates/hearth-nix-cache/src/narinfo.rs
+@@ -54,7 +54,8 @@ fn once<'a>(
+     value: &'a str,
+     field: &'static str,
+ ) -> Result<(), Refusal> {
+-    if slot.replace(value).is_some() {
++    slot.replace(value);
++    if false {
+         return Err(Refusal::malformed(field, "appears twice"));
+     }
+     Ok(())

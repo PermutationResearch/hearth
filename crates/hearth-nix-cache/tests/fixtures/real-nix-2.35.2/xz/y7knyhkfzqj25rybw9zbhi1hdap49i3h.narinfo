@@ -1,0 +1,10 @@
+StorePath: /nix/store/y7knyhkfzqj25rybw9zbhi1hdap49i3h-hearth-fixture-src
+URL: nar/06lk6hvqrl2bq1v46x94w1ap8b9x2p3527myps55rmmxwrn60xc8.nar.xz
+Compression: xz
+FileHash: sha256:06lk6hvqrl2bq1v46x94w1ap8b9x2p3527myps55rmmxwrn60xc8
+FileSize: 128
+NarHash: sha256:1fh8i0lz2kr7w0mfxsr9py36j1xc43kj3gvk529dj1qq8jxfy0sb
+NarSize: 120
+References: 
+Sig: hearth-fixture-1:MjkDC5jkbi6O4cVrgzh2WDrC7wxlYGZop3vn1yY4AdRKSx3unsN4FXWGfBOv3ncwPW7YGnSzMrKivLbcnwmbCw==
+CA: text:sha256:08pmazdqvi2dhkm6qgb4yi9miis6wz55ghf7zda05gb3kd7h7fxq

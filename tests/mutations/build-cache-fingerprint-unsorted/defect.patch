@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-nix-cache/src/narinfo.rs b/crates/hearth-nix-cache/src/narinfo.rs
+index b3bcf3a..b01627c 100644
+--- a/crates/hearth-nix-cache/src/narinfo.rs
++++ b/crates/hearth-nix-cache/src/narinfo.rs
+@@ -188,7 +188,7 @@ impl NarInfo {
+     /// references as full paths, sorted, joined by commas.
+     #[must_use]
+     pub fn fingerprint(&self) -> String {
+-        let references: Vec<String> = self.references.iter().map(StorePath::full).collect();
++        let references: Vec<String> = self.references.iter().rev().map(StorePath::full).collect();
+         format!(
+             "1;{};sha256:{};{};{}",
+             self.store_path.full(),

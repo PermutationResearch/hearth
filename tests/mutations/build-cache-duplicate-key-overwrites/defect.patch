@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-nix-cache/src/key.rs b/crates/hearth-nix-cache/src/key.rs
+index 1c0980d..daf386a 100644
+--- a/crates/hearth-nix-cache/src/key.rs
++++ b/crates/hearth-nix-cache/src/key.rs
+@@ -87,7 +87,7 @@ impl TrustedKeys {
+     pub fn new(keys: impl IntoIterator<Item = PublicKey>) -> Result<Self, Refusal> {
+         let mut trusted = BTreeMap::new();
+         for PublicKey { name, key } in keys {
+-            if trusted.contains_key(&name) {
++            if false && trusted.contains_key(&name) {
+                 return Err(Refusal::DuplicateKey { name });
+             }
+             trusted.insert(name, key);

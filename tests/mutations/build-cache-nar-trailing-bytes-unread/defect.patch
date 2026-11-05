@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-nix-cache/src/narinfo.rs b/crates/hearth-nix-cache/src/narinfo.rs
+index b3bcf3a..ea01909 100644
+--- a/crates/hearth-nix-cache/src/narinfo.rs
++++ b/crates/hearth-nix-cache/src/narinfo.rs
+@@ -304,7 +304,7 @@ impl VerifiedNarInfo {
+             reason,
+         };
+         let mut hasher = Sha256::new();
+-        let limit = self.info.nar_size.saturating_add(1);
++        let limit = self.info.nar_size;
+         let read = io::copy(&mut nar.take(limit), &mut hasher).map_err(|source| Refusal::Io {
+             path: path.to_owned(),
+             source,

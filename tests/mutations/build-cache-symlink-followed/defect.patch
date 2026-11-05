@@ -1,0 +1,22 @@
+diff --git a/crates/hearth-nix-cache/src/staged.rs b/crates/hearth-nix-cache/src/staged.rs
+index 6a85388..c631851 100644
+--- a/crates/hearth-nix-cache/src/staged.rs
++++ b/crates/hearth-nix-cache/src/staged.rs
+@@ -224,7 +224,7 @@ pub fn verify_staged(dir: &Path, expected: &Expected<'_>) -> Result<Publication,
+     let mut nar_files = BTreeSet::new();
+     for (name, entry) in sorted_entries(&nar_path)? {
+         let kind = entry.file_type().map_err(io_error(&entry.path()))?;
+-        if !kind.is_file() {
++        if false && !kind.is_file() {
+             return Err(Refusal::WrongFileType { entry: name });
+         }
+         nar_files.insert(name);
+@@ -376,7 +376,7 @@ fn sorted_entries(dir: &Path) -> Result<BTreeMap<String, fs::DirEntry>, Refusal>
+ fn open_regular(path: &Path) -> Result<File, Refusal> {
+     let file = OpenOptions::new()
+         .read(true)
+-        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
++        .custom_flags(libc::O_NONBLOCK)
+         .open(path)
+         .map_err(io_error(path))?;
+     let metadata = file.metadata().map_err(io_error(path))?;

@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-nix-cache/src/narinfo.rs b/crates/hearth-nix-cache/src/narinfo.rs
+index b3bcf3a..a440883 100644
+--- a/crates/hearth-nix-cache/src/narinfo.rs
++++ b/crates/hearth-nix-cache/src/narinfo.rs
+@@ -124,7 +124,7 @@ impl NarInfo {
+ 
+         let store_path = StorePath::from_full(required(fields.store_path, "StorePath")?)?;
+ 
+-        if required(fields.compression, "Compression")? != "none" {
++        if required(fields.compression, "Compression")?.is_empty() {
+             return Err(Refusal::malformed("Compression", "must be none"));
+         }
+         let nar_hash = sha256(required(fields.nar_hash, "NarHash")?, "NarHash")?;

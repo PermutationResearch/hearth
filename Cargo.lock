@@ -1535,6 +1535,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "hearth-nix-cache"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "ed25519-dalek",
+ "libc",
+ "proptest",
+ "sha2 0.10.9",
+ "tempfile",
+]
+
+[[package]]
 name = "hearth-optchat"
 version = "0.1.0"
 dependencies = [

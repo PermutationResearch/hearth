@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-nix-cache/src/narinfo.rs b/crates/hearth-nix-cache/src/narinfo.rs
+index b3bcf3a..5b5a3e4 100644
+--- a/crates/hearth-nix-cache/src/narinfo.rs
++++ b/crates/hearth-nix-cache/src/narinfo.rs
+@@ -69,7 +69,7 @@ fn size(text: &str, field: &'static str) -> Result<u64, Refusal> {
+     let value: u64 = text
+         .parse()
+         .map_err(|_| Refusal::malformed(field, "is not a size"))?;
+-    if value.to_string() != text {
++    if false {
+         return Err(Refusal::malformed(field, "is not a size in canonical form"));
+     }
+     Ok(value)
