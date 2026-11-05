@@ -150,8 +150,7 @@ changed; landing twice.
 #### As built (slice 1, 2026-11-04)
 
 Owner's go-ahead: "Yes, build slice 1". The branch is `feat/land-worktree`, off PR #13's head
-`5766560a`, so it depends on that merge. **Not compiled or run yet** when this was written;
-the evidence below is what has happened so far.
+`5766560a`, so it depends on that merge. It compiles and its Mac checks pass, but **its own tests have not passed anywhere yet**: they need Linux.
 
 Where it differs from the slice above:
 
@@ -175,12 +174,22 @@ Where it differs from the slice above:
   without anyone noticing. Files matched by `.gitignore` do not count.
 - **No undo,** as the plan says.
 
-Checks so far:
+Checks so far, natively on macOS with a private Postgres 16 (`-E UTF8`) and
+`HEARTH_TEST_DATABASE_ROLE=hearth_app`:
 
-- rustfmt on the changed Rust files; `ledger_column_guard.py` passes.
-- Written, not yet run: `tests/worktree_landing.rs` (9 tests, real sshd and git), a new
-  `authz_table` column, 2 console tests.
-- Not yet written: red proofs.
+- `cargo clippy -D warnings` for the library, `worktree_landing` and `authz_table` passes.
+- `authz_table` 1, `migrations` 10, `runtime_role` 3, `eval_configuration` 1, `eval_runs` 14 pass.
+- `purchase_gateway_e2e` 1 passes, with Node 24 and the payment adapters' dependencies.
+- Console: `tsc` is clean, and `tests/pages.test.tsx` passes 82 of 82, including the 2 new tests.
+  The rest of the console suite was not run.
+- `worktree_landing`: **0 of 10 pass on macOS**, all at setup, because `spawn_agent` makes no
+  worktree there. `worktree_removal` showed the same symptom on macOS at `e611f3c6`, so this
+  looks like the platform, but it is not established until they run on Linux.
+
+Not run: `worktree_landing` on Linux, the 9 red proofs (written and they apply, but none is
+proven, and their `expect` patterns are unconfirmed), `worktree_removal`, `subagents` and
+`fleet_integration` on this branch, and a real browser. `hearth-control`'s other test files
+have not been run on this branch.
 
 ### Slice 2: a worktree by default (W-D3)
 
