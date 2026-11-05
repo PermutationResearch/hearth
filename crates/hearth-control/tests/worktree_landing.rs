@@ -474,7 +474,7 @@ async fn a_lost_reply_after_merging_holds_the_threads_until_observed() {
     std::fs::write(
         &wrapper,
         format!(
-            "#!/bin/sh\nif [ -e '{merged}' ] && [ ! -e '{healed}' ]; then exit 255; fi\ncase \"$SSH_ORIGINAL_COMMAND\" in *'merge --ff-only'*)\n  sh -c \"$SSH_ORIGINAL_COMMAND\"; : > '{merged}'; exit 255;;\nesac\nexec sh -c \"$SSH_ORIGINAL_COMMAND\"\n",
+            "#!/bin/sh\nif [ -e '{merged}' ] && [ ! -e '{healed}' ]; then exit 255; fi\ncase \"$SSH_ORIGINAL_COMMAND\" in *'merge --ff-only'*)\n  bash -c \"$SSH_ORIGINAL_COMMAND\"; : > '{merged}'; exit 255;;\nesac\nexec bash -c \"$SSH_ORIGINAL_COMMAND\"\n",
             merged = merged.display(),
             healed = healed.display(),
         ),
