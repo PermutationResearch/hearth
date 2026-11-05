@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Guard: token cannot rewrite an auto routine (docs/decisions/decisions-need-a-browser.md)
+# Runs in the Lima VM through scripts/lima-dev.sh (which syncs this tree first),
+# with the release profile and opt-level 0 for hearth-control that the other
+# VM verification runs use, so they share one build cache on the VM's disk.
+# A run that executes zero tests is refused, so a filter typo cannot pass.
+set -uo pipefail
+out=$(bash scripts/lima-dev.sh cargo test --release --locked --offline -j 1 \
+  --config profile.release.package.hearth-control.opt-level=0 -p hearth-control --test decisions_need_browser -- --exact a_routine_asks_unless_a_person_said_otherwise_in_a_browser 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

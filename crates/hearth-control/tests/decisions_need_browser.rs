@@ -361,6 +361,47 @@ async fn switching_to_auto_needs_a_recent_sign_in() {
 }
 
 #[tokio::test]
+async fn the_owners_token_cannot_stop_a_running_machine_but_their_browser_can() {
+    let w = world(vec![], Duration::from_secs(30)).await;
+    let state = || async {
+        let (status, machine) = w.call(&w.alice, "GET", MACHINE, None).await;
+        assert_eq!(status, StatusCode::OK, "{machine}");
+        machine["state"].clone()
+    };
+    let (status, reply) = w
+        .call(
+            &w.alice,
+            "POST",
+            &format!("{MACHINE}/start"),
+            Some(json!({})),
+        )
+        .await;
+    assert!(
+        status == StatusCode::OK || status == StatusCode::CONFLICT,
+        "{reply}"
+    );
+    assert_eq!(state().await, "running");
+
+    let stop = format!("{MACHINE}/stop");
+    let (status, reply) = as_token(&w, &w.alice, "POST", &stop, json!({})).await;
+    assert_eq!(
+        status,
+        StatusCode::FORBIDDEN,
+        "the token stopped it: {reply}"
+    );
+    assert_eq!(reply["code"], "browser_required");
+    assert_eq!(state().await, "running", "the machine was not touched");
+
+    let (status, reply) = w.call(&w.alice, "POST", &stop, Some(json!({}))).await;
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "the owner's browser may stop it: {reply}"
+    );
+    assert_eq!(state().await, "stopped");
+}
+
+#[tokio::test]
 async fn a_token_cannot_do_what_widens_authority_or_interrupts_work() {
     let w = world(vec![], Duration::from_secs(30)).await;
     let any = Uuid::new_v4();
