@@ -238,6 +238,33 @@ async fn direct_purchase_is_approved_reserved_and_dispatched_once_across_retries
     f.close().await;
 }
 #[tokio::test]
+async fn the_buyers_token_cannot_approve_their_quoted_purchase_but_their_browser_can() {
+    let f = Fixture::new().await;
+    let id = Uuid::new_v4();
+    f.quote(id, "vendor", json!({"query":"research"})).await;
+    let approve = format!("/api/v1/purchases/{id}/approve");
+    let (status, reply, _) = f.h.call_cli("POST", &approve, Some(&f.token), None).await;
+    assert_eq!(
+        status,
+        StatusCode::FORBIDDEN,
+        "the token approved it: {reply}"
+    );
+    assert_eq!(reply["code"], "browser_required");
+    let (status, shown, _) =
+        f.h.call(
+            "GET",
+            &format!("/api/v1/purchases/{id}"),
+            Some(&f.token),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{shown}");
+    assert_eq!(shown["state"], "quoted", "the purchase was not touched");
+    let approved = f.action(id, "approve", None).await;
+    assert_eq!(approved["signing"]["method"], "eth_signTypedData_v4");
+    f.close().await;
+}
+#[tokio::test]
 async fn quote_signing_material_cannot_change_the_configured_amount() {
     let f = Fixture::new().await;
     let q = f
