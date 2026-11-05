@@ -139,7 +139,7 @@ as() { local who="$1"; shift; XDG_CONFIG_HOME="$who" "$HEARTH" "$@"; }
 e2e_login "$ALICE" alice@example.test > /dev/null
 e2e_login "$BOB" bob@example.test > /dev/null
 as "$ALICE" team create acme Acme > /dev/null
-as "$ALICE" team add acme bob@example.test --role member > /dev/null
+e2e_in_browser "$ALICE" team add acme bob@example.test --role member > /dev/null
 ALICE_TOKEN=$(jq -r .token "$ALICE/hearth/session.json")
 BOB_TOKEN=$(jq -r .token "$BOB/hearth/session.json")
 
@@ -160,7 +160,7 @@ wait_sql() { # wait_sql <query> <expected>: true once the query answers it, up t
 # shellcheck disable=SC2086
 host_field() { sudo $E2E_HH machine show "$1" | jq -r "$2"; }
 machine() { # machine <name>: created and started; prints its name on the host
-  as "$ALICE" machine create "acme/$1" --image nixos --mem-mib 1024 | jq -r .host_machine_name
+  e2e_in_browser "$ALICE" machine create "acme/$1" --image nixos --mem-mib 1024 | jq -r .host_machine_name
   as "$ALICE" machine start "acme/$1" > /dev/null
 }
 guest() { local m="$1"; shift; as "$ALICE" ssh "acme/$m" -- "$@" 2>/dev/null; }
@@ -194,8 +194,8 @@ else
     *) pass "the kernel command line does not name egress" ;;
   esac
   starts "reaching out fails at once, not after a timeout" unreachable "$(probe plain tcp 1.1.1.1 443)"
-  as "$ALICE" machine stop acme/plain > /dev/null
-  as "$ALICE" machine delete acme/plain > /dev/null
+  e2e_in_browser "$ALICE" machine stop acme/plain > /dev/null
+  e2e_in_browser "$ALICE" machine delete acme/plain > /dev/null
 fi
 
 echo "== turned on"
@@ -326,7 +326,7 @@ expect "asked, it shows that too" true \
 skip "how the console draws this list: its tests render it; no browser here"
 
 echo "== asking, deciding, taking back"
-as "$ALICE" machine share acme/dev bob@example.test --role viewer > /dev/null
+e2e_in_browser "$ALICE" machine share acme/dev bob@example.test --role viewer > /dev/null
 ASKS="$EGRESS_PATH/allow-requests"
 expect "a name never refused cannot be asked for" 404 "$(api_status "$BOB_TOKEN" POST "$ASKS" '{"name":"never-refused.example"}')"
 probe dev proxy CONNECT example.com:443 > /dev/null
@@ -335,9 +335,9 @@ wait_sql "SELECT count(*) FROM egress_requests WHERE machine_id = '$DEV_ID' AND 
 REQUEST=$(api_body "$BOB_TOKEN" POST "$ASKS" '{"name":"example.com"}' | jq -r .id)
 [ -n "$REQUEST" ] && [ "$REQUEST" != null ] && pass "someone who may view the machine asks" || fail "asking: $REQUEST"
 expect "someone who is not an instance admin cannot decide" 403 \
-  "$(api_status "$BOB_TOKEN" POST "/api/v1/egress/allow-requests/$REQUEST" '{"allow":true}')"
+  "$(e2e_browser_status "$BOB" POST "/api/v1/egress/allow-requests/$REQUEST" '{"allow":true}')"
 starts "and until an admin does, it is refused" 403 "$(probe dev proxy CONNECT example.com:443)"
-decided=$(api_body "$ALICE_TOKEN" POST "/api/v1/egress/allow-requests/$REQUEST" '{"allow":true}')
+decided=$(e2e_browser "$ALICE" POST "/api/v1/egress/allow-requests/$REQUEST" '{"allow":true}')
 expect "an instance admin allows it, and the host has it" true "$(jq -r .applied <<< "$decided")"
 HOST_ID=$(sql "SELECT host_id FROM machines WHERE id = '$DEV_ID'")
 starts "it works at the next request, with no restart" 200 "$(probe dev proxy CONNECT example.com:443)"
@@ -370,7 +370,7 @@ for _ in $(seq 1 20); do [ "$(probe dev fetch https://index.crates.io/config.jso
 expect "started again, it works with no machine restart" 200 "$(probe dev fetch https://index.crates.io/config.json)"
 
 echo "== a machine going down and coming back"
-as "$ALICE" machine stop acme/other > /dev/null
+e2e_in_browser "$ALICE" machine stop acme/other > /dev/null
 sleep 1
 ss -ltn | grep -q "$OTHER_HOST_IP:3128" && fail "a stopped machine still has a listener" || pass "a stopped machine has no listener"
 as "$ALICE" machine start acme/other > /dev/null
@@ -379,8 +379,8 @@ ss -ltn | grep -q "$OTHER_HOST_IP:3128" && pass "a started machine has its liste
 expect "and reaches out" 200 "$(probe other fetch https://index.crates.io/config.json)"
 
 for machine_name in dev other; do
-  as "$ALICE" machine stop "acme/$machine_name" > /dev/null
-  as "$ALICE" machine delete "acme/$machine_name" > /dev/null
+  e2e_in_browser "$ALICE" machine stop "acme/$machine_name" > /dev/null
+  e2e_in_browser "$ALICE" machine delete "acme/$machine_name" > /dev/null
 done
 forward_off "IP forwarding is off at the end"
 

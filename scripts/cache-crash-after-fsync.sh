@@ -63,7 +63,7 @@ output_usd_per_mtok = 15.0" e2e_start_control "$ALICE_ID" "$E2E_HH"
   as_alice() { XDG_CONFIG_HOME="$ALICE" "$HEARTH" "$@"; }
   e2e_login "$ALICE" alice@example.test >/dev/null
   as_alice team create acme Acme >/dev/null
-  as_alice machine create "acme/crash" --image ubuntu --mem-mib 512 >/dev/null
+  e2e_in_browser "$ALICE" machine create "acme/crash" --image ubuntu --mem-mib 512 >/dev/null
   as_alice machine start "acme/crash" >/dev/null
   as_alice config ssh >/dev/null
   CFG="$ALICE/hearth/ssh_config"

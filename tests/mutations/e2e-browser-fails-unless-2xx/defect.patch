@@ -1,0 +1,12 @@
+--- a/scripts/lib/e2e.sh
++++ b/scripts/lib/e2e.sh
+@@ -486,8 +486,7 @@
+   e2e_browser_request "$@" || return 1
+   code=$(cat "$xdg/browser-status")
+   case "$code" in
+-    2??) cat "$xdg/browser-reply" ;;
+-    *) echo "browser $2 $3: $code $(cat "$xdg/browser-reply")" >&2; return 1 ;;
++    *) cat "$xdg/browser-reply" ;;
+   esac
+ }
+ 
