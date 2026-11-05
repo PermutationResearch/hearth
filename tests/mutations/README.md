@@ -22,6 +22,14 @@ The script refuses to patch a file with uncommitted changes. While Hearth's work
 is uncommitted, replay the mutations in a committed snapshot of the working tree
 instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 
+## Published apps and anonymous visitors — 2026-11-04
+
+`tests/mutations/hosting-visitor-*`, `hosting-connection-budget-is-taken` and
+`mcp-link-follows-the-pages-rule` guard the fixes in
+[the decision log](../../docs/decisions/github-actions-runner.md). All four were caught
+natively with `HEARTH_ACTIONS_CARGO` naming a plain cargo. None has run through the
+default Lima path.
+
 ## GitHub Actions runner, piece 0 — 2026-11-04
 
 `tests/mutations/actions-*` guard the scale set client, its ledger and the job

@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/preview_proxy.rs b/crates/hearth-control/src/preview_proxy.rs
+index edce0531..98a15757 100644
+--- a/crates/hearth-control/src/preview_proxy.rs
++++ b/crates/hearth-control/src/preview_proxy.rs
+@@ -820,7 +820,7 @@ async fn connect<R: HostRpc + 'static, P: IdentityProvider>(
+         && !app
+             .threads
+             .hosting_site()
+-            .is_some_and(|site| site.may_connect(preview.id))
++            .is_some()
+     {
+         return Err(Error::Conflict(
+             "this app has opened too many connections; try again shortly".into(),
