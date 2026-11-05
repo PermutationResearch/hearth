@@ -6,8 +6,8 @@ customers. The interpreter, built-in supervisor and test fixtures are experiment
 
 ## Candidate verification, 2026-11-04
 
-The local candidate starts from merge `7286860f` with subsequent uncommitted
-integration fixes. The original merge failed to compile because runner events
+The local candidate starts from merge `7286860f` with subsequent
+integration fixes committed in its isolated branch. The original merge failed to compile because runner events
 were not serializable; the candidate restores their wire serialization. Tool
 results now carry an explicit text/JSON format through the journal and both
 script recovery paths. Old JSON-looking journal strings are ambiguous and are
@@ -87,6 +87,28 @@ Firecracker host, or physical power loss. Keep
 `script-exec` and `script_exec` off until their separate security and rollout
 checks pass. Further current test results must be recorded separately rather
 than inferred from these focused checks.
+
+## Authority and workspace verification, 2026-11-05
+
+On the authority-fix candidate, a fresh sectional workspace run reported 2,902
+passed, zero failed and 81 ignored across 353 target and documentation sections
+once the corrected migration-list expectation was retried. Forty-nine sections
+had no passing tests, including empty and ignored-only targets. The 18 routine
+regressions passed again with the restricted `hearth_app` database role; the
+built-in Script target passed 49 and ignored 6 under that role. Two previously
+ignored SSH tunnel revocation tests and 17 DNS/proxy tests passed in a private
+network namespace.
+
+Nine previously ignored real code-tool tests ran after installing GDB 17.1 and
+Rust analyzer: five passed and four GDB breakpoint tests failed. A separate GDB
+CLI probe on a fresh C program failed with an SVE/SSVE vector-length error in
+the ARM build VM, independently of Hearth's adapter. The four failures remain
+unresolved and need a compatible guest; the environment-level probe does not
+prove that the adapter is correct on another host.
+
+These results do not qualify the real-ZFS/Firecracker, physical power-loss,
+production guest, or enterprise-provider boundaries. Both experimental
+features remain disabled.
 
 ## Existing boundaries
 

@@ -34,6 +34,8 @@ pub mod console;
 pub mod db;
 pub mod desktop_view;
 pub mod durable;
+#[cfg(feature = "enterprise-mcp")]
+mod enterprise_mcp;
 pub mod error;
 pub mod eval;
 pub mod evaluation_funding;

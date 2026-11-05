@@ -12,6 +12,8 @@ license.workspace = true
 disallowed_methods = "allow"
 
 [features]
+# Prototype only: no runtime path is wired until provider and authority qualification.
+enterprise-mcp = []
 synthetic-provider = ["hearth-provider-registry/synthetic", "script-exec"]
 script-exec = ["dep:hearth-script-experiment", "hearth-agent-tools/mcp"]
 

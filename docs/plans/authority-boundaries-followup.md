@@ -50,3 +50,22 @@ is feature-gated and unwired; the tested provider topology has not passed
 employee-denial, offboarding, multi-process replay/revocation and key-rotation
 qualification. Do not treat the native gateway grant as an ID-JAG or as proof
 of enterprise-provider policy.
+
+## Enterprise prototype verification, 2026-11-05
+
+The isolated candidate contains a compile-time `enterprise-mcp` prototype with
+no runtime route or gateway integration. Its nine focused tests passed after
+the resource exchange was corrected to send only the IdP-granted scope. Both
+the ordinary and narrowed-scope assertions failed before that fix and passed
+afterward. The non-test feature build passed with 18 unused-code warnings
+because the prototype is unwired; the default build passed without the feature.
+These mock-server tests do not prove provider policy, real token
+interoperability, account linking, journaled exchanges or revocation.
+
+AuthPlane is another candidate to investigate: its published documentation
+describes ID-JAG replay checks and resource-audience binding. That is vendor
+documentation, not qualification evidence; pin and test a concrete version and
+production topology before selection.
+
+Sources: https://modelcontextprotocol.io/extensions/auth/enterprise-managed-authorization
+and https://github.com/AuthPlane/authserver/blob/main/docs/reference/compliance.md
