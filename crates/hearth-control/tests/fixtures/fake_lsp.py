@@ -17,6 +17,9 @@ ROOT = os.getcwd()
 TOUCH = sys.argv[sys.argv.index("--touch") + 1] if "--touch" in sys.argv else None
 STATUS = float(sys.argv[sys.argv.index("--status") + 1]) if "--status" in sys.argv else None
 PROGRESS = float(sys.argv[sys.argv.index("--progress") + 1]) if "--progress" in sys.argv else None
+DELAYED_STATUS = "--delayed-status" in sys.argv
+if DELAYED_STATUS:
+    STATUS = 1.5
 loaded = threading.Event()
 if STATUS is None and PROGRESS is None:
     loaded.set()
@@ -119,12 +122,20 @@ while True:
     if method == "initialize":
         asked_for_status = bool(msg["params"].get("capabilities", {}).get(
             "experimental", {}).get("serverStatusNotification"))
-        send({"jsonrpc": "2.0", "id": mid, "result": {"capabilities": {
+        result = {"capabilities": {
             "positionEncoding": "utf-16", "definitionProvider": True,
-            "referencesProvider": True, "renameProvider": True}}})
+            "referencesProvider": True, "renameProvider": True}}
+        if DELAYED_STATUS:
+            result["serverInfo"] = {"name": "rust-analyzer"}
+        send({"jsonrpc": "2.0", "id": mid, "result": result})
     elif method == "initialized":
         if not loaded.is_set():
-            start_loading(asked_for_status)
+            if DELAYED_STATUS:
+                timer = threading.Timer(0.7, start_loading, args=(asked_for_status,))
+                timer.daemon = True
+                timer.start()
+            else:
+                start_loading(asked_for_status)
     elif method in ("textDocument/definition", "textDocument/references") and not loaded.is_set():
         send({"jsonrpc": "2.0", "id": mid, "result": []})
     elif method == "textDocument/definition":

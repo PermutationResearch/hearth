@@ -260,6 +260,20 @@ async fn a_server_still_loading_the_project_is_waited_for() {
 }
 
 #[tokio::test]
+async fn rust_analyzer_waits_for_a_delayed_first_status() {
+    let m = Machine::new().await;
+    let found = m
+        .run(
+            "python3 fake_lsp.py --delayed-status",
+            "lsp_find",
+            json!({"path": "main.txt", "line": 1, "symbol": "greet", "kind": "definition"}),
+        )
+        .await;
+    assert!(!found.is_error, "{found:?}");
+    assert_eq!(found.text, "lib.txt:2:5  def greet");
+}
+
+#[tokio::test]
 async fn a_missing_server_or_a_bad_place_is_said_plainly() {
     let m = Machine::new().await;
     let missing = m

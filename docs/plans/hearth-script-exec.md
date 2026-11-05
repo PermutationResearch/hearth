@@ -99,12 +99,17 @@ built-in Script target passed 49 and ignored 6 under that role. Two previously
 ignored SSH tunnel revocation tests and 17 DNS/proxy tests passed in a private
 network namespace.
 
-Nine previously ignored real code-tool tests ran after installing GDB 17.1 and
+Nine previously ignored real code-tool tests first ran with GDB 17.1 and
 Rust analyzer: five passed and four GDB breakpoint tests failed. A separate GDB
 CLI probe on a fresh C program failed with an SVE/SSVE vector-length error in
-the ARM build VM, independently of Hearth's adapter. The four failures remain
-unresolved and need a compatible guest; the environment-level probe does not
-prove that the adapter is correct on another host.
+the ARM build VM, independently of Hearth's adapter. On the nested Linux 6.8 VM,
+a plain breakpoint succeeded and all six GDB cases passed with GDB 15.1. A
+subsequent nine-test run passed eight and intermittently failed the analyzer
+rename once. A delayed-first-status regression reproduced a readiness gap;
+after fixing it, all seven language-tool tests and all nine real code-tool
+tests passed. The three changed source and test files matched the tested VM.
+The initial failure and both passing runs remain in the operator's evidence
+archive; this does not qualify a production guest.
 
 These results do not qualify the real-ZFS/Firecracker, physical power-loss,
 production guest, or enterprise-provider boundaries. Both experimental

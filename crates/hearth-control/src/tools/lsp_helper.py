@@ -143,18 +143,19 @@ def answer(message):
         status.update(params)
 
 
-def settle():
+def settle(require_status=False):
     """Wait until the server has loaded the project. A server asked while it
     is still loading answers from what it has so far, often nothing (as
     rust-analyzer does). One that reports its status is ready once it says it
-    is quiescent; any other once no work-done progress is open and it has
-    been quiet for a moment."""
+    is quiescent. Rust-analyzer must send that status before silence counts
+    as readiness; other servers can use the quiet fallback when no work-done
+    progress is open."""
     quiet_since = time.monotonic()
     while True:
         if status:
             if status.get("quiescent"):
                 return
-        elif not progress and time.monotonic() - quiet_since >= QUIET:
+        elif not require_status and not progress and time.monotonic() - quiet_since >= QUIET:
             return
         if DEADLINE - time.monotonic() <= 0:
             fail("the language server was still loading the project when the time ran out")
@@ -235,7 +236,8 @@ notify("initialized", {})
 ext = os.path.splitext(path)[1].lstrip(".")
 notify("textDocument/didOpen", {"textDocument": {
     "uri": to_uri(path), "languageId": LANGUAGES.get(ext, ext), "version": 1, "text": text}})
-settle()
+server_info = init.get("serverInfo") or {}
+settle(require_status=isinstance(server_info, dict) and server_info.get("name") == "rust-analyzer")
 position = {"line": line_no, "character": units(lines[line_no][:found.start()], encoding)}
 where = {"textDocument": {"uri": to_uri(path)}, "position": position}
 
