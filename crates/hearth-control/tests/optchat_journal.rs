@@ -48,6 +48,7 @@ fn model_timing(name: &str, base_url: &str, timeout_secs: u64) -> ModelConfig {
         timeout_secs,
         // Requests carry cache breakpoints, so M1 measures the wire layout.
         prompt_cache: Some(true),
+        edit_format: None,
     }
 }
 

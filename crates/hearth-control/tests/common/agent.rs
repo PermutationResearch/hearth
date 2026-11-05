@@ -37,6 +37,7 @@ pub fn model_of(name: &str, server: &ScriptedModel, kind: ModelKind) -> ModelCon
         max_output_tokens: 1024,
         timeout_secs: 10,
         prompt_cache: None,
+        edit_format: None,
     }
 }
 
@@ -313,6 +314,7 @@ fn real_model(name: &str, base_url: &str, model: &str) -> ModelConfig {
         max_output_tokens: 1024,
         timeout_secs: 600,
         prompt_cache: None,
+        edit_format: None,
     }
 }
 

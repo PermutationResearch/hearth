@@ -511,6 +511,7 @@ fn model_config(model: &ModelServer, timeout: u64) -> ModelConfig {
         max_output_tokens: 1024,
         timeout_secs: timeout,
         prompt_cache: None,
+        edit_format: None,
     }
 }
 

@@ -159,6 +159,103 @@ impl<R: HostRpc> Control<R> {
         Ok(json!({"thread": thread, "repo": repo}))
     }
 
+    /// Start or stop the automatic seven-day keep-rate observations of one
+    /// repository. Either way the caller becomes the schedule's person: the
+    /// sweep observes as them, rechecking their current access each time,
+    /// and pauses the schedule on a refusal.
+    pub async fn set_keep_rate_schedule(
+        &self,
+        who: &Principal,
+        team_slug: &str,
+        repo: Uuid,
+        enabled: bool,
+    ) -> Result<Value> {
+        let team = self.visible_team(who, team_slug).await?;
+        self.require(who, Action::ManageImprovement, scope(&team))
+            .await?;
+        let person = who
+            .user_id()
+            .ok_or_else(|| Error::Denied("only people schedule observations".into()))?;
+        let mut client = self.pool.get().await?;
+        let tx = client.transaction().await?;
+        tx.query_opt(
+            "SELECT 1 FROM improvement_repositories WHERE id = $1 AND team_id = $2 FOR SHARE",
+            &[&repo, &team.id],
+        )
+        .await?
+        .ok_or_else(|| Error::NotFound(format!("repository {repo} is not this team's")))?;
+        tx.execute(
+            "INSERT INTO improvement_keep_rate_schedules (repo_id, team_id, runs_as, enabled, updated_by)
+             VALUES ($1, $2, $3, $4, $3)
+             ON CONFLICT (repo_id) DO UPDATE SET runs_as = EXCLUDED.runs_as,
+                 enabled = EXCLUDED.enabled, paused_reason = NULL,
+                 updated_by = EXCLUDED.updated_by, updated_at = clock_timestamp()",
+            &[&repo, &team.id, &person, &enabled],
+        )
+        .await?;
+        self.audit_in(
+            &tx,
+            who,
+            Action::ManageImprovement,
+            Outcome::Ok,
+            scope(&team),
+            json!({"repo": repo, "keep_rate_schedule": enabled, "runs_as": person}),
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(json!({"repo": repo, "enabled": enabled, "runs_as": person}))
+    }
+
+    /// A repository's keep-rate schedule and the 20 latest attempts on
+    /// machines this caller may view. Being a team administrator does not
+    /// grant thread access (that is per machine), so an attempt whose worker
+    /// runs on a machine the caller has no viewer grant for is left out:
+    /// neither its integration nor its error text is shown, only how many
+    /// were left out. The schedule's own pause reason is generic for the
+    /// same reason.
+    pub async fn keep_rate_schedule(
+        &self,
+        who: &Principal,
+        team_slug: &str,
+        repo: Uuid,
+    ) -> Result<Value> {
+        let team = self.visible_team(who, team_slug).await?;
+        self.require(who, Action::ManageImprovement, scope(&team))
+            .await?;
+        let caller = who
+            .user_id()
+            .ok_or_else(|| Error::Denied("only people read keep-rate schedules".into()))?;
+        let client = self.pool.get().await?;
+        client
+            .query_opt(
+                "WITH attempts AS (
+                     SELECT k.id, k.integration_id, k.runs_as, k.started_at, k.outcome,
+                            k.detail, k.settled_at,
+                            EXISTS (SELECT 1 FROM fleet_integrations g
+                                      JOIN fleet_attempts fa ON fa.id = g.attempt_id
+                                      JOIN threads w ON w.id = fa.worker_thread
+                                      JOIN machine_grants mg ON mg.machine_id = w.machine_id
+                                     WHERE g.id = k.integration_id AND mg.user_id = $3
+                                       AND mg.role IN ('viewer', 'editor', 'owner')) AS visible
+                       FROM improvement_keep_rate_attempts k WHERE k.repo_id = $1)
+                 SELECT jsonb_build_object(
+                     'schedule', (SELECT jsonb_build_object('enabled', s.enabled,
+                                      'paused_reason', s.paused_reason, 'runs_as', s.runs_as,
+                                      'updated_by', s.updated_by, 'updated_at', s.updated_at)
+                                    FROM improvement_keep_rate_schedules s WHERE s.repo_id = r.id),
+                     'attempts', coalesce((SELECT jsonb_agg(to_jsonb(a) - 'visible' ORDER BY a.id DESC)
+                                    FROM (SELECT * FROM attempts WHERE visible
+                                           ORDER BY id DESC LIMIT 20) a),
+                                  '[]'::jsonb),
+                     'attempts_not_shown', (SELECT count(*) FROM attempts WHERE NOT visible))
+                   FROM improvement_repositories r WHERE r.id = $1 AND r.team_id = $2",
+                &[&repo, &team.id, &caller],
+            )
+            .await?
+            .map(|row| row.get(0))
+            .ok_or_else(|| Error::NotFound(format!("repository {repo} is not this team's")))
+    }
+
     /// The weekly improvement report for one repository. Runs the four
     /// read-only statements in a REPEATABLE READ READ ONLY snapshot over the
     /// team's attributed signals on the machines this caller may view (thread

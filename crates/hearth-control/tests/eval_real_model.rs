@@ -39,6 +39,7 @@ fn model(name: &str, base_url: &str, id: &str) -> ModelConfig {
         max_output_tokens: 256,
         timeout_secs: 300,
         prompt_cache: None,
+        edit_format: None,
     }
 }
 

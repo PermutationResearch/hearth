@@ -652,6 +652,12 @@ impl Threads {
         pinned: bool,
         cancelled: &mut watch::Receiver<Option<Principal>>,
     ) -> Result<Option<Ending>> {
+        if let Some(refused) = tools::edit_format_refusal(self.edit_format(thread), tool, arguments)
+        {
+            return self
+                .finish_call(thread, call_id, tool, refused, cancelled)
+                .await;
+        }
         let outcome = if spec.machine {
             match self.fleet_command(thread.id).await {
                 Ok(Some(bound)) => {

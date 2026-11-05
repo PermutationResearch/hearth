@@ -13,6 +13,9 @@ use std::pin::Pin;
 
 use uuid::Uuid;
 
+pub mod critic;
+pub mod lessons;
+
 /// Why a tool call failed, classified from a structured reason at the call
 /// site, never by matching arbitrary tool output. Serialized names are the
 /// journal's stored values (`failure_class` on `tool.result`), so the weekly
@@ -496,27 +499,39 @@ impl EvalVerdict {
     }
 }
 
-/// What the gate returns: a candidate is retained only with a retained eval
-/// and a passing critic. Any unknown or concern blocks an automated draft.
+/// Where a candidate goes after the eval gate and the critic, in the critic's
+/// initial phase (docs/decisions/self-improvement-eval-gate-and-critic.md,
+/// owner decision 2026-11-03). There is deliberately no "retained": the
+/// critic may reject or escalate, never approve on its own, and a person's
+/// review decides everything it would pass. An approving phase, once the
+/// critic's record earns it, is a new variant and a new decision.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum GateOutcome {
-    Retained,
+pub enum Route {
+    /// Rejected without a person: the eval rejected it, or the critic did.
     Rejected(&'static str),
-    Indeterminate(&'static str),
+    /// Not proposed: the eval could not decide, as before the critic existed.
+    Blocked(&'static str),
+    /// Waits for a person's review, with the critic's reasons and evidence.
+    PersonReview(&'static str),
 }
 
-/// Combine the eval gate and the critic into one decision. A rejected or
-/// indeterminate eval, or a non-pass critic, never retains; a failed or
-/// unavailable critic blocks an automated draft.
-pub fn gate(eval: EvalVerdict, critic: CriticVerdict) -> GateOutcome {
+/// Combine the eval gate and the critic. A critic `pass` and an `unknown`
+/// both go to a person; only a `concern` acts on its own, and it rejects.
+pub fn route(eval: EvalVerdict, critic: CriticVerdict) -> Route {
     match eval {
-        EvalVerdict::Rejected => GateOutcome::Rejected("eval rejected"),
-        EvalVerdict::Indeterminate => GateOutcome::Indeterminate("eval indeterminate"),
-        EvalVerdict::Retained => match critic {
-            CriticVerdict::Pass => GateOutcome::Retained,
-            CriticVerdict::Concern => GateOutcome::Rejected("critic concern"),
-            CriticVerdict::Unknown => GateOutcome::Indeterminate("critic unavailable"),
-        },
+        EvalVerdict::Rejected => Route::Rejected("eval rejected"),
+        EvalVerdict::Indeterminate => Route::Blocked("eval indeterminate"),
+        EvalVerdict::Retained => critic_route(critic),
+    }
+}
+
+/// The critic's part of [`route`] alone, for a proposal that no eval gates
+/// (a parked Fleet proposal): never approval, only rejection or a person.
+pub fn critic_route(critic: CriticVerdict) -> Route {
+    match critic {
+        CriticVerdict::Concern => Route::Rejected("critic concern"),
+        CriticVerdict::Pass => Route::PersonReview("the critic may not approve on its own yet"),
+        CriticVerdict::Unknown => Route::PersonReview("the critic was unsure"),
     }
 }
 
@@ -550,7 +565,13 @@ pub fn check_lesson(situation: &str, misstep: &str, remedy: &str) -> Result<Less
 
 /// The edit format a model's config declares (patch-style vs string-replace).
 /// The agent dispatches to the matching existing edit implementation.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+///
+/// `StringReplace` is `edit_file`'s exact-text form (`old` → `new`). No
+/// existing contract says which implementation `Patch` names: `edit_file`'s
+/// other form is hashline `anchors`, and there is no unified-diff edit tool.
+/// Model configuration therefore refuses `patch` until that is decided.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum EditFormat {
     Patch,
     StringReplace,
@@ -783,26 +804,26 @@ mod tests {
     }
 
     #[test]
-    fn gate_requires_both_retained_and_pass() {
+    fn the_critic_rejects_or_escalates_and_never_approves() {
         assert_eq!(
-            gate(EvalVerdict::Retained, CriticVerdict::Pass),
-            GateOutcome::Retained
+            route(EvalVerdict::Retained, CriticVerdict::Pass),
+            Route::PersonReview("the critic may not approve on its own yet")
         );
         assert_eq!(
-            gate(EvalVerdict::Retained, CriticVerdict::Unknown),
-            GateOutcome::Indeterminate("critic unavailable")
+            route(EvalVerdict::Retained, CriticVerdict::Unknown),
+            Route::PersonReview("the critic was unsure")
         );
         assert_eq!(
-            gate(EvalVerdict::Retained, CriticVerdict::Concern),
-            GateOutcome::Rejected("critic concern")
+            route(EvalVerdict::Retained, CriticVerdict::Concern),
+            Route::Rejected("critic concern")
         );
         assert_eq!(
-            gate(EvalVerdict::Rejected, CriticVerdict::Pass),
-            GateOutcome::Rejected("eval rejected")
+            route(EvalVerdict::Rejected, CriticVerdict::Pass),
+            Route::Rejected("eval rejected")
         );
         assert_eq!(
-            gate(EvalVerdict::Indeterminate, CriticVerdict::Pass),
-            GateOutcome::Indeterminate("eval indeterminate")
+            route(EvalVerdict::Indeterminate, CriticVerdict::Pass),
+            Route::Blocked("eval indeterminate")
         );
     }
 

@@ -40,6 +40,7 @@ fn model(name: &str, base_url: &str) -> ModelConfig {
         timeout_secs: 30,
         // Plain string contents, so a request compares message by message.
         prompt_cache: None,
+        edit_format: None,
     }
 }
 

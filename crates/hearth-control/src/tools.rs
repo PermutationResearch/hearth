@@ -22,6 +22,7 @@ use sha2::{Digest, Sha256};
 use tokio::sync::watch;
 
 use crate::approval_rules::{self, Decision as RuleDecision, Rule};
+use crate::improvement::EditFormat;
 use crate::sshexec::{
     Output, Report, SshTarget, call_marker, detached_script, group_script, marked_group_script,
     pinned_group_script, quote, read_report, reattach_script,
@@ -997,6 +998,80 @@ pub fn builtin() -> Vec<Spec> {
     specs.extend(spec_catalog::definitions());
     // integration_run is offered only with a factory: integration_spec.
     specs
+}
+
+/// `edit_file` in its exact-text form only: the existing `old` → `new`
+/// behaviour, for a model configured with `edit_format = "string_replace"`.
+fn edit_file_exact_text_spec() -> Spec {
+    Spec {
+        name: "edit_file",
+        description: "Change a file on the machine. `old` is one exact piece of text that appears exactly once in the file; it is replaced by `new`, and an empty `new` deletes it.",
+        parameters: json!({
+            "type": "object",
+            "properties": {
+                "path": {"type": "string"},
+                "old": {"type": "string"},
+                "new": {"type": "string"}
+            },
+            "required": ["path", "old", "new"],
+            "additionalProperties": false
+        }),
+        class: Class::Inside,
+        changes: true,
+        machine: true,
+        replay: Replay::Never,
+    }
+}
+
+/// Offer `edit_file` in the form a model's configured edit format names.
+/// No format leaves the specs exactly as they were.
+pub fn for_edit_format(specs: &mut [Spec], format: Option<EditFormat>) {
+    match format {
+        None => {}
+        Some(EditFormat::StringReplace) => {
+            for spec in specs.iter_mut() {
+                match spec.name {
+                    "edit_file" => *spec = edit_file_exact_text_spec(),
+                    // Its output keeps the `N:hash ` prefix (the machine tool
+                    // does not know the model); only what it tells the model
+                    // to do with that prefix changes.
+                    "read_file" => spec.description = READ_FILE_EXACT_TEXT_DESCRIPTION,
+                    _ => {}
+                }
+            }
+        }
+        // Model configuration refuses `patch` until it names an
+        // implementation (see `EditFormat`), so no model gets here with it.
+        Some(EditFormat::Patch) => {}
+    }
+}
+
+/// `read_file` as a `string_replace` model is told about it: the same output,
+/// without the advice to give its anchors to `edit_file`.
+const READ_FILE_EXACT_TEXT_DESCRIPTION: &str = "Read a text file on the machine. Relative paths are from the working directory. Each line comes back as `N:hash text`: its number, a 6-character hash of the line, a space, then the line. The `N:hash ` prefix is not part of the file: leave it out of the text you give edit_file as `old`. Long files are cut in the middle on whole lines; read the cut lines with start_line and end_line (from 1, inclusive).";
+
+/// Refuse, before it runs, an `edit_file` call in a form the model was not
+/// offered: anchors, or no `old` at all (the machine tool would answer that
+/// with advice to give anchors). Providers do not all enforce the schema.
+pub fn edit_format_refusal(
+    format: Option<EditFormat>,
+    tool: &str,
+    args: &Value,
+) -> Option<Outcome> {
+    if format != Some(EditFormat::StringReplace) || tool != "edit_file" {
+        return None;
+    }
+    if args.get("anchors").is_some() {
+        return Some(Outcome::error(
+            "this model edits with `old` (exact text), not `anchors`; nothing was written",
+        ));
+    }
+    args.get("old").is_none().then(|| {
+        Outcome::error(
+            "give `old`: one exact piece of the file's text, without read_file's `N:hash ` \
+             prefixes, that appears exactly once; nothing was written",
+        )
+    })
 }
 
 pub fn definitions(specs: &[Spec]) -> Vec<ToolDefinition> {

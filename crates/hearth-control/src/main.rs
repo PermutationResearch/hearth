@@ -903,6 +903,43 @@ async fn serve(config: &Config) -> Result<()> {
             }
         }
     }));
+    // Keep-rate schedules: each due Fleet integration is observed as the
+    // schedule's person, in a task of its own because an observation can
+    // take up to two minutes on its home machine.
+    let observing = app.clone();
+    loops.push(tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(hearth_control::threads::KEEP_RATE_SWEEP_EVERY).await;
+            match observing
+                .threads
+                .observe_scheduled_keep_rates(&observing.control)
+                .instrument(otel::tick("keep-rate schedules"))
+                .await
+            {
+                Ok(n) if n > 0 => println!("keep-rate schedules recorded {n} observation(s)"),
+                Ok(_) => {}
+                Err(e) => eprintln!("hearth-control: keep-rate schedules: {e}"),
+            }
+        }
+    }));
+    // The self-improvement critic: each parked proposal on an improvement
+    // run is rejected or sent to a person, and unanswered ones expire.
+    let criticizing = app.clone();
+    loops.push(tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(hearth_control::threads::CRITIC_SWEEP_EVERY).await;
+            match criticizing
+                .threads
+                .critique_parked_improvements()
+                .instrument(otel::tick("improvement critic"))
+                .await
+            {
+                Ok(n) if n > 0 => println!("improvement critic settled {n} review(s)"),
+                Ok(_) => {}
+                Err(e) => eprintln!("hearth-control: improvement critic: {e}"),
+            }
+        }
+    }));
     // Loops (docs/plans/loops.md): on the routines' tick, but in a task of
     // their own, so a slow exit check never holds a routine up.
     let looping = app.clone();

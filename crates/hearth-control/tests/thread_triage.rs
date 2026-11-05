@@ -513,6 +513,7 @@ async fn a_real_turn_finishes_while_triage_is_unavailable_and_is_scanned_later()
         max_output_tokens: 1024,
         timeout_secs: 10,
         prompt_cache: None,
+        edit_format: None,
     };
     let h = Harness::with_threads(move |pool| {
         Threads::new(

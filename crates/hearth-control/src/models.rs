@@ -95,6 +95,11 @@ pub struct ModelConfig {
     /// off otherwise.
     #[serde(default)]
     pub prompt_cache: Option<bool>,
+    /// The one `edit_file` form this model is offered. Unset: both forms, as
+    /// before. `string_replace` offers only exact text (`old`); `patch` is
+    /// refused until it names an implementation (see [`EditFormat`]).
+    #[serde(default)]
+    pub edit_format: Option<crate::improvement::EditFormat>,
 }
 
 impl ModelConfig {
@@ -314,6 +319,13 @@ impl Model {
             return Err(Error::Invalid(
                 "context_window_tokens must be 1–1,000,000,000 or omitted".into(),
             ));
+        }
+        if config.edit_format == Some(crate::improvement::EditFormat::Patch) {
+            return Err(Error::Invalid(format!(
+                "model {}: edit_format \"patch\" names no edit implementation yet \
+                 (edit_file offers hashline anchors and exact text); use \"string_replace\" or omit it",
+                config.name
+            )));
         }
         if !config.valid_prices() {
             return Err(Error::Invalid(format!(

@@ -854,7 +854,7 @@ impl FleetStore {
             .query_one("SELECT to_jsonb(r) FROM fleet_runs r WHERE id=$1", &[&run])
             .await?;
         let mut value: Value = row.get(0);
-        value["items"]=json!(tx.query("SELECT to_jsonb(i)||jsonb_build_object('attempts',(SELECT coalesce(jsonb_agg((to_jsonb(a)||jsonb_build_object('retention',(SELECT to_jsonb(d) FROM fleet_diagnostic_retention d WHERE d.attempt_id=a.id),'environment',(SELECT to_jsonb(e) FROM fleet_environments e WHERE e.attempt_id=a.id),'integration',(SELECT to_jsonb(g) FROM fleet_integrations g WHERE g.attempt_id=a.id ORDER BY g.generation DESC LIMIT 1),'review',(SELECT jsonb_build_object('decision',v.decision,'reason',v.reason,'decided_by',v.decided_by,'decided_at',v.decided_at) FROM fleet_reviews v WHERE v.attempt_id=a.id AND v.epoch=a.epoch))) ORDER BY a.epoch),'[]') FROM fleet_attempts a WHERE a.item_id=i.id)) FROM fleet_items i WHERE run_id=$1 ORDER BY task_id", &[&run]).await?.iter().map(|r|r.get::<_,Value>(0)).collect::<Vec<_>>());
+        value["items"]=json!(tx.query("SELECT to_jsonb(i)||jsonb_build_object('attempts',(SELECT coalesce(jsonb_agg((to_jsonb(a)||jsonb_build_object('retention',(SELECT to_jsonb(d) FROM fleet_diagnostic_retention d WHERE d.attempt_id=a.id),'environment',(SELECT to_jsonb(e) FROM fleet_environments e WHERE e.attempt_id=a.id),'integration',(SELECT to_jsonb(g) FROM fleet_integrations g WHERE g.attempt_id=a.id ORDER BY g.generation DESC LIMIT 1),'review',(SELECT jsonb_build_object('decision',v.decision,'reason',v.reason,'decided_by',v.decided_by,'decided_at',v.decided_at) FROM fleet_reviews v WHERE v.attempt_id=a.id AND v.epoch=a.epoch),'critic',(SELECT to_jsonb(c)-'id' FROM fleet_critic_reviews c WHERE c.attempt_id=a.id AND c.epoch=a.epoch))) ORDER BY a.epoch),'[]') FROM fleet_attempts a WHERE a.item_id=i.id)) FROM fleet_items i WHERE run_id=$1 ORDER BY task_id", &[&run]).await?.iter().map(|r|r.get::<_,Value>(0)).collect::<Vec<_>>());
         value["events"] = json!(
             tx.query(
                 "SELECT to_jsonb(e) FROM fleet_events e WHERE run_id=$1 ORDER BY id DESC LIMIT 200",
@@ -934,7 +934,7 @@ pub(super) async fn check_lease(tx: &impl GenericClient, a: &Attempt) -> Result<
     }
     Ok(scope)
 }
-pub(super) async fn event(
+pub(crate) async fn event(
     tx: &impl GenericClient,
     run: Uuid,
     attempt: Option<Uuid>,

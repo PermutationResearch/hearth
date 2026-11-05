@@ -270,6 +270,10 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             get(weekly_report::<R, P>),
         )
         .route(
+            "/api/v1/teams/{team}/repos/{repo}/keep-rate-schedule",
+            get(keep_rate_schedule::<R, P>).put(set_keep_rate_schedule::<R, P>),
+        )
+        .route(
             "/api/v1/teams/{team}/improvement/integrations/{integration}/keep-rate",
             post(observe_fleet_keep_rate::<R, P>),
         )
@@ -4006,6 +4010,37 @@ async fn weekly_report<R: HostRpc, P: IdentityProvider>(
         app.control
             .weekly_report(&who, &team, repo, &q.week)
             .await?,
+    ))
+}
+
+#[derive(Deserialize)]
+struct KeepRateScheduleBody {
+    enabled: bool,
+}
+
+/// Start or stop a repository's automatic seven-day keep-rate observations.
+async fn set_keep_rate_schedule<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, repo)): Path<(String, uuid::Uuid)>,
+    Json(body): Json<KeepRateScheduleBody>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(
+        app.control
+            .set_keep_rate_schedule(&who, &team, repo, body.enabled)
+            .await?,
+    ))
+}
+
+async fn keep_rate_schedule<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, repo)): Path<(String, uuid::Uuid)>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(
+        app.control.keep_rate_schedule(&who, &team, repo).await?,
     ))
 }
 

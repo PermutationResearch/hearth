@@ -165,6 +165,7 @@ impl Threads {
             who,
             team_slug,
             integration,
+            None,
             |coordinator, script, request| {
                 let threads = self.clone();
                 async move {
@@ -177,12 +178,16 @@ impl Threads {
         .await
     }
 
+    /// `scheduled`: the schedule this observation runs for. Its measurement
+    /// commits only while that schedule is still enabled and runs as the same
+    /// person, checked under a share lock in the recording transaction.
     async fn observe_fleet_keep_rate_with<R, F, Fut>(
         &self,
         control: &Control<R>,
         who: &Principal,
         team_slug: &str,
         integration: Uuid,
+        scheduled: Option<ScheduledAs>,
         execute: F,
     ) -> Result<StoredEvent>
     where
@@ -263,6 +268,23 @@ impl Threads {
                 "Fleet evidence or repository binding changed".into(),
             ));
         }
+        // A disable or reassignment that committed while the helper ran wins:
+        // its result is discarded. The share lock holds off a later one until
+        // this measurement commits, so the two never interleave. This checks
+        // state, not history: the same person disabling and re-enabling in
+        // between is not seen (no generation number; see
+        // docs/operations/improvement-reporting.md).
+        if let Some(scheduled) = scheduled {
+            tx.query_opt(
+                "SELECT 1 FROM improvement_keep_rate_schedules
+                  WHERE repo_id = $1 AND runs_as = $2 AND enabled FOR SHARE",
+                &[&scheduled.repo, &scheduled.runs_as],
+            )
+            .await?
+            .ok_or_else(|| {
+                Error::Conflict("the keep-rate schedule was stopped or reassigned".into())
+            })?;
+        }
         if let Some(row) = tx.query_opt(
             &format!("SELECT {EVENT_COLUMNS} FROM thread_events WHERE thread_id=$1 AND kind='improvement.keep_rate' AND payload->>'integration_id'=$2 ORDER BY seq LIMIT 1"),
             &[&evidence.worker, &integration.to_string()],
@@ -313,6 +335,285 @@ impl Threads {
             &format!("SELECT {EVENT_COLUMNS} FROM thread_events WHERE thread_id=$1 AND kind='improvement.keep_rate' AND payload->>'integration_id'=$2 ORDER BY seq LIMIT 1"),
             &[&worker, &integration.to_string()],
         ).await?.map(|row| event_from_row(&row)))
+    }
+}
+
+/// How often the control plane runs [`Threads::observe_scheduled_keep_rates`].
+pub const KEEP_RATE_SWEEP_EVERY: Duration = Duration::from_secs(300);
+/// Attempts per integration before the sweep stops trying; each is spaced at
+/// least a day after the previous one (see `DUE_SQL`).
+const SCHEDULE_MAX_ATTEMPTS: i64 = 7;
+/// Observations per sweep, so one sweep cannot run away.
+const SCHEDULE_PER_SWEEP: usize = 10;
+/// An open attempt older than this was cut off (longer than
+/// `OBSERVATION_TIMEOUT` plus the transactions around it).
+const SCHEDULE_CUTOFF_SECS: i64 = 600;
+
+// The oldest eligible integration of an enabled schedule: published at least
+// seven days ago, attributed to the schedule's repository through the verified
+// Fleet binding, not yet measured, no attempt open or made in the last day,
+// and fewer than $1 attempts so far. A `stopped` attempt (its schedule was
+// disabled or reassigned mid-observation) neither delays nor counts. The
+// observation itself rechecks all of this under the worker's lock; this only
+// picks a candidate.
+const DUE_SQL: &str = r#"SELECT s.repo_id, s.team_id, s.runs_as, team.slug, p.integration_id
+  FROM improvement_keep_rate_schedules s
+  JOIN teams team ON team.id = s.team_id
+  JOIN improvement_fleet_publications p ON p.team_id = s.team_id
+  JOIN fleet_integrations g ON g.id = p.integration_id
+ WHERE s.enabled
+   AND g.published_at <= clock_timestamp() - interval '7 days'
+   AND EXISTS (SELECT 1 FROM improvement_verified_thread_repositories v
+                WHERE v.thread_id = p.worker_thread AND v.repo_id = s.repo_id)
+   AND NOT EXISTS (SELECT 1 FROM thread_events e
+                    WHERE e.thread_id = p.worker_thread AND e.kind = 'improvement.keep_rate'
+                      AND e.payload->>'integration_id' = p.integration_id::text)
+   AND NOT EXISTS (SELECT 1 FROM improvement_keep_rate_attempts a
+                    WHERE a.integration_id = p.integration_id
+                      AND (a.outcome IS NULL
+                           OR (a.outcome <> 'stopped'
+                               AND a.started_at > clock_timestamp() - interval '1 day')))
+   AND (SELECT count(*) FROM improvement_keep_rate_attempts a
+         WHERE a.integration_id = p.integration_id
+           AND a.outcome IS DISTINCT FROM 'stopped') < $1
+ ORDER BY g.published_at, p.integration_id
+ LIMIT 1
+ FOR UPDATE OF s SKIP LOCKED"#;
+
+/// One claimed scheduled observation and its open attempt row.
+struct DueObservation {
+    repo: Uuid,
+    team: Uuid,
+    runs_as: Uuid,
+    team_slug: String,
+    integration: Uuid,
+    attempt: i64,
+}
+
+/// The schedule an observation runs for: its measurement commits only while
+/// this repository's schedule is enabled and runs as this person.
+#[derive(Clone, Copy)]
+struct ScheduledAs {
+    repo: Uuid,
+    runs_as: Uuid,
+}
+
+/// Why the sweep paused a schedule, as the schedule shows it. Deliberately
+/// generic: the refusal's own text can name a machine or path the reader of
+/// the schedule may not view, so it stays on the attempt row, which is shown
+/// only to people who may view that machine.
+const PAUSED_REASON: &str = "an observation was refused to the schedule's person \
+     (team role, machine access, thread access or Fleet project policy)";
+
+/// How a failed scheduled observation settles, and whether it pauses the
+/// schedule. Like a routine's firing, a refusal would recur every time, so it
+/// pauses until a person enables the schedule again; anything else is retried
+/// within the attempt bounds. A schedule stopped mid-observation settles as
+/// `stopped` before this is consulted.
+fn scheduled_outcome(e: &Error) -> (&'static str, bool) {
+    match e {
+        Error::Denied(_) | Error::NotFound(_) => ("skipped_access", true),
+        Error::Conflict(_) => ("unavailable", false),
+        Error::Invalid(_) | Error::Host(_) => ("failed", false),
+        Error::Internal(_) => ("uncertain", false),
+    }
+}
+
+impl Threads {
+    /// Observe the due integrations of every enabled keep-rate schedule, each
+    /// as the schedule's person through the same checks as an on-demand
+    /// request. Returns how many measurements were recorded.
+    pub async fn observe_scheduled_keep_rates<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+    ) -> Result<usize> {
+        self.observe_scheduled_keep_rates_with(control, |coordinator, script, request| {
+            let threads = self.clone();
+            async move {
+                HomeIntegrationExecutor::new(threads, coordinator)
+                    .execute_with_input(&script, request, OBSERVATION_TIMEOUT)
+                    .await
+            }
+        })
+        .await
+    }
+
+    async fn observe_scheduled_keep_rates_with<R, F, Fut>(
+        &self,
+        control: &Control<R>,
+        execute: F,
+    ) -> Result<usize>
+    where
+        R: HostRpc,
+        F: Fn(Uuid, String, Vec<u8>) -> Fut,
+        Fut: std::future::Future<Output = Result<crate::fleet::integration::CommandResult>>,
+    {
+        self.settle_cut_off_keep_rate_attempts().await?;
+        let mut recorded = 0;
+        for _ in 0..SCHEDULE_PER_SWEEP {
+            let Some(due) = self.claim_due_keep_rate().await? else {
+                break;
+            };
+            let who = Principal::User {
+                id: due.runs_as,
+                instance_admin: false,
+            };
+            match self
+                .observe_fleet_keep_rate_with(
+                    control,
+                    &who,
+                    &due.team_slug,
+                    due.integration,
+                    Some(ScheduledAs {
+                        repo: due.repo,
+                        runs_as: due.runs_as,
+                    }),
+                    &execute,
+                )
+                .await
+            {
+                Ok(_) => {
+                    self.settle_keep_rate_attempt(due.attempt, "recorded", None)
+                        .await?;
+                    recorded += 1;
+                }
+                Err(e) => {
+                    let detail: String = e.to_string().chars().take(500).collect();
+                    // Disabled or reassigned while the helper ran: nothing was
+                    // recorded, and the schedule stays as the person left it.
+                    if !self.schedule_runs_as(&due).await? {
+                        self.settle_keep_rate_attempt(due.attempt, "stopped", Some(&detail))
+                            .await?;
+                        continue;
+                    }
+                    let (outcome, pauses) = scheduled_outcome(&e);
+                    self.settle_keep_rate_attempt(due.attempt, outcome, Some(&detail))
+                        .await?;
+                    if pauses {
+                        self.pause_keep_rate_schedule(control, &due).await?;
+                    }
+                }
+            }
+        }
+        Ok(recorded)
+    }
+
+    /// Take the oldest due integration and open its attempt, so no other
+    /// sweeper takes it while the observation runs.
+    async fn claim_due_keep_rate(&self) -> Result<Option<DueObservation>> {
+        let mut client = self.inner.pool.get().await?;
+        let tx = client.transaction().await?;
+        let Some(row) = tx.query_opt(DUE_SQL, &[&SCHEDULE_MAX_ATTEMPTS]).await? else {
+            return Ok(None);
+        };
+        let (repo, team, runs_as, team_slug, integration): (Uuid, Uuid, Uuid, String, Uuid) =
+            (row.get(0), row.get(1), row.get(2), row.get(3), row.get(4));
+        let attempt: i64 = tx
+            .query_one(
+                "INSERT INTO improvement_keep_rate_attempts (integration_id, repo_id, runs_as)
+                 VALUES ($1, $2, $3) RETURNING id",
+                &[&integration, &repo, &runs_as],
+            )
+            .await?
+            .get(0);
+        tx.commit().await?;
+        Ok(Some(DueObservation {
+            repo,
+            team,
+            runs_as,
+            team_slug,
+            integration,
+            attempt,
+        }))
+    }
+
+    async fn settle_keep_rate_attempt(
+        &self,
+        attempt: i64,
+        outcome: &str,
+        detail: Option<&str>,
+    ) -> Result<()> {
+        let client = self.inner.pool.get().await?;
+        client
+            .execute(
+                "UPDATE improvement_keep_rate_attempts
+                    SET outcome = $2, detail = $3, settled_at = clock_timestamp()
+                  WHERE id = $1 AND outcome IS NULL",
+                &[&attempt, &outcome, &detail],
+            )
+            .await?;
+        Ok(())
+    }
+
+    /// Settle attempts a stopped sweep left open; they count toward the
+    /// attempt bound and the spacing like any other.
+    async fn settle_cut_off_keep_rate_attempts(&self) -> Result<()> {
+        let client = self.inner.pool.get().await?;
+        client
+            .execute(
+                &format!(
+                    "UPDATE improvement_keep_rate_attempts
+                        SET outcome = 'uncertain', settled_at = clock_timestamp(),
+                            detail = 'the sweep stopped before this attempt settled'
+                      WHERE outcome IS NULL
+                        AND started_at < clock_timestamp() - interval '{SCHEDULE_CUTOFF_SECS} seconds'"
+                ),
+                &[],
+            )
+            .await?;
+        Ok(())
+    }
+
+    /// Whether the claimed attempt's schedule is still enabled and runs as
+    /// the same person.
+    async fn schedule_runs_as(&self, due: &DueObservation) -> Result<bool> {
+        let client = self.inner.pool.get().await?;
+        Ok(client
+            .query_opt(
+                "SELECT 1 FROM improvement_keep_rate_schedules
+                  WHERE repo_id = $1 AND runs_as = $2 AND enabled",
+                &[&due.repo, &due.runs_as],
+            )
+            .await?
+            .is_some())
+    }
+
+    /// Pause the schedule the refused person runs. A schedule a person
+    /// re-enabled meanwhile (as someone else) stays as they left it. The
+    /// refusal's text stays on the attempt row (see `PAUSED_REASON`).
+    async fn pause_keep_rate_schedule<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        due: &DueObservation,
+    ) -> Result<()> {
+        let mut client = self.inner.pool.get().await?;
+        let tx = client.transaction().await?;
+        let paused = tx
+            .execute(
+                "UPDATE improvement_keep_rate_schedules
+                    SET enabled = false, paused_reason = $3, updated_at = clock_timestamp()
+                  WHERE repo_id = $1 AND runs_as = $2 AND enabled",
+                &[&due.repo, &due.runs_as, &PAUSED_REASON],
+            )
+            .await?;
+        if paused == 1 {
+            control
+                .audit_in(
+                    &tx,
+                    &Principal::System,
+                    Action::ManageImprovement,
+                    crate::audit::Outcome::Ok,
+                    crate::service::Target {
+                        team: Some(due.team),
+                        ..crate::service::Target::default()
+                    },
+                    json!({"repo": due.repo, "keep_rate_schedule": "paused",
+                           "runs_as": due.runs_as, "attempt": due.attempt}),
+                )
+                .await?;
+        }
+        tx.commit().await?;
+        Ok(())
     }
 }
 
@@ -464,11 +765,11 @@ mod tests {
             }
         };
         let first = threads
-            .observe_fleet_keep_rate_with(&w.control, &w.dave, "acme", integration, execute)
+            .observe_fleet_keep_rate_with(&w.control, &w.dave, "acme", integration, None, execute)
             .await
             .unwrap();
         let second = threads
-            .observe_fleet_keep_rate_with(&w.control, &w.dave, "acme", integration, execute)
+            .observe_fleet_keep_rate_with(&w.control, &w.dave, "acme", integration, None, execute)
             .await
             .unwrap();
         assert_eq!(first.seq, second.seq);
@@ -502,6 +803,427 @@ mod tests {
         assert_eq!(report["keep_rate"][0]["kept_lines"], 2);
         assert_eq!(report["keep_rate"][0]["eligible_lines"], 3);
         drop(c);
+        drop(threads);
+        w.db.drop_db().await;
+    }
+
+    #[test]
+    fn scheduled_refusals_pause_and_other_failures_retry() {
+        assert_eq!(
+            scheduled_outcome(&Error::Denied("x".into())),
+            ("skipped_access", true)
+        );
+        assert_eq!(
+            scheduled_outcome(&Error::NotFound("x".into())),
+            ("skipped_access", true)
+        );
+        assert_eq!(
+            scheduled_outcome(&Error::Conflict("x".into())),
+            ("unavailable", false)
+        );
+        assert_eq!(
+            scheduled_outcome(&Error::Host("x".into())),
+            ("failed", false)
+        );
+        assert_eq!(
+            scheduled_outcome(&Error::Internal("x".into())),
+            ("uncertain", false)
+        );
+    }
+
+    fn scheduled_threads(w: &test_common::World) -> Threads {
+        Threads::new(
+            w.db.pool.clone(),
+            crate::models::Models::default(),
+            Duration::from_secs(30),
+        )
+        .with_fleet_tools(std::sync::Arc::new(AllowedProject))
+    }
+
+    /// Enable the schedule of the publication's repository as Dave.
+    async fn schedule(w: &test_common::World, integration: Uuid) -> Uuid {
+        let c = w.db.connect().await;
+        let repo: Uuid = c
+            .query_one(
+                "SELECT t.repo_id FROM fleet_integrations g
+                   JOIN fleet_attempts a ON a.id = g.attempt_id
+                   JOIN threads t ON t.id = a.worker_thread WHERE g.id = $1",
+                &[&integration],
+            )
+            .await
+            .unwrap()
+            .get(0);
+        drop(c);
+        w.control
+            .set_keep_rate_schedule(&w.dave, "acme", repo, true)
+            .await
+            .unwrap();
+        repo
+    }
+
+    /// The attempts of one integration, oldest first: (outcome, runs_as).
+    async fn attempts(w: &test_common::World, integration: Uuid) -> Vec<(Option<String>, Uuid)> {
+        let c = w.db.connect().await;
+        c.query(
+            "SELECT outcome, runs_as FROM improvement_keep_rate_attempts
+              WHERE integration_id = $1 ORDER BY id",
+            &[&integration],
+        )
+        .await
+        .unwrap()
+        .iter()
+        .map(|row| (row.get(0), row.get(1)))
+        .collect()
+    }
+
+    #[tokio::test]
+    async fn scheduled_sweep_records_once_as_the_schedule_person() {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicUsize, Ordering},
+        };
+        let w = test_common::World::new().await;
+        let integration = publication(&w, 8).await;
+        let repo = schedule(&w, integration).await;
+        let threads = scheduled_threads(&w);
+        let calls = Arc::new(AtomicUsize::new(0));
+        let execute = |_: Uuid, _: String, request: Vec<u8>| {
+            let calls = calls.clone();
+            async move {
+                calls.fetch_add(1, Ordering::SeqCst);
+                let request: serde_json::Value = serde_json::from_slice(&request).unwrap();
+                let response = json!({"status":"available","origin_commit":request["proposal"],"observed_head":"d".repeat(40),"kept":2,"eligible_lines":3,"method":"git-blame-rename-v1"});
+                Ok(crate::fleet::integration::CommandResult {
+                    status: Some(0),
+                    stdout: serde_json::to_vec(&response).unwrap(),
+                    stderr: Vec::new(),
+                })
+            }
+        };
+        let first = threads
+            .observe_scheduled_keep_rates_with(&w.control, execute)
+            .await
+            .unwrap();
+        let second = threads
+            .observe_scheduled_keep_rates_with(&w.control, execute)
+            .await
+            .unwrap();
+        assert_eq!(
+            (first, second),
+            (1, 0),
+            "a measured integration is not due again"
+        );
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        let dave = w.dave.user_id().unwrap();
+        assert_eq!(
+            attempts(&w, integration).await,
+            vec![(Some("recorded".to_owned()), dave)]
+        );
+        let c = w.db.connect().await;
+        let measured: i64 = c
+            .query_one(
+                "SELECT count(*) FROM improvement_signal_observations
+                  WHERE signal_kind = 'improvement.keep_rate' AND repo_id = $1",
+                &[&repo],
+            )
+            .await
+            .unwrap()
+            .get(0);
+        assert_eq!(measured, 1);
+        drop(c);
+        drop(threads);
+        w.db.drop_db().await;
+    }
+
+    // A published integration is immutable (fleet_history_rules, 0052), so
+    // each age is its own fixture rather than an aged-in-place row.
+    #[tokio::test]
+    async fn scheduled_sweep_skips_publications_younger_than_seven_days() {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicUsize, Ordering},
+        };
+        let w = test_common::World::new().await;
+        let young = publication(&w, 6).await;
+        schedule(&w, young).await;
+        let threads = scheduled_threads(&w);
+        let calls = Arc::new(AtomicUsize::new(0));
+        let execute = |_: Uuid, _: String, request: Vec<u8>| {
+            let calls = calls.clone();
+            async move {
+                calls.fetch_add(1, Ordering::SeqCst);
+                available(&request)
+            }
+        };
+        assert_eq!(
+            threads
+                .observe_scheduled_keep_rates_with(&w.control, execute)
+                .await
+                .unwrap(),
+            0
+        );
+        assert_eq!(calls.load(Ordering::SeqCst), 0, "six days is not due");
+        assert!(attempts(&w, young).await.is_empty());
+        assert_eq!(keep_rate_events(&w).await, 0);
+        drop(threads);
+        w.db.drop_db().await;
+    }
+
+    #[tokio::test]
+    async fn scheduled_sweep_spaces_unavailable_retries_a_day_apart() {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicUsize, Ordering},
+        };
+        let w = test_common::World::new().await;
+        let aged = publication(&w, 8).await;
+        schedule(&w, aged).await;
+        let threads = scheduled_threads(&w);
+        let calls = Arc::new(AtomicUsize::new(0));
+        let execute = |_: Uuid, _: String, _: Vec<u8>| {
+            let calls = calls.clone();
+            async move {
+                calls.fetch_add(1, Ordering::SeqCst);
+                Ok(crate::fleet::integration::CommandResult {
+                    status: Some(0),
+                    stdout: br#"{"status":"unavailable","reason":"missing"}"#.to_vec(),
+                    stderr: Vec::new(),
+                })
+            }
+        };
+        for _ in 0..2 {
+            threads
+                .observe_scheduled_keep_rates_with(&w.control, execute)
+                .await
+                .unwrap();
+        }
+        assert_eq!(
+            calls.load(Ordering::SeqCst),
+            1,
+            "an unavailable result waits a day"
+        );
+        let dave = w.dave.user_id().unwrap();
+        assert_eq!(
+            attempts(&w, aged).await,
+            vec![(Some("unavailable".to_owned()), dave)]
+        );
+        drop(threads);
+        w.db.drop_db().await;
+    }
+
+    #[tokio::test]
+    async fn scheduled_sweep_pauses_when_the_person_loses_access() {
+        let w = test_common::World::new().await;
+        let integration = publication(&w, 8).await;
+        let repo = schedule(&w, integration).await;
+        let dave = w.dave.user_id().unwrap();
+        let c = w.db.connect().await;
+        c.execute("DELETE FROM machine_grants WHERE user_id = $1", &[&dave])
+            .await
+            .unwrap();
+        drop(c);
+        let threads = scheduled_threads(&w);
+        let execute = |_: Uuid, _: String, request: Vec<u8>| async move {
+            let request: serde_json::Value = serde_json::from_slice(&request).unwrap();
+            let response = json!({"status":"available","origin_commit":request["proposal"],"observed_head":"d".repeat(40),"kept":2,"eligible_lines":3,"method":"git-blame-rename-v1"});
+            Ok(crate::fleet::integration::CommandResult {
+                status: Some(0),
+                stdout: serde_json::to_vec(&response).unwrap(),
+                stderr: Vec::new(),
+            })
+        };
+        assert_eq!(
+            threads
+                .observe_scheduled_keep_rates_with(&w.control, execute)
+                .await
+                .unwrap(),
+            0
+        );
+        assert_eq!(
+            attempts(&w, integration).await,
+            vec![(Some("skipped_access".to_owned()), dave)]
+        );
+        let c = w.db.connect().await;
+        let row = c
+            .query_one(
+                "SELECT enabled, paused_reason IS NOT NULL FROM improvement_keep_rate_schedules
+                  WHERE repo_id = $1",
+                &[&repo],
+            )
+            .await
+            .unwrap();
+        assert!(!row.get::<_, bool>(0), "a refused schedule is paused");
+        assert!(row.get::<_, bool>(1), "and says why");
+        let recorded: i64 = c
+            .query_one(
+                "SELECT count(*) FROM thread_events WHERE kind = 'improvement.keep_rate'",
+                &[],
+            )
+            .await
+            .unwrap()
+            .get(0);
+        assert_eq!(recorded, 0);
+        drop(c);
+        drop(threads);
+        w.db.drop_db().await;
+    }
+
+    fn available(request: &[u8]) -> Result<crate::fleet::integration::CommandResult> {
+        let request: serde_json::Value = serde_json::from_slice(request).unwrap();
+        let response = json!({"status":"available","origin_commit":request["proposal"],"observed_head":"d".repeat(40),"kept":2,"eligible_lines":3,"method":"git-blame-rename-v1"});
+        Ok(crate::fleet::integration::CommandResult {
+            status: Some(0),
+            stdout: serde_json::to_vec(&response).unwrap(),
+            stderr: Vec::new(),
+        })
+    }
+
+    async fn keep_rate_events(w: &test_common::World) -> i64 {
+        let c = w.db.connect().await;
+        c.query_one(
+            "SELECT count(*) FROM thread_events WHERE kind = 'improvement.keep_rate'",
+            &[],
+        )
+        .await
+        .unwrap()
+        .get(0)
+    }
+
+    #[tokio::test]
+    async fn disabling_during_an_observation_discards_its_result() {
+        let w = test_common::World::new().await;
+        let integration = publication(&w, 8).await;
+        let repo = schedule(&w, integration).await;
+        let threads = scheduled_threads(&w);
+        // The person disables the schedule while the helper runs remotely.
+        let control = &w.control;
+        let dave = &w.dave;
+        let execute = |_: Uuid, _: String, request: Vec<u8>| async move {
+            control
+                .set_keep_rate_schedule(dave, "acme", repo, false)
+                .await
+                .unwrap();
+            available(&request)
+        };
+        assert_eq!(
+            threads
+                .observe_scheduled_keep_rates_with(&w.control, execute)
+                .await
+                .unwrap(),
+            0
+        );
+        let dave_id = w.dave.user_id().unwrap();
+        assert_eq!(
+            attempts(&w, integration).await,
+            vec![(Some("stopped".to_owned()), dave_id)]
+        );
+        assert_eq!(keep_rate_events(&w).await, 0, "the result was discarded");
+        let schedule = w
+            .control
+            .keep_rate_schedule(&w.dave, "acme", repo)
+            .await
+            .unwrap();
+        assert_eq!(schedule["schedule"]["enabled"], false);
+        assert!(
+            schedule["schedule"]["paused_reason"].is_null(),
+            "a stop is the person's, not a pause"
+        );
+        drop(threads);
+        w.db.drop_db().await;
+    }
+
+    #[tokio::test]
+    async fn reassigning_during_an_observation_hands_the_next_attempt_to_the_new_person() {
+        let w = test_common::World::new().await;
+        let integration = publication(&w, 8).await;
+        let repo = schedule(&w, integration).await;
+        let threads = scheduled_threads(&w);
+        let alice_id = w.alice.user_id().unwrap();
+        let db = &w.db;
+        // Another person takes the schedule over mid-observation. Alice is an
+        // ordinary member, so her own observation is then refused.
+        let execute = |_: Uuid, _: String, request: Vec<u8>| async move {
+            let c = db.connect().await;
+            c.execute(
+                "UPDATE improvement_keep_rate_schedules SET runs_as = $2, updated_by = $2
+                  WHERE repo_id = $1",
+                &[&repo, &alice_id],
+            )
+            .await
+            .unwrap();
+            available(&request)
+        };
+        assert_eq!(
+            threads
+                .observe_scheduled_keep_rates_with(&w.control, execute)
+                .await
+                .unwrap(),
+            0
+        );
+        let dave_id = w.dave.user_id().unwrap();
+        assert_eq!(
+            attempts(&w, integration).await,
+            vec![
+                (Some("stopped".to_owned()), dave_id),
+                (Some("skipped_access".to_owned()), alice_id),
+            ],
+            "a stopped attempt neither waits a day nor keeps the old person's authority"
+        );
+        assert_eq!(keep_rate_events(&w).await, 0);
+        drop(threads);
+        w.db.drop_db().await;
+    }
+
+    #[tokio::test]
+    async fn the_schedule_status_hides_attempts_on_machines_the_reader_cannot_view() {
+        let w = test_common::World::new().await;
+        let integration = publication(&w, 8).await;
+        let repo = schedule(&w, integration).await;
+        let threads = scheduled_threads(&w);
+        let execute = |_: Uuid, _: String, _: Vec<u8>| async move {
+            Ok(crate::fleet::integration::CommandResult {
+                status: Some(0),
+                stdout: br#"{"status":"unavailable","reason":"missing"}"#.to_vec(),
+                stderr: Vec::new(),
+            })
+        };
+        threads
+            .observe_scheduled_keep_rates_with(&w.control, execute)
+            .await
+            .unwrap();
+        // Alice becomes a team administrator without any machine grant.
+        let alice_id = w.alice.user_id().unwrap();
+        let c = w.db.connect().await;
+        c.execute(
+            "UPDATE team_members SET role = 'admin' WHERE team_id = $1 AND user_id = $2",
+            &[&w.team.id, &alice_id],
+        )
+        .await
+        .unwrap();
+        drop(c);
+
+        let dave = w
+            .control
+            .keep_rate_schedule(&w.dave, "acme", repo)
+            .await
+            .unwrap();
+        assert_eq!(dave["attempts"].as_array().unwrap().len(), 1);
+        assert_eq!(dave["attempts"][0]["integration_id"], json!(integration));
+        assert!(dave["attempts"][0].get("visible").is_none());
+        assert_eq!(dave["attempts_not_shown"], 0);
+
+        let alice = w
+            .control
+            .keep_rate_schedule(&w.alice, "acme", repo)
+            .await
+            .unwrap();
+        assert_eq!(alice["attempts"], json!([]));
+        assert_eq!(alice["attempts_not_shown"], 1);
+        let text = alice.to_string();
+        assert!(
+            !text.contains(&integration.to_string()) && !text.contains("unavailable"),
+            "no integration or error detail from an unviewable machine: {text}"
+        );
         drop(threads);
         w.db.drop_db().await;
     }

@@ -371,6 +371,7 @@ python3 -I -c 'import base64,json,subprocess,sys; print(json.dumps({{"base":subp
             max_output_tokens: 1024,
             timeout_secs: 120,
             prompt_cache: None,
+            edit_format: None,
         };
         let threads = Threads::new(
             self.db.pool.clone(),

@@ -70,6 +70,7 @@ mod fleet_wakeup;
 mod goals;
 mod heartbox;
 mod history_search;
+mod improvement_critic;
 mod improvement_observer;
 mod journal;
 mod loops;
@@ -117,6 +118,8 @@ pub use sessions::{
 };
 
 pub use fleet::{BoundFleetCommand, FleetTools, HomeIntegrationExecutor};
+pub use improvement_critic::CRITIC_SWEEP_EVERY;
+pub use improvement_observer::KEEP_RATE_SWEEP_EVERY;
 
 pub use boards::{MAX_POST_CHARS, MAX_POSTS, NewBoard, NewPost};
 pub use compaction::CompactionEnd;
@@ -975,7 +978,17 @@ impl Threads {
                     .is_some_and(|names| names.iter().any(|name| name.as_str() == Some(s.name)))
             });
         }
+        tools::for_edit_format(&mut specs, self.edit_format(thread));
         specs
+    }
+
+    /// The `edit_file` form the thread's model is configured for, if any.
+    /// A model outside this registry (a provider's own) has none.
+    fn edit_format(&self, thread: &Thread) -> Option<crate::improvement::EditFormat> {
+        self.inner
+            .models
+            .get(&thread.model)
+            .and_then(|model| model.config.edit_format)
     }
 
     // ---- requests ---------------------------------------------------------

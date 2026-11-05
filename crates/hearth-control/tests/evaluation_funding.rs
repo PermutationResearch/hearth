@@ -44,6 +44,7 @@ fn config(url: String) -> ModelConfig {
         max_output_tokens: 256,
         timeout_secs: 10,
         prompt_cache: Some(false),
+        edit_format: None,
     }
 }
 

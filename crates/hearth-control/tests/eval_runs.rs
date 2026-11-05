@@ -40,6 +40,7 @@ fn model(name: &str, base_url: &str) -> ModelConfig {
         max_output_tokens: 256,
         timeout_secs: 30,
         prompt_cache: None,
+        edit_format: None,
     }
 }
 
@@ -80,6 +81,14 @@ impl World {
                         ModelConfig {
                             timeout_secs: 120,
                             ..model("judge", &urls.2)
+                        },
+                        // Offered a model-specific tool block, which the eval
+                        // arms do not build: no verdict may cover it.
+                        ModelConfig {
+                            edit_format: Some(
+                                hearth_control::improvement::EditFormat::StringReplace,
+                            ),
+                            ..model("edit", &urls.2)
                         },
                     ],
                     Some("chat"),
@@ -533,6 +542,46 @@ async fn a_run_calls_each_arm_in_turn_and_reaches_the_gates_verdict() {
     assert!(ledger.iter().all(|(p, user, outcome)| {
         p == "eval" && Some(*user) == alice.user_id() && outcome == "ok"
     }));
+}
+
+#[tokio::test]
+async fn a_model_with_its_own_edit_format_is_neither_evaluated_nor_given_a_verdict() {
+    let (w, id, alice) = decisive(0).await;
+    w.advance().await;
+    let run = w.run(&alice, id).await;
+    let threads = &w.h.app.threads;
+    let control = &w.h.app.control;
+    match threads
+        .eval_verdict(
+            control,
+            &alice,
+            "acme",
+            "core",
+            &run.candidate,
+            "edit",
+            None,
+        )
+        .await
+    {
+        Err(Error::Invalid(why)) => assert!(why.contains("edit_format"), "{why}"),
+        other => panic!("a verdict lookup on an edit_format model must refuse: {other:?}"),
+    }
+    let started = threads
+        .start_eval_run(
+            control,
+            &alice,
+            "acme",
+            "core",
+            NewRun {
+                model: Some("edit".into()),
+                ..run_of(json!({}), 1, 1_000_000)
+            },
+        )
+        .await;
+    assert!(
+        matches!(&started, Err(Error::Invalid(why)) if why.contains("edit_format")),
+        "a run on an edit_format model must refuse: {started:?}"
+    );
 }
 
 #[tokio::test]

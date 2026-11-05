@@ -261,6 +261,7 @@ impl GatewayKeys {
             max_output_tokens: 1024,
             timeout_secs: 30,
             prompt_cache: None,
+            edit_format: None,
         }
     }
 }

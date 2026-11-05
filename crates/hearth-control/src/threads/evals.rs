@@ -290,15 +290,36 @@ fn case_set_digest(cases: &[CaseRow]) -> String {
     format!("sha256:{}", hex(&hash.finalize()))
 }
 
-/// A model's binding: its kind, URL and provider id, digested.
+/// A model's binding: its kind, URL and provider id, and its edit format
+/// when it has one, digested. The edit format changes the tools the model's
+/// threads are offered, so setting or changing it makes earlier verdicts
+/// stale. It is appended only when set, so a binding recorded before it
+/// existed still matches.
 fn binding(model: &Model) -> String {
     let c = &model.config;
-    format!(
-        "sha256:{}",
-        hex(&Sha256::digest(
-            format!("{:?}|{}|{}", c.kind, c.base_url, c.model).as_bytes()
-        ))
-    )
+    let mut bound = format!("{:?}|{}|{}", c.kind, c.base_url, c.model);
+    if let Some(format) = c.edit_format {
+        bound.push_str("|edit_format=");
+        bound.push_str(format.as_str());
+    }
+    format!("sha256:{}", hex(&Sha256::digest(bound.as_bytes())))
+}
+
+/// Eval arms are built from the global tool block (`specs()`), not the
+/// model-specific one its threads are offered (`specs_for`). A verdict on a
+/// model with its own edit format would therefore cover tools its threads
+/// never see, so none is started or reported until the arms evaluate the
+/// model's own tool block.
+fn refuse_model_specific_tools(model: &Model) -> Result<()> {
+    match model.config.edit_format {
+        None => Ok(()),
+        Some(format) => Err(Error::Invalid(format!(
+            "model {} sets edit_format = \"{}\": evals do not evaluate model-specific \
+             tool blocks yet, so no verdict can cover it",
+            model.config.name,
+            format.as_str()
+        ))),
+    }
 }
 
 /// The tools with a configuration's descriptions, or its whole tool set.
@@ -850,6 +871,7 @@ impl Threads {
             .models
             .get(&name)
             .ok_or_else(|| Error::Invalid(format!("model {name} is not configured")))?;
+        refuse_model_specific_tools(&model)?;
         let tools = tools::definitions(&self.specs());
         let configured = self.configured_names();
         if let Some(unknown) = new
@@ -1038,6 +1060,7 @@ impl Threads {
         let Some(configured) = self.inner.models.get(model) else {
             return Ok(None);
         };
+        refuse_model_specific_tools(&configured)?;
         let tools = tools::definitions(&self.specs());
         let client = self.inner.pool.get().await?;
         let row = suite_row(&*client, team.id, suite, false).await?;
@@ -1143,6 +1166,9 @@ impl Threads {
                 mode: stored_mode(mode)?,
                 budget_tokens: run.get(8),
             };
+            // Still reported stale; not queued while its model cannot be
+            // evaluated (refuse_model_specific_tools), which would refuse it.
+            let evaluable = refuse_model_specific_tools(&model).is_ok();
             stale.push((
                 StaleVerdict {
                     run: run.get(0),
@@ -1152,6 +1178,7 @@ impl Threads {
                     grading,
                 },
                 rerun,
+                evaluable,
             ));
         }
         drop(client);
@@ -1159,8 +1186,8 @@ impl Threads {
             stale: Vec::new(),
             queued: Vec::new(),
         };
-        for (verdict, rerun) in stale {
-            if !dry_run {
+        for (verdict, rerun, evaluable) in stale {
+            if !dry_run && evaluable {
                 recheck.queued.push(
                     self.start_eval_run(control, who, team, suite, rerun)
                         .await?,
@@ -1970,5 +1997,52 @@ impl Threads {
         self.team_note_check(control, who, team, &text)
             .await
             .map(Some)
+    }
+}
+
+#[cfg(test)]
+mod edit_format_tests {
+    use super::*;
+    use crate::improvement::EditFormat;
+    use crate::models::ModelConfig;
+
+    fn model(edit_format: Option<&str>) -> Arc<Model> {
+        let extra = edit_format
+            .map(|f| format!("edit_format = '{f}'\n"))
+            .unwrap_or_default();
+        let config: ModelConfig = toml::from_str(&format!(
+            "name = 'chat'\nkind = 'openai-compatible'\nbase_url = 'http://127.0.0.1:9/v1'\nmodel = 'm'\n{extra}"
+        ))
+        .unwrap();
+        Models::from_config(&[config], None, None)
+            .unwrap()
+            .get("chat")
+            .unwrap()
+    }
+
+    #[test]
+    fn a_binding_without_an_edit_format_is_the_one_recorded_before() {
+        let recorded = format!(
+            "sha256:{}",
+            hex(&Sha256::digest(b"OpenaiCompatible|http://127.0.0.1:9/v1|m"))
+        );
+        assert_eq!(binding(&model(None)), recorded);
+    }
+
+    #[test]
+    fn an_edit_format_changes_the_binding_and_refuses_evaluation() {
+        let plain = model(None);
+        let narrowed = model(Some("string_replace"));
+        assert_eq!(narrowed.config.edit_format, Some(EditFormat::StringReplace));
+        assert_ne!(
+            binding(&plain),
+            binding(&narrowed),
+            "earlier verdicts go stale"
+        );
+        assert!(refuse_model_specific_tools(&plain).is_ok());
+        assert!(matches!(
+            refuse_model_specific_tools(&narrowed),
+            Err(Error::Invalid(why)) if why.contains("edit_format")
+        ));
     }
 }
