@@ -103,6 +103,12 @@ paths reach the same code but have no Rust test of their own.
 **Limit:** a detached command still running on the machine stays running after this. The
 call is `uncertain` and its text says to check the machine, but nothing stops the process.
 
+**Second attempt, 12:17:** fcnest was stopped and rebooted, with a clean journal recovery and
+fsck. Six test files were started at `-j 1`, and the 4 GiB guard stopped cargo 2m40s later,
+during compilation, so no test ran. Swap went from 6 to 9 GB in that time. Then another
+LaCie-backed VM, `hearthtest`, started, and the Mac fell to 2.1 GiB free with fcnest stopped.
+The wider files and clippy remain not run.
+
 **Correction to the first entry's session report:** "critic" does exist on this branch:
 `CriticVerdict` and `gate()` in `crates/hearth-control/src/improvement.rs`. The search that
 missed it used `critic\b`, which cannot match `CriticVerdict`. This model does not cover it.
