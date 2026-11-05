@@ -27,12 +27,16 @@ def add(name, data, mode=0o755, uid=0, gid=0, kind=stat.S_IFREG, major=0, minor=
     files[name] = (kind | mode, data, uid, gid, major, minor)
 
 
-def binary(path):
+def binary(path, destination=None):
     source = Path(path)
     if not source.is_file():
         raise RuntimeError(f'missing guest binary: {path}')
-    add(path, source.read_bytes())
-    result = subprocess.run(['ldd', path], text=True, capture_output=True, check=True)
+    add(destination or path, source.read_bytes())
+    result = subprocess.run(['ldd', path], text=True, capture_output=True)
+    if result.returncode and 'not a dynamic executable' in result.stdout + result.stderr:
+        return
+    if result.returncode:
+        raise RuntimeError(f'cannot inspect dependencies for {path}: {result.stderr}')
     if 'not found' in result.stdout:
         raise RuntimeError(f'missing dependency for {path}: {result.stdout}')
     for lib in re.findall(r'(?<!\S)(/[^\s()]+)', result.stdout):
@@ -41,13 +45,16 @@ def binary(path):
             add(lib, library.read_bytes(), 0o755)
 
 
-for executable in ['/usr/sbin/sshd', '/usr/lib/openssh/sshd-session', '/bin/bash', '/usr/bin/env', '/usr/bin/setpriv', '/usr/bin/setsid']:
+for executable in ['/usr/sbin/sshd', '/bin/bash', '/usr/bin/env', '/usr/bin/setpriv', '/usr/bin/setsid']:
     binary(executable)
+optional_session = Path('/usr/lib/openssh/sshd-session')
+if optional_session.is_file():
+    binary(str(optional_session))
 optional_auth = Path('/usr/lib/openssh/sshd-auth')
 if optional_auth.is_file():
     binary(str(optional_auth))
 add('/bin/busybox', (seed/'busybox').read_bytes())
-add('/usr/local/libexec/hearth-script', (seed/'hearth-script').read_bytes())
+binary(str(seed/'hearth-script'), '/usr/local/libexec/hearth-script')
 add('/init', (seed/'ssh-init.sh').read_bytes())
 add('/principal-handler', (seed/'principal-handler.sh').read_bytes())
 add('/dev/console', b'', 0o600, kind=stat.S_IFCHR, major=5, minor=1)

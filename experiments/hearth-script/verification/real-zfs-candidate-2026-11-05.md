@@ -24,3 +24,29 @@ in the coordinating workspace. The guest had no nested KVM device. These
 checks do not qualify Firecracker on this host, a production storage host,
 physical power loss, or the remaining agent-authority and enterprise MCP gates.
 Script and enterprise MCP remain disabled pending their respective gates.
+
+## Firecracker and SSH rerun
+
+A second boot enabled QEMU/TCG emulated virtualization and nested KVM. With
+Firecracker v1.17.0 and the previously recorded CI kernel, the following
+ignored tests each passed once using fresh disposable PostgreSQL databases:
+
+- `customer_mcp_approval_firecracker_and_real_zfs`;
+- `customer_mcp_firecracker_and_zfs_over_pinned_host_ssh`;
+- `customer_mcp_firecracker_zfs_over_pinned_ssh`;
+- `customer_large_mcp_results_resume_through_firecracker_and_zfs` (483.77 s,
+  18 snapshot reads).
+
+The certificate-authenticated guest SSH test initially failed before approval.
+A direct certificate-authenticated diagnostic identified the missing
+`libgcc_s.so.1` in the test initramfs. The fixture builder now includes the
+runner's shared libraries and tolerates distributions where `sshd-session` is
+not a separate executable; the previously failing test passed after that fix.
+The fixture used an Ubuntu 24.04 guest and a minimal Firecracker initramfs.
+
+The logs, including the failed test, are archived at
+`outputs/hearth-code-mode-reconciliation-20261104/firecracker-zfs-evidence-20261105.tar.gz`
+in the coordinating workspace. These tests use simulated model and MCP
+services, test-only networking and a disposable host, and do not qualify the
+production guest, jailer, host, power-loss behavior, or outstanding authority
+and enterprise MCP security work.
