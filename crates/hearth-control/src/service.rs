@@ -30,6 +30,7 @@ mod approval_rules;
 mod billing;
 mod heartbox;
 mod notes;
+mod script_collection;
 mod skills;
 pub mod task_evidence;
 mod templates;

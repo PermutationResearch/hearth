@@ -52,6 +52,32 @@ impl Threads {
         specs: &[Spec],
         cancelled: &mut watch::Receiver<Option<Principal>>,
     ) -> Result<Option<Ending>> {
+        self.resolve_selected_calls(thread, started_seq, specs, cancelled, None)
+            .await
+    }
+
+    /// Resolve a nested call without scanning its still-running parent or siblings.
+    #[cfg(feature = "script-exec")]
+    pub(super) async fn resolve_child_call(
+        &self,
+        thread: &Thread,
+        started_seq: i64,
+        call_id: &str,
+        specs: &[Spec],
+        cancelled: &mut watch::Receiver<Option<Principal>>,
+    ) -> Result<Option<Ending>> {
+        self.resolve_selected_calls(thread, started_seq, specs, cancelled, Some(call_id))
+            .await
+    }
+
+    async fn resolve_selected_calls(
+        &self,
+        thread: &Thread,
+        started_seq: i64,
+        specs: &[Spec],
+        cancelled: &mut watch::Receiver<Option<Principal>>,
+        selected: Option<&str>,
+    ) -> Result<Option<Ending>> {
         let calls = {
             let mut client = self.inner.pool.get().await?;
             let tx = client.transaction().await?;
@@ -75,8 +101,10 @@ impl Threads {
                        LEFT JOIN thread_events e ON e.thread_id = c.thread_id AND e.seq = c.reply_seq
                       WHERE c.thread_id = $1 AND c.run_seq = $2
                         AND c.state IN ('proposed', 'pending_approval', 'approved', 'running')
+                        AND ($3::text IS NULL OR c.call_id = $3)
+                        AND ($3::text IS NOT NULL OR e.kind IS DISTINCT FROM 'script.child.proposed')
                       ORDER BY c.reply_seq, c.position",
-                    &[&thread.id, &started_seq],
+                    &[&thread.id, &started_seq, &selected],
                 )
                 .await?;
             tx.commit().await?;
@@ -99,6 +127,22 @@ impl Threads {
             let filtered: bool = row.get(5);
             match state.as_str() {
                 "running" => {
+                    #[cfg(feature = "script-exec")]
+                    if selected.is_none() && tool == "exec" && self.script_exec_enabled() {
+                        if let Some(ending) = Box::pin(self.drive_script_exec(
+                            thread,
+                            &call_id,
+                            &arguments,
+                            started_seq,
+                            specs,
+                            cancelled,
+                        ))
+                        .await?
+                        {
+                            return Ok(Some(ending));
+                        }
+                        continue;
+                    }
                     // Its control plane stopped mid-call. A detached one is
                     // collected from the machine; one that only reads runs
                     // again (tools::Replay); any other never does.
@@ -350,6 +394,64 @@ impl Threads {
             .iter()
             .find(|s| s.name == tool)
             .ok_or_else(|| Error::Internal(format!("no tool {tool}")))?;
+        // Capacity waits happen before final validation and admission. A
+        // queued call must see the latest access and approval rules.
+        #[cfg(feature = "script-exec")]
+        let gateway_permit = if let Some(gateway) = self.gateway_for(thread, tool) {
+            let reservation = if cancelled.borrow().is_some() {
+                None
+            } else {
+                tokio::select! {
+                    biased;
+                    _ = cancelled.changed() => None,
+                    permit = gateway.reserve(super::script_gateway::GatewayScope::thread(thread), tool) => Some(permit),
+                }
+            };
+            let Some(permit) = reservation else {
+                let by = cancelled.borrow().clone();
+                let mut outcome = Outcome::error("Gateway call cancelled before dispatch.");
+                outcome.cancelled = true;
+                self.call_result(thread, call_id, tool, "cancelled", &outcome)
+                    .await?;
+                return Ok(Some(Ending::Cancelled(by)));
+            };
+            let Some(permit) = permit else {
+                self.call_result(
+                    thread,
+                    call_id,
+                    tool,
+                    "denied",
+                    &Outcome::error("Gateway is no longer available."),
+                )
+                .await?;
+                return Ok(None);
+            };
+            Some(permit)
+        } else {
+            None
+        };
+        // Validate before the transaction's final access and policy checks, so
+        // a slow schema check cannot leave an admitted call with stale rules.
+        #[cfg(feature = "script-exec")]
+        if let Some(gateway) = self.gateway_for(thread, tool)
+            && !gateway.validate(
+                super::script_gateway::GatewayScope::thread(thread),
+                tool,
+                arguments,
+            )
+        {
+            self.call_result(
+                thread,
+                call_id,
+                tool,
+                "denied",
+                &Outcome::error(
+                    "Gateway arguments are invalid or the tool is no longer available.",
+                ),
+            )
+            .await?;
+            return Ok(None);
+        }
         let pinned = {
             let mut client = self.inner.pool.get().await?;
             let tx = client.transaction().await?;
@@ -358,6 +460,19 @@ impl Threads {
                 .await?
                 .or_else(|| cancelled.borrow().clone())
             {
+                #[cfg(feature = "script-exec")]
+                if gateway_permit.is_some() {
+                    tx.execute(
+                        "UPDATE thread_tool_calls SET state='cancelled', finished_at=clock_timestamp() WHERE thread_id=$1 AND call_id=$2",
+                        &[&thread.id, &call_id],
+                    ).await?;
+                    let event = insert_event(&tx, thread.id, &Principal::System, "tool.result", json!({
+                        "call_id": call_id, "tool": tool, "state": "cancelled", "is_error": true,
+                        "output": "Gateway call cancelled before dispatch.", "reconciliation_required": false,
+                    })).await?;
+                    tx.commit().await?;
+                    self.publish(thread.id, Live::Event(event));
+                }
                 return Ok(Some(Ending::Cancelled(Some(by))));
             }
             let row = tx.query_one(
@@ -476,8 +591,36 @@ impl Threads {
             self.publish(thread.id, Live::Event(event));
             pinned
         };
-        self.run_admitted(thread, call_id, tool, arguments, spec, pinned, cancelled)
-            .await
+        #[cfg(feature = "script-exec")]
+        if tool == "exec" && self.script_exec_enabled() {
+            let run_seq: i64 = self
+                .inner
+                .pool
+                .get()
+                .await?
+                .query_one(
+                    "SELECT run_seq FROM thread_tool_calls WHERE thread_id=$1 AND call_id=$2",
+                    &[&thread.id, &call_id],
+                )
+                .await?
+                .get(0);
+            return Box::pin(
+                self.drive_script_exec(thread, call_id, arguments, run_seq, specs, cancelled),
+            )
+            .await;
+        }
+        self.run_admitted(
+            thread,
+            call_id,
+            tool,
+            arguments,
+            spec,
+            pinned,
+            #[cfg(feature = "script-exec")]
+            gateway_permit,
+            cancelled,
+        )
+        .await
     }
 
     /// Run again a call that only reads, which its control plane stopped in
@@ -603,8 +746,18 @@ impl Threads {
             },
         )
         .await;
-        self.run_admitted(thread, call_id, tool, arguments, spec, false, cancelled)
-            .await
+        self.run_admitted(
+            thread,
+            call_id,
+            tool,
+            arguments,
+            spec,
+            false,
+            #[cfg(feature = "script-exec")]
+            None,
+            cancelled,
+        )
+        .await
     }
 
     /// What recovery does with a call its control plane stopped in the
@@ -649,9 +802,20 @@ impl Threads {
         arguments: &Value,
         spec: &Spec,
         pinned: bool,
+        #[cfg(feature = "script-exec")] gateway_permit: Option<
+            super::script_gateway::GatewayPermit,
+        >,
         cancelled: &mut watch::Receiver<Option<Principal>>,
     ) -> Result<Option<Ending>> {
-        let outcome = if spec.machine {
+        #[cfg(feature = "script-exec")]
+        let gateway_outcome = self
+            .run_script_gateway(thread, call_id, tool, arguments, gateway_permit, cancelled)
+            .await;
+        #[cfg(not(feature = "script-exec"))]
+        let gateway_outcome: Option<Outcome> = None;
+        let outcome = if let Some(outcome) = gateway_outcome {
+            outcome
+        } else if spec.machine {
             match self.fleet_command(thread.id).await {
                 Ok(Some(bound)) => {
                     self.run_fleet_machine_tool(bound, thread, tool, arguments, pinned, cancelled)
@@ -738,6 +902,53 @@ impl Threads {
         };
         self.finish_call(thread, call_id, tool, outcome, cancelled)
             .await
+    }
+
+    #[cfg(feature = "script-exec")]
+    async fn run_script_gateway(
+        &self,
+        thread: &Thread,
+        call_id: &str,
+        tool: &str,
+        arguments: &Value,
+        permit: Option<super::script_gateway::GatewayPermit>,
+        cancelled: &mut watch::Receiver<Option<Principal>>,
+    ) -> Option<Outcome> {
+        use super::script_gateway::{GatewayOutcome, GatewayScope};
+        let gateway = self.gateway_for(thread, tool)?;
+        let Some(permit) = permit else {
+            return Some(Outcome::error(
+                "Gateway call lacks an admission reservation.",
+            ));
+        };
+        let scope = GatewayScope::thread(thread);
+        if cancelled.borrow().is_some() {
+            return Some(Outcome {
+                cancelled: true,
+                ..Outcome::error("Gateway call cancelled before dispatch.")
+            });
+        }
+        let result = tokio::select! {
+            biased;
+            _ = cancelled.changed() => GatewayOutcome::Uncertain,
+            result = gateway.dispatch(scope, thread.id, call_id, tool, arguments, permit) => result,
+        };
+        Some(match result {
+            GatewayOutcome::Completed {
+                result,
+                is_error: false,
+            } => Outcome::ok(result.to_string()),
+            GatewayOutcome::Completed {
+                result,
+                is_error: true,
+            } => Outcome::error(result.to_string()),
+            GatewayOutcome::NotDispatched => {
+                Outcome::error("Gateway refused the call before dispatch.")
+            }
+            GatewayOutcome::Uncertain => Outcome::uncertain(
+                "Gateway call may have taken effect; reconciliation is required.",
+            ),
+        })
     }
 
     /// Record a call's result, with its friction, and say whether the run

@@ -38,6 +38,7 @@ pub enum MachineRole {
 pub enum Action {
     CreateTeam,
     EnrollHost,
+    CollectScriptSnapshots,
     ViewTeam,
     ManageMembers,
     ViewAudit,
@@ -100,9 +101,10 @@ pub enum Action {
 }
 
 impl Action {
-    pub const ALL: [Action; 46] = [
+    pub const ALL: [Action; 47] = [
         Action::CreateTeam,
         Action::EnrollHost,
+        Action::CollectScriptSnapshots,
         Action::ViewTeam,
         Action::ManageMembers,
         Action::ViewAudit,
@@ -153,6 +155,7 @@ impl Action {
         match self {
             Action::CreateTeam => "team.create",
             Action::EnrollHost => "host.enroll",
+            Action::CollectScriptSnapshots => "host.script_snapshot.collect",
             Action::ViewTeam => "team.view",
             Action::ManageMembers => "team.members",
             Action::ViewAudit => "audit.view",
@@ -227,7 +230,7 @@ pub fn authorize(subject: &Subject, action: Action) -> Decision {
         | Action::ManageCapacity
         | Action::ManageTemplates => subject.local_admin || subject.instance_admin,
         // A repair the operator runs on the host, against the journal.
-        Action::RepairMemory => subject.local_admin,
+        Action::RepairMemory | Action::CollectScriptSnapshots => subject.local_admin,
         // The local admin may add the first members to a team it created.
         Action::ManageMembers => subject.local_admin || team_admin(subject),
         Action::ViewTeam => subject.team_role.is_some(),

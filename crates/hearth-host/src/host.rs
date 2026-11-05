@@ -9,6 +9,7 @@ mod jail;
 mod network;
 mod presence;
 mod recovery;
+mod script_snapshots;
 mod usage;
 
 use std::fs::{self, File, OpenOptions};
@@ -31,6 +32,7 @@ use crate::{Error, Result, bail};
 
 pub use checkpoint::{Checkpoint, Checkpoints, Consistency, Dropped, Kept, Released, Restored};
 pub use images::{IMPORT_PROPERTY, ImportAttempt, Recovery};
+pub use script_snapshots::{ScriptSnapshotChunk, ScriptSnapshotInventory};
 pub use usage::{MachineUsage, UsageReport, parse_volume_space};
 
 pub const MAX_VCPUS: u8 = 32;
@@ -108,6 +110,8 @@ pub struct Host<S: Sys> {
     launch: LaunchMode,
     filesystem: Option<FilesystemConfig>,
     discard: firecracker::BlockDiscard,
+    script_snapshots: bool,
+    script_snapshot_removal: bool,
 }
 
 impl<S: Sys> Host<S> {
@@ -121,11 +125,31 @@ impl<S: Sys> Host<S> {
             launch,
             filesystem: None,
             discard: firecracker::BlockDiscard::Off,
+            script_snapshots: false,
+            script_snapshot_removal: false,
         }
     }
 
     pub fn with_filesystem(mut self, config: FilesystemConfig) -> Self {
         self.filesystem = Some(config);
+        self
+    }
+
+    /// Enable the explicitly provisioned ZFS-backed script snapshot store.
+    pub fn with_script_snapshots(mut self) -> Self {
+        self.enable_script_snapshots();
+        self
+    }
+
+    /// Enable a preprovisioned store; every operation still checks the mount.
+    pub fn enable_script_snapshots(&mut self) {
+        self.script_snapshots = true;
+    }
+
+    /// Enable removal only when a collector coordinates every writer.
+    /// Disabled by default; enable only after all publishers use the database fence.
+    pub fn with_script_snapshot_removal(mut self) -> Self {
+        self.script_snapshot_removal = true;
         self
     }
 

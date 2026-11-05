@@ -107,6 +107,34 @@ pub enum Request {
         id: String,
         guid: String,
     },
+    /// Append a bounded part of a content-addressed script snapshot.
+    ScriptSnapshotAppend {
+        sha256: String,
+        offset: u64,
+        data: String,
+    },
+    /// Verify and publish an uploaded snapshot.
+    ScriptSnapshotFinish {
+        sha256: String,
+    },
+    /// Read a bounded portion of a published snapshot.
+    ScriptSnapshotRead {
+        sha256: String,
+        offset: u64,
+        limit: usize,
+    },
+    ScriptSnapshotInventory {
+        #[serde(default)]
+        after: Option<String>,
+        limit: usize,
+    },
+    ScriptSnapshotRemove {
+        sha256: String,
+    },
+    ScriptSnapshotRemoveFenced {
+        sha256: String,
+        generation: u64,
+    },
     /// Drop the disk restore `restore` kept, unless it holds a checkpoint
     /// that is not in `retired`.
     DropKept {
@@ -240,6 +268,31 @@ pub fn handle<S: Sys>(host: &Host<S>, req: Request) -> Result<Value> {
         Request::ReleaseCheckpoint { name, id, guid } => Ok(serde_json::to_value(
             host.release_checkpoint(&name, &id, &guid)?,
         )?),
+        Request::ScriptSnapshotAppend {
+            sha256,
+            offset,
+            data,
+        } => Ok(json!({"bytes":host.script_snapshot_append(&sha256, offset, &data)?})),
+        Request::ScriptSnapshotFinish { sha256 } => {
+            Ok(json!({"bytes":host.script_snapshot_finish(&sha256)?}))
+        }
+        Request::ScriptSnapshotRead {
+            sha256,
+            offset,
+            limit,
+        } => Ok(serde_json::to_value(
+            host.script_snapshot_read(&sha256, offset, limit)?,
+        )?),
+        Request::ScriptSnapshotInventory { after, limit } => Ok(serde_json::to_value(
+            host.script_snapshot_inventory(after.as_deref(), limit)?,
+        )?),
+        Request::ScriptSnapshotRemove { .. } => {
+            Err(Error::msg("unfenced snapshot removal is unavailable"))
+        }
+        Request::ScriptSnapshotRemoveFenced { sha256, generation } => {
+            host.script_snapshot_remove_fenced(&sha256, generation)?;
+            Ok(json!({}))
+        }
         Request::Show { name } => view(&host.show(&name)?),
         Request::ResourcePresence { name } => Ok(json!(host.machine_resource_present(&name)?)),
         Request::List {} => {

@@ -58,8 +58,8 @@ pub struct World {
 pub fn deploy_tool(count: Arc<AtomicUsize>) -> Extra {
     Extra {
         spec: Spec {
-            name: "deploy",
-            description: "Deploy the project to an environment.",
+            name: "deploy".into(),
+            description: "Deploy the project to an environment.".into(),
             parameters: json!({
                 "type": "object",
                 "properties": {"env": {"type": "string"}},

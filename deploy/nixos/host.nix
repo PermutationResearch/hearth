@@ -55,6 +55,8 @@ let
     PATH = lib.makeBinPath [ config.boot.zfs.package pkgs.iproute2 pkgs.nftables pkgs.openssh pkgs.util-linux pkgs.coreutils ];
     HEARTH_ROOT = cfg.stateDir;
     HEARTH_POOL = cfg.pool;
+    HEARTH_SCRIPT_SNAPSHOTS = if cfg.scriptSnapshots then "1" else "0";
+    HEARTH_SCRIPT_SNAPSHOT_REMOVAL = if cfg.scriptSnapshotRemoval then "1" else "0";
     HEARTH_FIRECRACKER = "${cfg.firecracker}/bin/firecracker";
     HEARTH_JAILER = "${cfg.firecracker}/bin/jailer";
     HEARTH_JAIL_BASE = cfg.jail.base;
@@ -111,6 +113,8 @@ in
       type = types.str;
       default = "/var/lib/hearth";
     };
+    scriptSnapshots = mkEnableOption "the preprovisioned ZFS script snapshot store";
+    scriptSnapshotRemoval = mkEnableOption "fenced removal of unreferenced script snapshots";
     firecracker = mkOption {
       type = types.package;
       default = pkgs.pkgsStatic.firecracker;
@@ -214,6 +218,10 @@ in
 
   config = mkIf cfg.enable {
     assertions = [
+      {
+        assertion = !cfg.scriptSnapshotRemoval || cfg.scriptSnapshots;
+        message = "services.hearth.host: scriptSnapshotRemoval requires scriptSnapshots.";
+      }
       {
         assertion = cfg.filesystem.appliance != null;
         message = "services.hearth.host: filesystem.appliance must name a pinned fixed libguestfs appliance for this host architecture; no runnable default or host-parser fallback exists.";

@@ -1,5 +1,6 @@
 [workspace]
 members = [
+  "experiments/hearth-script",
   "crates/hearth-host",
   "crates/hearth-control",
   "crates/hearth-cli",

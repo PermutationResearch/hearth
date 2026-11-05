@@ -1,0 +1,1 @@
+const issues = await tools.search({query: "open"}); return issues;

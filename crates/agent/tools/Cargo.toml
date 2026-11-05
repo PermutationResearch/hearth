@@ -13,13 +13,16 @@ path = "src/lib.rs"
 # the capability modules they actually compose; Company OS requests `full`
 # explicitly during its migration from the monolith facade.
 default = []
-full = ["tool-search", "mcp", "schema"]
+full = ["code-mode", "tool-search", "mcp", "schema"]
+code-mode = ["dep:hearth-agent-context"]
 tool-search = []
-mcp = ["tool-search"]
+mcp = ["tool-search", "dep:jsonschema"]
 schema = ["dep:hearth-agent-tools-macros", "dep:schemars"]
 
 [dependencies]
+jsonschema = { version = "=0.58.5", default-features = false, optional = true }
 async-trait = "0.1"
+hearth-agent-context = { path = "../context", optional = true }
 hearth-agent-tools-macros = { path = "../tools-macros", optional = true }
 schemars = { version = "0.8", optional = true }
 serde = { version = "1.0", features = ["derive"] }
@@ -27,6 +30,7 @@ serde_json = { version = "1.0", features = ["raw_value"] }
 thiserror = "1.0"
 
 [dev-dependencies]
+proptest.workspace = true
 tokio = { version = "1.36", features = ["macros", "rt"] }
 
 [lints]

@@ -25,7 +25,7 @@ pub use anthropic::{AnthropicConfig, AnthropicModel};
 pub use generic::{
     GenericHttpConfig, GenericHttpModel, HttpCodec, HttpResponseMode, ProviderAcceptedEvidence,
     ProviderDispatchJournal, ProviderFinishEvidence, ProviderIntentEvidence, ProviderStreamEvent,
-    DEFAULT_MAX_ERROR_PREVIEW_BYTES, DEFAULT_MAX_REQUEST_BODY_BYTES,
+    SseDecoder, SseFrame, DEFAULT_MAX_ERROR_PREVIEW_BYTES, DEFAULT_MAX_REQUEST_BODY_BYTES,
     DEFAULT_MAX_RESPONSE_BODY_BYTES,
 };
 pub use local::{LocalHttpConfig, LocalHttpModel};

@@ -596,8 +596,11 @@ impl RunRow {
 impl Threads {
     /// The tools this control plane configures, by name: what a candidate's
     /// tool set stands in for ([`candidate_tools`]).
-    fn configured_names(&self) -> Vec<&'static str> {
-        self.specs().iter().map(|s| s.name).collect()
+    fn configured_names(&self) -> Vec<String> {
+        self.specs()
+            .into_iter()
+            .map(|s| s.name.into_owned())
+            .collect()
     }
 
     /// Create an empty suite in a team.
@@ -851,7 +854,8 @@ impl Threads {
             .get(&name)
             .ok_or_else(|| Error::Invalid(format!("model {name} is not configured")))?;
         let tools = tools::definitions(&self.specs());
-        let configured = self.configured_names();
+        let configured_names = self.configured_names();
+        let configured: Vec<&str> = configured_names.iter().map(String::as_str).collect();
         if let Some(unknown) = new
             .candidate
             .tools
@@ -1208,7 +1212,8 @@ impl Threads {
         drop(client);
         let overrides: Configuration = serde_json::from_value(row.get(13))
             .map_err(|e| Error::Internal(format!("stored overrides: {e}")))?;
-        let configured = self.configured_names();
+        let configured_names = self.configured_names();
+        let configured: Vec<&str> = configured_names.iter().map(String::as_str).collect();
         let drops = |case: &CaseRow| {
             case.grader
                 .expected_tools()
@@ -1477,7 +1482,8 @@ impl Threads {
                 candidate: row.get::<_, i64>(8) as u64,
             },
         };
-        let configured = self.configured_names();
+        let configured_names = self.configured_names();
+        let configured: Vec<&str> = configured_names.iter().map(String::as_str).collect();
         let cases = client
             .query(
                 &format!("SELECT {CASE_COLUMNS} FROM eval_cases WHERE id = ANY($1) ORDER BY id"),

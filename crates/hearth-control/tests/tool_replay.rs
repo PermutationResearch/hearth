@@ -29,10 +29,11 @@ const SAFE: [&str; 17] = [
 
 #[test]
 fn only_the_reviewed_reading_tools_run_again_after_a_restart() {
-    let mut safe: Vec<&str> = tools::builtin()
+    let specs = tools::builtin();
+    let mut safe: Vec<&str> = specs
         .iter()
         .filter(|s| s.replay_on_restart() == Replay::Safe)
-        .map(|s| s.name)
+        .map(|s| s.name.as_ref())
         .collect();
     safe.sort_unstable();
     assert_eq!(safe, SAFE, "a tool's replay class changed; review it");
@@ -89,8 +90,8 @@ fn project_program_initialization_needs_approval_and_is_never_replayed() {
 #[test]
 fn a_tool_that_changes_something_never_runs_again_whatever_it_declares() {
     let reads = Spec {
-        name: "probe",
-        description: "",
+        name: "probe".into(),
+        description: "".into(),
         parameters: json!({}),
         class: Class::Inside,
         changes: false,

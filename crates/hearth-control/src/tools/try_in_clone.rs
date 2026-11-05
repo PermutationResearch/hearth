@@ -22,8 +22,8 @@ pub const CHANGES_PROBE: &str = "if git rev-parse --is-inside-work-tree >/dev/nu
 
 pub fn spec() -> Spec {
     Spec {
-        name: NAME,
-        description: "Run a shell command in a throwaway copy of this machine, as you, in the same working directory, and get its exit status, its output (cut like bash's) and what it changed there: git status and git diff --stat in a repository, otherwise the files it wrote. The copy is deleted before the result comes back, so nothing the command does reaches this machine; apply what you learn with your usual tools. The copy is a power-cut copy: a file being written at that moment may be torn, so a build directory may need cleaning first. Each call costs machine minutes, counts toward the team's quota while it runs, and takes as long as booting a machine. timeout_secs defaults to 600, at most 1800.",
+        name: NAME.into(),
+        description: "Run a shell command in a throwaway copy of this machine, as you, in the same working directory, and get its exit status, its output (cut like bash's) and what it changed there: git status and git diff --stat in a repository, otherwise the files it wrote. The copy is deleted before the result comes back, so nothing the command does reaches this machine; apply what you learn with your usual tools. The copy is a power-cut copy: a file being written at that moment may be torn, so a build directory may need cleaning first. Each call costs machine minutes, counts toward the team's quota while it runs, and takes as long as booting a machine. timeout_secs defaults to 600, at most 1800.".into(),
         parameters: json!({
             "type": "object",
             "properties": {

@@ -14,8 +14,8 @@ pub const NAME: &str = "expose_port";
 
 pub fn spec() -> Spec {
     Spec {
-        name: NAME,
-        description: "Give the people in this thread a link to a server you started on this machine, such as a dev server, so they can open it in their browser. The server must listen on 127.0.0.1 (or all addresses) at port, inside this machine. Only signed-in people who may view this machine can open the link; there is no public link. It stays open for minutes (default 60, at most 480), until someone revokes it from the machine's page, or until the machine is deleted. WebSockets work, so hot reload does. Requests reach the server with Host localhost:<port>. Call it once the server answers; the link is shown in the thread.",
+        name: NAME.into(),
+        description: "Give the people in this thread a link to a server you started on this machine, such as a dev server, so they can open it in their browser. The server must listen on 127.0.0.1 (or all addresses) at port, inside this machine. Only signed-in people who may view this machine can open the link; there is no public link. It stays open for minutes (default 60, at most 480), until someone revokes it from the machine's page, or until the machine is deleted. WebSockets work, so hot reload does. Requests reach the server with Host localhost:<port>. Call it once the server answers; the link is shown in the thread.".into(),
         parameters: json!({
             "type": "object",
             "properties": {

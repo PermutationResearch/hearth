@@ -120,7 +120,7 @@ fn effect(spec: Option<&Spec>, arguments: &Value) -> Effect {
     };
     if !tools::changes(spec, arguments) {
         Effect::None
-    } else if spec.class == Class::Inside && DISK_ONLY.contains(&spec.name) {
+    } else if spec.class == Class::Inside && DISK_ONLY.contains(&spec.name.as_ref()) {
         Effect::Undone
     } else {
         Effect::Outside

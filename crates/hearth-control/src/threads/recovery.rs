@@ -31,6 +31,14 @@ impl Threads {
                 &[&id, &owner, &lease_interval(self.inner.lease)],
             ).await? else { continue; };
             let blocked: bool = row.get(0);
+            // The thread row lock and the new lease generation fence the old
+            // publisher from committing a child, even if its host I/O is still
+            // finishing. A committed snapshot remains protected by its event.
+            tx.execute(
+                "DELETE FROM script_snapshot_publications WHERE thread_id=$1 AND lease_owner<>$2",
+                &[&id, &owner],
+            )
+            .await?;
             let abandoned = tx
                 .query(
                     "UPDATE model_calls SET outcome = 'abandoned', finished_at = clock_timestamp(),
@@ -84,8 +92,35 @@ impl Threads {
             self.spawn_run(id, owner).await?;
             resumed += 1;
         }
+        self.reconcile_script_snapshot_publications().await?;
         resumed += self.wake_finished_fleets().await?;
         resumed += self.wake_waiting_parents().await?;
         Ok(resumed)
+    }
+
+    /// Remove abandoned upload reservations only after locking and rechecking
+    /// their thread's current lease. Snapshot bytes and journal entries remain.
+    async fn reconcile_script_snapshot_publications(&self) -> Result<()> {
+        let candidates = self.inner.pool.get().await?.query(
+            "SELECT DISTINCT p.thread_id FROM script_snapshot_publications p JOIN threads t ON t.id=p.thread_id
+             WHERE t.state <> 'running' OR t.lease_owner IS DISTINCT FROM p.lease_owner
+                OR t.lease_expires_at <= clock_timestamp()
+             ORDER BY p.thread_id LIMIT 128", &[]).await?;
+        for candidate in candidates {
+            let id: Uuid = candidate.get(0);
+            let mut client = self.inner.pool.get().await?;
+            let tx = client.transaction().await?;
+            lock_ancestry(&tx, id).await?;
+            tx.execute(
+                "DELETE FROM script_snapshot_publications p USING threads t
+                 WHERE p.thread_id=$1 AND t.id=p.thread_id
+                   AND (t.state <> 'running' OR t.lease_owner IS DISTINCT FROM p.lease_owner
+                        OR t.lease_expires_at <= clock_timestamp())",
+                &[&id],
+            )
+            .await?;
+            tx.commit().await?;
+        }
+        Ok(())
     }
 }

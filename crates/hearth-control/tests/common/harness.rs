@@ -189,6 +189,11 @@ impl Harness {
         heartbox: Option<hearth_control::heartbox::Settings>,
     ) -> Harness {
         let keys = TempDir::new();
+        if let Some(source) = std::env::var_os("HEARTH_TEST_USER_CA") {
+            let source = std::path::PathBuf::from(source);
+            std::fs::copy(&source, keys.0.join("user_ca")).unwrap();
+            std::fs::copy(source.with_extension("pub"), keys.0.join("user_ca.pub")).unwrap();
+        }
         let ca = hearth_control::sshca::SshCa::ensure(&keys.0.join("user_ca")).unwrap();
         let control = Control::new(db.pool.clone(), FakeRpc::new())
             .with_ssh_ca(ca)

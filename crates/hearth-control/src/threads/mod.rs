@@ -71,6 +71,10 @@ mod heartbox;
 mod history_search;
 mod journal;
 mod loops;
+#[cfg(feature = "script-exec")]
+pub mod mcp_gateway;
+#[cfg(feature = "script-exec")]
+pub mod mcp_http;
 mod memory_check;
 mod native_runtime;
 mod note_tool;
@@ -87,6 +91,12 @@ mod review;
 mod routines;
 mod run;
 mod runtime;
+#[cfg(feature = "script-exec")]
+mod script_exec;
+#[cfg(feature = "script-exec")]
+pub mod script_gateway;
+#[cfg(feature = "script-exec")]
+pub mod script_journal;
 mod search;
 mod sessions;
 mod specs;
@@ -550,6 +560,30 @@ pub trait MachineAccess: Send + Sync {
         machine: Uuid,
         detail: Value,
     ) -> Result<()>;
+    /// Publish snapshot bytes on the machine's host after checking access.
+    async fn publish_script_snapshot(
+        &self,
+        _who: &Principal,
+        _team: &str,
+        _machine: &str,
+        _bytes: &[u8],
+    ) -> Result<crate::hostrpc::script_snapshot::SnapshotReference> {
+        Err(Error::Conflict(
+            "this machine access has no script snapshot store".into(),
+        ))
+    }
+    /// Load the exact host object named by a journaled reference.
+    async fn load_script_snapshot(
+        &self,
+        _who: &Principal,
+        _team: &str,
+        _machine: &str,
+        _reference: &crate::hostrpc::script_snapshot::SnapshotReference,
+    ) -> Result<Vec<u8>> {
+        Err(Error::Conflict(
+            "this machine access has no script snapshot store".into(),
+        ))
+    }
     /// Snapshot the turn's machine and publish it as the turn's checkpoint.
     async fn checkpoint_turn(&self, turn: CheckpointTurn<'_>) -> Result<PublishedCheckpoint> {
         let _ = turn;
@@ -612,6 +646,12 @@ struct Inner {
     native: Option<NativeRuntime>,
     #[cfg(feature = "synthetic-provider")]
     synthetic: Option<runtime::SyntheticProgram>,
+    #[cfg(feature = "synthetic-provider")]
+    synthetic_script_store: Option<hearth_script_experiment::store::Store>,
+    #[cfg(feature = "synthetic-provider")]
+    synthetic_host_script_store: bool,
+    #[cfg(feature = "script-exec")]
+    script_exec: bool,
     /// This process, as a lease owner and ledger owner.
     instance: String,
     lease: Duration,
@@ -639,6 +679,8 @@ struct Inner {
     fleet_tools: Option<Arc<dyn FleetTools>>,
     ssh_override: Option<SshOverride>,
     extras: Vec<Extra>,
+    #[cfg(feature = "script-exec")]
+    script_gateway: Option<Arc<dyn script_gateway::ScriptGateway>>,
     /// Where subagents' git worktrees go (default `$HOME/.hearth/worktrees`).
     worktree_root: Option<String>,
     /// The shortest time allowed between a routine's firings (T-D16).
@@ -746,6 +788,12 @@ impl Threads {
                 native: None,
                 #[cfg(feature = "synthetic-provider")]
                 synthetic: None,
+                #[cfg(feature = "synthetic-provider")]
+                synthetic_script_store: None,
+                #[cfg(feature = "synthetic-provider")]
+                synthetic_host_script_store: false,
+                #[cfg(feature = "script-exec")]
+                script_exec: false,
                 instance: format!("control-{}", Uuid::new_v4().simple()),
                 lease,
                 limits: Limits::default(),
@@ -763,6 +811,8 @@ impl Threads {
                 fleet_tools: None,
                 ssh_override: None,
                 extras: Vec::new(),
+                #[cfg(feature = "script-exec")]
+                script_gateway: None,
                 worktree_root: None,
                 routine_min_interval: routines::DEFAULT_MIN_INTERVAL,
                 tool_setup: tools::ToolSetup::default(),
@@ -861,6 +911,17 @@ impl Threads {
         self.configure(|i| i.extras.push(extra))
     }
 
+    /// Enable experimental script execution on machines with a runner and snapshot store.
+    #[cfg(feature = "script-exec")]
+    pub fn with_script_exec(self) -> Self {
+        self.configure(|inner| inner.script_exec = true)
+    }
+
+    #[cfg(feature = "script-exec")]
+    fn script_exec_enabled(&self) -> bool {
+        self.inner.script_exec
+    }
+
     /// Put subagents' worktrees under `root` (tests).
     pub fn with_worktree_root(self, root: impl Into<String>) -> Self {
         let root = root.into();
@@ -885,6 +946,10 @@ impl Threads {
 
     fn specs(&self) -> Vec<Spec> {
         let mut specs = tools::builtin();
+        #[cfg(feature = "script-exec")]
+        if self.script_exec_enabled() {
+            specs.push(script_exec::spec());
+        }
         if self.inner.renderer.is_some() {
             specs.push(tools::html_render_spec());
         }
@@ -931,9 +996,13 @@ impl Threads {
 
     /// Every tool a thread may be offered ([`Self::specs`] and `skill`): the
     /// names a team's approval rule may name.
-    pub fn tool_names(&self) -> Vec<&'static str> {
-        let mut names: Vec<&'static str> = self.specs().iter().map(|s| s.name).collect();
-        names.push(tools::skill_spec().name);
+    pub fn tool_names(&self) -> Vec<String> {
+        let mut names: Vec<String> = self
+            .specs()
+            .into_iter()
+            .map(|s| s.name.into_owned())
+            .collect();
+        names.push(tools::skill_spec().name.into_owned());
         names
     }
 
@@ -942,6 +1011,8 @@ impl Threads {
     /// to a goal run. Any other thread is offered exactly what it was before.
     fn specs_for(&self, thread: &Thread) -> Vec<Spec> {
         let mut specs = self.specs();
+        #[cfg(feature = "script-exec")]
+        specs.extend(self.gateway_specs(script_gateway::GatewayScope::thread(thread)));
         if !thread.starter_owns_machine {
             // The desktop belongs to the machine's owner: another person's
             // thread may not drive it.
@@ -958,11 +1029,15 @@ impl Threads {
         if let Some(configuration) = &thread.configuration {
             // A malformed recorded selection fails closed, including on recovery.
             specs.retain(|s| {
-                configuration["tools"]
-                    .as_array()
-                    .is_some_and(|names| names.iter().any(|name| name.as_str() == Some(s.name)))
+                configuration["tools"].as_array().is_some_and(|names| {
+                    names
+                        .iter()
+                        .any(|name| name.as_str() == Some(s.name.as_ref()))
+                })
             });
         }
+        #[cfg(feature = "script-exec")]
+        self.add_script_tool_types(script_gateway::GatewayScope::thread(thread), &mut specs);
         specs
     }
 

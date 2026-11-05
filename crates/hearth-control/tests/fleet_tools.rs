@@ -85,7 +85,7 @@ fn fleet_status_is_safe_read_and_cancel_retains_change_approval() {
     assert!(cancel.changes);
     assert_eq!(cancel.replay_on_restart(), Replay::Never);
     assert!(tools::needs_approval(&cancel, "ask", &json!({})));
-    assert!(!tools::TASK_GRAPH.contains(&cancel.name));
+    assert!(!tools::TASK_GRAPH.contains(&cancel.name.as_ref()));
 }
 #[tokio::test]
 async fn status_reads_this_coordinators_fleets_without_a_configured_backend() {

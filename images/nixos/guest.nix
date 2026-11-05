@@ -11,6 +11,14 @@
 {
   imports = [ "${modulesPath}/profiles/minimal.nix" ];
 
+  options.services.hearth.scriptRunner.package = lib.mkOption {
+    type = lib.types.nullOr lib.types.package;
+    default = null;
+    description = "Optional Hearth script runner package containing bin/hearth-script; does not enable exec.";
+  };
+
+  config = {
+
   # Firecracker loads the kernel directly; the root ext4 is /dev/vda, mounted
   # read-write by the kernel, and the kernel runs /sbin/init (stage 2).
   boot.kernel.enable = false;
@@ -140,10 +148,19 @@
   # Fleet artifact receipts and Git quarantine validation require Python.
   environment.systemPackages = [ pkgs.git pkgs.bash pkgs.coreutils pkgs.util-linux pkgs.python3 ];
 
+  # The control plane invokes this fixed path. Keep the executable in the
+  # immutable Nix store; no guest user chooses the command or its location.
+  systemd.tmpfiles.rules = lib.optionals (config.services.hearth.scriptRunner.package != null) [
+    "d /usr/local 0755 root root -"
+    "d /usr/local/libexec 0755 root root -"
+    "L+ /usr/local/libexec/hearth-script - - - - ${config.services.hearth.scriptRunner.package}/bin/hearth-script"
+  ];
+
   nix.settings.experimental-features = [
     "nix-command"
     "flakes"
   ];
 
   system.stateVersion = "26.05";
+  };
 }

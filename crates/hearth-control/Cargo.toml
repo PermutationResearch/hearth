@@ -12,9 +12,16 @@ license.workspace = true
 disallowed_methods = "allow"
 
 [features]
-synthetic-provider = ["hearth-provider-registry/synthetic"]
+synthetic-provider = ["hearth-provider-registry/synthetic", "script-exec"]
+script-exec = ["dep:hearth-script-experiment", "hearth-agent-tools/mcp"]
+
+[[bin]]
+name = "hearth-script-test-runner"
+path = "tests/support/script_runner.rs"
+required-features = ["synthetic-provider"]
 
 [dependencies]
+hearth-script-experiment = { path = "../../experiments/hearth-script", optional = true }
 base64.workspace = true
 hearth-pact = { path = "../hearth-pact" }
 p256 = { version = "0.13", features = ["pem"] }

@@ -23,8 +23,8 @@ const MACHINE_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub(super) fn spec() -> Spec {
     Spec {
-        name: "integration_run",
-        description: "Call a locally approved Hearth browser integration through the operator-configured factory on your machine. Give its absolute version directory and bounded string input object. A person approves each call; failures may have dispatched page actions and are never retried. Does not mint or approve integrations.",
+        name: "integration_run".into(),
+        description: "Call a locally approved Hearth browser integration through the operator-configured factory on your machine. Give its absolute version directory and bounded string input object. A person approves each call; failures may have dispatched page actions and are never retried. Does not mint or approve integrations.".into(),
         parameters: json!({
             "type": "object",
             "properties": {

@@ -5,6 +5,9 @@
 //! the host's SSH host key against the one pinned at enrollment. One JSON
 //! request goes in on stdin, one JSON response comes back.
 
+pub mod script_collection;
+pub mod script_snapshot;
+
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;

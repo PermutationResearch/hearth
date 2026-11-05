@@ -17,6 +17,9 @@ hearth-agent-provider-http = { path = "../crates/agent/provider-http", default-f
 hearth-provider-registry = { path = "../crates/hearth-provider-registry" }
 hearth-render-sanitize = { path = "../crates/hearth-render-sanitize" }
 hearth-hashline = { path = "../crates/hearth-hashline" }
+hearth-script-experiment = { path = "../experiments/hearth-script" }
+hearth-agent-tools = { path = "../crates/agent/tools", features = ["mcp"] }
+serde_json = "1"
 
 [workspace]
 members = ["."]
@@ -59,6 +62,20 @@ bench = false
 [[bin]]
 name = "hashline"
 path = "fuzz_targets/hashline.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "script_protocol"
+path = "fuzz_targets/script_protocol.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "mcp_schema"
+path = "fuzz_targets/mcp_schema.rs"
 test = false
 doc = false
 bench = false

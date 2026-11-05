@@ -70,6 +70,8 @@ GLOBAL FLAGS (or environment)
   --jail-pids-max <n>       HEARTH_JAIL_PIDS_MAX  per-VM process limit (128)
   --unsafe-direct-development  explicitly bypass jailer for local development only
   --block-discard           HEARTH_BLOCK_DISCARD=1  pass guest discards to the zvol (Firecracker >= 1.17.0)
+  --script-snapshots        HEARTH_SCRIPT_SNAPSHOTS=1  enable the preprovisioned snapshot dataset
+  --script-snapshot-removal HEARTH_SCRIPT_SNAPSHOT_REMOVAL=1  enable fenced snapshot collection
   --filesystem-systemd-run <path> HEARTH_FILESYSTEM_SYSTEMD_RUN (/usr/bin/systemd-run)
   --filesystem-systemctl <path> HEARTH_FILESYSTEM_SYSTEMCTL (/usr/bin/systemctl)
   --filesystem-python <path>    HEARTH_FILESYSTEM_PYTHON isolated Python interpreter
@@ -140,6 +142,8 @@ const BOOL_FLAGS: &[&str] = &[
     "-h",
     "--unsafe-direct-development",
     "--block-discard",
+    "--script-snapshots",
+    "--script-snapshot-removal",
 ];
 
 fn parse(raw: Vec<String>) -> Result<Args> {
@@ -256,6 +260,29 @@ fn run(raw: Vec<String>) -> Result<()> {
         stop_timeout: Duration::from_secs(args.take_num("--stop-timeout-secs")?.unwrap_or(30)),
     };
     let unsafe_direct = args.take("--unsafe-direct-development").is_some();
+    let script_snapshots = if args.take("--script-snapshots").is_some() {
+        true
+    } else {
+        match std::env::var("HEARTH_SCRIPT_SNAPSHOTS") {
+            Ok(value) if value == "1" => true,
+            Ok(value) if value == "0" => false,
+            Err(std::env::VarError::NotPresent) => false,
+            _ => bail!("HEARTH_SCRIPT_SNAPSHOTS must be 0 or 1"),
+        }
+    };
+    let script_snapshot_removal = if args.take("--script-snapshot-removal").is_some() {
+        true
+    } else {
+        match std::env::var("HEARTH_SCRIPT_SNAPSHOT_REMOVAL") {
+            Ok(value) if value == "1" => true,
+            Ok(value) if value == "0" => false,
+            Err(std::env::VarError::NotPresent) => false,
+            _ => bail!("HEARTH_SCRIPT_SNAPSHOT_REMOVAL must be 0 or 1"),
+        }
+    };
+    if script_snapshot_removal && !script_snapshots {
+        bail!("script snapshot removal requires the snapshot store");
+    }
     let discard = if args.take("--block-discard").is_some() {
         BlockDiscard::On
     } else {
@@ -370,6 +397,16 @@ fn run(raw: Vec<String>) -> Result<()> {
     let host = Host::new(cfg, RealSys)
         .with_filesystem(filesystem)
         .with_block_discard(discard);
+    let host = if script_snapshots {
+        host.with_script_snapshots()
+    } else {
+        host
+    };
+    let host = if script_snapshot_removal {
+        host.with_script_snapshot_removal()
+    } else {
+        host
+    };
     let host = if unsafe_direct {
         host.unsafe_direct_development()
     } else {

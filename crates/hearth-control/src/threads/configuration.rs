@@ -55,6 +55,16 @@ impl Threads {
             None => None,
         };
         let registered = self.tool_names();
+        #[cfg(feature = "script-exec")]
+        let registered = {
+            let mut registered = registered;
+            registered.extend(
+                self.gateway_specs(super::script_gateway::GatewayScope::row(row))
+                    .into_iter()
+                    .map(|spec| spec.name.into_owned()),
+            );
+            registered
+        };
         let mut names = match &row.origin.configuration_tools {
             Some(names) => names.clone(),
             None => match inherited {
@@ -68,15 +78,15 @@ impl Threads {
                     // An inherited selection only narrows: a tool the operator
                     // has since turned off (`integration_run` without a factory)
                     // drops out instead of refusing the successor.
-                    names.retain(|name| registered.contains(&name.as_str()));
+                    names.retain(|name| registered.contains(name));
                     names
                 }
-                None => registered.iter().map(|name| (*name).to_owned()).collect(),
+                None => registered.clone(),
             },
         };
         // A goal run's thread is offered its board tools, and only it.
         if let Some(goal) = &row.origin.goal {
-            names.extend(goal.tools().iter().map(|s| s.name.to_owned()));
+            names.extend(goal.tools().into_iter().map(|s| s.name.into_owned()));
         }
         let goal_tools = row
             .origin
@@ -85,7 +95,7 @@ impl Threads {
             .map(|g| g.tools())
             .unwrap_or_default();
         for name in &names {
-            if !registered.contains(&name.as_str()) && !goal_tools.iter().any(|s| s.name == name) {
+            if !registered.contains(name) && !goal_tools.iter().any(|s| s.name.as_ref() == name) {
                 return Err(Error::Invalid(format!("no registered tool named {name}")));
             }
         }
@@ -102,13 +112,17 @@ impl Threads {
         names: Vec<String>,
     ) -> Value {
         let mut specs = self.specs();
+        #[cfg(feature = "script-exec")]
+        specs.extend(self.gateway_specs(super::script_gateway::GatewayScope::row(row)));
         if crate::skills::has_index(notes) {
             specs.push(tools::skill_spec());
         }
         if let Some(goal) = &row.origin.goal {
             specs.extend(goal.tools());
         }
-        specs.retain(|s| names.iter().any(|name| name == s.name));
+        specs.retain(|s| names.iter().any(|name| name == s.name.as_ref()));
+        #[cfg(feature = "script-exec")]
+        self.add_script_tool_types(super::script_gateway::GatewayScope::row(row), &mut specs);
         let mut skills = skills.to_vec();
         skills.sort();
         let mut snapshot = json!({

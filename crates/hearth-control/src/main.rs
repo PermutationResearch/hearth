@@ -40,6 +40,8 @@ COMMANDS
                               install for its root user
   host list
   host check <name>           call the host over SSH, list its images, record its capacity
+  host collect-snapshots <name> [--after SHA256] [--limit N]
+                              collect one bounded page of unreferenced script snapshots
   host capacity [<name> [--vcpus N] [--mem-mib N] [--disk-gib N]]
                               show every host's capacity and allocation, or set one by hand
   host cordon <name>          place no new machines there (its machines keep running)
@@ -499,6 +501,31 @@ async fn host_command(config: &Config, words: &[&str], mut args: Vec<String>) ->
             println!("host {name} answered; images: {}", report["images"]);
             println!("capacity: {}", report["capacity"]);
         }
+        ["collect-snapshots"] => {
+            let name = if args.is_empty() {
+                None
+            } else {
+                Some(args.remove(0))
+            }
+            .ok_or_else(|| Error::Invalid("missing host name".into()))?;
+            let after = flag(&mut args, "--after")?;
+            let limit = flag(&mut args, "--limit")?
+                .map(|value| {
+                    value.parse::<usize>().map_err(|_| {
+                        Error::Invalid("--limit must be an integer from 1 to 128".into())
+                    })
+                })
+                .transpose()?
+                .unwrap_or(128);
+            no_more(&args)?;
+            let page = control
+                .collect_script_snapshots(&admin, &name, after.as_deref(), limit)
+                .await?;
+            println!(
+                "{}",
+                serde_json::json!({"examined":page.examined, "removed":page.removed, "next":page.next, "pending_more":page.pending_more})
+            );
+        }
         ["capacity"] => {
             if args.is_empty() {
                 for host in control.host_capacities(&admin).await? {
@@ -646,6 +673,22 @@ async fn serve(config: &Config) -> Result<()> {
         .with_background_compaction(config.background_compaction)
         .with_tool_setup(config.tools.clone())
         .with_assumed_disk_gib(config.placement.assumed_disk_gib);
+    #[cfg(feature = "script-exec")]
+    let threads = match &config.mcp_gateway {
+        Some(settings) => {
+            let gateway = settings.connect().await.map_err(|_| {
+                Error::Invalid("configured MCP gateway could not be initialized".into())
+            })?;
+            threads.with_script_gateway(Arc::new(gateway))
+        }
+        None => threads,
+    };
+    #[cfg(feature = "script-exec")]
+    let threads = if config.script_exec {
+        threads.with_script_exec()
+    } else {
+        threads
+    };
     let threads = match &fleet_runtime {
         Some(runtime) => threads.with_fleet_tools(runtime.clone()),
         None => threads,

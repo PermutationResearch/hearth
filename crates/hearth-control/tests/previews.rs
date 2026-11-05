@@ -255,11 +255,22 @@ async fn ask_mode_waits_before_a_port_is_opened() {
 async fn without_a_preview_domain_the_tool_is_not_offered() {
     let w = world(vec![Reply::text("hi")], Duration::from_secs(30)).await;
     assert!(
-        !w.h.app.threads.tool_names().contains(&"expose_port"),
+        !w.h.app
+            .threads
+            .tool_names()
+            .iter()
+            .any(|name| name == "expose_port"),
         "no [preview] domain, no expose_port"
     );
     let with = world_previewed(vec![Reply::text("hi")], Duration::from_secs(30)).await;
-    assert!(with.h.app.threads.tool_names().contains(&"expose_port"));
+    assert!(
+        with.h
+            .app
+            .threads
+            .tool_names()
+            .iter()
+            .any(|name| name == "expose_port")
+    );
 }
 
 /// T9: the guest's server never receives Hearth's cookies, nor a Hearth

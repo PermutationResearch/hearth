@@ -38,12 +38,20 @@ impl<R: HostRpc> Control<R> {
         who: &Principal,
         team_slug: &str,
         new: &NewRule,
-        tools: &[&str],
+        threads: &crate::threads::Threads,
     ) -> Result<Value> {
         let team = self.visible_team(who, team_slug).await?;
         self.require(who, Action::ManageApprovalRules, scope(&team))
             .await?;
-        let rule = approval_rules::check(new, tools)?;
+        let names = threads.tool_names();
+        #[cfg(feature = "script-exec")]
+        let names = {
+            let mut names = names;
+            names.extend(threads.gateway_names_for_team(team.id));
+            names
+        };
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let rule = approval_rules::check(new, &names)?;
         let mut client = self.pool.get().await?;
         let tx = client.transaction().await?;
         let id = approval_rules::add(&tx, team.id, &rule, who.user_id()).await?;

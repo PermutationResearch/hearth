@@ -11,7 +11,7 @@ pub(super) fn definitions() -> Vec<Spec> {
         ("spec_graph", "Read a bounded graph of retained project contracts and dependencies. Optional exact ID selects its neighborhood, depth defaults to four.", json!({"id":{"type":"string","maxLength":256},"depth":{"type":"integer","minimum":0,"maximum":16,"default":4}}), vec![], false),
         ("spec_validate", "List duplicate IDs, missing links, malformed contracts and cycles in the retained project spec snapshot. Does not certify code or publish anything.", json!({}), vec![], false),
     ].into_iter().map(|(name, description, properties, required, machine)| Spec {
-        name, description, parameters:json!({"type":"object","properties":properties,"required":required,"additionalProperties":false}),
+        name: name.into(), description: description.into(), parameters:json!({"type":"object","properties":properties,"required":required,"additionalProperties":false}),
         class:Class::Inside, changes:false, machine, replay:Replay::Safe,
     }).collect()
 }
