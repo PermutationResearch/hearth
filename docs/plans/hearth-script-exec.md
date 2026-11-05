@@ -253,12 +253,12 @@ history index; migration 97 leaves existing indexed passages unchanged.
 Cancellation during approval settles the parent and the waiting child.
 A built-in supervisor uses the ordinary model loop and SSH transport; its test
 runner is a protocol surrogate without sandbox isolation. Builds with the
-`script-exec` feature can opt in with top-level `script_exec = true`; it defaults
-to false, and builds without the feature reject that setting. Operators must
-provision the guest runner and host snapshot store before using it. Retention,
-real ZFS power-loss and production-host qualification, production Firecracker qualification,
-and production gateway qualification
-remain outstanding; the setting is not evidence of production readiness. The existing machine
+`script-exec` feature parse the top-level `script_exec` setting, which defaults
+to false; builds without the feature reject it. Normal server startup currently
+refuses `script_exec = true` until the security gates pass. Operators must also
+provision the guest runner and host snapshot store before eventual use. Retention,
+real ZFS power-loss and production-host qualification, production Firecracker
+qualification, and production gateway qualification remain outstanding. The existing machine
 checkpoint/restore lifecycle remains distinct and restoring a script blob does
 not replace the machine disk.
 

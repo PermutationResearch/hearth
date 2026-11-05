@@ -33,6 +33,32 @@ async fn a_request_with_no_bearer_token_is_refused() {
 }
 
 #[tokio::test]
+async fn malformed_authorization_cannot_fall_back_to_a_browser_cookie() {
+    let w = w().await;
+    let (web_token, _, _) = w.h.web_login("alice", "/").await;
+    let cookie = format!("hearth_session={web_token}");
+    let csrf = hearth_control::auth::csrf_token(&web_token);
+    let (status, _, _) =
+        w.h.send(
+            "POST",
+            "/mcp",
+            &[
+                ("authorization", "NotBearer anything"),
+                ("cookie", &cookie),
+                ("origin", common::harness::ORIGIN),
+                ("x-hearth-csrf", &csrf),
+            ],
+            Some(json!({"jsonrpc":"2.0","id":1,"method":"ping"})),
+        )
+        .await;
+    assert_eq!(
+        status,
+        StatusCode::UNAUTHORIZED,
+        "MCP requires an actual bearer token"
+    );
+}
+
+#[tokio::test]
 async fn the_tools_are_listed_and_restore_says_it_only_asks() {
     let w = w().await;
 

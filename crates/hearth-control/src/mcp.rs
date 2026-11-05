@@ -57,10 +57,32 @@ pub async fn post<R: HostRpc + 'static, P: IdentityProvider + 'static>(
     {
         return Err(Error::Denied("this origin may not use Hearth's MCP server".into()).into());
     }
-    if headers.get(header::AUTHORIZATION).is_none() {
+    // A malformed Authorization header must not fall back to a browser cookie.
+    if crate::http::bearer(&headers).is_none() {
+        #[cfg(feature = "enterprise-mcp")]
+        if let Some(server) = &app.web.enterprise_mcp_server {
+            match server.authenticate("").await {
+                Err(Error::Denied(_)) => {}
+                Err(error) => return Err(error.into()),
+                Ok(_) => return Err(Error::Internal("empty MCP credential accepted".into()).into()),
+            }
+        }
         return Err(ApiError::Unauthenticated);
     }
+    #[cfg(not(feature = "enterprise-mcp"))]
     let who = principal(&app, &headers).await?;
+    #[cfg(feature = "enterprise-mcp")]
+    let who = match &app.web.enterprise_mcp_server {
+        Some(server) => {
+            let token = crate::http::bearer(&headers).ok_or(ApiError::Unauthenticated)?;
+            match server.authenticate(token).await {
+                Ok(who) => who,
+                Err(Error::Denied(_)) => return Err(ApiError::Unauthenticated),
+                Err(error) => return Err(error.into()),
+            }
+        }
+        None => principal(&app, &headers).await?,
+    };
     let Some(id) = message.get("id").cloned() else {
         // A notification: nothing to answer.
         return Ok(StatusCode::ACCEPTED.into_response());

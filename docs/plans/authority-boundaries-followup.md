@@ -45,16 +45,18 @@ The remaining implementation must:
    agent tool retain their intended behavior. Exercise audit failure and restart
    boundaries with a restricted database role.
 
-Enterprise MCP adds a separate unfinished path: the prototype exchange module
-is feature-gated and unwired; the tested provider topology has not passed
-employee-denial, offboarding, multi-process replay/revocation and key-rotation
+Enterprise MCP adds a separate unfinished path: the outgoing exchange remains
+feature-gated and unwired. The experimental inbound MCP route maps verified
+AuthPlane identities to existing users, but normal server startup rejects its
+configuration until the provider and authority gates pass. The provider topology
+has not passed real enterprise offboarding and automatic key-rotation
 qualification. Do not treat the native gateway grant as an ID-JAG or as proof
 of enterprise-provider policy.
 
 ## Enterprise prototype verification, 2026-11-05
 
-The isolated candidate contains a compile-time `enterprise-mcp` prototype with
-no runtime route or gateway integration. Its ten focused tests passed after
+The isolated candidate contains a compile-time `enterprise-mcp` prototype. Its
+outgoing exchange has no runtime gateway integration. Its ten focused tests passed after
 the resource exchange was corrected to send only the IdP-granted scope. Both
 the ordinary and narrowed-scope assertions failed before that fix and passed
 afterward. The latest non-test feature build passed with 20 unused-code warnings
@@ -62,10 +64,23 @@ because the prototype is unwired; the default build passed without the feature.
 A separate AuthPlane profile validates pinned IdP provenance and the provider's
 federated subject form. It verified a live v0.2.3 token in a loopback-only
 fixture; that fixture failed without the profile and passed with it restored.
-These checks do not establish account linking, journaled exchanges or a
-production gateway. The provider fixture found that deleting a subject mapping
+A later isolated test sent an AuthPlane access token through the experimental
+MCP route under the restricted database role; normal startup still refuses that
+configuration. These checks do not establish account linking, journaled outgoing
+exchanges or a production gateway. The provider fixture found that deleting a subject mapping
 did not revoke an already-issued token, so production offboarding and topology
 remain unqualified.
 
 Sources: https://modelcontextprotocol.io/extensions/auth/enterprise-managed-authorization
 and https://github.com/AuthPlane/authserver/blob/main/docs/reference/compliance.md
+
+## MCP bearer boundary, 2026-11-05
+
+The existing `/mcp` handler previously checked only that an Authorization
+header existed. A malformed header combined with a valid same-origin,
+CSRF-protected browser cookie therefore fell back to cookie authentication,
+despite MCP requiring a bearer. A real-router regression returned 200 before
+the fix and now requires 401; the handler checks for a parsed bearer before
+calling the general authentication helper. This closes that route-specific
+boundary but does not solve the separate same-UID human-credential exposure
+described above.

@@ -48,6 +48,8 @@ pub struct App<R: HostRpc, P: IdentityProvider> {
 
 /// What the browser side needs to know about where it is served.
 pub struct Web {
+    #[cfg(feature = "enterprise-mcp")]
+    pub enterprise_mcp_server: Option<crate::enterprise_mcp::EnterpriseMcpServer>,
     /// `scheme://host[:port]` of `public_url`: the only Origin a cookie-
     /// authenticated request that changes state is accepted from.
     pub origin: String,
@@ -63,6 +65,8 @@ impl Web {
         let url =
             url::Url::parse(public_url).map_err(|e| Error::Invalid(format!("public_url: {e}")))?;
         Ok(Web {
+            #[cfg(feature = "enterprise-mcp")]
+            enterprise_mcp_server: None,
             origin: url.origin().ascii_serialization(),
             secure_cookies: url.scheme() == "https",
             console,

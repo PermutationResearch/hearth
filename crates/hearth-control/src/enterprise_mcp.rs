@@ -1,5 +1,6 @@
-//! Enterprise-managed MCP token exchange. This module is not wired into the
-//! gateway: callers must first establish Hearth's authority and audit boundary.
+//! Experimental enterprise-managed MCP exchange and inbound verification.
+//! The outgoing gateway is not wired and server startup remains blocked until
+//! provider and authority qualification.
 
 use std::time::Duration;
 
@@ -74,6 +75,9 @@ struct AccessReply {
     scope: Option<String>,
 }
 
+mod server;
+pub use server::{EnterpriseMcpServer, ServerConfig};
+
 /// Identity established by a trusted authorization server. This is not an
 /// authorization decision and must be mapped to an existing Hearth principal.
 #[derive(Debug, PartialEq, Eq)]
@@ -82,7 +86,7 @@ pub struct InboundIdentity {
     pub subject: String,
 }
 
-/// Validates a signed FastMCP access token against an operator-pinned issuer,
+/// Validates a signed MCP access token against an operator-pinned issuer,
 /// resource and identity provider. Its output grants no Hearth permissions.
 pub struct InboundVerifier {
     key: DecodingKey,
@@ -102,6 +106,8 @@ enum InboundProfile {
 #[derive(Deserialize)]
 struct InboundClaims {
     sub: String,
+    exp: u64,
+    iat: Option<u64>,
     assertion_iss: Option<String>,
     act: Option<InboundActor>,
     scope: String,
@@ -157,6 +163,15 @@ impl InboundVerifier {
     }
 
     pub fn verify(&self, token: &str, required_scope: &str) -> Result<InboundIdentity> {
+        self.verify_claims(token, required_scope)
+            .map(|(identity, _, _)| identity)
+    }
+
+    fn verify_claims(
+        &self,
+        token: &str,
+        required_scope: &str,
+    ) -> Result<(InboundIdentity, Option<u64>, u64)> {
         if required_scope.is_empty() || required_scope.split_ascii_whitespace().count() != 1 {
             return Err(Error::Invalid("a single MCP scope is required".into()));
         }
@@ -199,10 +214,14 @@ impl InboundVerifier {
         {
             return Err(Error::Denied("MCP access token rejected".into()));
         }
-        Ok(InboundIdentity {
-            identity_issuer: self.identity_issuer.clone(),
-            subject: subject.to_owned(),
-        })
+        Ok((
+            InboundIdentity {
+                identity_issuer: self.identity_issuer.clone(),
+                subject: subject.to_owned(),
+            },
+            claims.iat,
+            claims.exp,
+        ))
     }
 }
 

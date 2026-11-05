@@ -51,6 +51,10 @@ use crate::{Error, Result};
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
+    /// Experimental enterprise-managed access to the existing MCP server.
+    #[cfg(feature = "enterprise-mcp")]
+    #[serde(default)]
+    pub enterprise_mcp_server: Option<crate::enterprise_mcp::ServerConfig>,
     /// Opt into experimental script execution on provisioned machines.
     #[cfg(feature = "script-exec")]
     #[serde(default)]
@@ -361,6 +365,19 @@ impl Config {
     /// Refuse configurations that would leak sessions: plain HTTP reachable
     /// from other machines, or a plain-HTTP identity provider off loopback.
     pub fn check_serving(&self) -> Result<(&str, &OidcConfig)> {
+        #[cfg(feature = "script-exec")]
+        if self.script_exec {
+            return Err(Error::Invalid(
+                "script execution is disabled until its security checks pass".into(),
+            ));
+        }
+        #[cfg(feature = "enterprise-mcp")]
+        if self.enterprise_mcp_server.is_some() {
+            return Err(Error::Invalid(
+                "enterprise MCP is disabled until provider and authority security checks pass"
+                    .into(),
+            ));
+        }
         let public_url = self
             .public_url
             .as_deref()

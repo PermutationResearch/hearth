@@ -7,7 +7,8 @@ from cryptography.x509.oid import NameOID
 BASE = pathlib.Path.home() / 'hearth-authplane-qualification'
 BINARY = BASE / 'authserver'
 IDP = 'https://8.8.8.8:18443'
-ISSUER = 'http://127.0.0.1:19000'
+ROUTE_TEST = os.environ.get('HEARTH_AUTHPLANE_ROUTE_TEST') == '1'
+ISSUER = 'https://authz.example.test' if ROUTE_TEST else 'http://127.0.0.1:19000'
 RESOURCE = 'https://resource.example.test/mcp'
 OTHER = 'https://other.example.test/mcp'
 GRANT = 'urn:ietf:params:oauth:grant-type:jwt-bearer'
@@ -77,7 +78,7 @@ def jwt(key,kid,claims):
 
 def verified_claims(token):
     a,b,c=token.split('.'); header=json.loads(dec(a)); claims=json.loads(dec(b))
-    status,keys=req(ISSUER+'/.well-known/jwks.json')
+    status,keys=req('http://127.0.0.1:19000/.well-known/jwks.json')
     if status != 200: raise ValueError('authorization server JWKS unavailable')
     key=next(x for x in keys['keys'] if x['kid']==header['kid'])
     pub=rsa.RSAPublicNumbers(int.from_bytes(dec(key['e']),'big'),int.from_bytes(dec(key['n']),'big')).public_key() if key['kty']=='RSA' else None
@@ -135,7 +136,7 @@ with tempfile.TemporaryDirectory(prefix='fixture-',dir=BASE) as d:
     resource_server=http.server.ThreadingHTTPServer(('127.0.0.1',19004),ResourceHandler)
     resource_thread=threading.Thread(target=resource_server.serve_forever,daemon=True);resource_thread.start()
     secret=secrets.token_hex(32);session=secrets.token_hex(32)
-    env=dict(os.environ,AUTHPLANE_SERVER_ISSUER=ISSUER,AUTHPLANE_SERVER_ADDRESS='127.0.0.1:19000',AUTHPLANE_ADMIN_ADDRESS='127.0.0.1:19001',AUTHPLANE_ADMIN_API_KEY=secret,AUTHPLANE_SESSION_SECRET=session,AUTHPLANE_STORAGE_SQLITE_PATH=str(tmp/'auth.db'),AUTHPLANE_SIGNING_KEY_PATH=str(tmp/'keys'),AUTHPLANE_XAA_ENABLED='true',AUTHPLANE_XAA_REQUIRE_RESOURCE='true',AUTHPLANE_XAA_SUBJECT_MODE='strict',AUTHPLANE_XAA_TOKEN_EXPIRY='5m',SSL_CERT_FILE=str(ca),NO_PROXY='*')
+    env=dict(os.environ,AUTHPLANE_SERVER_ISSUER=ISSUER,AUTHPLANE_SERVER_ADDRESS='127.0.0.1:19000',AUTHPLANE_ADMIN_ADDRESS='127.0.0.1:19001',AUTHPLANE_ADMIN_API_KEY=secret,AUTHPLANE_SESSION_SECRET=session,AUTHPLANE_SESSION_SECURE='true' if ROUTE_TEST else 'false',AUTHPLANE_STORAGE_SQLITE_PATH=str(tmp/'auth.db'),AUTHPLANE_SIGNING_KEY_PATH=str(tmp/'keys'),AUTHPLANE_XAA_ENABLED='true',AUTHPLANE_XAA_REQUIRE_RESOURCE='true',AUTHPLANE_XAA_SUBJECT_MODE='strict',AUTHPLANE_XAA_TOKEN_EXPIRY='5m',SSL_CERT_FILE=str(ca),NO_PROXY='*')
     for name in ['HTTP_PROXY','HTTPS_PROXY','ALL_PROXY','http_proxy','https_proxy','all_proxy']: env.pop(name,None)
     log=(tmp/'server.log').open('w+')
     def start(port,admin):
@@ -173,15 +174,21 @@ with tempfile.TemporaryDirectory(prefix='fixture-',dir=BASE) as d:
             return req('http://127.0.0.1:'+str(port)+'/oauth/token','POST',headers={'Authorization':'Basic '+auth},form={'grant_type':GRANT,'assertion':assertion,'resource':resource,'scope':scope})
         def token_operation(path,token):
             auth=base64.b64encode((cid+':'+client_secret).encode()).decode()
-            return req(ISSUER+path,'POST',headers={'Authorization':'Basic '+auth},form={'token':token})
+            return req('http://127.0.0.1:19000'+path,'POST',headers={'Authorization':'Basic '+auth},form={'token':token})
         good=assertion(); status,body=exchange(good); check('allowed_exchange',status==200,status,body.get('error'))
         access=body['access_token']; verify_access(access)
-        status,keys=req(ISSUER+'/.well-known/jwks.json');check('live_hearth_jwks_available',status==200,status)
+        status,keys=req('http://127.0.0.1:19000/.well-known/jwks.json');check('live_hearth_jwks_available',status==200,status)
         test_bin=os.environ.get('HEARTH_AUTHPLANE_TEST_BIN')
         if not test_bin: raise RuntimeError('set HEARTH_AUTHPLANE_TEST_BIN to the compiled Hearth unit-test binary')
         test_env=dict(os.environ,HEARTH_TEST_AUTHPLANE_TOKEN=access,HEARTH_TEST_AUTHPLANE_JWKS=json.dumps(keys))
-        live=subprocess.run([test_bin,'--exact','enterprise_mcp::tests::authplane_identity_requires_pinned_provenance_and_federated_subject','--nocapture'],env=test_env,capture_output=True,text=True,timeout=30)
-        check('hearth_verifies_live_provider_token',live.returncode==0 and 'AUTHPLANE_LIVE_VERIFIER_OK' in live.stdout,live.returncode)
+        if ROUTE_TEST:
+            args=[test_bin,'--exact','live_authplane_token_authenticates_through_mcp_route','--ignored','--nocapture']
+            marker='AUTHPLANE_LIVE_ROUTE_OK'
+        else:
+            args=[test_bin,'--exact','enterprise_mcp::tests::authplane_identity_requires_pinned_provenance_and_federated_subject','--nocapture']
+            marker='AUTHPLANE_LIVE_VERIFIER_OK'
+        live=subprocess.run(args,env=test_env,capture_output=True,text=True,timeout=30)
+        check('hearth_verifies_live_provider_token',live.returncode==0 and marker in live.stdout,live.returncode)
         status,body=token_operation('/oauth/introspect',access)
         check('issued_token_introspects_active',status==200 and body.get('active') is True,status,body.get('error'))
         def call_resource(token,method):

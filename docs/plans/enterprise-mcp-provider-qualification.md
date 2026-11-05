@@ -248,3 +248,49 @@ Gate: each expected acceptance and refusal is observed against real provider
 instances, the MCP resource-binding behavior is established, and the measured
 offboarding window meets the deployment's stated requirement. A mock provider
 or documentation review alone does not pass the gate.
+
+## Hearth MCP server route, 2026-11-05
+
+The experimental `enterprise-mcp` feature now has an inbound authentication
+path for the existing `/mcp` server. It accepts AuthPlane's federated-subject
+profile only after verifying the ES256 signing key and key ID, authorization
+issuer, public MCP resource, scope, expiry, issue time, and an access-token
+lifetime of at most 300 seconds. It maps the verified identity provider issuer
+and subject to an existing Hearth user; email is not used as an authentication
+key. The resulting principal is not an instance admin, and existing team and
+machine checks remain in force. Enterprise tokens are not accepted by the
+ordinary Hearth API. When enterprise mode is configured, personal Hearth
+sessions cannot bypass the enterprise token check on `/mcp`.
+
+Authentication acceptance and rejection are recorded in the append-only audit
+log without the bearer token, and an audit write failure denies admission.
+The existing personal-session MCP behavior remains when the enterprise
+configuration is absent. The configuration is intentionally rejected by
+`check_serving`: this code is for isolated tests and cannot be enabled through
+the normal server startup until the outstanding security gates pass.
+
+The real MCP route passed a test using an AuthPlane v0.2.3-issued access token,
+an isolated PostgreSQL cluster, and Hearth's restricted `hearth_app` database
+role. The fixture's authorization issuer was an HTTPS identifier while its
+provider endpoints and simulated IdP ran in a loopback-only network namespace;
+this is not an independently operated enterprise IdP or a production TLS
+service. Tests also covered wrong identity, audience, scope and signature, an
+expired or overlong token, an absent issue time, wrong IdP provenance, refusal
+of a valid personal session in enterprise mode, ordinary API isolation, and an
+injected audit failure. Red/green runs reproduced the missing route, the
+long-lived-token acceptance, the session bypass, and audit-failure enforcement.
+
+AuthPlane's issued token remained active after deleting its subject mapping;
+its offline verifier continued accepting a revoked token until expiry. The
+five-minute cap bounds this experimental server's acceptance window but does
+not satisfy immediate offboarding. Automatic authorization-server key
+rotation, real enterprise IdP policy, complete agent authority separation,
+client-side token exchange and journal integration remain open. Do not enable
+enterprise MCP based on these tests. Raw test logs, including failures, are in
+`outputs/hearth-code-mode-reconciliation-20261104/enterprise-mcp-server-evidence-20261105.tar.gz`
+in the coordinating workspace.
+The later combined-run output was observed in the session, but its `/tmp` log
+was cleared by a VM restart before archiving. The coordinating workspace has a
+labeled observation record at
+`outputs/hearth-code-mode-reconciliation-20261104/enterprise-mcp-session-results-20261105.md`;
+it is not a replacement for a retained raw test log.

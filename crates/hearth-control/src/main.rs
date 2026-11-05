@@ -783,6 +783,15 @@ async fn serve(config: &Config) -> Result<()> {
         }
         web.metrics_token = Some(token);
     }
+    #[cfg(feature = "enterprise-mcp")]
+    if let Some(settings) = &config.enterprise_mcp_server {
+        web.enterprise_mcp_server = Some(hearth_control::enterprise_mcp::EnterpriseMcpServer::new(
+            pool.clone(),
+            settings,
+            &oidc_config.issuer,
+            public_url,
+        )?);
+    }
     let app = Arc::new(App {
         control,
         auth,
