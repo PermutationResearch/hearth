@@ -1,11 +1,11 @@
 diff --git a/crates/hearth-control/src/authz.rs b/crates/hearth-control/src/authz.rs
 --- a/crates/hearth-control/src/authz.rs
 +++ b/crates/hearth-control/src/authz.rs
-@@ -278,7 +278,6 @@
-         | Action::StartTask
-         | Action::RefreshChanges
-         | Action::RemoveWorktree
--        | Action::LandWorktree
-         | Action::CreateRoutine
-         | Action::UpdateRoutine
-         | Action::RemoveRoutine
+@@ -263,6 +263,7 @@
+         Action::Share => team_admin(subject) || machine_at_least(subject, MachineRole::Owner),
+         // A thread acts on its machine as the person who started it, so
+         // starting and steering one needs what connecting does.
++        Action::LandWorktree => machine_at_least(subject, MachineRole::Viewer),
+         Action::Ssh
+         | Action::Start
+         | Action::Stop

@@ -520,6 +520,51 @@ async fn a_lost_reply_after_merging_holds_the_threads_until_observed() {
     );
 }
 
+/// The connection drops on the publish itself, and the branch reads as unmerged. The
+/// command could still be running, so it stays held rather than reading as refused.
+#[tokio::test]
+async fn a_lost_publish_that_reads_as_unmerged_stays_held_for_now() {
+    let d = Delegated::new().await;
+    commit(&d.tree, "feature.txt", "new\n", "add a feature");
+    let before = d.main_head();
+    let wrapper = d.w.sshd.dir.0.join("lose-publish.sh");
+    std::fs::write(
+        &wrapper,
+        "#!/bin/sh\ncase \"$SSH_ORIGINAL_COMMAND\" in *'merge --ff-only'*) exit 255;;\nesac\nexec bash -c \"$SSH_ORIGINAL_COMMAND\"\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o700)).unwrap();
+    d.w.sshd
+        .add_config(&format!("ForceCommand {}", wrapper.display()));
+
+    let (status, body) = d.land("true").await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY, "{body}");
+    assert!(
+        body["error"].as_str().unwrap().contains("may have merged"),
+        "{body}"
+    );
+    assert_eq!(d.main_head(), before, "it did not merge");
+    assert_eq!(
+        Delegated::trees(&d.w).await[0]["landing"]["state"],
+        "publishing"
+    );
+
+    let (status, body) = d.land("").await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert!(
+        body["error"]
+            .as_str()
+            .unwrap()
+            .contains("may still be running"),
+        "{body}"
+    );
+    assert_eq!(
+        Delegated::trees(&d.w).await[0]["landing"]["state"],
+        "publishing"
+    );
+    assert_eq!(d.main_head(), before);
+}
+
 /// A worktree from before landing existed has no recorded branch to land on.
 #[tokio::test]
 async fn a_worktree_with_no_recorded_branch_does_not_guess() {
