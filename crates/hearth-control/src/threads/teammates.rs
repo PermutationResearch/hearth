@@ -1,13 +1,13 @@
 //! Teammates (docs/plans/teammates.md): named agents with a home machine,
-//! a brief, a memory and an inbox.
+//! a brief, shared tasks and an inbox.
 //!
 //! - A teammate holds no authority of its own (TM-D1): each of its threads
 //!   acts as the person who asked, through the same `create` a person's
 //!   request goes through, so access is checked as for any thread.
 //! - One teammate per machine (TM-D2); its definition is a stored spawn
 //!   payload plus a brief (TM-D3).
-//! - Each thread's system prompt gets the brief and "where you left off",
-//!   built from Hearth's own records and snapshotted (TM-D4).
+//! - Each thread's system prompt gets the brief and shared open tasks,
+//!   but no content from other threads (TM-D4).
 //! - Asks wait in an inbox and start one at a time (TM-D5).
 
 use serde::Deserialize;
@@ -28,9 +28,7 @@ use crate::{Error, Result};
 
 /// Thread states in which a teammate is busy.
 pub(super) const BUSY: &str = "('running', 'waiting_approval', 'waiting_budget')";
-/// How much of its past a new thread is told (TM-D4).
-const RECENT_THREADS: i64 = 5;
-const ANSWER_CHARS: usize = 400;
+/// Maximum shared open tasks included in a new thread (TM-D4).
 const OPEN_TASKS: usize = 20;
 /// A start still unresolved after this long requires reconciliation.
 const STARTING_TIMEOUT_SECS: i64 = 300;
@@ -816,7 +814,7 @@ impl Threads {
     }
 
     /// Start a thread as the teammate's work, acting as `who`: on its home
-    /// machine, with its brief and memory in the system prompt.
+    /// machine, with its brief and shared tasks in the system prompt.
     #[allow(clippy::too_many_arguments)]
     pub(super) async fn start_as_teammate<R: HostRpc>(
         &self,
@@ -1336,40 +1334,17 @@ struct Claimed {
     via: String,
 }
 
-/// What a teammate's thread is told about itself as it starts (TM-D3,
-/// TM-D4): its brief, its last threads and the open tasks on its machine.
+/// What a teammate's thread is told about itself as it starts: its brief
+/// and the shared open tasks on its machine, never other thread contents.
 /// Built from Hearth's records only, so it never drifts.
 pub(super) async fn preamble(client: &impl crate::db::GenericClient, m: &Mate) -> Result<String> {
     let mut out = format!(
         "You are @{} ({}), a long-lived teammate. This machine is your home: what you left on it \
-         is still here.\n\nYour brief:\n{}\n\nWhere you left off.\nYour recent threads, newest first:",
+         is still here.\n\nYour brief:\n{}",
         m.handle,
         m.name,
         m.brief.trim()
     );
-    let recent = client
-        .query(
-            "SELECT t.title, t.state, to_char(t.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD'),
-                    (SELECT e.payload->>'text' FROM thread_events e
-                      WHERE e.thread_id = t.id AND e.kind = 'assistant.message'
-                        AND coalesce(e.payload->>'text', '') <> ''
-                      ORDER BY e.seq DESC LIMIT 1)
-               FROM threads t WHERE t.teammate_id = $1 ORDER BY t.created_at DESC LIMIT $2",
-            &[&m.id, &RECENT_THREADS],
-        )
-        .await?;
-    if recent.is_empty() {
-        out.push_str("\n- none yet");
-    }
-    for r in &recent {
-        let (title, state, day, answer): (String, String, String, Option<String>) =
-            (r.get(0), r.get(1), r.get(2), r.get(3));
-        out.push_str(&format!("\n- {day} \"{title}\" ({state})"));
-        if let Some(answer) = answer {
-            out.push_str(": ");
-            out.push_str(&one_line(&answer, ANSWER_CHARS));
-        }
-    }
     out.push_str("\nOpen tasks on this machine:");
     let tasks = crate::tasks::list(
         client,

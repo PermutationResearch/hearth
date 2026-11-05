@@ -332,6 +332,20 @@ impl<P: IdentityProvider> Auth<P> {
         })
     }
 
+    /// Identify the exact live session authorizing a session-bound operation.
+    pub async fn session_id(&self, token: &str, kind: SessionKind) -> Result<Uuid> {
+        let client = self.pool.get().await?;
+        let row = client
+            .query_opt(
+                "SELECT id FROM sessions WHERE token_sha256 = $1 AND kind = $2
+               AND revoked_at IS NULL AND expires_at > clock_timestamp()",
+                &[&sha256_hex(token), &kind.as_str()],
+            )
+            .await?
+            .ok_or_else(|| Error::Denied("the session ended".into()))?;
+        Ok(row.get(0))
+    }
+
     /// The live browser session `token` stands for: its id and its person.
     /// A preview's entry code binds to it (`previews::mint_entry`).
     pub async fn web_session(&self, token: &str) -> Result<(Uuid, Principal)> {

@@ -67,7 +67,7 @@ async fn upgrade_preserves_existing_passages_and_search_results() {
     let before = unpack(before);
     assert_eq!(
         migrate_with(&mut client, MIGRATIONS).await.unwrap(),
-        vec![97, 98, 99, 100, 101]
+        vec![97, 98, 99, 100, 101, 102]
     );
     let after = client.query("SELECT start_char, passage, original::text, normalized::text FROM history_search_event_passages('user.message', $1) ORDER BY start_char", &[&value]).await.unwrap();
     assert_eq!(unpack(after), before);

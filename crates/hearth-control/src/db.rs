@@ -510,6 +510,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "script_snapshot_deletions",
         sql: include_str!("../migrations/0101_script_snapshot_deletions.sql"),
     },
+    Migration {
+        version: 102,
+        name: "routine_session_authority",
+        sql: include_str!("../migrations/0102_routine_session_authority.sql"),
+    },
 ];
 
 /// The role a serving control plane can act as (`database_role` in the

@@ -210,12 +210,12 @@ async fn a_teammate_lives_on_one_machine_under_a_unique_handle() {
 }
 
 #[tokio::test]
-async fn asks_wait_their_turn_and_each_thread_is_told_where_it_left_off() {
+async fn queued_asks_do_not_receive_another_persons_thread_context() {
     let w = world(
         vec![
             Reply::tool("d1", "deploy", json!({"env": "prod"})),
             Reply::text("Reviewed: the refund path double-charges.").expecting("Denied"),
-            Reply::text("Checked the fix.").expecting("the refund path double-charges"),
+            Reply::text("Checked the fix."),
         ],
         Duration::from_secs(30),
     )
@@ -267,20 +267,21 @@ async fn asks_wait_their_turn_and_each_thread_is_told_where_it_left_off() {
     );
     assert!(preamble.contains(BRIEF), "{preamble}");
     assert!(
-        preamble.contains(
-            "\"review the refund change\" (idle): Reviewed: the refund path double-charges."
-        ),
-        "the first thread's conclusion: {preamble}"
+        !preamble.contains("review the refund change"),
+        "prior thread title leaked: {preamble}"
+    );
+    assert!(
+        !preamble.contains("the refund path double-charges"),
+        "prior answer leaked: {preamble}"
     );
     let sent = systems(&w);
     assert!(
-        sent[2].contains("the refund path double-charges"),
-        "it reached the model"
+        !sent[2].contains("the refund path double-charges"),
+        "prior answer reached the next model call"
     );
     assert!(
-        sent[0].contains("Where you left off") && sent[0].contains("- none yet"),
-        "{}",
-        sent[0]
+        !sent[2].contains("review the refund change"),
+        "prior title reached the next model call"
     );
     let work: Vec<&Value> = m["work"].as_array().unwrap().iter().collect();
     assert_eq!(work.len(), 2);
@@ -553,7 +554,7 @@ async fn a_start_cut_off_by_a_restart_is_uncertain_and_not_replayed() {
 }
 
 #[tokio::test]
-async fn the_memory_is_bounded() {
+async fn shared_tasks_are_bounded_and_prior_threads_are_not_included() {
     let long = "x".repeat(500);
     let mut script: Vec<Reply> = (1..=6)
         .map(|i| Reply::text(format!("answer {i} {long}")))
@@ -589,19 +590,16 @@ async fn the_memory_is_bounded() {
     let t = thread_of(&ask(&w, &w.alice, "job 7").await);
     w.h.app.threads.idle_for_tests().await;
     let preamble = w.thread(&t).await["preamble"].as_str().unwrap().to_owned();
-    let threads: Vec<&str> = preamble.lines().filter(|l| l.contains("\"job ")).collect();
-    assert_eq!(threads.len(), 5, "the last five: {preamble}");
-    assert!(
-        threads[0].contains("\"job 6\"") && !preamble.contains("\"job 1\""),
-        "{preamble}"
-    );
-    let answer = threads[0].split(": ").nth(1).unwrap();
-    assert_eq!(
-        answer.chars().count(),
-        401,
-        "400 characters and an ellipsis"
-    );
-    assert!(answer.ends_with('…'));
+    for i in 1..=6 {
+        assert!(
+            !preamble.contains(&format!("job {i}")),
+            "prior title leaked: {preamble}"
+        );
+        assert!(
+            !preamble.contains(&format!("answer {i}")),
+            "prior answer leaked: {preamble}"
+        );
+    }
     assert_eq!(
         preamble.lines().filter(|l| l.starts_with("- #")).count(),
         20

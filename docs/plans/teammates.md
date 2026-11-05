@@ -76,11 +76,10 @@ That person's access to the home machine is checked as for any thread: at the st
 
 The brief goes in the thread's system prompt, after Hearth's fixed text. It is snapshotted when the thread starts, so a running thread keeps a byte-stable cached prefix, and the thread's profile digest covers it. There is no rules language and no tool allowlist; the project's `AGENTS.md` still speaks for the project.
 
-**TM-D4. Memory is data Hearth already keeps, rendered deterministically.** When a teammate thread starts, its system prompt gets a short "where you left off" section, snapshotted with the brief:
-- its last five threads: title, state, and the first 400 characters of the final answer;
-- the open tasks on its home machine's graph (T-D11), at most 20.
-
-No model writes this summary, so it cannot drift. The agent reads more with its task tools, the repository and `zoom` inside its own thread.
+**TM-D4. A teammate starts with its brief and shared machine tasks.** The
+preamble does not include titles, answers, or other content from prior threads.
+The open tasks on its home machine's graph remain available, at most 20; the
+agent can use its task tools and repository under the current person's access.
 
 **TM-D5. The inbox is a queue, worked one item at a time.** An ask is a message (and optionally a title) from a person.
 - **Starting:** an ask starts a thread at once when the teammate is free. Otherwise it waits, oldest first.
@@ -89,14 +88,14 @@ No model writes this summary, so it cannot drift. The agent reads more with its 
 - **Lifecycle:** an ask is `queued`, then `started` (with its thread), `cancelled` (by a person, while queued) or `failed` (it could not start: the asker lost access, or the machine is gone). A start cut off by a restart goes back in the queue.
 - **Why one at a time:** a teammate is one worker on one machine. Parallel work inside a thread uses subagents and worktrees (T-D7).
 
-**TM-D6. Routines can name a teammate.** The routine must live on the teammate's home machine. The routine keeps its own payload, whose defaults come from the teammate. Its firings get the teammate's brief and memory, and are skipped while the teammate is busy, as T-D16 skips a busy routine.
+**TM-D6. Routines can name a teammate.** The routine must live on the teammate's home machine. The routine keeps its own payload; its mode defaults to `ask`, including when it names a teammate. Its firings get the teammate's brief and shared tasks, and are skipped while the teammate is busy, as T-D16 skips a busy routine.
 - Routines skip and asks wait, because a routine's time passes and a person's ask does not.
 - A firing whose teammate was removed pauses the routine with that reason.
 
 **TM-D7. Calm surface.**
 - A Teammates page per team. Each teammate shows its handle, name, home, and its status: idle, working on a thread, or waiting for an approval. It also shows how many asks wait.
 - A teammate's page shows the brief and defaults, an Ask box, the inbox with Cancel, and recent work linked to its threads.
-- A teammate's thread says whose work it is and who asked. Its system prompt (brief and memory) is shown folded.
+- A teammate's thread says whose work it is and who asked. Its system prompt (brief and shared tasks) is shown folded.
 
 ## Phase 2: mentions, agents asking teammates, notifications
 
@@ -185,7 +184,7 @@ Data (migration 0013):
 - **`threads`:**
   - `teammate_id`, for every thread run as a teammate's work;
   - `teammate_ask_id` (unique), for one an ask started;
-  - `preamble`, the snapshotted brief and memory, part of the system prompt and the profile digest.
+  - `preamble`, the snapshotted brief and shared tasks, part of the system prompt and the profile digest.
 - **`routines`:** `teammate_id`.
 
 ## Authorization (added to `authorize()` and its table test)

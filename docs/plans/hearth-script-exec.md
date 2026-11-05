@@ -74,9 +74,10 @@ The payment adapter passed 66 Node tests and its TypeScript check; the ACP
 adapter passed 75 Node tests and its TypeScript check. The integrations tool
 passed its syntax check and all 39 tests after provisioning a disposable
 headless browser and fonts. The console passed 568 unit tests, its TypeScript
-check and production build. Its self-contained browser security spec passed 8
-tests and skipped 12 visual-sample cases; the end-to-end suite requiring a real
-Firecracker host was not run.
+check and production build. Its self-contained browser spec passed all 20 tests
+after generating visual samples in the disposable VM; that sample generator
+used Chromium without its browser sandbox and does not qualify production
+isolation. The end-to-end suite requiring a real Firecracker host was not run.
 
 Two full Rust workspace test attempts were interrupted during compilation by
 the host storage guard; neither reached test execution. A third, on LaCie, was

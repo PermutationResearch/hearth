@@ -777,6 +777,25 @@ pub(crate) async fn principal<R: HostRpc, P: IdentityProvider>(
         .map_err(|_| ApiError::Unauthenticated)
 }
 
+/// Authenticate a request and retain its exact session for bounded authority.
+async fn principal_and_session<R: HostRpc, P: IdentityProvider>(
+    app: &App<R, P>,
+    headers: &HeaderMap,
+) -> ApiResult<(Principal, uuid::Uuid)> {
+    let (token, kind) = credential(headers).ok_or(ApiError::Unauthenticated)?;
+    let who = app
+        .auth
+        .authenticate(&token, kind)
+        .await
+        .map_err(|_| ApiError::Unauthenticated)?;
+    let session = app
+        .auth
+        .session_id(&token, kind)
+        .await
+        .map_err(|_| ApiError::Unauthenticated)?;
+    Ok((who, session))
+}
+
 // ---- sign-in ---------------------------------------------------------------
 
 #[derive(Deserialize)]
@@ -3418,10 +3437,10 @@ async fn create_routine<R: HostRpc, P: IdentityProvider>(
     Path((team, machine)): Path<(String, String)>,
     Json(req): Json<NewRoutine>,
 ) -> ApiResult<(StatusCode, Json<Value>)> {
-    let who = principal(&app, &headers).await?;
+    let (who, session) = principal_and_session(&app, &headers).await?;
     let routine = app
         .threads
-        .create_routine(&app.control, &who, &team, &machine, req)
+        .create_routine(&app.control, &who, session, &team, &machine, req)
         .await?;
     Ok((StatusCode::CREATED, Json(routine)))
 }
@@ -3432,10 +3451,10 @@ async fn update_routine<R: HostRpc, P: IdentityProvider>(
     Path(id): Path<uuid::Uuid>,
     Json(req): Json<RoutineChange>,
 ) -> ApiResult<Json<Value>> {
-    let who = principal(&app, &headers).await?;
+    let (who, session) = principal_and_session(&app, &headers).await?;
     Ok(Json(
         app.threads
-            .update_routine(&app.control, &who, id, req)
+            .update_routine(&app.control, &who, session, id, req)
             .await?,
     ))
 }
@@ -3455,8 +3474,11 @@ async fn run_routine<R: HostRpc, P: IdentityProvider>(
     headers: HeaderMap,
     Path(id): Path<uuid::Uuid>,
 ) -> ApiResult<(StatusCode, Json<Value>)> {
-    let who = principal(&app, &headers).await?;
-    let thread = app.threads.run_routine(&app.control, &who, id).await?;
+    let (who, session) = principal_and_session(&app, &headers).await?;
+    let thread = app
+        .threads
+        .run_routine(&app.control, &who, session, id)
+        .await?;
     Ok((StatusCode::CREATED, Json(json!({"thread": thread}))))
 }
 

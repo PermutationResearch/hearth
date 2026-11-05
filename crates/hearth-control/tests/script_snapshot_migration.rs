@@ -123,7 +123,7 @@ async fn concurrent_snapshot_writer_is_included_in_reference_backfill() {
         }
     }).await.expect("migration should wait for the in-flight writer");
     tx.commit().await.unwrap();
-    assert_eq!(task.await.unwrap().unwrap(), vec![99, 100, 101]);
+    assert_eq!(task.await.unwrap().unwrap(), vec![99, 100, 101, 102]);
     let row = client.query_opt("SELECT host,sha256,uncertain FROM script_snapshot_references WHERE thread_id=$1 AND seq=1", &[&thread]).await.unwrap().expect("the concurrent snapshot must be indexed");
     assert_eq!(
         row.get::<_, Option<String>>(0).as_deref(),
@@ -193,7 +193,7 @@ async fn reference_backfill_preserves_known_and_marks_redacted_snapshots_uncerta
     assert_eq!(outcome, "applied");
     assert_eq!(
         migrate_with(&mut client, MIGRATIONS).await.unwrap(),
-        vec![99, 100, 101]
+        vec![99, 100, 101, 102]
     );
     let rows = client.query("SELECT host,sha256,uncertain FROM script_snapshot_references WHERE thread_id=$1 ORDER BY seq", &[&thread]).await.unwrap();
     assert_eq!(rows.len(), 2);
@@ -264,7 +264,7 @@ async fn upgrade_adds_reservations_without_changing_existing_history() {
     assert_eq!(before, None);
     assert_eq!(
         migrate_with(&mut client, MIGRATIONS).await.unwrap(),
-        vec![98, 99, 100, 101]
+        vec![98, 99, 100, 101, 102]
     );
     let after: Option<String> = client
         .query_one(

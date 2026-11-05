@@ -775,3 +775,38 @@ async fn upgrade_keeps_interrupted_starts_uncertain() {
     drop(client);
     db.drop_db().await;
 }
+
+#[tokio::test]
+async fn routine_session_upgrade_pauses_legacy_schedules_and_fences_firing_authority() {
+    let before = MIGRATIONS.iter().position(|m| m.version == 102).unwrap();
+    let db = TestDb::with_migrations(&MIGRATIONS[..before]).await;
+    let mut client = db.connect().await;
+    let (user, team, machine, routine, first, second) = (
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+    );
+    client.execute("INSERT INTO users(id, oidc_issuer, oidc_subject) VALUES ($1, 'test', 'routine-session-upgrade')", &[&user]).await.unwrap();
+    client.execute("INSERT INTO teams(id, slug, name) VALUES ($1, 'routine-session-upgrade', 'Session upgrade')", &[&team]).await.unwrap();
+    client.execute("INSERT INTO routines(id, team_id, machine_id, name, schedule, time_zone, message, mode, workdir, token_budget, runs_as, created_by, next_due_at) VALUES ($1, $2, $3, 'legacy', '@daily', 'UTC', 'work', 'auto', '~', 100, $4, $4, now())", &[&routine, &team, &machine, &user]).await.unwrap();
+    client.execute("INSERT INTO sessions(id, user_id, token_sha256, expires_at) VALUES ($1, $3, 'session-one', now() + interval '1 hour'), ($2, $3, 'session-two', now() + interval '1 hour')", &[&first, &second, &user]).await.unwrap();
+    assert_eq!(migrate(&mut client).await.unwrap(), vec![102]);
+    let row = client.query_one("SELECT enabled, next_due_at IS NULL, authority_session_id, paused_reason FROM routines WHERE id = $1", &[&routine]).await.unwrap();
+    assert!(!row.get::<_, bool>(0));
+    assert!(row.get::<_, bool>(1));
+    assert_eq!(row.get::<_, Option<Uuid>>(2), None);
+    assert!(row.get::<_, String>(3).contains("session"));
+    let audit: i64 = client.query_one("SELECT count(*) FROM audit_events WHERE action = 'routine.session_authority.migration_pause' AND detail->>'routine' = $1", &[&routine.to_string()]).await.unwrap().get(0);
+    assert_eq!(audit, 1, "the migration must journal the automatic pause");
+    let firing: i64 = client.query_one("INSERT INTO routine_firings(routine_id, due_at, authority_session_id) VALUES ($1, now(), $2) RETURNING id", &[&routine, &first]).await.unwrap().get(0);
+    let err = client.execute("UPDATE routine_firings SET outcome = 'failed', authority_session_id = $2 WHERE id = $1", &[&firing, &second]).await.unwrap_err();
+    assert!(
+        err.as_db_error()
+            .is_some_and(|e| e.message().contains("only gains its outcome")),
+        "{err}"
+    );
+    db.drop_db().await;
+}

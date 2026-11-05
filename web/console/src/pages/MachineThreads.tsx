@@ -457,7 +457,7 @@ const BLANK: RoutineFields = {
   schedule: "0 9 * * 1-5",
   time_zone: "UTC",
   message: "",
-  mode: "auto",
+  mode: "ask",
   workdir: "~",
   verify: "",
   token_budget: 200_000,
@@ -588,6 +588,7 @@ function RoutineForm({
   return (
     <form onSubmit={go} noValidate aria-label={title} className="routine-form">
       <h3>{title}</h3>
+      <p className="dim small">Runs while this sign-in is active. Sign in and resume it again when the session ends.</p>
       <div className="row">
         <Field label="Name" error={tried && problems.name}>
           <input value={f.name} onChange={(e) => set("name", e.target.value)} />
@@ -635,7 +636,7 @@ function RoutineForm({
             checked={f.teammate === mate}
             onChange={(e) => set("teammate", e.target.checked ? mate : "")}
           />{" "}
-          As @{mate}'s work: its brief and memory, skipped while it is busy
+          As @{mate}'s work: its brief and shared tasks, skipped while it is busy
         </label>
       )}
       {note && <p className="dim small">{note}</p>}

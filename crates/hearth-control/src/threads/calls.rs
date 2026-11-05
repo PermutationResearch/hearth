@@ -11,6 +11,52 @@ pub(super) async fn starter_access(
     client: &impl GenericClient,
     thread: &Thread,
 ) -> Result<Option<Ending>> {
+    // A delegated child, successor, or teammate ask must not outlive the
+    // routine session that ultimately authorized the work.
+    if thread.routine_id.is_some()
+        || thread.parent_thread_id.is_some()
+        || thread.predecessor_thread_id.is_some()
+        || thread.teammate_id.is_some()
+    {
+        let ancestors = client
+            .query(
+                "WITH RECURSIVE ancestry(id) AS (
+                 SELECT $1::uuid
+                 UNION
+                 SELECT links.id FROM ancestry a
+                   JOIN threads t ON t.id = a.id
+                   LEFT JOIN teammate_asks ask ON ask.id = t.teammate_ask_id
+                   CROSS JOIN LATERAL (VALUES (t.parent_thread_id), (t.predecessor_thread_id),
+                                              (ask.source_thread)) AS links(id)
+                  WHERE links.id IS NOT NULL
+             )
+             SELECT f.authority_session_id, t.started_by FROM ancestry a
+               JOIN threads t ON t.id = a.id
+               JOIN routine_firings f ON f.id = t.routine_firing_id",
+                &[&thread.id],
+            )
+            .await?;
+        for ancestor in ancestors {
+            let session: Option<uuid::Uuid> = ancestor.get(0);
+            let starter: uuid::Uuid = ancestor.get(1);
+            let live = match session {
+                Some(session) => client
+                    .query_opt(
+                        "SELECT id FROM sessions WHERE id = $1 AND user_id = $2
+                       AND revoked_at IS NULL AND expires_at > clock_timestamp() FOR SHARE",
+                        &[&session, &starter],
+                    )
+                    .await?
+                    .is_some(),
+                None => false,
+            };
+            if !live {
+                return Ok(Some(Ending::AccessLost(lost(
+                    "the routine's authorizing session ended",
+                ))));
+            }
+        }
+    }
     let row = client
         .query_opt(
             "SELECT tm.role, g.role FROM team_members tm

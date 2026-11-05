@@ -101,6 +101,7 @@ struct Stored {
     verify: Option<String>,
     token_budget: i64,
     runs_as: Uuid,
+    authority_session: Option<Uuid>,
     enabled: bool,
     removed: bool,
     teammate: Option<Uuid>,
@@ -108,7 +109,7 @@ struct Stored {
 }
 
 const STORED: &str = "id, team_id, machine_id, name, schedule, time_zone, message, model, mode, \
-    workdir, verify, token_budget, runs_as, enabled, removed_at IS NOT NULL, teammate_id, requires_verify_review, provider";
+    workdir, verify, token_budget, runs_as, enabled, removed_at IS NOT NULL, teammate_id, requires_verify_review, provider, authority_session_id";
 
 impl Stored {
     fn from_row(r: &tokio_postgres::Row) -> Self {
@@ -131,6 +132,7 @@ impl Stored {
             teammate: r.get(15),
             requires_verify_review: r.get(16),
             provider: r.get(17),
+            authority_session: r.get(18),
         }
     }
 }
@@ -169,6 +171,7 @@ impl Threads {
         &self,
         control: &Control<R>,
         who: &Principal,
+        session: Uuid,
         team: &str,
         machine: &str,
         new: NewRoutine,
@@ -198,10 +201,7 @@ impl Threads {
         self.check_provider_selection(Some(&provider), model.as_deref(), machine.id)
             .await?;
         check_message(&new.message)?;
-        let mode = new
-            .mode
-            .or_else(|| mate.as_ref().map(|m| m.mode.clone()))
-            .unwrap_or_else(|| "auto".into());
+        let mode = new.mode.unwrap_or_else(|| "ask".into());
         check_mode(&mode)?;
         let workdir = new
             .workdir
@@ -223,12 +223,13 @@ impl Threads {
         let id = Uuid::new_v4();
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
+        require_live_session(&tx, session, user).await?;
         tx.execute(
             "INSERT INTO routines (id, team_id, machine_id, name, schedule, time_zone, message,
                                        model, mode, workdir, verify, token_budget, runs_as,
-                                       next_due_at, created_by, teammate_id, provider)
+                                       next_due_at, created_by, teammate_id, provider, authority_session_id)
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
-                         to_timestamp($14::bigint), $13, $15, $16)",
+                         to_timestamp($14::bigint), $13, $15, $16, $17)",
             &[
                 &id,
                 &machine.team_id,
@@ -246,6 +247,7 @@ impl Threads {
                 &next,
                 &teammate,
                 &provider,
+                &session,
             ],
         )
         .await
@@ -265,6 +267,7 @@ impl Threads {
         &self,
         control: &Control<R>,
         who: &Principal,
+        session: Uuid,
         id: Uuid,
         change: RoutineChange,
     ) -> Result<Value> {
@@ -343,16 +346,20 @@ impl Threads {
             takes_over = true;
         }
         match change.enabled {
-            Some(true) if !r.enabled => {
+            Some(true) => {
+                reschedule |= !r.enabled;
                 r.enabled = true;
-                reschedule = true;
+                // An explicit resume also refreshes an expired binding before
+                // the next scheduler tick has had a chance to pause it.
                 takes_over = true;
             }
             Some(false) => r.enabled = false,
             _ => {}
         }
         if takes_over {
+            require_live_session(&tx, session, user).await?;
             r.runs_as = user;
+            r.authority_session = Some(session);
         }
         let next = if !r.enabled {
             None
@@ -384,7 +391,8 @@ impl Threads {
             "UPDATE routines SET name = $2, schedule = $3, time_zone = $4, message = $5, model = $6,
                     mode = $7, workdir = $8, verify = $9, token_budget = $10, runs_as = $11,
                     enabled = $12, paused_reason = NULL, next_due_at = to_timestamp($13::bigint),
-                    teammate_id = $14, requires_verify_review = $15, provider = $16, updated_at = clock_timestamp()
+                    teammate_id = $14, requires_verify_review = $15, provider = $16,
+                    authority_session_id = $17, updated_at = clock_timestamp()
               WHERE id = $1",
             &[
                 &id,
@@ -403,6 +411,7 @@ impl Threads {
                 &r.teammate,
                 &r.requires_verify_review,
                 &r.provider,
+                &r.authority_session,
             ],
         )
         .await
@@ -471,6 +480,7 @@ impl Threads {
         &self,
         control: &Control<R>,
         who: &Principal,
+        session: Uuid,
         id: Uuid,
     ) -> Result<Uuid> {
         let user = person(who)?;
@@ -478,6 +488,7 @@ impl Threads {
             let mut client = self.inner.pool.get().await?;
             let tx = client.transaction().await?;
             let r = locked(&tx, id).await?;
+            require_live_session(&tx, session, user).await?;
             control
                 .require_on(who, Action::RunRoutine, r.team, r.machine)
                 .await?;
@@ -497,9 +508,9 @@ impl Threads {
             }
             let firing: i64 = tx
                 .query_one(
-                    "INSERT INTO routine_firings (routine_id, due_at, manual_by)
-                     VALUES ($1, clock_timestamp(), $2) RETURNING id",
-                    &[&id, &user],
+                    "INSERT INTO routine_firings (routine_id, due_at, manual_by, authority_session_id)
+                     VALUES ($1, clock_timestamp(), $2, $3) RETURNING id",
+                    &[&id, &user, &session],
                 )
                 .await?
                 .get(0);
@@ -606,6 +617,28 @@ impl Threads {
         let r = Stored::from_row(&row);
         let due_unix: i64 = row.get("due_at_unix");
         let due = Timestamp::from_second(due_unix).map_err(|e| Error::Internal(e.to_string()))?;
+        let session = match r.authority_session {
+            Some(session) if live_session(&tx, session, r.runs_as).await? => session,
+            _ => {
+                let reason = "The routine's authorizing session ended; reauthorize to resume";
+                pause(&tx, r.id, reason).await?;
+                crate::audit::record(
+                    &tx,
+                    crate::audit::Event {
+                        actor: &Principal::System,
+                        action: "routine.session_authority.expired",
+                        outcome: crate::audit::Outcome::Denied,
+                        team: Some(r.team),
+                        machine: Some(r.machine),
+                        host: None,
+                        detail: json!({"routine": r.id, "reason": reason}),
+                    },
+                )
+                .await?;
+                tx.commit().await?;
+                return Ok(Some((r, None, due)));
+            }
+        };
         let schedule = match Schedule::parse(&r.schedule, &r.time_zone) {
             Ok(s) => s,
             Err(why) => {
@@ -634,10 +667,10 @@ impl Threads {
         let is_busy = skip.is_some();
         let firing: Option<i64> = tx
             .query_opt(
-                "INSERT INTO routine_firings (routine_id, due_at, outcome, detail)
-                 VALUES ($1, to_timestamp($2::bigint), $3, $4)
+                "INSERT INTO routine_firings (routine_id, due_at, outcome, detail, authority_session_id)
+                 VALUES ($1, to_timestamp($2::bigint), $3, $4, $5)
                  ON CONFLICT (routine_id, due_at) DO NOTHING RETURNING id",
-                &[&r.id, &due_unix, &is_busy.then_some("skipped_busy"), &skip],
+                &[&r.id, &due_unix, &is_busy.then_some("skipped_busy"), &skip, &session],
             )
             .await?
             .map(|row| row.get(0));
@@ -935,6 +968,33 @@ async fn busy(client: &impl crate::db::GenericClient, id: Uuid) -> Result<bool> 
         )
         .await?
         .get(0))
+}
+
+async fn live_session(
+    client: &impl crate::db::GenericClient,
+    session: Uuid,
+    user: Uuid,
+) -> Result<bool> {
+    Ok(client
+        .query_opt(
+            "SELECT id FROM sessions WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL
+           AND expires_at > clock_timestamp() FOR SHARE",
+            &[&session, &user],
+        )
+        .await?
+        .is_some())
+}
+
+async fn require_live_session(
+    client: &impl crate::db::GenericClient,
+    session: Uuid,
+    user: Uuid,
+) -> Result<()> {
+    if live_session(client, session, user).await? {
+        Ok(())
+    } else {
+        Err(Error::Denied("the authorizing session ended".into()))
+    }
 }
 
 /// Pause a routine Hearth cannot fire, and tell the person it runs as and

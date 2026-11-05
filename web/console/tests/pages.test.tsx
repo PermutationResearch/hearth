@@ -1208,7 +1208,7 @@ describe("routines", () => {
       schedule: "0 3 * * *",
       time_zone: "Europe/Paris",
       message: "check the build",
-      mode: "auto",
+      mode: "ask",
       workdir: "~",
       verify: "",
       token_budget: 200000,

@@ -735,3 +735,230 @@ async fn failed_routine_pause_audit_rolls_back_pause_and_notification() {
         "failed pause audit must roll back notifications"
     );
 }
+
+#[tokio::test]
+async fn scheduled_routine_stops_when_its_authorizing_session_is_revoked() {
+    let w = world(vec![Reply::text("must not run")], Duration::from_secs(30)).await;
+    w.grant("bob", "editor").await;
+    let routine = created(
+        &w,
+        &w.alice,
+        json!({"name":"session-bound", "schedule":"@daily", "message":"scheduled work"}),
+    )
+    .await;
+    let due = next(&routine);
+    let _other_alice_session = w.h.login("alice").await;
+    assert_eq!(
+        w.call(&w.alice, "POST", "/auth/logout", None).await.0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        fire(&w, due).await,
+        0,
+        "a different live session must not authorize the schedule"
+    );
+    assert_eq!(
+        audited(&w, "routine.session_authority.expired", "denied")
+            .await
+            .len(),
+        1,
+        "the pause must be audited"
+    );
+    let after = list(&w, &w.bob)
+        .await
+        .into_iter()
+        .find(|r| r["id"] == routine["id"])
+        .unwrap();
+    assert_eq!(
+        after["enabled"], false,
+        "the schedule must pause after its session ends: {after}"
+    );
+    assert!(
+        after["paused_reason"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("session"),
+        "{after}"
+    );
+}
+
+#[tokio::test]
+async fn revoked_routine_session_cannot_dispatch_an_approved_tool() {
+    use std::sync::atomic::Ordering;
+    let w = world(
+        vec![Reply::tool("d1", "deploy", json!({"env":"prod"}))],
+        Duration::from_secs(30),
+    )
+    .await;
+    let routine = created(
+        &w,
+        &w.alice,
+        json!({"name":"session-check", "schedule":"@daily", "message":"run a deployment"}),
+    )
+    .await;
+    assert_eq!(
+        routine["mode"], "ask",
+        "new routines require approval unless explicitly configured otherwise"
+    );
+    assert_eq!(fire(&w, next(&routine)).await, 1);
+    let started = firings(&w, &w.alice, &routine["id"]).await.1;
+    let thread = started[0]["thread"]["id"].as_str().unwrap().to_owned();
+    assert_eq!(w.settled(&thread).await["state"], "waiting_approval");
+    let another_session = w.h.login("alice").await;
+    assert_eq!(
+        w.call(&w.alice, "POST", "/auth/logout", None).await.0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        w.decide(&another_session, &thread, "d1", "approve").await,
+        StatusCode::ACCEPTED,
+        "a new login of the same person can record the decision"
+    );
+    w.h.app.threads.idle_for_tests().await;
+    assert_eq!(
+        w.deploys.load(Ordering::SeqCst),
+        0,
+        "a revoked routine session must not dispatch a tool even after another session approves"
+    );
+    assert!(
+        w.events(&thread).await.iter().any(|(kind, payload)| {
+            kind == "turn.stopped"
+                && payload["reason"]
+                    .as_str()
+                    .is_some_and(|reason| reason.contains("session ended"))
+        }),
+        "the journal must record why the routine stopped"
+    );
+}
+
+#[tokio::test]
+async fn explicit_resume_reauthorizes_a_schedule_before_the_next_tick() {
+    let w = world(
+        vec![Reply::text("resumed under the new session")],
+        Duration::from_secs(30),
+    )
+    .await;
+    let routine = created(
+        &w,
+        &w.alice,
+        json!({"name":"rebind", "schedule":"@daily", "message":"work"}),
+    )
+    .await;
+    let due = next(&routine);
+    let new_session = w.h.login("alice").await;
+    assert_eq!(
+        w.call(&w.alice, "POST", "/auth/logout", None).await.0,
+        StatusCode::NO_CONTENT
+    );
+    let (status, updated) = change(&w, &new_session, &routine["id"], json!({"enabled":true})).await;
+    assert_eq!(status, StatusCode::OK, "{updated}");
+    assert_eq!(
+        fire(&w, due).await,
+        1,
+        "explicit resume must bind the new session"
+    );
+}
+
+#[tokio::test]
+async fn failed_session_expiry_audit_rolls_back_pause_and_notification() {
+    let w = world(vec![], Duration::from_secs(30)).await;
+    let routine = created(
+        &w,
+        &w.alice,
+        json!({"name":"audit-session", "schedule":"@daily", "message":"work"}),
+    )
+    .await;
+    let due = next(&routine);
+    assert_eq!(
+        w.call(&w.alice, "POST", "/auth/logout", None).await.0,
+        StatusCode::NO_CONTENT
+    );
+    let db = w.h.db.connect().await;
+    db.batch_execute("CREATE FUNCTION reject_session_pause_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit unavailable'; END $$; CREATE TRIGGER reject_session_pause_audit BEFORE INSERT ON audit_events FOR EACH ROW WHEN (NEW.action = 'routine.session_authority.expired') EXECUTE FUNCTION reject_session_pause_audit()").await.unwrap();
+    assert!(
+        w.h.app
+            .threads
+            .fire_due_routines(&w.h.app.control, Timestamp::from_second(due).unwrap())
+            .await
+            .is_err()
+    );
+    let row = db.query_one("SELECT enabled, paused_reason, next_due_at IS NOT NULL FROM routines WHERE id=$1::text::uuid", &[&routine["id"].as_str().unwrap()]).await.unwrap();
+    assert!(row.get::<_, bool>(0));
+    assert_eq!(row.get::<_, Option<String>>(1), None);
+    assert!(row.get::<_, bool>(2));
+    let notifications: i64 = db
+        .query_one(
+            "SELECT count(*) FROM notifications WHERE kind='routine_paused'",
+            &[],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(
+        notifications, 0,
+        "an unaudited pause must not publish a notification"
+    );
+}
+
+#[tokio::test]
+async fn routine_subagent_cannot_dispatch_after_authorizing_session_ends() {
+    use std::sync::atomic::Ordering;
+    let w = world(
+        vec![
+            Reply::tool(
+                "spawn",
+                "spawn_agent",
+                json!({"task":"deploy", "title":"worker", "wait":true}),
+            ),
+            Reply::tool("d1", "deploy", json!({"env":"prod"})).expecting("deploy"),
+            Reply::text("the worker is waiting"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let routine = created(
+        &w,
+        &w.alice,
+        json!({"name":"child-bound", "schedule":"@daily", "message":"delegate"}),
+    )
+    .await;
+    assert_eq!(fire(&w, next(&routine)).await, 1);
+    let parent = firings(&w, &w.alice, &routine["id"]).await.1[0]["thread"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_eq!(w.settled(&parent).await["state"], "waiting_approval");
+    assert_eq!(
+        w.decide(&w.alice, &parent, "spawn", "approve").await,
+        StatusCode::ACCEPTED
+    );
+    w.h.app.threads.idle_for_tests().await;
+    let child: uuid::Uuid =
+        w.h.db
+            .connect()
+            .await
+            .query_one(
+                "SELECT id FROM threads WHERE parent_thread_id=$1::text::uuid",
+                &[&parent],
+            )
+            .await
+            .unwrap()
+            .get(0);
+    let child = child.to_string();
+    assert_eq!(w.settled(&child).await["state"], "waiting_approval");
+    let second_session = w.h.login("alice").await;
+    assert_eq!(
+        w.call(&w.alice, "POST", "/auth/logout", None).await.0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        w.decide(&second_session, &child, "d1", "approve").await,
+        StatusCode::ACCEPTED
+    );
+    w.h.app.threads.idle_for_tests().await;
+    assert_eq!(
+        w.deploys.load(Ordering::SeqCst),
+        0,
+        "a child may not outlive its routine's authorizing session"
+    );
+}
