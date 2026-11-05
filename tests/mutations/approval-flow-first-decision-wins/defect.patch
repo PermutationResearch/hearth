@@ -1,7 +1,7 @@
 diff --git a/docs/formal/ApprovalFlow.tla b/docs/formal/ApprovalFlow.tla
 --- a/docs/formal/ApprovalFlow.tla
 +++ b/docs/formal/ApprovalFlow.tla
-@@ -349,8 +349,7 @@
+@@ -353,8 +353,7 @@
  
  \* Threads::decide (mod.rs:1751): the first decision wins, and a new run starts.
  Approves(c) ==

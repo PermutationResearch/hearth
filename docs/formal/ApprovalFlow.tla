@@ -128,12 +128,16 @@ Claim ==
     /\ thread' = "running"
     /\ alive' = alive \cup {gen + 1}
 
-\* Threads::finish (run.rs:1036). `proposed`, `pending_approval` and `approved`
-\* rows are cancelled. A `running` row is left alone unless the thread is
-\* execution-blocked, which this model leaves out.
+\* Threads::finish (run.rs). `proposed`, `pending_approval` and `approved` rows are
+\* cancelled. A row still `running` becomes `uncertain` with its result, since no
+\* later turn would read it.
 Finish(ending) ==
-    /\ state' = [c \in Calls |-> IF state[c] \in {"proposed", "pending_approval", "approved"}
-                                 THEN "cancelled" ELSE state[c]]
+    /\ state' = [c \in Calls |->
+                    IF state[c] \in {"proposed", "pending_approval", "approved"} THEN "cancelled"
+                    ELSE IF state[c] = "running" THEN "uncertain"
+                    ELSE state[c]]
+    /\ journal' = journal \o SelectSeq([c \in 1..N |-> Result(c, "uncertain", TRUE)],
+                                       LAMBDA e : state[e.c] = "running")
     /\ thread' = ending
     /\ owner' = 0
     /\ live' = FALSE
@@ -146,21 +150,21 @@ CancelEnds(g) ==
     /\ Owner(g) /\ Free(g) /\ cancelReq
     /\ Finish("idle")
     /\ alive' = alive \ {g}
-    /\ UNCHANGED << kind, gen, busy, did, mode, rule, access, cancelReq, effects, replays, admin, journal >>
+    /\ UNCHANGED << kind, gen, busy, did, mode, rule, access, cancelReq, effects, replays, admin >>
 
 \* calls.rs:60: the starter lost access.
 AccessEnds(g) ==
     /\ Owner(g) /\ Free(g) /\ ~cancelReq /\ ~access
     /\ Finish("paused_access")
     /\ alive' = alive \ {g}
-    /\ UNCHANGED << kind, gen, busy, did, mode, rule, access, cancelReq, effects, replays, admin, journal >>
+    /\ UNCHANGED << kind, gen, busy, did, mode, rule, access, cancelReq, effects, replays, admin >>
 
 \* calls.rs:67: this run has a result that needs reconciling.
 ReconcileEnds(g) ==
     /\ Owner(g) /\ Free(g) /\ ~cancelReq /\ access /\ Reconcile
     /\ Finish("idle")
     /\ alive' = alive \ {g}
-    /\ UNCHANGED << kind, gen, busy, did, mode, rule, access, cancelReq, effects, replays, admin, journal >>
+    /\ UNCHANGED << kind, gen, busy, did, mode, rule, access, cancelReq, effects, replays, admin >>
 
 \* run_turn (mod.rs:2613): any Err out of drive becomes Ending::Failed. Here, an
 \* error from the database while the lease still holds, with or without a call
@@ -171,7 +175,7 @@ RunErrors(g) ==
     /\ alive' = alive \ {g}
     /\ busy' = [busy EXCEPT ![g] = 0]
     /\ did' = [did EXCEPT ![g] = FALSE]
-    /\ UNCHANGED << kind, gen, mode, rule, access, cancelReq, effects, replays, admin, journal >>
+    /\ UNCHANGED << kind, gen, mode, rule, access, cancelReq, effects, replays, admin >>
 
 \* complete (run.rs:614): every call settled. Later model replies are left out.
 Completes(g) ==
@@ -391,7 +395,7 @@ EndsWaiting ==
     /\ thread = "waiting_approval"
     /\ cancelReq
     /\ Finish("idle")
-    /\ UNCHANGED << kind, gen, alive, busy, did, mode, rule, access, cancelReq, effects, replays, admin, journal >>
+    /\ UNCHANGED << kind, gen, alive, busy, did, mode, rule, access, cancelReq, effects, replays, admin >>
 
 \* approval_rules.rs: rules are read at every call. Only a bounded number of changes.
 SetsRule(c, r) ==
@@ -545,8 +549,7 @@ StartRespectsGuards ==
                 /\ ~cancelReq
       ]_vars
 
-\* KNOWN GAP (see docs/decisions/approval-flow-spec.md). When a turn is over, no call
-\* is still `running`. Checked apart, by ApprovalFlow_orphan.cfg, because it fails.
+\* When a turn is over, no call is still `running`, with no result and no one to read it.
 NoRunningCallAfterTurnEnds ==
     thread \in {"idle", "paused_access"} => \A c \in Calls : state[c] # "running"
 

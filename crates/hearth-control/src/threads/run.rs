@@ -978,6 +978,12 @@ impl Threads {
             // the log stays a function of the journal.
             payload["memory"] = json!(false);
         }
+        let notes = if matches!(ending, Ending::CancelledWaiting(_)) {
+            // A pause has nothing running.
+            HashMap::new()
+        } else {
+            self.notes_for_running_calls(&thread).await?
+        };
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
         lock_ancestry(&tx, id).await?;
@@ -1038,34 +1044,53 @@ impl Threads {
             &[&id],
         )
         .await?;
+        // Nothing is running this turn's calls any more, and no later turn
+        // reads them (`resolve_calls` selects by run), so a row left `running`
+        // here gets its result now or never. A cancel or lost access seen on
+        // recovery, or an error after the call ran, all arrive here that way.
         let mut uncertain_events = Vec::new();
-        if thread.execution_block_reason().is_some() {
-            let calls = tx
-                .query(
-                    "WITH finished AS (
-                        UPDATE thread_tool_calls SET state = 'uncertain', finished_at = clock_timestamp()
-                         WHERE thread_id = $1 AND state = 'running'
-                         RETURNING call_id, tool, reply_seq, position)
-                     SELECT call_id, tool FROM finished ORDER BY reply_seq, position",
-                    &[&id],
-                )
-                .await?;
-            for call in calls {
-                uncertain_events.push(
-                    insert_event(
-                        &tx,
-                        id,
-                        &Principal::System,
-                        "tool.result",
-                        json!({
-                            "call_id": call.get::<_, String>(0),
-                            "tool": call.get::<_, String>(1),
-                            "state": "uncertain", "is_error": true, "output": UNCERTAIN,
-                        }),
-                    )
-                    .await?,
-                );
-            }
+        let calls = tx
+            .query(
+                "WITH finished AS (
+                    UPDATE thread_tool_calls SET state = 'uncertain', finished_at = clock_timestamp()
+                     WHERE thread_id = $1 AND state = 'running'
+                     RETURNING call_id, tool, arguments, reply_seq, position)
+                 SELECT call_id, tool, arguments FROM finished ORDER BY reply_seq, position",
+                &[&id],
+            )
+            .await?;
+        for call in calls {
+            let call_id: String = call.get(0);
+            let tool: String = call.get(1);
+            let arguments: Value = call.get(2);
+            let note = notes.get(&call_id).map_or("", String::as_str);
+            let event = insert_event(
+                &tx,
+                id,
+                &Principal::System,
+                "tool.result",
+                json!({
+                    "call_id": call_id, "tool": tool, "state": "uncertain", "is_error": true,
+                    "output": format!("{RUN_ENDED}{note}"), "reconciliation_required": true,
+                }),
+            )
+            .await?;
+            papercuts::record(
+                &tx,
+                Sighting {
+                    team: thread.team_id,
+                    machine: Some(thread.machine_id),
+                    thread: Some(id),
+                    seq: Some(event.seq),
+                    kind: "uncertain",
+                    category: "environment",
+                    summary: "a turn ended with a tool call still running",
+                    detail: &format!("{tool} {}", tools::cut(&arguments.to_string(), 300)),
+                    by_agent: false,
+                },
+            )
+            .await?;
+            uncertain_events.push(event);
         }
         if let Some(run) = &run
             && thread.execution_block_reason().is_none()
@@ -1127,6 +1152,43 @@ impl Threads {
         }
         self.publish(id, Live::Event(event));
         Ok(())
+    }
+
+    /// [`Threads::lost_call_note`] for each call a run is ending with still
+    /// `running`, by call id. Apart from [`Threads::finish`]'s transaction,
+    /// since deleting a trial's copy reaches a host and must not hold the
+    /// thread's lock. Taking the fenced lock first keeps a generation that lost
+    /// its lease from deleting what its successor is still handling.
+    async fn notes_for_running_calls(&self, thread: &Thread) -> Result<HashMap<String, String>> {
+        let calls = {
+            let mut client = self.inner.pool.get().await?;
+            let tx = client.transaction().await?;
+            lock(&tx, thread.id).await?;
+            let calls = tx
+                .query(
+                    "SELECT call_id, tool FROM thread_tool_calls
+                      WHERE thread_id = $1 AND state = 'running' AND tool = ANY($2)",
+                    &[
+                        &thread.id,
+                        &[
+                            tools::try_in_clone::NAME,
+                            tools::expose_port::NAME,
+                            tools::publish_port::NAME,
+                        ]
+                        .as_slice(),
+                    ],
+                )
+                .await?;
+            tx.commit().await?;
+            calls
+        };
+        let mut notes = HashMap::with_capacity(calls.len());
+        for call in calls {
+            let call_id: String = call.get(0);
+            let note = self.lost_call_note(thread, &call_id, call.get(1)).await;
+            notes.insert(call_id, note);
+        }
+        Ok(notes)
     }
 
     /// Cancel a run that waits for approval (no task holds it).

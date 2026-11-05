@@ -188,16 +188,7 @@ impl Threads {
                         Some(why) => format!("{UNCERTAIN} It ran detached, but {why}."),
                         None => UNCERTAIN.to_owned(),
                     };
-                    // A trial's copy never outlives its call.
-                    if tool == tools::try_in_clone::NAME {
-                        text.push_str(&self.end_lost_trial(thread, &call_id).await);
-                    }
-                    if tool == tools::expose_port::NAME {
-                        text.push_str(&self.lost_preview(thread, &call_id).await);
-                    }
-                    if tool == tools::publish_port::NAME {
-                        text.push_str(&self.lost_route(thread, &call_id).await);
-                    }
+                    text.push_str(&self.lost_call_note(thread, &call_id, &tool).await);
                     let seq = self
                         .call_result(
                             thread,
@@ -356,6 +347,25 @@ impl Threads {
             }
         }
         Ok(None)
+    }
+
+    /// What a call whose result is unknown left behind, for its result's text.
+    /// A trial's copy never outlives its call, so this deletes one.
+    pub(super) async fn lost_call_note(
+        &self,
+        thread: &Thread,
+        call_id: &str,
+        tool: &str,
+    ) -> String {
+        if tool == tools::try_in_clone::NAME {
+            self.end_lost_trial(thread, call_id).await
+        } else if tool == tools::expose_port::NAME {
+            self.lost_preview(thread, call_id).await
+        } else if tool == tools::publish_port::NAME {
+            self.lost_route(thread, call_id).await
+        } else {
+            String::new()
+        }
     }
 
     /// Run one call and record its result.

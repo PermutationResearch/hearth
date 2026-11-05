@@ -1,7 +1,7 @@
 diff --git a/docs/formal/ApprovalFlow.tla b/docs/formal/ApprovalFlow.tla
 --- a/docs/formal/ApprovalFlow.tla
 +++ b/docs/formal/ApprovalFlow.tla
-@@ -264,7 +264,7 @@
+@@ -268,7 +268,7 @@
      LET c == First IN
      /\ Ready(g) /\ c # 0
      /\ state[c] = "running"

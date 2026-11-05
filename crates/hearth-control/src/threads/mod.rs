@@ -176,6 +176,8 @@ const MEMORY_TOOL_CHARS: usize = 2000;
 const RECONCILIATION: &str = "Remote effects require reconciliation before continuing. Inspect the machine's state before starting another turn.";
 const UNCERTAIN: &str = "The control plane stopped while this call was running, so its result is \
 unknown and it was not run again. Check the machine's state before relying on it.";
+const RUN_ENDED: &str = "This turn ended before this call's result was recorded, so its result is \
+unknown and it was not run again. Check the machine's state before relying on it.";
 const REPLAY_LIMIT: &str = "The control plane stopped while this call was running, and again each \
 time it was run again, so it was not run again. It only reads, so nothing needs reconciling.";
 

@@ -1,7 +1,7 @@
 diff --git a/docs/formal/ApprovalFlow.tla b/docs/formal/ApprovalFlow.tla
 --- a/docs/formal/ApprovalFlow.tla
 +++ b/docs/formal/ApprovalFlow.tla
-@@ -211,7 +211,6 @@
+@@ -215,7 +215,6 @@
  Starts(g) ==
      LET c == First IN
      /\ Ready(g) /\ c # 0

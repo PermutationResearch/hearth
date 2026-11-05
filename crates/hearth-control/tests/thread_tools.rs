@@ -742,6 +742,75 @@ async fn an_uncertain_call_issued_again_later_waits_for_a_person_even_in_auto() 
     assert_eq!(std::fs::read_to_string(&log).unwrap(), "ran\nran\nran\n");
 }
 
+#[tokio::test]
+async fn a_call_left_running_when_a_cancel_beats_recovery_is_uncertain_and_the_next_turn_knows() {
+    let w = world(
+        vec![
+            Reply::tool(
+                "u1",
+                "bash",
+                json!({"command": "echo ran >> runs.log; sleep 3009", "timeout_secs": 600}),
+            ),
+            Reply::text("I will check the machine first").expecting("result is unknown"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("run it", json!({})).await;
+    let log = w.sshd.work().join("runs.log");
+    for _ in 0..500 {
+        if log.exists() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(log.exists(), "the command started");
+    w.h.app.threads.crash_for_tests().await;
+    kill("^sleep 3009");
+
+    // No process holds the run, so only the durable request can reach recovery.
+    let cancel = format!("/api/v1/threads/{id}/cancel");
+    let (status, body) = w.call(&w.alice, "POST", &cancel, None).await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    let next = take_over(&w, &id).await;
+    next.idle_for_tests().await;
+
+    assert_eq!(w.thread(&id).await["state"], "idle");
+    assert_eq!(w.kinds(&id).await.last().unwrap(), "turn.cancelled");
+    assert_eq!(w.call_state(&id, "u1").await, "uncertain");
+    let results = w.results(&id).await;
+    assert_eq!(results.len(), 1, "one result, in the journal: {results:?}");
+    assert_eq!(results[0]["call_id"], "u1");
+    assert_eq!(results[0]["state"], "uncertain");
+    assert_eq!(results[0]["reconciliation_required"], true);
+    assert_eq!(
+        std::fs::read_to_string(&log).unwrap(),
+        "ran\n",
+        "it ran once"
+    );
+    assert_eq!(
+        w.chat.requests().len(),
+        1,
+        "the cancel asked the model nothing"
+    );
+    assert!(w.papercut("uncertain").await.is_some());
+
+    // The next turn's reply expects to be told the outcome is unknown.
+    let messages = format!("/api/v1/threads/{id}/messages");
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            &messages,
+            Some(json!({"text": "did it work?"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    assert_eq!(w.settled(&id).await["state"], "idle");
+    assert_eq!(w.kinds(&id).await.last().unwrap(), "turn.completed");
+    assert_eq!(w.chat.requests().len(), 2);
+}
+
 /// Hold every command on the test machine that names `file` until the
 /// first returned path is removed; each such command adds a line to the
 /// second (a log). Lets a test stop the control plane while a read is in
