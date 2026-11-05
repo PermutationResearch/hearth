@@ -323,6 +323,14 @@ impl Spec {
 pub struct Extra {
     pub spec: Spec,
     pub run: ExtraRun,
+    /// The meaning of a successful return value, set by the tool provider.
+    pub output_format: ExtraOutputFormat,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExtraOutputFormat {
+    Text,
+    Json,
 }
 
 /// Runs an extra tool: its text, or an error text for the model.
@@ -341,6 +349,9 @@ pub struct Friction {
 #[derive(Clone, Debug)]
 pub struct Outcome {
     pub text: String,
+    /// The text is a serialized structured gateway result.
+    #[cfg(feature = "script-exec")]
+    pub script_output_json: bool,
     pub is_error: bool,
     pub cancelled: bool,
     /// Why it failed, classified from a structured reason (never by matching
@@ -381,6 +392,8 @@ impl Outcome {
     pub fn ok(text: impl Into<String>) -> Self {
         Self {
             text: text.into(),
+            #[cfg(feature = "script-exec")]
+            script_output_json: false,
             is_error: false,
             cancelled: false,
             failure_class: None,
@@ -391,9 +404,23 @@ impl Outcome {
         }
     }
 
+    /// A successful result whose text is a serialized JSON value.
+    pub fn structured(text: impl Into<String>) -> Self {
+        #[cfg(feature = "script-exec")]
+        {
+            let mut outcome = Self::ok(text);
+            outcome.script_output_json = true;
+            outcome
+        }
+        #[cfg(not(feature = "script-exec"))]
+        Self::ok(text)
+    }
+
     pub fn error(text: impl Into<String>) -> Self {
         Self {
             text: text.into(),
+            #[cfg(feature = "script-exec")]
+            script_output_json: false,
             is_error: true,
             cancelled: false,
             failure_class: None,
@@ -1370,6 +1397,8 @@ async fn bash_outcome(
     };
     let mut outcome = Outcome {
         text: describe(&output, timeout),
+        #[cfg(feature = "script-exec")]
+        script_output_json: false,
         is_error: output.status != Some(0),
         cancelled: output.cancelled,
         failure_class: if output.timed_out && !output.cancelled {

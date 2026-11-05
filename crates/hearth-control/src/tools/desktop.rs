@@ -256,7 +256,7 @@ pub fn outcome(tool: &str, reply: &str) -> Outcome {
     };
     let text = value.to_string();
     if value["ok"] == true {
-        return Outcome::ok(text);
+        return Outcome::structured(text);
     }
     let delivered = value["error"]["delivery"].as_str();
     if changes && delivered != Some("not_delivered") {

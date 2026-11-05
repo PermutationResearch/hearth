@@ -213,6 +213,11 @@ fn only_an_action_that_never_reached_the_desktop_is_a_plain_error() {
         r#"{"ok":true,"data":{"delivery":"delivered"}}"#,
     );
     assert!(!ok.is_error && !ok.reconciliation_required);
+    #[cfg(feature = "script-exec")]
+    assert!(
+        ok.script_output_json,
+        "JSON tool output must retain its type"
+    );
     let refused = desktop::outcome(
         desktop::ACT,
         r#"{"ok":false,"error":{"code":"STALE_REF","delivery":"not_delivered","retry":"safe"}}"#,

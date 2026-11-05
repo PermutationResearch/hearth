@@ -70,6 +70,7 @@ pub fn deploy_tool(count: Arc<AtomicUsize>) -> Extra {
             machine: false,
             replay: Replay::Never,
         },
+        output_format: hearth_control::tools::ExtraOutputFormat::Text,
         run: Arc::new(move |args: &Value| {
             count.fetch_add(1, Ordering::SeqCst);
             Ok(format!("deployed {}", args["env"].as_str().unwrap_or("?")))

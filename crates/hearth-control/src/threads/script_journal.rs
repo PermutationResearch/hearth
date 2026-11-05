@@ -92,6 +92,32 @@ pub fn restore_journaled_child(
         .ok_or_else(|| Error::Conflict("script snapshot has no pending child".into()))
 }
 
+/// Recover the exact value committed for a child without guessing its type.
+pub(super) fn result_from_journal(payload: &Value) -> Result<Value> {
+    let output = payload["output"]
+        .as_str()
+        .ok_or_else(|| Error::Conflict("script child result has no output".into()))?;
+    match payload.get("script_output_format") {
+        Some(Value::String(format)) if format == "text" => Ok(Value::String(output.to_owned())),
+        Some(Value::String(format)) if format == "json" => serde_json::from_str(output)
+            .map_err(|_| Error::Conflict("script child structured output is invalid".into())),
+        None => {
+            // Older journal entries carry only a string. JSON-looking text and
+            // serialized JSON have identical bytes and cannot be distinguished.
+            if serde_json::from_str::<Value>(output).is_ok() {
+                return Err(Error::Conflict(
+                    "legacy script output has ambiguous type; manual reconciliation required"
+                        .into(),
+                ));
+            }
+            Ok(Value::String(output.to_owned()))
+        }
+        _ => Err(Error::Conflict(
+            "script child output format is invalid".into(),
+        )),
+    }
+}
+
 impl Threads {
     pub(super) async fn reserve_script_publication(
         &self,
@@ -450,10 +476,7 @@ impl Threads {
                     "script child result does not match its committed call".into(),
                 ));
             }
-            let output = payload["output"]
-                .as_str()
-                .ok_or_else(|| Error::Conflict("script child result has no output".into()))?;
-            Some(serde_json::from_str(output).unwrap_or_else(|_| Value::String(output.to_owned())))
+            Some(result_from_journal(&payload)?)
         } else {
             None
         };
@@ -520,5 +543,32 @@ impl Threads {
             sha256: digest,
             state,
         }))
+    }
+}
+
+#[cfg(test)]
+mod result_tests {
+    use super::result_from_journal;
+    use serde_json::json;
+
+    #[test]
+    fn committed_output_format_preserves_scalar_types() {
+        assert_eq!(
+            result_from_journal(&json!({"output":"123", "script_output_format":"text"})).unwrap(),
+            json!("123")
+        );
+        assert_eq!(
+            result_from_journal(&json!({"output":"123", "script_output_format":"json"})).unwrap(),
+            json!(123)
+        );
+    }
+
+    #[test]
+    fn legacy_ambiguous_output_requires_reconciliation() {
+        assert!(result_from_journal(&json!({"output":"123"})).is_err());
+        assert_eq!(
+            result_from_journal(&json!({"output":"deployed"})).unwrap(),
+            json!("deployed")
+        );
     }
 }

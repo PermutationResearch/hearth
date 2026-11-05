@@ -4,6 +4,89 @@ Status: implementation in progress in the isolated script candidate. This is a
 construction and verification plan, not a claim that `exec` is available to
 customers. The interpreter, built-in supervisor and test fixtures are experiments.
 
+## Candidate verification, 2026-11-04
+
+The local candidate starts from merge `7286860f` with subsequent uncommitted
+integration fixes. The original merge failed to compile because runner events
+were not serializable; the candidate restores their wire serialization. Tool
+results now carry an explicit text/JSON format through the journal and both
+script recovery paths. Old JSON-looking journal strings are ambiguous and are
+refused with a reconciliation message; unambiguous legacy text still resumes.
+The crash-test subprocesses inherit the fixture's existing test SSH CA.
+
+In an isolated ARM64 Linux VM with disposable PostgreSQL, the control plane
+compiled with `script-exec` enabled and with the default features. The engine
+suite passed 39 tests, the Linux sandbox probes passed 2, and the built-in
+script integration target passed 49 with 6 rig-dependent tests ignored. Six
+focused journal, gateway, migration and transport targets passed 50 tests with
+one real-ZFS test ignored; two result-format unit tests passed. A regression for
+JSON-looking text failed with the type fix removed in the isolated VM and
+passed with the fix restored. The restored journal source in the VM matched the worktree SHA-256. The
+integration-factory and desktop JSON producers were also marked structured:
+their type assertions each failed before the fix, then their two complete test
+targets passed 17 tests, and the default-disabled build passed again.
+On 2026-11-05, the disposable VM disk was copied to LaCie and all allocated
+source regions were read back and matched; the copied 24 GiB guest booted and
+its changed Rust files matched the worktree. After expanding the external disk
+to 64 GiB, the guest did not reach SSH while another VM was active on the same
+volume. A graceful stop initially failed and a second attempt stopped it. The
+expanded guest initially had not passed a boot or filesystem check. After
+hearthtest was confirmed idle and stopped on 2026-11-05, the expanded guest
+booted, mounted its 61 GiB ext4 root read-write with 53 GiB free, reported a
+clean filesystem state, and its 14 modified Rust files matched the worktree.
+PostgreSQL accepted connections. An archived system journal failed verification
+after an unclean shutdown. During the full workspace build the guest spent
+around 90% of its time under I/O pressure and two rustc processes accumulated
+only about 17 CPU seconds over seven minutes. The build was interrupted during
+compilation (exit 130), its orphaned compilers stopped, and the guest was synced
+and shut down. It did not reach test execution. The original internal 24 GiB
+VM disk was retained and then used as the working disk because external I/O
+remained unreliable. Reproducible incremental caches and finished test binaries
+were removed and guest free blocks trimmed, recovering about 2.9 GiB on the
+host. The verified external copy was retained.
+
+On 2026-11-05 the ARM64 Linux VM ran all 353 selected Rust workspace target and
+doc-test sections one at a time: their latest results reported 2,809 passed,
+0 failed and 81 ignored. Eleven targets contained only ignored tests and do not
+establish coverage. An initial purchase-gateway failure passed after installing
+checksum-verified Node 24.22.1 and the payment adapter's locked production
+dependencies. The exhaustive authorization matrix initially omitted the
+`CollectScriptSnapshots` action; adding the local-administrator-only column
+made that target pass. The boards target passed after creating the documented
+`hearth_app` role in the disposable database.
+
+The sectional package runs did not inherently reproduce workspace feature
+unification. A separate `hearth-agent-tools --features full` run passed 96
+tests, including feature-gated MCP tests, and the provider registry passed with
+its workspace-unified `synthetic` feature. The final `builtin_script` target
+passed 49 with 6 rig-dependent tests ignored, both normally and when configured
+to use the restricted `hearth_app` database role. Linux sandbox probes passed
+2 tests. The default control dependency tree excluded the script engine, and
+its configuration test rejected `script_exec = true` without the feature.
+Engineering policy, 14 focused Python tests, gate cleanliness, workspace
+formatting and experiment Clippy passed. The VM and worktree matched for 5,576
+of 5,577 tracked regular files; the only difference was this plan document.
+Per-section logs and the result ledger are retained outside the VM in
+`outputs/hearth-code-mode-reconciliation-20261104/sectional-test-evidence-20261105.tar.gz`
+in the operator's HSM workspace. These local checks do not replace the
+production-host, power-loss, guest-image, external gateway and provider gates.
+The payment adapter passed 66 Node tests and its TypeScript check; the ACP
+adapter passed 75 Node tests and its TypeScript check. The integrations tool
+passed its syntax check and all 39 tests after provisioning a disposable
+headless browser and fonts. The console passed 568 unit tests, its TypeScript
+check and production build. Its self-contained browser security spec passed 8
+tests and skipped 12 visual-sample cases; the end-to-end suite requiring a real
+Firecracker host was not run.
+
+Two full Rust workspace test attempts were interrupted during compilation by
+the host storage guard; neither reached test execution. A third, on LaCie, was
+interrupted because of severe I/O stalls before test execution. These checks do not
+qualify the final complete workspace, an external MCP provider, a non-nested
+Firecracker host, or physical power loss. Keep
+`script-exec` and `script_exec` off until their separate security and rollout
+checks pass. Further current test results must be recorded separately rather
+than inferred from these focused checks.
+
 ## Existing boundaries
 
 - `threads/run.rs` drives a built-in turn under the existing run lease. Before

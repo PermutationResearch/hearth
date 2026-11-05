@@ -42,7 +42,7 @@ impl Threads {
         };
         let snapshot = specs::check_snapshot(&stored["snapshot"])?;
         match specs::query(&snapshot, tool, args) {
-            Ok(value) => Ok(Outcome::ok(serde_json::to_string(
+            Ok(value) => Ok(Outcome::structured(serde_json::to_string(
                 &json!({"seq":stored["seq"],"at":stored["at"],"retained":true,"note":"Retained snapshot; call spec_refresh explicitly after project files change.","result":value}),
             )?)),
             Err(error) => Ok(Outcome::error(error.to_string())),

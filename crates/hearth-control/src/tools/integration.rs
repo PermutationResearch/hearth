@@ -147,7 +147,7 @@ pub(super) async fn run(
     }
     let stdout = String::from_utf8_lossy(&output.stdout);
     match serde_json::from_str::<Value>(stdout.trim()) {
-        Ok(Value::Object(_)) => Outcome::ok(stdout.trim().to_owned()),
+        Ok(Value::Object(_)) => Outcome::structured(stdout.trim().to_owned()),
         _ => Outcome::uncertain(
             "integration call returned no valid result object; page actions may have been dispatched; no automatic retry",
         ),

@@ -165,6 +165,6 @@ impl Threads {
                 store.view(&who, args.run).await?
             }
         };
-        Ok(Outcome::ok(serde_json::to_string(&value)?))
+        Ok(Outcome::structured(serde_json::to_string(&value)?))
     }
 }

@@ -886,13 +886,10 @@ impl Threads {
                             "script tool result requires attention".into(),
                         )));
                     }
-                    let Some(output) = payload["output"].as_str() else {
-                        return Ok(Some(Ending::Failed(
-                            "script tool result has no output".into(),
-                        )));
+                    let result = match super::script_journal::result_from_journal(&payload) {
+                        Ok(result) => result,
+                        Err(error) => return Ok(Some(Ending::Failed(error.to_string()))),
                     };
-                    let result = serde_json::from_str(output)
-                        .unwrap_or_else(|_| Value::String(output.into()));
                     machine
                         .resolve(call.id, result)
                         .map_err(|error| Error::Internal(format!("script resume: {error}")))?;

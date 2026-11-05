@@ -954,14 +954,15 @@ impl Threads {
             result = gateway.dispatch(scope, thread.id, call_id, tool, arguments, permit) => result,
         };
         Some(match result {
-            GatewayOutcome::Completed {
-                result,
-                is_error: false,
-            } => Outcome::ok(result.to_string()),
-            GatewayOutcome::Completed {
-                result,
-                is_error: true,
-            } => Outcome::error(result.to_string()),
+            GatewayOutcome::Completed { result, is_error } => {
+                let mut outcome = if is_error {
+                    Outcome::error(result.to_string())
+                } else {
+                    Outcome::ok(result.to_string())
+                };
+                outcome.script_output_json = true;
+                outcome
+            }
             GatewayOutcome::NotDispatched => {
                 Outcome::error("Gateway refused the call before dispatch.")
             }
@@ -1393,7 +1394,10 @@ impl Threads {
                 }
                 other => match self.inner.extras.iter().find(|e| e.spec.name == other) {
                     Some(extra) => Ok(match (extra.run)(arguments) {
-                        Ok(text) => Outcome::ok(text),
+                        Ok(text) => match extra.output_format {
+                            tools::ExtraOutputFormat::Text => Outcome::ok(text),
+                            tools::ExtraOutputFormat::Json => Outcome::structured(text),
+                        },
                         Err(text) => Outcome::error(text),
                     }),
                     None => Ok(Outcome::error(format!("no tool {other}"))),
@@ -1802,6 +1806,14 @@ impl Threads {
             "is_error": outcome.is_error, "output": shown.as_deref().unwrap_or(&outcome.text),
             "reconciliation_required": outcome.reconciliation_required,
         });
+        #[cfg(feature = "script-exec")]
+        {
+            payload["script_output_format"] = json!(if outcome.script_output_json {
+                "json"
+            } else {
+                "text"
+            });
+        }
         if let Some(class) = outcome.failure_class {
             payload["failure_class"] = json!(class);
         }

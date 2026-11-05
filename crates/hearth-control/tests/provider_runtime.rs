@@ -164,6 +164,7 @@ fn search_fixture() -> Extra {
             machine: false,
             replay: Replay::Never,
         },
+        output_format: hearth_control::tools::ExtraOutputFormat::Json,
         run: Arc::new(|_| {
             let issues: Vec<_> = (0..30)
                 .map(|id| json!({"id": id, "active": id % 2 == 0}))

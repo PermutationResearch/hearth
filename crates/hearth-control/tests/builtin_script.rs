@@ -1216,6 +1216,7 @@ fn dynamic_gateway_fixture(count: Arc<AtomicUsize>) -> Extra {
             machine: false,
             replay: Replay::Never,
         },
+        output_format: hearth_control::tools::ExtraOutputFormat::Json,
         run: Arc::new(move |arguments| {
             count.fetch_add(1, Ordering::SeqCst);
             Ok(json!({"structuredContent":{"id":arguments["id"],"archived":true}}).to_string())
@@ -1234,6 +1235,7 @@ fn search_fixture() -> Extra {
             machine: false,
             replay: Replay::Never,
         },
+        output_format: hearth_control::tools::ExtraOutputFormat::Json,
         run: Arc::new(|_| {
             let issues: Vec<_> = (0..30)
                 .map(|id| json!({"id": id, "active": id % 2 == 0}))
@@ -2117,6 +2119,7 @@ async fn killed_control_plane_does_not_dispatch_an_uncommitted_snapshot() {
             "--nocapture",
         ])
         .env("HEARTH_SCRIPT_CRASH_CHILD", spec.to_string())
+        .env("HEARTH_TEST_USER_CA", w.h.keys.0.join("user_ca"))
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::inherit())
         .kill_on_drop(true)
@@ -2244,6 +2247,7 @@ async fn killed_control_plane_preserves_approval_before_script_dispatch() {
             "--nocapture",
         ])
         .env("HEARTH_SCRIPT_CRASH_CHILD", spec.to_string())
+        .env("HEARTH_TEST_USER_CA", w.h.keys.0.join("user_ca"))
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::inherit())
         .kill_on_drop(true)
@@ -2369,6 +2373,7 @@ async fn exercise_script_process_kill(boundary: ScriptCrashBoundary) {
             "--nocapture",
         ])
         .env("HEARTH_SCRIPT_CRASH_CHILD", spec.to_string())
+        .env("HEARTH_TEST_USER_CA", w.h.keys.0.join("user_ca"))
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::inherit())
         .kill_on_drop(true)
@@ -2662,6 +2667,89 @@ async fn builtin_recovery_resumes_after_committed_child_without_repeating_effect
             && p["output"]
                 .as_str()
                 .is_some_and(|output| output.contains("deployed prod"))
+    }));
+}
+
+#[tokio::test]
+async fn builtin_recovery_preserves_json_looking_text() {
+    let w = builtin_fixture(vec![
+        Reply::tool(
+            "script-parent",
+            "exec",
+            json!({"source":"const result = await tools.deploy({env: \"prod\"}); return result;"}),
+        ),
+        Reply::text("Deployed.").expecting("123"),
+    ])
+    .await;
+    let id = w.start("deploy", json!({})).await;
+    let thread = w.settled(&id).await;
+    assert_eq!(thread["state"], "waiting_approval");
+    let child = w
+        .calls(&id)
+        .await
+        .into_iter()
+        .find(|call| call["tool"] == "deploy")
+        .unwrap()["call_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let thread_id: uuid::Uuid = id.parse().unwrap();
+    let starter: uuid::Uuid = thread["started_by"].as_str().unwrap().parse().unwrap();
+    let mut client = w.h.db.connect().await;
+    let tx = client.transaction().await.unwrap();
+    tx.execute("UPDATE thread_tool_calls SET state='approved', decided_by=$3, decided_at=clock_timestamp() WHERE thread_id=$1 AND call_id=$2", &[&thread_id, &child, &starter]).await.unwrap();
+    tx.execute("UPDATE thread_tool_calls SET state='running', started_at=clock_timestamp() WHERE thread_id=$1 AND call_id=$2", &[&thread_id, &child]).await.unwrap();
+    tx.execute("UPDATE thread_tool_calls SET state='done', finished_at=clock_timestamp() WHERE thread_id=$1 AND call_id=$2", &[&thread_id, &child]).await.unwrap();
+    let counter = tx.query_one("UPDATE machine_event_counters SET seq=seq+1 WHERE machine_id=(SELECT machine_id FROM threads WHERE id=$1) RETURNING machine_id,seq", &[&thread_id]).await.unwrap();
+    let machine: uuid::Uuid = counter.get(0);
+    let machine_seq: i64 = counter.get(1);
+    let payload = json!({"call_id":child,"tool":"deploy","state":"done","is_error":false,"output":"123","script_output_format":"text","reconciliation_required":false});
+    tx.execute("INSERT INTO thread_events (thread_id,seq,machine_id,machine_seq,actor_kind,kind,payload) VALUES ($1,(SELECT coalesce(max(seq),0)+1 FROM thread_events WHERE thread_id=$1),$2,$3,'system','tool.result',$4)", &[&thread_id,&machine,&machine_seq,&payload]).await.unwrap();
+    tx.execute("UPDATE threads SET state='running', lease_owner='crashed-fixture', lease_expires_at=clock_timestamp()-interval '1 second' WHERE id=$1", &[&thread_id]).await.unwrap();
+    tx.commit().await.unwrap();
+    // The committed result represents one effect completed before the simulated crash.
+    w.deploys.store(1, Ordering::SeqCst);
+
+    let mut configs = vec![
+        agent::model("chat", &w.chat),
+        agent::model("small", &w.compressor),
+    ];
+    for config in &mut configs {
+        config.kind = ModelKind::OpenaiResponses;
+    }
+    let replacement = agent::service(
+        w.h.db.pool.clone(),
+        &configs,
+        w.lease,
+        &w.key,
+        &w.sshd,
+        &w.deploys,
+    )
+    .with_extra_tool(search_fixture())
+    .with_script_exec();
+    let access: Arc<dyn MachineAccess> = w.h.app.clone();
+    replacement.attach(Arc::downgrade(&access));
+    assert_eq!(replacement.recover().await.unwrap(), 1);
+    replacement.idle_for_tests().await;
+    assert_eq!(w.thread(&id).await["state"], "idle");
+    assert_eq!(
+        w.deploys.load(Ordering::SeqCst),
+        1,
+        "a committed effect must not be repeated"
+    );
+    let events = w.events(&id).await;
+    assert_eq!(
+        events
+            .iter()
+            .filter(|(kind, p)| kind == "tool.result" && p["call_id"] == child)
+            .count(),
+        1
+    );
+    assert!(events.iter().any(|(kind, p)| {
+        kind == "tool.result"
+            && p["call_id"] == "script-parent"
+            && p["state"] == "done"
+            && p["output"].as_str() == Some("\"123\"")
     }));
 }
 

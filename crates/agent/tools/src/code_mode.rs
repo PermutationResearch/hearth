@@ -295,7 +295,7 @@ impl ToolResultMessage {
 }
 
 /// Cell-bound runtime events (upstream `RuntimeEvent`; content items opaque).
-#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[non_exhaustive]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum RuntimeEvent {

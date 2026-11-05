@@ -231,6 +231,11 @@ async fn approved_tool_call_uses_the_person_bound_transport_with_quoted_data() {
     )
     .await;
     assert!(!outcome.is_error, "{}", outcome.text);
+    #[cfg(feature = "script-exec")]
+    assert!(
+        outcome.script_output_json,
+        "JSON tool output must retain its type"
+    );
     let observed: Value = serde_json::from_str(&outcome.text).unwrap();
     let argv = observed["argv"].as_array().unwrap();
     assert_eq!(argv.len(), 5, "agent data must remain single arguments");
