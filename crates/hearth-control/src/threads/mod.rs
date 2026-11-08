@@ -655,6 +655,9 @@ struct Inner {
     /// Where previews are served; `None`: `expose_port` is not offered
     /// (`[preview]`).
     previews: Option<crate::previews::Site>,
+    /// The research MCP server; `None`: the research tools are not offered
+    /// (`[research]`).
+    research: Option<Arc<crate::research::Research>>,
     /// What placement counts for a machine created without a disk size
     /// (`[placement] assumed_disk_gib`): `machine_status` shows quota headroom
     /// the way placement decides it.
@@ -770,6 +773,7 @@ impl Threads {
                 checkpointed: StdMutex::new(HashMap::new()),
                 renderer: None,
                 previews: None,
+                research: None,
                 assumed_disk_gib: crate::placement::Policy::default().assumed_disk_gib,
             }),
         }
@@ -861,6 +865,11 @@ impl Threads {
         self.configure(|i| i.extras.push(extra))
     }
 
+    /// Offer the research tools, run against `research` (`[research]`).
+    pub fn with_research(self, research: crate::research::Research) -> Self {
+        self.configure(|i| i.research = Some(Arc::new(research)))
+    }
+
     /// Put subagents' worktrees under `root` (tests).
     pub fn with_worktree_root(self, root: impl Into<String>) -> Self {
         let root = root.into();
@@ -896,6 +905,9 @@ impl Threads {
         }
         if self.inner.tool_setup.desktop_driver.is_some() {
             specs.extend(tools::desktop::specs());
+        }
+        if self.inner.research.is_some() {
+            specs.extend(crate::research::specs());
         }
         specs.extend(self.inner.extras.iter().map(|e| e.spec.clone()));
         specs

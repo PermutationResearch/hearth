@@ -668,6 +668,12 @@ async fn serve(config: &Config) -> Result<()> {
         )?),
         None => threads,
     };
+    let threads = match &config.research {
+        Some(research) => {
+            threads.with_research(hearth_control::research::Research::from_config(research)?)
+        }
+        None => threads,
+    };
     let auth = Auth::new(
         pool.clone(),
         oidc,

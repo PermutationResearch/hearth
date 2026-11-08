@@ -52,6 +52,7 @@ ruzstd = "=0.9.1"
 hearth-agent-transport = { path = "../agent/transport" }
 hearth-agent-provider-http = { path = "../agent/provider-http" }
 hearth-agent-tools = { path = "../agent/tools" }
+hearth-mcp-http = { path = "../hearth-mcp-http" }
 async-trait = "0.1"
 ahp.workspace = true
 jiff.workspace = true

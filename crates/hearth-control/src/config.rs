@@ -181,6 +181,31 @@ pub struct Config {
     /// not offered.
     #[serde(default)]
     pub preview: Option<PreviewConfig>,
+    /// The research MCP server `compare_venue_prices` and
+    /// `verify_research_run` call (crate::research). Absent: neither tool is
+    /// offered.
+    #[serde(default)]
+    pub research: Option<ResearchConfig>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct ResearchConfig {
+    /// The server's MCP endpoint: `https`, or `http` to a loopback host.
+    pub url: String,
+    /// The bearer token, in its own file (mode 0600), never in this config.
+    pub token_file: PathBuf,
+    /// How long one call may take, handshake included.
+    #[serde(default = "default_research_timeout")]
+    pub timeout_secs: u64,
+    /// Lets plain `http` reach a host that is not loopback, such as a VM's
+    /// gateway to its host. Off: such a URL is refused at startup.
+    #[serde(default)]
+    pub allow_plain_http: bool,
+}
+
+fn default_research_timeout() -> u64 {
+    45
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]

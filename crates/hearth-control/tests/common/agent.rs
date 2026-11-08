@@ -328,6 +328,29 @@ struct Tuning {
     previews: Option<hearth_control::previews::Site>,
     integration_factory: Option<String>,
     desktop_driver: Option<String>,
+    research: Option<hearth_control::research::Research>,
+}
+
+/// [`world`] whose threads are offered the research tools, run against
+/// `research` (`[research]`).
+pub async fn world_researched(
+    chat: Vec<Reply>,
+    lease: Duration,
+    research: hearth_control::research::Research,
+) -> World {
+    build(
+        chat,
+        vec![],
+        lease,
+        ModelKind::OpenaiCompatible,
+        false,
+        None,
+        Tuning {
+            research: Some(research),
+            ..Tuning::default()
+        },
+    )
+    .await
 }
 
 /// Where [`world_tooled`] puts the scripted servers, under the sshd's
@@ -351,6 +374,7 @@ async fn build(
         previews,
         integration_factory,
         desktop_driver,
+        research,
     } = tuning;
     let chat = ScriptedModel::start(chat).await.unwrap();
     let compressor = ScriptedModel::start(small).await.unwrap();
@@ -419,6 +443,9 @@ async fn build(
             }
             if let Some(site) = previews {
                 threads = threads.with_previews(site);
+            }
+            if let Some(research) = research {
+                threads = threads.with_research(research);
             }
             *parts = Some((sshd, key));
             threads

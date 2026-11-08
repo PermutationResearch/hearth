@@ -66,6 +66,7 @@ pub mod read_only;
 pub mod redaction;
 pub mod registry;
 pub mod renders;
+pub mod research;
 pub mod review;
 pub mod schedule;
 pub mod secret;

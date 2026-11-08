@@ -1157,6 +1157,10 @@ impl Threads {
                         Err(err) => Outcome::error(err.to_string()),
                     })
                 }
+                name if crate::research::NAMES.contains(&name) => Ok(match &self.inner.research {
+                    Some(research) => research.run(thread.id, name, arguments).await,
+                    None => Outcome::error(format!("no tool {name}")),
+                }),
                 other => match self.inner.extras.iter().find(|e| e.spec.name == other) {
                     Some(extra) => Ok(match (extra.run)(arguments) {
                         Ok(text) => Outcome::ok(text),
