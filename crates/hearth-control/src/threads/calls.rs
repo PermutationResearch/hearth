@@ -6,7 +6,6 @@ use crate::authz::{self, Decision, Subject};
 use crate::improvement::FailureClass;
 use crate::registry;
 
-/// Keep membership and the explicit grant stable until admission commits.
 /// Is the latest earlier call with this tool and these arguments one whose
 /// outcome nobody knows? Uncertain after a restart, or found out mid-call
 /// (`reconciliation_required`). A later identical call that finished settles
@@ -39,6 +38,7 @@ async fn repeats_uncertain(
         .get(0))
 }
 
+/// Keep membership and the explicit grant stable until admission commits.
 pub(super) async fn starter_access(
     client: &impl GenericClient,
     thread: &Thread,
