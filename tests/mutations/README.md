@@ -22,6 +22,24 @@ The script refuses to patch a file with uncommitted changes. While Hearth's work
 is uncommitted, replay the mutations in a committed snapshot of the working tree
 instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 
+## Read-only commands: shortened long options — 2026-11-07
+
+`read-only-long-option-abbreviations` guards `read_only::program`: an argument
+that is a prefix of a refused long option is refused like the full name,
+because getopt_long accepts any unambiguous prefix. Before the fix,
+`sort --out=F` wrote a file and `sort --compress=sh` ran a program in `ask` mode
+with no approval (security review, 2026-11-07). The same change refuses a
+refused short flag inside a group: `base64 -Do out` wrote `out` (checked on
+macOS) and `rg -iz` ran a decompressor. `rg` 15.2 rejects shortened long flags,
+so its prefix cases only make it more cautious. The defect removes the prefix
+comparison. Tests ran natively on macOS against `96164af9`: without the fix,
+3 of 12 failed (prefixes) and then 2 of 12 (groups); with it, 12 of 12 passed.
+The defect was replayed natively on the committed tree with the check's test
+selector and caught (one test ran, exit 101, `expect` matched). The VM `check`
+has not been replayed. The grouped-flag change has no proof of its own here.
+`read_only.rs` and `tests/read_only_commands.rs` are identical on `96164af9`
+and on `5777d1dd`, where this was cherry-picked.
+
 ## Published apps and anonymous visitors — 2026-11-04
 
 `tests/mutations/hosting-visitor-*`, `hosting-connection-budget-is-taken` and
