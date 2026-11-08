@@ -31,10 +31,15 @@ The control plane does not take the reply on trust. A reply that says
 Anything else becomes a tool error and is never shown as saved. An unsaved
 run that carries a receipt is refused too.
 
-Neither tool waits for approval. They read public market data and add a
-record to the research server's own store. A comparison cut short by a
-restart may run again; the first run then stays on the research side, saved
-but not referenced by the thread.
+A comparison is an outside call and waits for a person's approval in every
+mode. Its `question` and `polymarket_query` are text the model writes, and
+they leave the control plane for a server that queries public providers with
+them, so an unapproved comparison could carry thread content out. A
+comparison cut short by a restart is never run again; ask for it again if
+it is still wanted.
+
+A verification runs without approval. It sends only a run id the research
+server issued, reads no market data, and may run again after a restart.
 
 ## Configuration
 

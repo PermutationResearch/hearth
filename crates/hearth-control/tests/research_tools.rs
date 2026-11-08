@@ -1,7 +1,8 @@
 //! The research tools (crate::research) in a thread: offered only when the
-//! operator configures a research server, called over MCP with the thread
-//! named by the control plane, and a reply that claims a save without its
-//! receipt refused rather than shown as saved.
+//! operator configures a research server, a comparison sent only after a
+//! person approves it, called over MCP with the thread named by the control
+//! plane, and a reply that claims a save without its receipt refused rather
+//! than shown as saved.
 
 mod common;
 
@@ -100,11 +101,25 @@ async fn a_comparison_runs_over_mcp_names_its_thread_and_journals_the_receipt() 
     )
     .await;
     let t = w.start("compare BTC across venues", json!({})).await;
-    w.settled(&t).await;
+    let thread = w.settled(&t).await;
 
     let offered = w.chat.requests()[0].body["tools"].to_string();
     assert!(offered.contains("\"compare_venue_prices\""), "{offered}");
     assert!(offered.contains("\"verify_research_run\""), "{offered}");
+
+    // The question is text the model wrote, bound for another server: a
+    // person approves it before anything leaves the control plane.
+    assert_eq!(thread["state"], "waiting_approval", "{thread}");
+    assert_eq!(w.call_state(&t, "c1").await, "pending_approval");
+    assert!(
+        calls.lock().unwrap().is_empty(),
+        "nothing was sent before approval"
+    );
+    assert_eq!(
+        w.decide(&w.alice, &t, "c1", "approve").await,
+        StatusCode::ACCEPTED
+    );
+    w.settled(&t).await;
 
     let calls = calls.lock().unwrap().clone();
     assert_eq!(calls.len(), 1, "{calls:?}");
@@ -143,6 +158,11 @@ async fn a_reply_that_says_saved_without_its_receipt_is_refused() {
     )
     .await;
     let t = w.start("compare BTC", json!({})).await;
+    w.settled(&t).await;
+    assert_eq!(
+        w.decide(&w.alice, &t, "c1", "approve").await,
+        StatusCode::ACCEPTED
+    );
     w.settled(&t).await;
     let results = w.results(&t).await;
     assert_eq!(results[0]["is_error"], true, "{:?}", results[0]);

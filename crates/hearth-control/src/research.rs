@@ -18,11 +18,14 @@
 //! a result that says `saved` must carry a receipt for the same run, with a
 //! SHA-256 id; one that does not is an error, never shown as saved.
 //!
-//! Neither tool changes the thread's machine or leaves anything to
-//! reconcile: they read public market data and add a record to the research
-//! server's own store. A comparison cut short by a restart may run again
-//! ([`Replay::Safe`]); the run it started then stays on the research side
-//! as one more saved run, unreferenced by the thread.
+//! Neither tool changes the thread's machine. A comparison is an outside
+//! call ([`Class::Outside`]): its `question` and `polymarket_query` are
+//! text the model writes, sent off the control plane to a server that
+//! queries public providers with them, so a person approves each one, in
+//! every mode, as for any other tool that carries thread text outward. For
+//! the same reason a comparison cut short by a restart is never run again
+//! ([`Replay::Never`]). A verification sends only a run id the server
+//! issued, reads no market data, and runs unasked; it may replay.
 
 use std::path::Path;
 use std::time::Duration;
@@ -55,10 +58,10 @@ pub fn specs() -> Vec<Spec> {
                 "required": ["question"],
                 "additionalProperties": false
             }),
-            class: Class::Inside,
+            class: Class::Outside,
             changes: false,
             machine: false,
-            replay: Replay::Safe,
+            replay: Replay::Never,
         },
         Spec {
             name: VERIFY,
@@ -337,12 +340,20 @@ mod tests {
     }
 
     #[test]
-    fn both_tools_read_without_changes_and_may_replay() {
-        for spec in specs() {
-            assert!(NAMES.contains(&spec.name));
-            assert_eq!(spec.class, Class::Inside);
-            assert!(!spec.changes && !spec.machine);
-            assert_eq!(spec.replay_on_restart(), Replay::Safe);
+    fn a_comparison_waits_for_a_person_and_a_verification_reads_unasked() {
+        let specs = specs();
+        let spec = |name| specs.iter().find(|s| s.name == name).unwrap();
+        assert_eq!(specs.len(), NAMES.len());
+        for s in &specs {
+            assert!(!s.changes && !s.machine, "{}", s.name);
         }
+        assert_eq!(
+            spec(COMPARE).class,
+            Class::Outside,
+            "its text leaves the control plane"
+        );
+        assert_eq!(spec(COMPARE).replay_on_restart(), Replay::Never);
+        assert_eq!(spec(VERIFY).class, Class::Inside);
+        assert_eq!(spec(VERIFY).replay_on_restart(), Replay::Safe);
     }
 }
