@@ -721,8 +721,10 @@ impl Threads {
                 model: m.model.clone(),
                 token_budget: Some(m.token_budget),
                 // GitHub issue content is external input. Triage requires a
-                // person's approval for changes even if the teammate is auto.
-                mode: Some(if ask.via == "github" {
+                // person's approval for changes even if the teammate is auto,
+                // and so does an ask relayed by a thread that read such input:
+                // a Router woken by a comment passes on what the comment said.
+                mode: Some(if ask.via == "github" || ask.outside_input {
                     "ask".into()
                 } else {
                     m.mode.clone()
@@ -805,12 +807,14 @@ impl Threads {
         else {
             return Ok(None);
         };
+        let id: i64 = row.get(0);
         let ask = Claimed {
-            id: row.get(0),
+            id,
             asked_by: row.get(1),
             message: row.get(2),
             title: row.get(3),
             via: row.get(4),
+            outside_input: chain_read_outside_input(&tx, id).await?,
         };
         tx.execute(
             "UPDATE teammate_asks SET state = 'starting', started_at = clock_timestamp()
@@ -1341,6 +1345,41 @@ struct Claimed {
     message: String,
     title: Option<String>,
     via: String,
+    /// Some thread up this ask's chain read input from outside Hearth.
+    outside_input: bool,
+}
+
+/// Did any thread up this ask's chain read input from outside Hearth: a
+/// delivery from a subscription (`trigger.delivered`), or a GitHub issue that
+/// started it? Each thread links to the ask that started it, and each ask to
+/// the thread that made it, so the walk ends at a person's or GitHub's ask.
+async fn chain_read_outside_input(
+    client: &impl crate::db::GenericClient,
+    ask: i64,
+) -> Result<bool> {
+    Ok(client
+        .query_one(
+            "WITH RECURSIVE chain (thread_id, depth) AS (
+                 SELECT source_thread, 1 FROM teammate_asks
+                  WHERE id = $1 AND source_thread IS NOT NULL
+                 UNION ALL
+                 SELECT a.source_thread, c.depth + 1
+                   FROM chain c
+                   JOIN threads t ON t.id = c.thread_id
+                   JOIN teammate_asks a ON a.id = t.teammate_ask_id
+                  WHERE a.source_thread IS NOT NULL AND c.depth < 32
+             )
+             SELECT EXISTS (
+                 SELECT 1 FROM chain c
+                  WHERE EXISTS (SELECT 1 FROM thread_events e
+                                 WHERE e.thread_id = c.thread_id AND e.kind = 'trigger.delivered')
+                     OR EXISTS (SELECT 1 FROM threads t JOIN teammate_asks a ON a.id = t.teammate_ask_id
+                                 WHERE t.id = c.thread_id AND a.via = 'github')
+             )",
+            &[&ask],
+        )
+        .await?
+        .get(0))
 }
 
 /// What a teammate's thread is told about itself as it starts (TM-D3,
