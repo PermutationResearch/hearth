@@ -234,7 +234,11 @@ async fn a_teammate_asked_by_a_router_that_read_a_comment_waits_for_a_person() {
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
     let worker = worker.expect("the teammate's thread started");
-    assert_eq!(w.settled(&worker).await["state"], "waiting_approval");
+    assert_eq!(
+        w.settled(&worker).await["state"],
+        "waiting_approval",
+        "outside input up the chain: a person approves the teammate before it runs"
+    );
     assert_eq!(
         w.thread(&worker).await["mode"],
         "ask",
