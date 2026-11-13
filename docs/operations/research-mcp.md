@@ -18,7 +18,7 @@ control plane, not on the thread's machine.
 
 | Tool | What it does | Class |
 |---|---|---|
-| `compare_venue_prices {question, polymarket_query?}` | Backpack and Hyperliquid BTC perpetual prices plus Polymarket markets, in one bounded batch. The reply carries `saved`, the receipt, and the figures the model may quote. | inside, no changes, replay safe |
+| `compare_venue_prices {question, polymarket_query?}` | Backpack and Hyperliquid BTC perpetual prices plus Polymarket markets, in one bounded batch. The reply carries `saved`, the receipt, and the figures the model may quote. | outside, no changes, never replay |
 | `verify_research_run {run_id}` | Reopens a saved run from its pinned snapshots and says whether the calculation and receipt reproduce. | inside, no changes, replay safe |
 
 The control plane adds `caller_thread` (the thread's id) to every

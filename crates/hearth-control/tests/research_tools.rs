@@ -85,6 +85,27 @@ fn saved_comparison() -> Value {
 }
 
 #[tokio::test]
+async fn an_unapproved_research_tool_never_reaches_the_server() {
+    let (research, calls) = research_server(saved_comparison()).await;
+    let outcome = research
+        .run(
+            uuid::Uuid::new_v4(),
+            "compare_model_perspectives",
+            &json!({"question": "private context", "providers": ["codex", "codex2"]}),
+        )
+        .await;
+
+    assert!(
+        outcome.is_error,
+        "an unapproved research tool must be refused"
+    );
+    assert!(
+        calls.lock().unwrap().is_empty(),
+        "an unapproved tool must not reach the research server"
+    );
+}
+
+#[tokio::test]
 async fn a_comparison_runs_over_mcp_names_its_thread_and_journals_the_receipt() {
     let (research, calls) = research_server(saved_comparison()).await;
     let w = world_researched(

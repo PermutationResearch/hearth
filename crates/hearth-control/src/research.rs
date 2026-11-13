@@ -122,6 +122,9 @@ impl Research {
     /// Run one research tool for `thread`. Every failure is an error
     /// outcome the model reads; none stops the turn.
     pub async fn run(&self, thread: Uuid, tool: &str, arguments: &Value) -> Outcome {
+        if !NAMES.contains(&tool) {
+            return Outcome::error("an unknown research tool");
+        }
         let Some(arguments) = arguments.as_object() else {
             return Outcome::error(format!("{tool} needs an object of arguments"));
         };
