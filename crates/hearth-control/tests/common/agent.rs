@@ -329,6 +329,10 @@ struct Tuning {
     integration_factory: Option<String>,
     desktop_driver: Option<String>,
     research: Option<hearth_control::research::Research>,
+    comparison: bool,
+    sentinel: Option<hearth_control::sentinel::Sentinel>,
+    extra_models: Vec<ModelConfig>,
+    live_key: Option<std::path::PathBuf>,
 }
 
 /// [`world`] whose threads are offered the research tools, run against
@@ -347,6 +351,82 @@ pub async fn world_researched(
         None,
         Tuning {
             research: Some(research),
+            ..Tuning::default()
+        },
+    )
+    .await
+}
+
+pub async fn world_researched_with_models(
+    chat: Vec<Reply>,
+    small: Vec<Reply>,
+    lease: Duration,
+    research: hearth_control::research::Research,
+    sentinel: Option<hearth_control::sentinel::Sentinel>,
+) -> World {
+    build(
+        chat,
+        small,
+        lease,
+        ModelKind::OpenaiCompatible,
+        false,
+        None,
+        Tuning {
+            research: Some(research),
+            comparison: true,
+            sentinel,
+            ..Tuning::default()
+        },
+    )
+    .await
+}
+
+pub async fn world_researched_with_external_models(
+    chat: Vec<Reply>,
+    lease: Duration,
+    research: hearth_control::research::Research,
+    extra_models: Vec<ModelConfig>,
+    sentinel: Option<hearth_control::sentinel::Sentinel>,
+) -> World {
+    build(
+        chat,
+        vec![],
+        lease,
+        ModelKind::OpenaiCompatible,
+        false,
+        None,
+        Tuning {
+            research: Some(research),
+            comparison: true,
+            sentinel,
+            extra_models,
+            ..Tuning::default()
+        },
+    )
+    .await
+}
+
+pub async fn world_live_comparison(
+    base_url: &str,
+    key: std::path::PathBuf,
+    sentinel: hearth_control::sentinel::Sentinel,
+) -> World {
+    let real = RealModels {
+        base_url,
+        chat: "codex_a",
+        small: "codex_b",
+    };
+    build(
+        vec![],
+        vec![],
+        Duration::from_secs(180),
+        ModelKind::OpenaiCompatible,
+        false,
+        Some(real),
+        Tuning {
+            comparison: true,
+            sentinel: Some(sentinel),
+            live_key: Some(key),
             ..Tuning::default()
         },
     )
@@ -375,6 +455,10 @@ async fn build(
         integration_factory,
         desktop_driver,
         research,
+        comparison,
+        sentinel,
+        extra_models,
+        live_key,
     } = tuning;
     let chat = ScriptedModel::start(chat).await.unwrap();
     let compressor = ScriptedModel::start(small).await.unwrap();
@@ -386,6 +470,18 @@ async fn build(
         None => vec![model_of("chat", &chat, kind), model("small", &compressor)],
     };
     let mut configs = configs;
+    configs.extend(extra_models);
+    if let Some(key) = live_key {
+        for model in &mut configs {
+            model.key_file = Some(key.clone());
+            model.input_usd_per_mtok = 1.0;
+            model.output_usd_per_mtok = 1.0;
+            model.cache_read_usd_per_mtok = 1.0;
+            model.cache_write_usd_per_mtok = 1.0;
+            model.context_window_tokens = Some(1_000_000);
+            model.timeout_secs = 150;
+        }
+    }
     if let Some(window) = window {
         configs[0].context_window_tokens = Some(window);
     }
@@ -446,6 +542,9 @@ async fn build(
             }
             if let Some(research) = research {
                 threads = threads.with_research(research);
+            }
+            if comparison {
+                threads = threads.with_comparison(sentinel);
             }
             *parts = Some((sshd, key));
             threads

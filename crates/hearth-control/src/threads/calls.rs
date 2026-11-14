@@ -724,6 +724,9 @@ impl Threads {
                     }
                 },
             }
+        } else if tool == super::comparison::NAME {
+            self.compare_models(thread, call_id, arguments, cancelled)
+                .await
         } else if tool == "todo" {
             self.update_progress(thread, call_id, arguments).await?
         } else if tool == "note" {

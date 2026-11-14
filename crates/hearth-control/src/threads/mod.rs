@@ -59,6 +59,7 @@ pub mod bus;
 mod calls;
 mod changes;
 mod compaction;
+mod comparison;
 mod configuration;
 mod eval;
 mod evals;
@@ -658,6 +659,8 @@ struct Inner {
     /// The research MCP server; `None`: the research tools are not offered
     /// (`[research]`).
     research: Option<Arc<crate::research::Research>>,
+    comparison_enabled: bool,
+    sentinel: Option<Arc<crate::sentinel::Sentinel>>,
     /// What placement counts for a machine created without a disk size
     /// (`[placement] assumed_disk_gib`): `machine_status` shows quota headroom
     /// the way placement decides it.
@@ -774,6 +777,8 @@ impl Threads {
                 renderer: None,
                 previews: None,
                 research: None,
+                comparison_enabled: false,
+                sentinel: None,
                 assumed_disk_gib: crate::placement::Policy::default().assumed_disk_gib,
             }),
         }
@@ -870,6 +875,14 @@ impl Threads {
         self.configure(|i| i.research = Some(Arc::new(research)))
     }
 
+    /// Offer the approved comparison, optionally with a control-plane Sentinel client.
+    pub fn with_comparison(self, sentinel: Option<crate::sentinel::Sentinel>) -> Self {
+        self.configure(|i| {
+            i.comparison_enabled = true;
+            i.sentinel = sentinel.map(Arc::new);
+        })
+    }
+
     /// Put subagents' worktrees under `root` (tests).
     pub fn with_worktree_root(self, root: impl Into<String>) -> Self {
         let root = root.into();
@@ -908,6 +921,12 @@ impl Threads {
         }
         if self.inner.research.is_some() {
             specs.extend(crate::research::specs());
+        }
+        if self.inner.comparison_enabled && !self.inner.models.evaluation_grants_required() {
+            let routes = self.inner.models.names();
+            if routes.len() >= 2 {
+                specs.push(comparison::spec(&routes));
+            }
         }
         specs.extend(self.inner.extras.iter().map(|e| e.spec.clone()));
         specs
@@ -1725,7 +1744,7 @@ impl Threads {
             .get(0);
         let call = tx
             .query_opt(
-                "SELECT state, tool FROM thread_tool_calls WHERE thread_id = $1 AND call_id = $2",
+                "SELECT state, tool, arguments FROM thread_tool_calls WHERE thread_id = $1 AND call_id = $2",
                 &[&id, &call_id],
             )
             .await?
@@ -1744,6 +1763,11 @@ impl Threads {
                 "tool call {call_id} is a question; answer it or decline it"
             )));
         }
+        let bindings = if approve && tool == comparison::NAME {
+            Some(self.comparison_bindings(&call.get::<_, Value>(2))?)
+        } else {
+            None
+        };
         let decided = if approve { "approved" } else { "denied" };
         tx.execute(
             "UPDATE thread_tool_calls SET state = $3, decided_by = $4, decided_at = clock_timestamp()
@@ -1751,6 +1775,10 @@ impl Threads {
             &[&id, &call_id, &decided, &user],
         )
         .await?;
+        let mut decision = json!({"call_id": call_id, "tool": tool});
+        if let Some(bindings) = bindings {
+            decision["comparison_bindings"] = bindings;
+        }
         let mut events = vec![
             insert_event(
                 &tx,
@@ -1761,7 +1789,7 @@ impl Threads {
                 } else {
                     "tool.denied"
                 },
-                json!({"call_id": call_id, "tool": tool}),
+                decision,
             )
             .await?,
         ];

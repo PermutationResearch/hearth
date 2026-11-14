@@ -228,6 +228,49 @@ fn usage(cost: i64) -> Usage {
 }
 
 #[tokio::test]
+async fn pending_comparison_holds_share_the_gateway_spending_limit() {
+    let f = fixture().await;
+    f.limits(100, 100).await;
+    let scope = f.scope().await;
+    let mut client = f.db.connect().await;
+    let tx = client.transaction().await.unwrap();
+    let row = tx.query_one("INSERT INTO model_calls(thread_id,team_id,machine_id,user_id,purpose,model,owner) VALUES($1,$2,$3,$4,'comparison','managed','comparison-owner') RETURNING id,date_trunc('month',started_at AT TIME ZONE 'UTC')::date::text", &[&f.lease.scope().thread,&f.team,&f.machine,&f.person]).await.unwrap();
+    let call: i64 = row.get(0);
+    let month: String = row.get(1);
+    tx.execute("INSERT INTO comparison_reservations(model_call_id,reserved_micros,month) VALUES($1,70,$2::text::date)", &[&call,&month]).await.unwrap();
+    tx.commit().await.unwrap();
+    let accepted = f
+        .accounting
+        .reserve(&scope, Uuid::new_v4(), 20, Duration::from_secs(30))
+        .await
+        .unwrap();
+    assert!(
+        matches!(accepted, Admission::Reserved(_)),
+        "a funded request must fit beside the existing comparison hold: {accepted:?}"
+    );
+    let refused = f
+        .accounting
+        .reserve(&scope, Uuid::new_v4(), 11, Duration::from_secs(30))
+        .await
+        .unwrap();
+    assert!(
+        matches!(refused, Admission::Refused(BudgetRefusal::TeamExhausted)),
+        "comparison and gateway holds must share the same limit: {refused:?}"
+    );
+}
+
+#[tokio::test]
+async fn comparison_ledger_call_requires_a_durable_reservation() {
+    let f = fixture().await;
+    let client = f.db.connect().await;
+    let result = client.execute("INSERT INTO model_calls(thread_id,team_id,machine_id,user_id,purpose,model,owner) VALUES($1,$2,$3,$4,'comparison','managed','comparison-owner')", &[&f.lease.scope().thread,&f.team,&f.machine,&f.person]).await;
+    assert!(
+        result.is_err(),
+        "an unreserved comparison call must not commit"
+    );
+}
+
+#[tokio::test]
 async fn gateway_requires_an_explicit_execution_grant_for_every_team_role() {
     for role in ["member", "admin", "owner"] {
         let f = fixture().await;

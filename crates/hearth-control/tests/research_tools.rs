@@ -13,6 +13,9 @@ use axum::Router;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
+use common::agent::world_live_comparison;
+use common::agent::world_researched_with_external_models;
+use common::agent::world_researched_with_models;
 use common::agent::{world, world_researched};
 use hearth_control::research::Research;
 use hearth_mcp_http::{Bearer, Endpoint};
@@ -21,6 +24,57 @@ use serde_json::{Value, json};
 
 const TOKEN: &str = "research-token-0123456789abcdef0123456789";
 const RUN: &str = "0b9e7a8c-4f3e-4d2a-9c1b-2e5f6a7b8c9d";
+
+#[tokio::test]
+async fn sentinel_rejects_unsafe_endpoints_and_unprotected_key_files() {
+    use hearth_control::sentinel::Sentinel;
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    let dir = common::TempDir::new();
+    let key = dir.0.join("key");
+    std::fs::write(&key, "test-key").unwrap();
+    std::fs::set_permissions(&key, std::fs::Permissions::from_mode(0o644)).unwrap();
+    assert!(Sentinel::from_file("http://127.0.0.1:8123", &key, Duration::from_secs(10)).is_err());
+    std::fs::set_permissions(&key, std::fs::Permissions::from_mode(0o600)).unwrap();
+    assert!(Sentinel::from_file("http://127.0.0.1:8123", &key, Duration::from_secs(10)).is_ok());
+    assert!(Sentinel::from_file("http://[::1]:8123", &key, Duration::from_secs(10)).is_ok());
+    let link = dir.0.join("link");
+    symlink(&key, &link).unwrap();
+    assert!(Sentinel::from_file("http://127.0.0.1:8123", &link, Duration::from_secs(10)).is_err());
+    assert!(Sentinel::from_file("http://example.com", &key, Duration::from_secs(10)).is_err());
+    assert!(
+        Sentinel::from_file("https://user@example.com", &key, Duration::from_secs(10)).is_err()
+    );
+}
+
+#[tokio::test]
+async fn only_a_team_owner_can_configure_comparison_spending_limits() {
+    let w = world(vec![], Duration::from_secs(30)).await;
+    let client = w.h.db.connect().await;
+    let person: uuid::Uuid = client
+        .query_one("SELECT id FROM users WHERE email='alice@example.test'", &[])
+        .await
+        .unwrap()
+        .get(0);
+    let path = "/api/v1/teams/acme/gateway-budgets";
+    let body = json!({"person_id": person, "limit_micros": 500000});
+    let (status, _) = w.call(&w.alice, "PUT", path, Some(body.clone())).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (status, _) = w.call(&w.admin, "PUT", path, Some(body)).await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _) = w.call(&w.alice, "GET", path, None).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (status, body) = w.call(&w.admin, "GET", path, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(
+        body["budgets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(
+                |entry| entry["person_id"] == person.to_string() && entry["limit_micros"] == 500000
+            )
+    );
+}
 
 /// A research server standing for the market desk's: it answers the
 /// handshake, records each `tools/call`, and replies with `compare`.
@@ -73,6 +127,44 @@ async fn research_server(compare: Value) -> (Research, Arc<Mutex<Vec<Value>>>) {
     (Research::new(endpoint).unwrap(), calls)
 }
 
+async fn sentinel_server() -> (
+    hearth_control::sentinel::Sentinel,
+    Arc<Mutex<Vec<Value>>>,
+    tokio::task::JoinHandle<()>,
+) {
+    use axum::{Json, extract::Query, routing::get};
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let inspected = seen.clone();
+    let reputations = seen.clone();
+    let app = Router::new()
+        .route("/inspect", post(move |headers: axum::http::HeaderMap, Json(body): Json<Value>| {
+            let seen = inspected.clone();
+            async move {
+                assert_eq!(headers.get("x-api-key").unwrap(), "sentinel-test-key");
+                seen.lock().unwrap().push(json!({"inspect": body["prompt"]}));
+                Json(json!({"suspicious":false,"reason":"allowed","_meta":{"degraded":false,"enforcement":{"mode":"observe","shadowMode":true}}}))
+            }
+        }))
+        .route("/api/sentinel/reputation", get(move |headers: axum::http::HeaderMap, Query(query): Query<std::collections::HashMap<String,String>>| {
+            let seen = reputations.clone();
+            async move {
+                assert_eq!(headers.get("x-api-key").unwrap(), "sentinel-test-key");
+                seen.lock().unwrap().push(json!({"subject": query["query"]}));
+                Json(json!({"combinedScore":1,"confidence":0.5,"evidenceStatus":"cold_start","modelVersion":"test","reasonCodes":[]}))
+            }
+        }));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let task = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let sentinel = hearth_control::sentinel::Sentinel::new(
+        &format!("http://{addr}"),
+        "sentinel-test-key",
+        Duration::from_secs(10),
+    )
+    .unwrap();
+    (sentinel, seen, task)
+}
+
 fn saved_comparison() -> Value {
     let receipt = "a".repeat(64);
     json!({
@@ -103,6 +195,562 @@ async fn an_unapproved_research_tool_never_reaches_the_server() {
         calls.lock().unwrap().is_empty(),
         "an unapproved tool must not reach the research server"
     );
+}
+
+#[tokio::test]
+async fn an_approved_model_comparison_is_charged_to_its_thread() {
+    let (research, external_calls) = research_server(saved_comparison()).await;
+    let (sentinel, sentinel_calls, sentinel_task) = sentinel_server().await;
+    let measured = hearth_testmodel::Usage {
+        input_tokens: 10,
+        output_tokens: 5,
+        ..Default::default()
+    };
+    let w = world_researched_with_models(
+        vec![
+            Reply::tool(
+                "c1",
+                "compare_model_perspectives",
+                json!({
+                    "question": "What matters?", "providers": ["chat", "small"],
+                    "context": "source text", "inspect": true, "reputationSubject": "tool:example"
+                }),
+            )
+            .with_usage(measured),
+            Reply::text("first perspective").with_usage(measured),
+            Reply::text("a synthesis of both perspectives").with_usage(measured),
+            Reply::text("The perspectives are available.")
+                .expecting("second perspective")
+                .with_usage(measured),
+        ],
+        vec![Reply::text("second perspective").with_usage(measured)],
+        Duration::from_secs(30),
+        research,
+        Some(sentinel),
+    )
+    .await;
+    let t = w
+        .start("compare perspectives", json!({"token_budget": 100000}))
+        .await;
+    let waiting = w.settled(&t).await;
+    assert_eq!(waiting["state"], "waiting_approval", "{waiting}");
+    assert_eq!(w.call_state(&t, "c1").await, "pending_approval");
+    assert!(external_calls.lock().unwrap().is_empty());
+    assert!(
+        sentinel_calls.lock().unwrap().is_empty(),
+        "Sentinel waits for approval"
+    );
+    assert_eq!(
+        w.chat.requests().len(),
+        1,
+        "no extra model call before approval"
+    );
+    assert_eq!(
+        w.compressor.requests().len(),
+        0,
+        "second model waits for approval"
+    );
+    let client = w.h.db.connect().await;
+    let thread_id = uuid::Uuid::parse_str(&t).unwrap();
+    let row = client
+        .query_one(
+            "SELECT team_id,started_by FROM threads WHERE id=$1",
+            &[&thread_id],
+        )
+        .await
+        .unwrap();
+    let person: uuid::Uuid = row.get(1);
+    for person_id in [None, Some(person)] {
+        let (status, body) = w
+            .call(
+                &w.admin,
+                "PUT",
+                "/api/v1/teams/acme/gateway-budgets",
+                Some(json!({"person_id": person_id, "limit_micros": 10000000})),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+    }
+    assert_eq!(
+        w.decide(&w.alice, &t, "c1", "approve").await,
+        StatusCode::ACCEPTED
+    );
+    w.settled(&t).await;
+    let events = w.events(&t).await;
+    let approved = events
+        .iter()
+        .find(|(kind, data)| kind == "tool.approved" && data["call_id"] == "c1")
+        .expect("comparison approval is journaled");
+    assert!(
+        approved.1["comparison_bindings"]["models"]["chat"]
+            .as_str()
+            .unwrap()
+            .starts_with("sha256:")
+    );
+    assert!(
+        approved.1["comparison_bindings"]["models"]["small"]
+            .as_str()
+            .unwrap()
+            .starts_with("sha256:")
+    );
+    assert!(approved.1["comparison_bindings"]["sentinel"].is_string());
+    assert!(!approved.1.to_string().contains("sentinel-test-key"));
+    let results = w.results(&t).await;
+    assert_eq!(results.len(), 1, "{results:?}");
+    assert_eq!(results[0]["is_error"], false, "{results:?}");
+    assert!(results[0].to_string().contains("first perspective"));
+    assert!(results[0].to_string().contains("second perspective"));
+    assert!(
+        results[0]
+            .to_string()
+            .contains("a synthesis of both perspectives")
+    );
+    let output: Value = serde_json::from_str(results[0]["output"].as_str().unwrap()).unwrap();
+    assert_eq!(output["inspection"]["degraded"], false);
+    assert!(
+        !results[0].to_string().contains("sentinel-test-key"),
+        "the API key must not enter the journal"
+    );
+    assert!(
+        external_calls.lock().unwrap().is_empty(),
+        "comparison does not use the MCP bearer"
+    );
+    assert_eq!(
+        *sentinel_calls.lock().unwrap(),
+        vec![
+            json!({"inspect":"source text"}),
+            json!({"subject":"tool:example"})
+        ]
+    );
+    let c = w.h.db.connect().await;
+    let rows = c.query("SELECT model, outcome, input_tokens, output_tokens FROM model_calls WHERE thread_id=$1::text::uuid AND purpose='comparison' ORDER BY id", &[&t]).await.unwrap();
+    assert_eq!(
+        rows.len(),
+        3,
+        "each model call and synthesis must have a ledger entry"
+    );
+    for (row, expected) in rows.iter().zip(["chat", "small", "chat"]) {
+        assert_eq!(row.get::<_, String>(0), expected);
+        assert_eq!(row.get::<_, Option<String>>(1).as_deref(), Some("ok"));
+        assert!(row.get::<_, Option<i64>>(2).is_some());
+        assert!(row.get::<_, Option<i64>>(3).is_some());
+    }
+    sentinel_task.abort();
+    let _ = sentinel_task.await;
+}
+
+#[tokio::test]
+async fn comparison_without_spending_limits_never_dispatches_models() {
+    let (research, _) = research_server(saved_comparison()).await;
+    let measured = hearth_testmodel::Usage {
+        input_tokens: 10,
+        output_tokens: 5,
+        ..Default::default()
+    };
+    let w = world_researched_with_models(
+        vec![
+            Reply::tool(
+                "c1",
+                "compare_model_perspectives",
+                json!({
+                    "question": "What matters?", "providers": ["chat", "small"]
+                }),
+            )
+            .with_usage(measured),
+            Reply::text("A spending limit is required.")
+                .expecting("spending limits")
+                .with_usage(measured),
+        ],
+        vec![],
+        Duration::from_secs(30),
+        research,
+        None,
+    )
+    .await;
+    let t = w
+        .start("compare perspectives", json!({"token_budget": 100000}))
+        .await;
+    assert_eq!(w.settled(&t).await["state"], "waiting_approval");
+    assert_eq!(
+        w.decide(&w.alice, &t, "c1", "approve").await,
+        StatusCode::ACCEPTED
+    );
+    w.settled(&t).await;
+    assert_eq!(w.compressor.requests().len(), 0, "no second model call");
+    let client = w.h.db.connect().await;
+    let count: i64 = client.query_one("SELECT count(*) FROM model_calls WHERE thread_id=$1::text::uuid AND purpose='comparison'", &[&t]).await.unwrap().get(0);
+    assert_eq!(count, 0, "no comparison model was dispatched");
+    let results = w.results(&t).await;
+    assert_eq!(results[0]["is_error"], true, "{results:?}");
+    assert!(results[0].to_string().contains("spending limits"));
+}
+
+#[tokio::test]
+async fn comparison_unknown_usage_keeps_the_token_and_spending_reservations() {
+    let (research, _) = research_server(saved_comparison()).await;
+    let measured = hearth_testmodel::Usage {
+        input_tokens: 10,
+        output_tokens: 5,
+        ..Default::default()
+    };
+    let w = world_researched_with_models(
+        vec![
+            Reply::tool(
+                "c1",
+                "compare_model_perspectives",
+                json!({
+                    "question": "What matters?", "providers": ["chat", "small"]
+                }),
+            )
+            .with_usage(measured),
+            Reply::error(503, "provider unavailable"),
+        ],
+        vec![],
+        Duration::from_secs(30),
+        research,
+        None,
+    )
+    .await;
+    let t = w
+        .start("compare perspectives", json!({"token_budget": 100000}))
+        .await;
+    assert_eq!(w.settled(&t).await["state"], "waiting_approval");
+    let client = w.h.db.connect().await;
+    let id = uuid::Uuid::parse_str(&t).unwrap();
+    let row = client
+        .query_one("SELECT team_id,started_by FROM threads WHERE id=$1", &[&id])
+        .await
+        .unwrap();
+    let team: uuid::Uuid = row.get(0);
+    let person: uuid::Uuid = row.get(1);
+    client.execute("INSERT INTO gateway_budgets(team_id,person_id,limit_micros) VALUES($1,NULL,10000000),($1,$2,10000000)", &[&team,&person]).await.unwrap();
+    assert_eq!(
+        w.decide(&w.alice, &t, "c1", "approve").await,
+        StatusCode::ACCEPTED
+    );
+    w.settled(&t).await;
+    let row = client.query_one("SELECT c.outcome,c.input_tokens,c.output_tokens,r.reserved_micros,t.tokens_used FROM comparison_reservations r JOIN model_calls c ON c.id=r.model_call_id JOIN threads t ON t.id=c.thread_id WHERE c.thread_id=$1", &[&id]).await.unwrap();
+    assert_eq!(row.get::<_, Option<String>>(0).as_deref(), Some("error"));
+    assert_eq!(row.get::<_, Option<i64>>(1), None);
+    assert_eq!(row.get::<_, Option<i64>>(2), None);
+    assert!(
+        row.get::<_, i64>(3) > 0,
+        "unknown spend keeps its monetary hold"
+    );
+    assert!(
+        row.get::<_, i64>(4) >= 32000,
+        "unknown usage keeps its token hold"
+    );
+    assert_eq!(
+        w.compressor.requests().len(),
+        0,
+        "no later model call after unknown usage"
+    );
+}
+
+#[tokio::test]
+async fn comparison_over_the_configured_bound_is_charged_and_recorded_as_failed() {
+    let (research, _) = research_server(saved_comparison()).await;
+    let measured = hearth_testmodel::Usage {
+        input_tokens: 10,
+        output_tokens: 5,
+        ..Default::default()
+    };
+    let excessive = hearth_testmodel::Usage {
+        input_tokens: 32001,
+        output_tokens: 1,
+        ..Default::default()
+    };
+    let w = world_researched_with_models(
+        vec![
+            Reply::tool(
+                "c1",
+                "compare_model_perspectives",
+                json!({"question":"What matters?", "providers":["chat","small"]}),
+            )
+            .with_usage(measured),
+            Reply::text("too much usage").with_usage(excessive),
+        ],
+        vec![],
+        Duration::from_secs(30),
+        research,
+        None,
+    )
+    .await;
+    let t = w
+        .start("compare perspectives", json!({"token_budget":100000}))
+        .await;
+    assert_eq!(w.settled(&t).await["state"], "waiting_approval");
+    let client = w.h.db.connect().await;
+    let id = uuid::Uuid::parse_str(&t).unwrap();
+    let row = client
+        .query_one("SELECT team_id,started_by FROM threads WHERE id=$1", &[&id])
+        .await
+        .unwrap();
+    let team: uuid::Uuid = row.get(0);
+    let person: uuid::Uuid = row.get(1);
+    client.execute("INSERT INTO gateway_budgets(team_id,person_id,limit_micros) VALUES($1,NULL,10000000),($1,$2,10000000)", &[&team,&person]).await.unwrap();
+    assert_eq!(
+        w.decide(&w.alice, &t, "c1", "approve").await,
+        StatusCode::ACCEPTED
+    );
+    w.settled(&t).await;
+    let row = client.query_one("SELECT c.outcome,c.input_tokens,c.output_tokens,t.tokens_used FROM model_calls c JOIN threads t ON t.id=c.thread_id WHERE c.thread_id=$1 AND c.purpose='comparison'", &[&id]).await.unwrap();
+    assert_eq!(row.get::<_, Option<String>>(0).as_deref(), Some("error"));
+    assert_eq!(row.get::<_, Option<i64>>(1), Some(32001));
+    assert_eq!(row.get::<_, Option<i64>>(2), Some(1));
+    assert!(
+        row.get::<_, i64>(3) >= 32002,
+        "observed tokens must not be clipped to the reservation"
+    );
+    assert_eq!(w.compressor.requests().len(), 0);
+}
+
+#[tokio::test]
+async fn a_new_deny_rule_stops_the_next_comparison_model() {
+    let (research, _) = research_server(saved_comparison()).await;
+    let measured = hearth_testmodel::Usage {
+        input_tokens: 10,
+        output_tokens: 5,
+        ..Default::default()
+    };
+    let w = world_researched_with_models(
+        vec![
+            Reply::tool(
+                "c1",
+                "compare_model_perspectives",
+                json!({
+                    "question": "What matters?", "providers": ["chat", "small"]
+                }),
+            )
+            .with_usage(measured),
+            Reply::text("first perspective")
+                .with_usage(measured)
+                .slow(1000),
+        ],
+        vec![Reply::text("second perspective").with_usage(measured)],
+        Duration::from_secs(30),
+        research,
+        None,
+    )
+    .await;
+    let t = w
+        .start("compare perspectives", json!({"token_budget": 100000}))
+        .await;
+    assert_eq!(w.settled(&t).await["state"], "waiting_approval");
+    let client = w.h.db.connect().await;
+    let id = uuid::Uuid::parse_str(&t).unwrap();
+    let row = client
+        .query_one("SELECT team_id,started_by FROM threads WHERE id=$1", &[&id])
+        .await
+        .unwrap();
+    let team: uuid::Uuid = row.get(0);
+    let person: uuid::Uuid = row.get(1);
+    client.execute("INSERT INTO gateway_budgets(team_id,person_id,limit_micros) VALUES($1,NULL,10000000),($1,$2,10000000)", &[&team,&person]).await.unwrap();
+    assert_eq!(
+        w.decide(&w.alice, &t, "c1", "approve").await,
+        StatusCode::ACCEPTED
+    );
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while w.chat.requests().len() < 2 {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("first comparison model started");
+    let rule = hearth_control::approval_rules::Rule {
+        id: 0,
+        decision: hearth_control::approval_rules::Decision::Deny,
+        tool: "compare_model_perspectives".into(),
+        command: None,
+        reason: "stop comparisons".into(),
+    };
+    hearth_control::approval_rules::add(&client, team, &rule, None)
+        .await
+        .unwrap();
+    w.settled(&t).await;
+    assert_eq!(
+        w.compressor.requests().len(),
+        0,
+        "new deny must stop the next model"
+    );
+    assert_eq!(w.results(&t).await[0]["is_error"], true);
+}
+
+#[tokio::test]
+#[ignore = "requires the isolated live Codex and Sentinel fixture"]
+async fn live_codex_and_sentinel_comparison_is_approved_and_accounted() {
+    use hearth_control::models::{ModelConfig, ModelKind};
+    use std::path::PathBuf;
+    let proxy = std::env::var("HEARTH_LIVE_CODEX_PROXY_URL").expect("live proxy URL");
+    let sentinel_url = std::env::var("HEARTH_LIVE_SENTINEL_URL").expect("live Sentinel URL");
+    let sentinel_key = PathBuf::from(
+        std::env::var("HEARTH_LIVE_SENTINEL_KEY_FILE").expect("live Sentinel key file"),
+    );
+    let key_path =
+        PathBuf::from(std::env::var("HEARTH_LIVE_TEST_KEY_FILE").expect("live test key file"));
+    let sentinel = hearth_control::sentinel::Sentinel::from_file(
+        &sentinel_url,
+        &sentinel_key,
+        Duration::from_secs(20),
+    )
+    .unwrap();
+    let (research, mcp_calls) = research_server(saved_comparison()).await;
+    let route = |name: &str| ModelConfig {
+        name: name.into(),
+        kind: ModelKind::OpenaiCompatible,
+        base_url: proxy.clone(),
+        model: name.into(),
+        key_file: Some(key_path.clone()),
+        input_usd_per_mtok: 1.0,
+        output_usd_per_mtok: 1.0,
+        cache_read_usd_per_mtok: 1.0,
+        cache_write_usd_per_mtok: 1.0,
+        context_window_tokens: Some(1_000_000),
+        max_output_tokens: 1024,
+        timeout_secs: 150,
+        prompt_cache: Some(false),
+    };
+    let measured = hearth_testmodel::Usage {
+        input_tokens: 10,
+        output_tokens: 5,
+        ..Default::default()
+    };
+    let w = world_researched_with_external_models(
+        vec![Reply::tool("live", "compare_model_perspectives", json!({
+            "question": "Give one benefit and one limitation of locally stored research notes.",
+            "context": "Synthetic note: the research is stored locally.",
+            "providers": ["codex_a", "codex_b"], "inspect": true,
+            "reputationSubject": "tool:research:synthetic-test:v1"
+        })).with_usage(measured), Reply::text("Comparison complete.").expecting("model_comparison").with_usage(measured)],
+        Duration::from_secs(180), research, vec![route("codex_a"), route("codex_b")], Some(sentinel),
+    ).await;
+    let t = w
+        .start(
+            "compare research perspectives",
+            json!({"token_budget": 4000000}),
+        )
+        .await;
+    assert_eq!(w.settled(&t).await["state"], "waiting_approval");
+    let client = w.h.db.connect().await;
+    let id = uuid::Uuid::parse_str(&t).unwrap();
+    let row = client
+        .query_one("SELECT team_id,started_by FROM threads WHERE id=$1", &[&id])
+        .await
+        .unwrap();
+    let person: uuid::Uuid = row.get(1);
+    for person_id in [None, Some(person)] {
+        let (status, body) = w
+            .call(
+                &w.admin,
+                "PUT",
+                "/api/v1/teams/acme/gateway-budgets",
+                Some(json!({"person_id": person_id, "limit_micros": 100000000})),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+    }
+    assert_eq!(
+        w.decide(&w.alice, &t, "live", "approve").await,
+        StatusCode::ACCEPTED
+    );
+    w.settled(&t).await;
+    let results = w.results(&t).await;
+    assert_eq!(results.len(), 1, "{results:?}");
+    assert_eq!(results[0]["is_error"], false, "{results:?}");
+    let output: Value = serde_json::from_str(results[0]["output"].as_str().unwrap()).unwrap();
+    assert_eq!(output["inspection"]["status"], "inspected");
+    assert_eq!(output["inspection"]["degraded"], false);
+    assert_eq!(output["reputation"]["status"], "available");
+    assert_eq!(output["results"].as_array().unwrap().len(), 2);
+    assert!(
+        output["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|r| r["status"] == "answered")
+    );
+    assert_eq!(output["synthesis"]["status"], "answered");
+    assert!(
+        mcp_calls.lock().unwrap().is_empty(),
+        "comparison must not send an MCP bearer"
+    );
+    let row = client.query_one("SELECT count(*),count(*) FILTER (WHERE outcome='ok' AND input_tokens>0 AND output_tokens>0) FROM model_calls WHERE thread_id=$1 AND purpose='comparison'", &[&id]).await.unwrap();
+    assert_eq!(row.get::<_, i64>(0), 3);
+    assert_eq!(row.get::<_, i64>(1), 3);
+}
+
+#[tokio::test]
+#[ignore = "requires the isolated live Codex and Sentinel fixture"]
+async fn live_hearth_agent_uses_the_approved_accounted_comparison() {
+    use std::path::PathBuf;
+    let proxy = std::env::var("HEARTH_LIVE_CODEX_PROXY_URL").expect("live proxy URL");
+    let key = PathBuf::from(std::env::var("HEARTH_LIVE_TEST_KEY_FILE").expect("live test key"));
+    let sentinel_url = std::env::var("HEARTH_LIVE_SENTINEL_URL").expect("live Sentinel URL");
+    let sentinel_key =
+        PathBuf::from(std::env::var("HEARTH_LIVE_SENTINEL_KEY_FILE").expect("live Sentinel key"));
+    let sentinel = hearth_control::sentinel::Sentinel::from_file(
+        &sentinel_url,
+        &sentinel_key,
+        Duration::from_secs(20),
+    )
+    .unwrap();
+    let w = world_live_comparison(&proxy, key, sentinel).await;
+    let client = w.h.db.connect().await;
+    let person: uuid::Uuid = client
+        .query_one("SELECT id FROM users WHERE email='alice@example.test'", &[])
+        .await
+        .unwrap()
+        .get(0);
+    for person_id in [None, Some(person)] {
+        let (status, body) = w
+            .call(
+                &w.admin,
+                "PUT",
+                "/api/v1/teams/acme/gateway-budgets",
+                Some(json!({"person_id":person_id,"limit_micros":100000000})),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+    }
+    let t = w.start("Use the compare_model_perspectives tool with question 'Give one benefit and one limitation of locally stored research notes', context 'Synthetic note: the research is stored locally.', providers [chat, small], inspect true, and reputationSubject 'tool:research:synthetic-test:v1'. Do not call other tools.", json!({"token_budget":4000000})).await;
+    let waiting = w.settled(&t).await;
+    assert_eq!(waiting["state"], "waiting_approval", "{waiting}");
+    let calls = w.calls(&t).await;
+    let call_id = calls
+        .iter()
+        .find(|call| {
+            call["tool"] == "compare_model_perspectives" && call["state"] == "pending_approval"
+        })
+        .and_then(|call| call["call_id"].as_str())
+        .expect("the live agent requested comparison");
+    assert_eq!(
+        w.decide(&w.alice, &t, call_id, "approve").await,
+        StatusCode::ACCEPTED
+    );
+    w.settled(&t).await;
+    let results = w.results(&t).await;
+    let result = results
+        .iter()
+        .find(|result| result["call_id"] == call_id)
+        .expect("comparison result is journaled");
+    assert_eq!(result["is_error"], false, "{result}");
+    let output: Value = serde_json::from_str(result["output"].as_str().unwrap()).unwrap();
+    assert_eq!(output["inspection"]["status"], "inspected");
+    assert_eq!(output["inspection"]["degraded"], false);
+    assert_eq!(output["reputation"]["status"], "available");
+    assert!(
+        output["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|r| r["status"] == "answered")
+    );
+    assert_eq!(output["synthesis"]["status"], "answered");
+    let id = uuid::Uuid::parse_str(&t).unwrap();
+    let row = client.query_one("SELECT count(*),count(*) FILTER (WHERE outcome='ok' AND input_tokens>0 AND output_tokens>0) FROM model_calls WHERE thread_id=$1 AND purpose='comparison'", &[&id]).await.unwrap();
+    assert_eq!(row.get::<_, i64>(0), 3);
+    assert_eq!(row.get::<_, i64>(1), 3);
 }
 
 #[tokio::test]

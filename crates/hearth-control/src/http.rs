@@ -151,6 +151,10 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         .route("/api/v1/hosts", get(host_overview::<R, P>))
         .route("/api/v1/hosts/capacity", get(host_capacities::<R, P>))
         .route("/api/v1/teams/{team}/billing", get(team_billing::<R, P>))
+        .route(
+            "/api/v1/teams/{team}/gateway-budgets",
+            get(gateway_budgets::<R, P>).put(set_gateway_budget::<R, P>),
+        )
         .route("/api/v1/billing", get(all_billing::<R, P>))
         .route("/api/v1/redaction", get(redaction_overview::<R, P>))
         .route(
@@ -1863,6 +1867,58 @@ async fn team_billing<R: HostRpc, P: IdentityProvider>(
     let who = principal(&app, &headers).await?;
     let month = month_of(&q)?;
     Ok(Json(app.control.team_statement(&who, &team, month).await?))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SetGatewayBudget {
+    person_id: Option<uuid::Uuid>,
+    limit_micros: i64,
+}
+
+async fn set_gateway_budget<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+    Json(req): Json<SetGatewayBudget>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let client = app.control.pool.get().await.map_err(Error::from)?;
+    let team = crate::registry::team_by_slug(&*client, &team)
+        .await?
+        .ok_or_else(|| Error::NotFound("team not found".into()))?;
+    drop(client);
+    crate::gateway_accounting::GatewayAccounting::new(
+        app.control.pool.clone(),
+        "gateway-budget-api",
+    )?
+    .set_limit(&who, team.id, req.person_id, req.limit_micros)
+    .await?;
+    Ok(Json(
+        json!({"person_id":req.person_id,"limit_micros":req.limit_micros}),
+    ))
+}
+
+async fn gateway_budgets<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let user = who
+        .user_id()
+        .ok_or_else(|| Error::Denied("only a team owner may view gateway budgets".into()))?;
+    let client = app.control.pool.get().await.map_err(Error::from)?;
+    let team = crate::registry::team_by_slug(&*client, &team)
+        .await?
+        .ok_or_else(|| Error::NotFound("team not found".into()))?;
+    if crate::registry::team_role(&*client, team.id, user).await? != Some(TeamRole::Owner) {
+        return Err(Error::Denied("only a team owner may view gateway budgets".into()).into());
+    }
+    let rows = client.query("SELECT person_id,limit_micros,month::text FROM gateway_budgets WHERE team_id=$1 AND month=(date_trunc('month',clock_timestamp() AT TIME ZONE 'UTC'))::date ORDER BY subject", &[&team.id]).await.map_err(Error::from)?;
+    Ok(Json(
+        json!({"budgets": rows.iter().map(|r| json!({"person_id":r.get::<_,Option<uuid::Uuid>>(0),"limit_micros":r.get::<_,i64>(1),"month":r.get::<_,String>(2)})).collect::<Vec<_>>()}),
+    ))
 }
 
 async fn all_billing<R: HostRpc, P: IdentityProvider>(

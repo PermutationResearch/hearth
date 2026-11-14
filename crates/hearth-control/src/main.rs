@@ -674,6 +674,23 @@ async fn serve(config: &Config) -> Result<()> {
         }
         None => threads,
     };
+    let threads = match &config.comparison {
+        Some(comparison) => {
+            let sentinel = comparison
+                .sentinel
+                .as_ref()
+                .map(|s| {
+                    hearth_control::sentinel::Sentinel::from_file(
+                        &s.url,
+                        &s.key_file,
+                        std::time::Duration::from_secs(s.timeout_secs),
+                    )
+                })
+                .transpose()?;
+            threads.with_comparison(sentinel)
+        }
+        None => threads,
+    };
     let auth = Auth::new(
         pool.clone(),
         oidc,

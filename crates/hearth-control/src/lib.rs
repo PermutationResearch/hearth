@@ -70,6 +70,7 @@ pub mod research;
 pub mod review;
 pub mod schedule;
 pub mod secret;
+pub mod sentinel;
 pub mod service;
 pub mod skills;
 pub mod specs;

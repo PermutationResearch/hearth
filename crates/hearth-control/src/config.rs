@@ -186,6 +186,29 @@ pub struct Config {
     /// offered.
     #[serde(default)]
     pub research: Option<ResearchConfig>,
+    /// Opt-in comparison tool; Sentinel is optional and remains control-plane only.
+    #[serde(default)]
+    pub comparison: Option<ComparisonConfig>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct ComparisonConfig {
+    #[serde(default)]
+    pub sentinel: Option<SentinelConfig>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct SentinelConfig {
+    pub url: String,
+    pub key_file: PathBuf,
+    #[serde(default = "default_sentinel_timeout")]
+    pub timeout_secs: u64,
+}
+
+fn default_sentinel_timeout() -> u64 {
+    10
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]

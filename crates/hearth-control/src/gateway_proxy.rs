@@ -16,7 +16,7 @@ use tokio::task::{JoinHandle, JoinSet};
 use uuid::Uuid;
 
 mod encoding;
-mod pricing;
+pub(crate) mod pricing;
 mod request;
 mod stream;
 const OP_TIMEOUT: Duration = Duration::from_secs(5);

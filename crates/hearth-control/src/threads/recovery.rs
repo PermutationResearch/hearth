@@ -45,7 +45,7 @@ impl Threads {
             let mut published = Vec::new();
             for call in abandoned {
                 let purpose: String = call.get("purpose");
-                if matches!(purpose.as_str(), "turn" | "compress") {
+                if matches!(purpose.as_str(), "turn" | "compress" | "comparison") {
                     published.push(insert_event(
                         &tx, id, &Principal::System, "model.uncertain",
                         json!({"model_call": call.get::<_, i64>("id"),

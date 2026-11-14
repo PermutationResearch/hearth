@@ -594,7 +594,7 @@ fn validate_usage(
     }
     Ok(())
 }
-async fn spending(
+pub(crate) async fn spending(
     client: &impl GenericClient,
     team: Uuid,
     person: Option<Uuid>,
@@ -604,11 +604,15 @@ async fn spending(
         coalesce((SELECT sum(c.cost_micros) FROM model_calls_accounted c WHERE c.team_id=$1 AND ($2::uuid IS NULL OR c.user_id=$2)
           AND c.started_at>=($3::text::date::timestamp AT TIME ZONE 'UTC') AND c.started_at< (($3::text::date+interval '1 month') AT TIME ZONE 'UTC')),0)
         +coalesce((SELECT sum(coalesce(f.charged_micros,r.reserved_micros)) FROM gateway_reservations r LEFT JOIN gateway_finalizations f ON f.reservation_id=r.id
-          WHERE r.team_id=$1 AND r.month=$3::text::date AND ($2::uuid IS NULL OR r.person_id=$2) AND (f.reservation_id IS NULL OR f.kind<>'exact')),0))::text,
+          WHERE r.team_id=$1 AND r.month=$3::text::date AND ($2::uuid IS NULL OR r.person_id=$2) AND (f.reservation_id IS NULL OR f.kind<>'exact')),0)
+        +coalesce((SELECT sum(r.reserved_micros) FROM comparison_reservations r JOIN model_calls c ON c.id=r.model_call_id
+          WHERE c.team_id=$1 AND r.month=$3::text::date AND ($2::uuid IS NULL OR c.user_id=$2)
+            AND (c.outcome IS NULL OR c.cost_micros IS NULL OR c.input_tokens IS NULL OR c.output_tokens IS NULL)),0))::text,
         EXISTS(SELECT 1 FROM model_calls_accounted c WHERE c.team_id=$1 AND ($2::uuid IS NULL OR c.user_id=$2)
           AND (c.cost_micros IS NULL OR c.cost_micros<=0 OR c.input_tokens IS NULL OR c.output_tokens IS NULL)
           AND c.started_at>=($3::text::date::timestamp AT TIME ZONE 'UTC') AND c.started_at< (($3::text::date+interval '1 month') AT TIME ZONE 'UTC')
-          AND NOT EXISTS(SELECT 1 FROM gateway_reservations r WHERE r.model_call_id=c.id))",&[&team,&person,&month]).await?;
+          AND NOT EXISTS(SELECT 1 FROM gateway_reservations r WHERE r.model_call_id=c.id)
+          AND NOT EXISTS(SELECT 1 FROM comparison_reservations r WHERE r.model_call_id=c.id))",&[&team,&person,&month]).await?;
     let used = row
         .get::<_, String>(0)
         .parse::<i128>()
