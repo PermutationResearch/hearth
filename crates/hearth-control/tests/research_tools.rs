@@ -395,9 +395,18 @@ async fn verified_comparison_cannot_approve_unverified_routes_or_reach_sentinel(
     let t = w.start("compare", json!({"token_budget": 100000})).await;
     let waiting = w.settled(&t).await;
     assert_eq!(waiting["state"], "waiting_approval", "{waiting}");
-    assert_ne!(
-        w.decide(&w.alice, &t, "verified", "approve").await,
-        StatusCode::ACCEPTED
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            &format!("/api/v1/threads/{t}/tool-calls/verified/approve"),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(
+        body["error"],
+        "verified hardware transport is not configured for Hearth comparisons"
     );
     assert!(
         sentinel_calls.lock().unwrap().is_empty(),
