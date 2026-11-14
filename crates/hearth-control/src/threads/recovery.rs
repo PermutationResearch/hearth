@@ -36,6 +36,7 @@ impl Threads {
                     "UPDATE model_calls SET outcome = 'abandoned', finished_at = clock_timestamp(),
                         error = 'the run lease expired while the model outcome was unknown'
                   WHERE thread_id = $1 AND outcome IS NULL AND owner <> $2
+                    AND purpose <> 'gateway'
                     AND strpos(owner, $3) = 0
                   RETURNING id, purpose",
                     &[&id, &owner, &super::compaction::COMPACT_OWNER],

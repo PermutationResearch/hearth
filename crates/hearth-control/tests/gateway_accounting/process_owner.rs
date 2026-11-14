@@ -1,5 +1,45 @@
 //! One accounting process manages distinct immutable thread run owners.
 use super::*;
+
+#[tokio::test]
+async fn thread_recovery_leaves_gateway_reservations_to_the_accounting_owner() {
+    let f = fixture().await;
+    f.limits(100, 100).await;
+    let scope = f.scope().await;
+    let reservation = f.reserve(&scope, 30).await;
+    let thread = f.lease.scope().thread;
+    let client = f.db.connect().await;
+    client
+        .execute(
+            "UPDATE threads SET lease_expires_at = clock_timestamp() - interval '1 second' WHERE id = $1",
+            &[&thread],
+        )
+        .await
+        .unwrap();
+
+    let models = hearth_control::models::Models::from_config(&[], None, None).unwrap();
+    let threads =
+        hearth_control::threads::Threads::new(f.db.pool.clone(), models, Duration::from_secs(30));
+    assert_eq!(
+        threads
+            .recover()
+            .await
+            .expect("thread recovery must not settle gateway calls"),
+        1
+    );
+    tokio::time::timeout(Duration::from_secs(10), threads.idle_for_tests())
+        .await
+        .expect("recovered work must finish");
+    let row = client
+        .query_one(
+            "SELECT c.outcome, EXISTS(SELECT 1 FROM gateway_finalizations WHERE reservation_id = r.id) FROM gateway_reservations r JOIN model_calls c ON c.id = r.model_call_id WHERE r.id = $1",
+            &[&reservation.id()],
+        )
+        .await
+        .unwrap();
+    assert_eq!(row.get::<_, Option<String>>(0), None);
+    assert!(!row.get::<_, bool>(1));
+}
 async fn additional_run(f: &Fixture, owner: &str) -> SessionLease {
     let c = f.db.connect().await;
     let thread = Uuid::new_v4();
