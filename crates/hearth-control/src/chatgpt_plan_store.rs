@@ -464,4 +464,65 @@ mod tests {
         ));
         assert!(!terminal_refresh_error(b"not json"));
     }
+
+    #[tokio::test]
+    #[ignore = "requires HEARTH_TEST_DATABASE_URL"]
+    async fn token_reads_wait_for_the_person_account_refresh_lock() {
+        let root = std::env::temp_dir().join(format!("hearth-plan-lock-{}", Uuid::new_v4()));
+        fs::create_dir(&root).unwrap();
+        fs::set_permissions(&root, fs::Permissions::from_mode(0o700)).unwrap();
+        let store = std::sync::Arc::new(PlanStore::open(&root).unwrap());
+        let person = Uuid::new_v4();
+        let account = Uuid::new_v4();
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        store
+            .write(&StoredPlan {
+                person,
+                account,
+                issuer: "https://auth.openai.com".into(),
+                subject: "subject".into(),
+                email: None,
+                client_id: "client".into(),
+                access_token: "test-access".into(),
+                refresh_token: "test-refresh".into(),
+                id_token: "test-id".into(),
+                expires_at: now + 3600,
+            })
+            .unwrap();
+        let pool = crate::db::pool(&std::env::var("HEARTH_TEST_DATABASE_URL").unwrap(), 3).unwrap();
+        let mut holder = pool.get().await.unwrap();
+        let transaction = holder.transaction().await.unwrap();
+        let lock = format!("hearth/chatgpt-plan/{person}/{account}");
+        transaction
+            .query_one(
+                "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+                &[&lock],
+            )
+            .await
+            .unwrap();
+        let mut pending = tokio::spawn({
+            let store = store.clone();
+            let pool = pool.clone();
+            async move { store.access_token(&pool, person, account).await }
+        });
+        assert!(
+            tokio::time::timeout(std::time::Duration::from_millis(200), &mut pending)
+                .await
+                .is_err()
+        );
+        transaction.commit().await.unwrap();
+        assert_eq!(
+            tokio::time::timeout(std::time::Duration::from_secs(5), pending)
+                .await
+                .unwrap()
+                .unwrap()
+                .unwrap(),
+            "test-access"
+        );
+        drop(store);
+        fs::remove_dir_all(root).unwrap();
+    }
 }
