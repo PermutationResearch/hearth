@@ -837,6 +837,92 @@ async fn actual_cost_above_reservation_is_recorded_and_blocks_later_admission() 
 }
 
 #[tokio::test]
+async fn baseline_only_excludes_completed_unpriced_history() {
+    let f = fixture().await;
+    f.limits(100, 100).await;
+    let scope = f.scope().await;
+    let c = f.db.connect().await;
+    c.execute("INSERT INTO model_calls(thread_id,team_id,machine_id,user_id,purpose,model,owner,outcome,started_at,finished_at,input_tokens,output_tokens) VALUES($1,$2,$3,$4,'turn','managed','historic','ok',clock_timestamp()-interval '2 minutes',clock_timestamp()-interval '1 minute',10,20)", &[&scope.scope().thread,&f.team,&f.machine,&f.person]).await.unwrap();
+    assert_eq!(
+        f.accounting
+            .reserve(&scope, Uuid::new_v4(), 1, Duration::from_secs(30))
+            .await
+            .unwrap(),
+        Admission::Refused(BudgetRefusal::UnknownHistoricalCost)
+    );
+    assert!(
+        f.accounting
+            .baseline_unpriced_usage(&Principal::System, f.team)
+            .await
+            .is_err()
+    );
+    let (_, count) = f
+        .accounting
+        .baseline_unpriced_usage(&f.owner(), f.team)
+        .await
+        .unwrap();
+    assert_eq!(count, 1);
+    assert!(
+        f.accounting
+            .baseline_unpriced_usage(&f.owner(), f.team)
+            .await
+            .is_err()
+    );
+    assert!(
+        c.execute(
+            "UPDATE gateway_unpriced_baselines SET cutoff=clock_timestamp() WHERE team_id=$1",
+            &[&f.team]
+        )
+        .await
+        .is_err()
+    );
+    assert!(
+        c.execute(
+            "DELETE FROM gateway_unpriced_baselines WHERE team_id=$1",
+            &[&f.team]
+        )
+        .await
+        .is_err()
+    );
+    let reservation = f.reserve(&scope, 20).await;
+    f.accounting
+        .settle(&reservation, CallOutcome::Ok, Some(usage(10)))
+        .await
+        .unwrap();
+    c.execute("INSERT INTO model_calls(thread_id,team_id,machine_id,user_id,purpose,model,owner,outcome,finished_at) VALUES($1,$2,$3,$4,'turn','managed','later','abandoned',clock_timestamp())", &[&scope.scope().thread,&f.team,&f.machine,&f.person]).await.unwrap();
+    assert_eq!(
+        f.accounting
+            .reserve(&scope, Uuid::new_v4(), 1, Duration::from_secs(30))
+            .await
+            .unwrap(),
+        Admission::Refused(BudgetRefusal::UnknownHistoricalCost)
+    );
+    assert_eq!(c.query_one("SELECT count(*) FROM model_calls_accounted WHERE team_id=$1 AND owner='historic' AND cost_micros IS NULL", &[&f.team]).await.unwrap().get::<_,i64>(0),1);
+}
+
+#[tokio::test]
+async fn baseline_does_not_hide_an_unfinished_older_call() {
+    let f = fixture().await;
+    f.limits(100, 100).await;
+    let scope = f.scope().await;
+    let c = f.db.connect().await;
+    c.execute("INSERT INTO model_calls(thread_id,team_id,machine_id,user_id,purpose,model,owner,started_at) VALUES($1,$2,$3,$4,'turn','managed','inflight',clock_timestamp()-interval '1 minute')", &[&scope.scope().thread,&f.team,&f.machine,&f.person]).await.unwrap();
+    let (_, count) = f
+        .accounting
+        .baseline_unpriced_usage(&f.owner(), f.team)
+        .await
+        .unwrap();
+    assert_eq!(count, 0);
+    assert_eq!(
+        f.accounting
+            .reserve(&scope, Uuid::new_v4(), 1, Duration::from_secs(30))
+            .await
+            .unwrap(),
+        Admission::Refused(BudgetRefusal::UnknownHistoricalCost)
+    );
+}
+
+#[tokio::test]
 async fn unpriced_unreserved_history_does_not_turn_into_available_budget() {
     let f = fixture().await;
     f.limits(100, 100).await;

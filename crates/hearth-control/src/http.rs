@@ -167,6 +167,10 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             "/api/v1/teams/{team}/gateway-budgets",
             get(gateway_budgets::<R, P>).put(set_gateway_budget::<R, P>),
         )
+        .route(
+            "/api/v1/teams/{team}/gateway-budgets/unpriced-baseline",
+            post(baseline_unpriced_usage::<R, P>),
+        )
         .route("/api/v1/billing", get(all_billing::<R, P>))
         .route("/api/v1/redaction", get(redaction_overview::<R, P>))
         .route(
@@ -1965,6 +1969,39 @@ async fn set_gateway_budget<R: HostRpc, P: IdentityProvider>(
     ))
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UnpricedBaselineRequest {
+    acknowledge_completed_unpriced_usage: bool,
+}
+
+async fn baseline_unpriced_usage<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+    Json(req): Json<UnpricedBaselineRequest>,
+) -> ApiResult<Json<Value>> {
+    if !req.acknowledge_completed_unpriced_usage {
+        return Err(Error::Invalid(
+            "acknowledgement of completed unpriced usage is required".into(),
+        )
+        .into());
+    }
+    let who = principal(&app, &headers).await?;
+    let client = app.control.pool.get().await.map_err(Error::from)?;
+    let team = crate::registry::team_by_slug(&*client, &team)
+        .await?
+        .ok_or_else(|| Error::NotFound("team not found".into()))?;
+    drop(client);
+    let (cutoff, count) = crate::gateway_accounting::GatewayAccounting::new(
+        app.control.pool.clone(),
+        "gateway-budget-api",
+    )?
+    .baseline_unpriced_usage(&who, team.id)
+    .await?;
+    Ok(Json(json!({"cutoff":cutoff,"unpriced_calls":count})))
+}
+
 async fn gateway_budgets<R: HostRpc, P: IdentityProvider>(
     State(app): Shared<R, P>,
     headers: HeaderMap,
@@ -1982,8 +2019,15 @@ async fn gateway_budgets<R: HostRpc, P: IdentityProvider>(
         return Err(Error::Denied("only a team owner may view gateway budgets".into()).into());
     }
     let rows = client.query("SELECT person_id,limit_micros,month::text FROM gateway_budgets WHERE team_id=$1 AND month=(date_trunc('month',clock_timestamp() AT TIME ZONE 'UTC'))::date ORDER BY subject", &[&team.id]).await.map_err(Error::from)?;
+    let baseline = client
+        .query_opt(
+            "SELECT cutoff::text,unpriced_calls FROM gateway_unpriced_baselines WHERE team_id=$1",
+            &[&team.id],
+        )
+        .await
+        .map_err(Error::from)?;
     Ok(Json(
-        json!({"budgets": rows.iter().map(|r| json!({"person_id":r.get::<_,Option<uuid::Uuid>>(0),"limit_micros":r.get::<_,i64>(1),"month":r.get::<_,String>(2)})).collect::<Vec<_>>()}),
+        json!({"budgets": rows.iter().map(|r| json!({"person_id":r.get::<_,Option<uuid::Uuid>>(0),"limit_micros":r.get::<_,i64>(1),"month":r.get::<_,String>(2)})).collect::<Vec<_>>(), "unpriced_baseline": baseline.map(|r| json!({"cutoff":r.get::<_,String>(0),"unpriced_calls":r.get::<_,i64>(1)}))}),
     ))
 }
 

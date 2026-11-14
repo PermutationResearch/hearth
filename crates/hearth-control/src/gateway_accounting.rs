@@ -225,6 +225,53 @@ impl GatewayAccounting {
         tx.commit().await?;
         Ok(())
     }
+
+    /// Record a one-time owner decision for completed historical calls without prices.
+    /// Their ledger entries remain unpriced; unresolved or later calls still block admission.
+    pub async fn baseline_unpriced_usage(
+        &self,
+        who: &Principal,
+        team: Uuid,
+    ) -> Result<(String, i64)> {
+        let owner = who
+            .user_id()
+            .ok_or_else(|| Error::Denied("only a team owner may baseline unpriced usage".into()))?;
+        let mut client = self.pool.get().await?;
+        let tx = client.transaction().await?;
+        let role = tx
+            .query_opt(
+                "SELECT role FROM team_members WHERE team_id=$1 AND user_id=$2 FOR SHARE",
+                &[&team, &owner],
+            )
+            .await?;
+        if role
+            .as_ref()
+            .is_none_or(|row| row.get::<_, String>(0) != "owner")
+        {
+            return Err(Error::Denied(
+                "only a team owner may baseline unpriced usage".into(),
+            ));
+        }
+        let row = tx.query_opt("INSERT INTO gateway_unpriced_baselines(team_id,approved_by,cutoff,unpriced_calls) SELECT $1,$2,clock_timestamp(),(SELECT count(*) FROM model_calls_accounted c WHERE c.team_id=$1 AND c.outcome='ok' AND c.finished_at IS NOT NULL AND c.cost_micros IS NULL AND c.input_tokens IS NOT NULL AND c.output_tokens IS NOT NULL AND NOT EXISTS(SELECT 1 FROM gateway_reservations r WHERE r.model_call_id=c.id) AND NOT EXISTS(SELECT 1 FROM comparison_reservations r WHERE r.model_call_id=c.id)) ON CONFLICT (team_id) DO NOTHING RETURNING cutoff::text,unpriced_calls", &[&team, &owner]).await?
+            .ok_or_else(|| Error::Invalid("unpriced usage baseline already exists and cannot be changed".into()))?;
+        let cutoff: String = row.get(0);
+        let count: i64 = row.get(1);
+        crate::audit::record(
+            &tx,
+            crate::audit::Event {
+                actor: who,
+                action: "gateway.unpriced.baseline",
+                outcome: crate::audit::Outcome::Ok,
+                team: Some(team),
+                machine: None,
+                host: None,
+                detail: json!({"cutoff":cutoff,"unpriced_calls":count}),
+            },
+        )
+        .await?;
+        tx.commit().await?;
+        Ok((cutoff, count))
+    }
     pub async fn reserve(
         &self,
         scope: &AccountingScope,
@@ -612,7 +659,10 @@ pub(crate) async fn spending(
           AND (c.cost_micros IS NULL OR c.cost_micros<=0 OR c.input_tokens IS NULL OR c.output_tokens IS NULL)
           AND c.started_at>=($3::text::date::timestamp AT TIME ZONE 'UTC') AND c.started_at< (($3::text::date+interval '1 month') AT TIME ZONE 'UTC')
           AND NOT EXISTS(SELECT 1 FROM gateway_reservations r WHERE r.model_call_id=c.id)
-          AND NOT EXISTS(SELECT 1 FROM comparison_reservations r WHERE r.model_call_id=c.id))",&[&team,&person,&month]).await?;
+          AND NOT EXISTS(SELECT 1 FROM comparison_reservations r WHERE r.model_call_id=c.id)
+          AND NOT (c.outcome IS NOT DISTINCT FROM 'ok' AND c.finished_at IS NOT NULL AND c.cost_micros IS NULL
+                   AND c.input_tokens IS NOT NULL AND c.output_tokens IS NOT NULL
+                   AND c.finished_at <= coalesce((SELECT cutoff FROM gateway_unpriced_baselines b WHERE b.team_id=$1), '-infinity'::timestamptz)))",&[&team,&person,&month]).await?;
     let used = row
         .get::<_, String>(0)
         .parse::<i128>()

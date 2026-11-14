@@ -420,6 +420,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "comparison_accounting",
         sql: include_str!("../migrations/0086_comparison_accounting.sql"),
     },
+    Migration {
+        version: 87,
+        name: "unpriced_usage_baseline",
+        sql: include_str!("../migrations/0087_unpriced_usage_baseline.sql"),
+    },
 ];
 
 /// The role a serving control plane can act as (`database_role` in the

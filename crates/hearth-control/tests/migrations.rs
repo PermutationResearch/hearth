@@ -32,7 +32,7 @@ async fn comparison_migration_preserves_existing_gateway_budgets() {
         )
         .await
         .unwrap();
-    assert_eq!(migrate(&mut client).await.unwrap(), vec![86]);
+    assert_eq!(migrate(&mut client).await.unwrap(), vec![86, 87]);
     let limit: i64 = client
         .query_one(
             "SELECT limit_micros FROM gateway_budgets WHERE team_id=$1 AND person_id IS NULL",
@@ -42,6 +42,15 @@ async fn comparison_migration_preserves_existing_gateway_budgets() {
         .unwrap()
         .get(0);
     assert_eq!(limit, 12345);
+    let baselines: i64 = client
+        .query_one("SELECT count(*) FROM gateway_unpriced_baselines", &[])
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(
+        baselines, 0,
+        "migration must not establish a baseline without owner consent"
+    );
     let exists: bool = client
         .query_one(
             "SELECT to_regclass('comparison_reservations') IS NOT NULL",

@@ -516,6 +516,101 @@ async fn an_approved_model_comparison_is_charged_to_its_thread() {
 }
 
 #[tokio::test]
+async fn owner_can_baseline_completed_unpriced_history_for_comparison_once() {
+    let (research, _) = research_server(saved_comparison()).await;
+    let measured = hearth_testmodel::Usage {
+        input_tokens: 10,
+        output_tokens: 5,
+        ..Default::default()
+    };
+    let w = world_researched_with_models(
+        vec![
+            Reply::tool(
+                "c1",
+                "compare_model_perspectives",
+                json!({"question":"What matters?", "providers":["chat","small"]}),
+            )
+            .with_usage(measured),
+            Reply::text("first perspective").with_usage(measured),
+            Reply::text("synthesis").with_usage(measured),
+            Reply::text("done").with_usage(measured),
+        ],
+        vec![Reply::text("second perspective").with_usage(measured)],
+        Duration::from_secs(30),
+        research,
+        None,
+    )
+    .await;
+    let t = w
+        .start("compare perspectives", json!({"token_budget":100000}))
+        .await;
+    assert_eq!(w.settled(&t).await["state"], "waiting_approval");
+    let c = w.h.db.connect().await;
+    let id = uuid::Uuid::parse_str(&t).unwrap();
+    let row = c
+        .query_one(
+            "SELECT team_id,started_by,machine_id FROM threads WHERE id=$1",
+            &[&id],
+        )
+        .await
+        .unwrap();
+    let team: uuid::Uuid = row.get(0);
+    let person: uuid::Uuid = row.get(1);
+    let machine: uuid::Uuid = row.get(2);
+    c.execute("INSERT INTO model_calls(thread_id,team_id,machine_id,user_id,purpose,model,owner,outcome,started_at,finished_at,input_tokens,output_tokens) VALUES($1,$2,$3,$4,'turn','chat','historic','ok',clock_timestamp()-interval '2 minutes',clock_timestamp()-interval '1 minute',10,20)", &[&id,&team,&machine,&person]).await.unwrap();
+    for p in [None, Some(person)] {
+        assert_eq!(
+            w.call(
+                &w.admin,
+                "PUT",
+                "/api/v1/teams/acme/gateway-budgets",
+                Some(json!({"person_id":p,"limit_micros":10000000}))
+            )
+            .await
+            .0,
+            StatusCode::OK
+        );
+    }
+    let path = "/api/v1/teams/acme/gateway-budgets/unpriced-baseline";
+    let ack = json!({"acknowledge_completed_unpriced_usage":true});
+    assert_eq!(
+        w.call(&w.alice, "POST", path, Some(ack.clone())).await.0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        w.call(
+            &w.admin,
+            "POST",
+            path,
+            Some(json!({"acknowledge_completed_unpriced_usage":false}))
+        )
+        .await
+        .0,
+        StatusCode::BAD_REQUEST
+    );
+    let (status, body) = w.call(&w.admin, "POST", path, Some(ack.clone())).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["unpriced_calls"], 1);
+    assert_eq!(
+        w.call(&w.admin, "POST", path, Some(ack)).await.0,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        w.decide(&w.alice, &t, "c1", "approve").await,
+        StatusCode::ACCEPTED
+    );
+    w.settled(&t).await;
+    let results = w.results(&t).await;
+    assert_eq!(results[0]["is_error"], false, "{results:?}");
+    let row=c.query_one("SELECT count(*) FROM model_calls_accounted WHERE team_id=$1 AND owner='historic' AND cost_micros IS NULL", &[&team]).await.unwrap();
+    assert_eq!(
+        row.get::<_, i64>(0),
+        1,
+        "the historical cost remains unknown"
+    );
+}
+
+#[tokio::test]
 async fn comparison_without_spending_limits_never_dispatches_models() {
     let (research, _) = research_server(saved_comparison()).await;
     let measured = hearth_testmodel::Usage {

@@ -37,6 +37,24 @@ Repeat with `person_id` set to the thread starter's UUID. An owner can read
 the current limits at the same path with `GET`. These authenticated API
 requests use the same session and CSRF rules as the rest of Hearth.
 
+When older completed calls have token counts but no price, spending is unknown
+and new reservations are refused. A team owner who has explicitly accepted
+starting estimates now can make a one-time, audited baseline:
+
+```http
+POST /api/v1/teams/{team}/gateway-budgets/unpriced-baseline
+Content-Type: application/json
+
+{"acknowledge_completed_unpriced_usage": true}
+```
+
+Those completed calls remain unpriced in the ledger and are excluded only from
+the unknown-cost admission check. Known costs still count for the month, and
+unfinished calls or new unpriced calls still block reservations. The baseline
+cannot be moved; the budget response reports its cutoff and the count of
+completed unpriced calls across the team's history.
+Configure estimated model rates before setting it so new usage is priced.
+
 Before every model call Hearth reserves the configured maximum token and
 monetary exposure against the thread, team and person. Calls are on the model
 ledger as `comparison`; measured usage releases the unused reservation. If a
