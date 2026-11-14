@@ -374,6 +374,47 @@ async fn an_unapproved_research_tool_never_reaches_the_server() {
 }
 
 #[tokio::test]
+async fn verified_comparison_cannot_approve_unverified_routes_or_reach_sentinel() {
+    let (research, external_calls) = research_server(saved_comparison()).await;
+    let (sentinel, sentinel_calls, sentinel_task) = sentinel_server().await;
+    let w = world_researched_with_models(
+        vec![Reply::tool(
+            "verified",
+            "compare_model_perspectives",
+            json!({
+                "question": "private question", "context": "private context",
+                "providers": ["chat", "small"], "inspect": true, "requireVerified": true
+            }),
+        )],
+        vec![],
+        Duration::from_secs(30),
+        research,
+        Some(sentinel),
+    )
+    .await;
+    let t = w.start("compare", json!({"token_budget": 100000})).await;
+    let waiting = w.settled(&t).await;
+    assert_eq!(waiting["state"], "waiting_approval", "{waiting}");
+    assert_ne!(
+        w.decide(&w.alice, &t, "verified", "approve").await,
+        StatusCode::ACCEPTED
+    );
+    assert!(
+        sentinel_calls.lock().unwrap().is_empty(),
+        "no private context sent to Sentinel"
+    );
+    assert!(external_calls.lock().unwrap().is_empty());
+    assert_eq!(
+        w.chat.requests().len(),
+        1,
+        "no comparison call after refusal"
+    );
+    assert_eq!(w.compressor.requests().len(), 0);
+    sentinel_task.abort();
+    let _ = sentinel_task.await;
+}
+
+#[tokio::test]
 async fn an_approved_model_comparison_is_charged_to_its_thread() {
     let (research, external_calls) = research_server(saved_comparison()).await;
     let (sentinel, sentinel_calls, sentinel_task) = sentinel_server().await;

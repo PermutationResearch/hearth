@@ -29,6 +29,7 @@ pub(super) fn spec(routes: &[String]) -> Spec {
                 "context": {"type": "string", "maxLength": 15000},
                 "providers": {"type": "array", "minItems": 2, "maxItems": 3, "uniqueItems": true, "items": {"type": "string", "enum": routes}},
                 "inspect": {"type": "boolean"},
+                "requireVerified": {"type": "boolean", "description": "Require verified hardware transport. Currently unavailable; the comparison will be refused."},
                 "reputationSubject": {"type": "string", "maxLength": 200}
             },
             "required": ["question", "providers"],
@@ -43,6 +44,7 @@ pub(super) fn spec(routes: &[String]) -> Spec {
 
 impl Threads {
     pub(super) fn comparison_bindings(&self, arguments: &Value, person: Uuid) -> Result<Value> {
+        refuse_unavailable_verification(arguments)?;
         let routes = arguments["providers"]
             .as_array()
             .filter(|v| (2..=3).contains(&v.len()))
@@ -139,6 +141,7 @@ impl Threads {
         arguments: &Value,
         cancelled: &mut watch::Receiver<Option<Principal>>,
     ) -> Result<Value> {
+        refuse_unavailable_verification(arguments)?;
         if self.inner.models.evaluation_grants_required() {
             return Err(Error::Denied(
                 "model comparison is unavailable in evaluation-only mode".into(),
@@ -521,6 +524,16 @@ impl Threads {
         insert_event(&tx, thread, &Principal::System, "comparison.settled", json!({"model_call": call, "reserved_tokens": bound, "measured_tokens": measured.map(|u| u.total_tokens)})).await?;
         tx.commit().await?;
         Ok(measured.is_some_and(|u| u.total_tokens <= bound))
+    }
+}
+
+fn refuse_unavailable_verification(arguments: &Value) -> Result<()> {
+    match arguments.get("requireVerified") {
+        None | Some(Value::Bool(false)) => Ok(()),
+        Some(Value::Bool(true)) => Err(Error::Denied(
+            "verified hardware transport is not configured for Hearth comparisons".into(),
+        )),
+        Some(_) => Err(Error::Invalid("requireVerified must be a boolean".into())),
     }
 }
 
