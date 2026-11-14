@@ -5,6 +5,7 @@
 mod output;
 
 mod attach;
+mod chatgpt;
 mod evals;
 mod fleet;
 mod heartbox;
@@ -36,6 +37,8 @@ SIGN-IN
                                         provider; prints a link if no browser opens
   logout                                end this session on the server and forget it here
   whoami                                who you are and which teams you are in
+  chatgpt connect [--no-browser]        connect your ChatGPT plan for comparisons
+  chatgpt status|disconnect             view or remove your plan connection
 
 TEAMS
   team list
@@ -301,6 +304,30 @@ async fn run(mut args: Vec<String>) -> Result<()> {
     }
     let group = args.remove(0);
     match group.as_str() {
+        "chatgpt" => {
+            let action = positional(&mut args, "<connect|status|disconnect>")?;
+            match action.as_str() {
+                "connect" => {
+                    let no_browser = take_switch(&mut args, "--no-browser");
+                    done(&args)?;
+                    chatgpt::connect(&Session::load()?, no_browser).await
+                }
+                "status" | "disconnect" => {
+                    done(&args)?;
+                    let method = if action == "status" {
+                        reqwest::Method::GET
+                    } else {
+                        reqwest::Method::DELETE
+                    };
+                    let result = Session::load()?
+                        .request(method, "/api/v1/me/chatgpt-plan", None)
+                        .await?;
+                    print_json(&result);
+                    Ok(())
+                }
+                _ => Err("expected chatgpt connect, status, or disconnect".into()),
+            }
+        }
         "login" => {
             let server = take_flag(&mut args, "--server")?.ok_or("missing --server <url>")?;
             let no_browser = take_switch(&mut args, "--no-browser");

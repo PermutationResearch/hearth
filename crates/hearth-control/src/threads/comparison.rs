@@ -42,7 +42,7 @@ pub(super) fn spec(routes: &[String]) -> Spec {
 }
 
 impl Threads {
-    pub(super) fn comparison_bindings(&self, arguments: &Value) -> Result<Value> {
+    pub(super) fn comparison_bindings(&self, arguments: &Value, person: Uuid) -> Result<Value> {
         let routes = arguments["providers"]
             .as_array()
             .filter(|v| (2..=3).contains(&v.len()))
@@ -57,8 +57,17 @@ impl Threads {
                 .models
                 .get(name)
                 .ok_or_else(|| Error::Invalid(format!("model {name} is not configured")))?;
+            let plan = self
+                .inner
+                .chatgpt_plan
+                .as_ref()
+                .filter(|p| p.routes.iter().any(|r| r == name));
+            let credential = plan.map(|p| p.store.binding(person, p.slot)).transpose()?;
             if bindings
-                .insert(name.to_owned(), json!(model.evaluation_binding()))
+                .insert(
+                    name.to_owned(),
+                    json!({"route": model.evaluation_binding(), "credential": credential}),
+                )
                 .is_some()
             {
                 return Err(Error::Invalid("comparison models must be distinct".into()));
@@ -83,7 +92,7 @@ impl Threads {
     ) -> Result<()> {
         let row = tx.query_opt("SELECT payload->'comparison_bindings' FROM thread_events WHERE thread_id=$1 AND kind='tool.approved' AND payload->>'call_id'=$2 ORDER BY seq DESC LIMIT 1", &[&thread.id, &call_id]).await?;
         let approved: Option<Value> = row.and_then(|r| r.get(0));
-        if approved != Some(self.comparison_bindings(arguments)?) {
+        if approved != Some(self.comparison_bindings(arguments, thread.started_by)?) {
             return Err(Error::Denied(
                 "comparison routes changed after approval".into(),
             ));
@@ -248,10 +257,57 @@ impl Threads {
                 model.cost,
             )
             .await?;
+        let plan = self
+            .inner
+            .chatgpt_plan
+            .as_ref()
+            .filter(|p| p.routes.iter().any(|r| r == model.name));
+        let plan_model = if let Some(plan) = plan {
+            match plan
+                .store
+                .access_token(&self.inner.pool, approved.thread.started_by, plan.slot)
+                .await
+                .and_then(|token| model.model.for_chatgpt_plan(token))
+            {
+                Ok(model) => Some(model),
+                Err(error) => {
+                    self.settle_comparison(
+                        approved.thread.id,
+                        call,
+                        &owner,
+                        model.bound,
+                        None,
+                        Some("ChatGPT plan unavailable"),
+                    )
+                    .await?;
+                    return Err(error);
+                }
+            }
+        } else {
+            None
+        };
+        if plan_model.is_some() {
+            if let Err(error) = self
+                .authorize_comparison(approved.thread, approved.call_id, approved.arguments)
+                .await
+            {
+                self.settle_comparison(
+                    approved.thread.id,
+                    call,
+                    &owner,
+                    model.bound,
+                    None,
+                    Some("comparison authorization changed"),
+                )
+                .await?;
+                return Err(error);
+            }
+        }
+        let dispatch = plan_model.as_ref().unwrap_or(&model.model);
         let key = format!("thread-{}:{call}", approved.thread.id);
         let mut discard = |_: &str| {};
         let attempt = tokio::select! {
-            reply = model.model.complete(system, prompt, &key, &mut discard) => Some(reply),
+            reply = dispatch.complete(system, prompt, &key, &mut discard) => Some(reply),
             _ = wait_cancelled(cancelled) => None,
         };
         let (usage, failure) = match &attempt {
@@ -513,8 +569,9 @@ mod tests {
             Duration::from_secs(30),
         );
         let request = json!({"providers":["a","b"]});
-        let approved = before.comparison_bindings(&request).unwrap();
-        let changed = after.comparison_bindings(&request).unwrap();
+        let person = Uuid::new_v4();
+        let approved = before.comparison_bindings(&request, person).unwrap();
+        let changed = after.comparison_bindings(&request, person).unwrap();
         assert_eq!(approved["models"]["a"], changed["models"]["a"]);
         assert_ne!(
             approved["models"]["b"], changed["models"]["b"],

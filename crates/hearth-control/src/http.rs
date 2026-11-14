@@ -135,6 +135,18 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         .route("/auth/token", post(token::<R, P>))
         .route("/auth/logout", post(logout::<R, P>))
         .route("/api/v1/me", get(me::<R, P>))
+        .route(
+            "/api/v1/me/chatgpt-plan",
+            get(chatgpt_plan_status::<R, P>).delete(chatgpt_plan_disconnect::<R, P>),
+        )
+        .route(
+            "/api/v1/me/chatgpt-plan/start",
+            post(chatgpt_plan_start::<R, P>),
+        )
+        .route(
+            "/api/v1/me/chatgpt-plan/finish",
+            post(chatgpt_plan_finish::<R, P>),
+        )
         .route("/api/v1/usage", get(usage::<R, P>))
         .route(
             "/api/v1/teams",
@@ -1874,6 +1886,60 @@ async fn team_billing<R: HostRpc, P: IdentityProvider>(
 struct SetGatewayBudget {
     person_id: Option<uuid::Uuid>,
     limit_micros: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChatgptPlanStart {
+    redirect_uri: String,
+}
+
+async fn chatgpt_plan_status<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(app.threads.chatgpt_plan_status(&who)?))
+}
+
+async fn chatgpt_plan_disconnect<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let revoked = app.threads.chatgpt_plan_disconnect(&who).await?;
+    Ok(Json(
+        json!({"connected": false, "remote_revocation_confirmed": revoked}),
+    ))
+}
+
+async fn chatgpt_plan_start<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Json(req): Json<ChatgptPlanStart>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let (attempt, url) = app.threads.chatgpt_plan_start(&who, &req.redirect_uri)?;
+    Ok(Json(json!({"attempt": attempt, "authorize_url": url})))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChatgptPlanFinish {
+    attempt: uuid::Uuid,
+    callback: String,
+}
+
+async fn chatgpt_plan_finish<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Json(req): Json<ChatgptPlanFinish>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    app.threads
+        .chatgpt_plan_finish(&who, req.attempt, &req.callback)
+        .await?;
+    Ok(Json(json!({"connected": true})))
 }
 
 async fn set_gateway_budget<R: HostRpc, P: IdentityProvider>(

@@ -687,7 +687,38 @@ async fn serve(config: &Config) -> Result<()> {
                     )
                 })
                 .transpose()?;
-            threads.with_comparison(sentinel)
+            let threads = threads.with_comparison(sentinel);
+            if let Some(plan) = &comparison.chatgpt_plan {
+                for route in &plan.routes {
+                    let model =
+                        config
+                            .models
+                            .iter()
+                            .find(|m| &m.name == route)
+                            .ok_or_else(|| {
+                                Error::Invalid(format!(
+                                    "ChatGPT plan route {route} is not configured"
+                                ))
+                            })?;
+                    if model.kind != hearth_control::models::ModelKind::OpenaiResponses
+                        || model.base_url.trim_end_matches('/') != "https://api.openai.com/v1"
+                        || model.key_file.is_some()
+                    {
+                        return Err(Error::Invalid(format!(
+                            "ChatGPT plan route {route} must use OpenAI Responses without a shared key"
+                        )));
+                    }
+                }
+                let store = hearth_control::chatgpt_plan_store::PlanStore::open(&plan.store_dir)?;
+                threads.with_chatgpt_plan(hearth_control::chatgpt_plan::Plans::new(
+                    store,
+                    plan.account_slot,
+                    plan.host_id,
+                    plan.routes.clone(),
+                )?)
+            } else {
+                threads
+            }
         }
         None => threads,
     };

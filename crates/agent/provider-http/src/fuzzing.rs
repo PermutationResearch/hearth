@@ -30,7 +30,7 @@ pub fn sse(bytes: &[u8], cuts: &[usize]) -> Result<(Vec<Frame>, bool), String> {
 }
 
 /// Run codec `which` (0 OpenAI-compatible, 1 Anthropic, 2 Responses, by
-/// remainder) over `body`, buffered, and over each line of it as an SSE
+/// and 3 ChatGPT plan, by remainder) over `body`, buffered, and over each line of it as an SSE
 /// record's data, with `event` as the record's event name. Only a panic is
 /// a finding; refusing bad input is the decoders' job.
 pub fn decode(which: u8, event: Option<&str>, body: &[u8]) {
@@ -42,9 +42,10 @@ pub fn decode(which: u8, event: Option<&str>, body: &[u8]) {
             }
         }
     }
-    match which % 3 {
+    match which % 4 {
         0 => run(crate::openai::fuzz_codec(), event, body),
         1 => run(crate::anthropic::fuzz_codec(), event, body),
-        _ => run(crate::responses::fuzz_codec(), event, body),
+        2 => run(crate::responses::fuzz_codec(), event, body),
+        _ => run(crate::responses::fuzz_plan_codec(), event, body),
     }
 }

@@ -297,6 +297,33 @@ pub struct Window {
 }
 
 impl Model {
+    /// Build a comparison-only client using a token owned by the thread starter.
+    pub(crate) fn for_chatgpt_plan(&self, token: String) -> Result<Self> {
+        if self.config.kind != ModelKind::OpenaiResponses
+            || self.config.base_url.trim_end_matches('/') != "https://api.openai.com/v1"
+            || self.config.key_file.is_some()
+        {
+            return Err(Error::Denied("invalid ChatGPT plan model route".into()));
+        }
+        let config = self.config.clone();
+        let client = OpenAiResponsesModel::new(
+            OpenAiResponsesConfig::new(
+                config.base_url.clone(),
+                config.model.clone(),
+                Duration::from_secs(config.timeout_secs),
+            )
+            .with_api_key(Some(token))
+            .with_chatgpt_plan(),
+        )
+        .map_err(|_| Error::Invalid("ChatGPT plan model could not be initialized".into()))?;
+        Ok(Self {
+            config,
+            client: HttpModel::OpenAiResponses(client),
+            served: tokio::sync::Mutex::new(None),
+            evaluation_funding: None,
+        })
+    }
+
     fn build(config: ModelConfig) -> Result<Self> {
         Self::build_with_output_limit(config, None)
     }

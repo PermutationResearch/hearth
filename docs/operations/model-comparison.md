@@ -52,9 +52,30 @@ approved subject, not a verification of the model's claims.
 `timeout_secs` bounds Hearth's request; Sentinel's own inspector timeout is a
 separate service setting and can still cause a degraded result.
 
+For self-hosted installations, ChatGPT plan usage can be enabled for specific
+OpenAI Responses comparison routes. Configure routes with
+`kind = "openai-responses"`, `base_url = "https://api.openai.com/v1"`, no
+`key_file`, positive estimated prices and an explicit token bound. Then add:
+
+```toml
+[comparison.chatgpt_plan]
+store_dir = "/var/lib/hearth/chatgpt-plans" # existing private directory, mode 0700
+host_id = "00000000-0000-4000-8000-000000000001" # unique UUID per installation
+account_slot = "00000000-0000-4000-8000-000000000002" # stable slot ID
+routes = ["plan-model-a", "plan-model-b"]
+```
+
+Replace both example UUIDs with persistent unique values. Each person signs in
+to Hearth and runs `hearth chatgpt connect`; their browser asks them to choose
+an account and grant ChatGPT plan usage. `hearth chatgpt status` shows the
+connected account, and `hearth chatgpt disconnect` clears local credentials
+and reports whether OpenAI confirmed revocation. Manage plan usage at
+https://chatgpt.com/settings/usage. A person cannot use another person's grant.
+If a refresh cannot complete, reconnect; do not copy the Codex CLI login file.
+
 Configured prices are estimates used for Hearth's limits and ledger, not a
 statement of what a subscription provider billed. A zero-priced or unbounded
-route is not admitted by this comparison path. Subscription-backed Codex
-sessions need a separately qualified model adapter; the live test fixture is
-not a production adapter. Comparison is unavailable in evaluation-only mode,
-whose separate grants are bound to a single model route.
+route is not admitted by this comparison path. Comparison is unavailable in
+evaluation-only mode, whose separate grants are bound to a single model route.
+OpenAI's ChatGPT plan access for paid or remotely hosted products may require
+additional approval; check OpenAI's current eligibility before offering it.

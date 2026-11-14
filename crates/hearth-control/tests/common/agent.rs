@@ -331,8 +331,70 @@ struct Tuning {
     research: Option<hearth_control::research::Research>,
     comparison: bool,
     sentinel: Option<hearth_control::sentinel::Sentinel>,
+    chatgpt_plan: Option<hearth_control::chatgpt_plan::Plans>,
     extra_models: Vec<ModelConfig>,
     live_key: Option<std::path::PathBuf>,
+}
+
+pub async fn world_chatgpt_plan(plans: hearth_control::chatgpt_plan::Plans) -> World {
+    build(
+        vec![],
+        vec![],
+        Duration::from_secs(30),
+        ModelKind::OpenaiCompatible,
+        false,
+        None,
+        Tuning {
+            comparison: true,
+            chatgpt_plan: Some(plans),
+            ..Tuning::default()
+        },
+    )
+    .await
+}
+
+pub async fn world_live_plan(
+    plans: hearth_control::chatgpt_plan::Plans,
+    sentinel: hearth_control::sentinel::Sentinel,
+    models: Vec<ModelConfig>,
+) -> World {
+    build(
+        vec![
+            Reply::tool(
+                "plan-call",
+                "compare_model_perspectives",
+                json!({
+                    "question":"Give a benefit and limitation of locally stored research notes",
+                    "context":"Synthetic note: the research is stored locally.",
+                    "providers":["plan-a","plan-b"], "inspect":true,
+                    "reputationSubject":"tool:research:synthetic-test:v1"
+                }),
+            )
+            .with_usage(hearth_testmodel::Usage {
+                input_tokens: 10,
+                output_tokens: 5,
+                ..Default::default()
+            }),
+            Reply::text("Comparison complete.").with_usage(hearth_testmodel::Usage {
+                input_tokens: 10,
+                output_tokens: 5,
+                ..Default::default()
+            }),
+        ],
+        vec![],
+        Duration::from_secs(180),
+        ModelKind::OpenaiCompatible,
+        false,
+        None,
+        Tuning {
+            comparison: true,
+            sentinel: Some(sentinel),
+            chatgpt_plan: Some(plans),
+            extra_models: models,
+            ..Tuning::default()
+        },
+    )
+    .await
 }
 
 /// [`world`] whose threads are offered the research tools, run against
@@ -457,6 +519,7 @@ async fn build(
         research,
         comparison,
         sentinel,
+        chatgpt_plan,
         extra_models,
         live_key,
     } = tuning;
@@ -545,6 +608,9 @@ async fn build(
             }
             if comparison {
                 threads = threads.with_comparison(sentinel);
+            }
+            if let Some(plans) = chatgpt_plan {
+                threads = threads.with_chatgpt_plan(plans);
             }
             *parts = Some((sshd, key));
             threads

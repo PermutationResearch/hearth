@@ -13,7 +13,9 @@ use axum::Router;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
+use common::agent::world_chatgpt_plan;
 use common::agent::world_live_comparison;
+use common::agent::world_live_plan;
 use common::agent::world_researched_with_external_models;
 use common::agent::world_researched_with_models;
 use common::agent::{world, world_researched};
@@ -24,6 +26,180 @@ use serde_json::{Value, json};
 
 const TOKEN: &str = "research-token-0123456789abcdef0123456789";
 const RUN: &str = "0b9e7a8c-4f3e-4d2a-9c1b-2e5f6a7b8c9d";
+
+#[tokio::test]
+#[ignore = "requires interactive ChatGPT plan consent and the real Sentinel fixture"]
+async fn live_person_plan_comparison_with_sentinel() {
+    use futures_util::FutureExt;
+    use hearth_control::models::{ModelConfig, ModelKind};
+    use std::os::unix::fs::PermissionsExt;
+    let dir = common::TempDir::new();
+    std::fs::set_permissions(&dir.0, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let slot = uuid::Uuid::new_v4();
+    let plans = hearth_control::chatgpt_plan::Plans::new(
+        hearth_control::chatgpt_plan_store::PlanStore::open(&dir.0).unwrap(),
+        slot,
+        uuid::Uuid::new_v4(),
+        vec!["plan-a".into(), "plan-b".into()],
+    )
+    .unwrap();
+    let sentinel = hearth_control::sentinel::Sentinel::from_file(
+        &std::env::var("HEARTH_LIVE_SENTINEL_URL").unwrap(),
+        std::path::Path::new(&std::env::var("HEARTH_LIVE_SENTINEL_KEY_FILE").unwrap()),
+        Duration::from_secs(20),
+    )
+    .unwrap();
+    let model = |name: &str, slug: &str| ModelConfig {
+        name: name.into(),
+        kind: ModelKind::OpenaiResponses,
+        base_url: "https://api.openai.com/v1".into(),
+        model: slug.into(),
+        key_file: None,
+        input_usd_per_mtok: 1.0,
+        output_usd_per_mtok: 1.0,
+        cache_read_usd_per_mtok: 1.0,
+        cache_write_usd_per_mtok: 1.0,
+        context_window_tokens: Some(1_000_000),
+        max_output_tokens: 8192,
+        timeout_secs: 150,
+        prompt_cache: None,
+    };
+    let a = std::env::var("HEARTH_LIVE_PLAN_MODEL_A").unwrap_or_else(|_| "gpt-6.1-sol".into());
+    let b = std::env::var("HEARTH_LIVE_PLAN_MODEL_B").unwrap_or_else(|_| "gpt-6-luna".into());
+    let w = world_live_plan(
+        plans,
+        sentinel,
+        vec![model("plan-a", &a), model("plan-b", &b)],
+    )
+    .await;
+    let callback_file = std::env::var("HEARTH_LIVE_PLAN_CALLBACK_FILE").unwrap();
+    let port = std::env::var("HEARTH_LIVE_PLAN_CALLBACK_PORT").unwrap();
+    let (status, start) = w
+        .call(
+            &w.alice,
+            "POST",
+            "/api/v1/me/chatgpt-plan/start",
+            Some(json!({"redirect_uri":format!("http://127.0.0.1:{port}/auth/callback")})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{start}");
+    println!(
+        "HEARTH_PLAN_AUTHORIZE_URL={}",
+        start["authorize_url"].as_str().unwrap()
+    );
+    let callback = tokio::time::timeout(Duration::from_secs(300), async {
+        loop {
+            if let Ok(value) = std::fs::read_to_string(&callback_file) {
+                std::fs::remove_file(&callback_file).unwrap();
+                break value;
+            }
+            tokio::time::sleep(Duration::from_millis(250)).await;
+        }
+    })
+    .await
+    .expect("no browser callback");
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            "/api/v1/me/chatgpt-plan/finish",
+            Some(json!({"attempt":start["attempt"],"callback":callback})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let outcome = std::panic::AssertUnwindSafe(async {
+    let (status, body) = w.call(&w.alice, "GET", "/api/v1/me/chatgpt-plan", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["connected"], true);
+    let client = w.h.db.connect().await;
+    let person: uuid::Uuid = client.query_one("SELECT id FROM users WHERE email='alice@example.test'", &[]).await.unwrap().get(0);
+    for person_id in [None, Some(person)] {
+        let (status, body) = w.call(&w.admin, "PUT", "/api/v1/teams/acme/gateway-budgets", Some(json!({"person_id":person_id,"limit_micros":100000000}))).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+    }
+    let thread = w.start("Compare research notes", json!({"token_budget":4000000})).await;
+    assert_eq!(w.settled(&thread).await["state"], "waiting_approval");
+    assert_eq!(w.decide(&w.alice, &thread, "plan-call", "approve").await, StatusCode::ACCEPTED);
+    w.settled(&thread).await;
+    let results = w.results(&thread).await;
+    let result = results.iter().find(|r| r["call_id"] == "plan-call").unwrap();
+    assert_eq!(result["is_error"], false, "{result}");
+    let output: Value = serde_json::from_str(result["output"].as_str().unwrap()).unwrap();
+    assert_eq!(output["inspection"]["status"], "inspected");
+    assert_eq!(output["inspection"]["degraded"], false);
+    assert_eq!(output["reputation"]["status"], "available");
+    assert_eq!(output["synthesis"]["status"], "answered");
+    let id = uuid::Uuid::parse_str(&thread).unwrap();
+    let row = client.query_one("SELECT count(*),count(*) FILTER (WHERE outcome='ok' AND input_tokens>0 AND output_tokens>0) FROM model_calls WHERE thread_id=$1 AND purpose='comparison'", &[&id]).await.unwrap();
+    assert_eq!(row.get::<_, i64>(0), 3);
+    assert_eq!(row.get::<_, i64>(1), 3);
+    }).catch_unwind().await;
+    let (status, body) = w
+        .call(&w.alice, "DELETE", "/api/v1/me/chatgpt-plan", None)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["remote_revocation_confirmed"], true, "{body}");
+    if let Err(panic) = outcome {
+        std::panic::resume_unwind(panic);
+    }
+}
+
+#[tokio::test]
+async fn chatgpt_sign_in_attempt_is_bound_to_the_signed_in_person() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = common::TempDir::new();
+    std::fs::set_permissions(&dir.0, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let store = hearth_control::chatgpt_plan_store::PlanStore::open(&dir.0).unwrap();
+    let plans = hearth_control::chatgpt_plan::Plans::new(
+        store,
+        uuid::Uuid::new_v4(),
+        uuid::Uuid::new_v4(),
+        vec!["chat".into()],
+    )
+    .unwrap();
+    let w = world_chatgpt_plan(plans).await;
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            "/api/v1/me/chatgpt-plan/start",
+            Some(json!({"redirect_uri":"http://127.0.0.1:31415/auth/callback"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let attempt = body["attempt"].as_str().unwrap();
+    let finish = json!({"attempt":attempt,"callback":"http://127.0.0.1:31415/auth/callback?state=bad&code=bad&client_id=bad"});
+    let (status, denied) = w
+        .call(
+            &w.bob,
+            "POST",
+            "/api/v1/me/chatgpt-plan/finish",
+            Some(finish.clone()),
+        )
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert!(denied["error"].as_str().unwrap().contains("another person"));
+    let (status, body) = w
+        .call(&w.alice, "GET", "/api/v1/me/chatgpt-plan", None)
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["connected"], false);
+    let (status, owner_result) = w
+        .call(
+            &w.alice,
+            "POST",
+            "/api/v1/me/chatgpt-plan/finish",
+            Some(finish),
+        )
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert!(
+        owner_result["error"]
+            .as_str()
+            .unwrap()
+            .contains("declined or invalid")
+    );
+}
 
 #[tokio::test]
 async fn sentinel_rejects_unsafe_endpoints_and_unprotected_key_files() {
@@ -282,13 +458,13 @@ async fn an_approved_model_comparison_is_charged_to_its_thread() {
         .find(|(kind, data)| kind == "tool.approved" && data["call_id"] == "c1")
         .expect("comparison approval is journaled");
     assert!(
-        approved.1["comparison_bindings"]["models"]["chat"]
+        approved.1["comparison_bindings"]["models"]["chat"]["route"]
             .as_str()
             .unwrap()
             .starts_with("sha256:")
     );
     assert!(
-        approved.1["comparison_bindings"]["models"]["small"]
+        approved.1["comparison_bindings"]["models"]["small"]["route"]
             .as_str()
             .unwrap()
             .starts_with("sha256:")

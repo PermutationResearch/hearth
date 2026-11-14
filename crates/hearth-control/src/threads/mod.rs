@@ -661,6 +661,7 @@ struct Inner {
     research: Option<Arc<crate::research::Research>>,
     comparison_enabled: bool,
     sentinel: Option<Arc<crate::sentinel::Sentinel>>,
+    chatgpt_plan: Option<Arc<crate::chatgpt_plan::Plans>>,
     /// What placement counts for a machine created without a disk size
     /// (`[placement] assumed_disk_gib`): `machine_status` shows quota headroom
     /// the way placement decides it.
@@ -779,6 +780,7 @@ impl Threads {
                 research: None,
                 comparison_enabled: false,
                 sentinel: None,
+                chatgpt_plan: None,
                 assumed_disk_gib: crate::placement::Policy::default().assumed_disk_gib,
             }),
         }
@@ -881,6 +883,61 @@ impl Threads {
             i.comparison_enabled = true;
             i.sentinel = sentinel.map(Arc::new);
         })
+    }
+
+    pub fn with_chatgpt_plan(self, plans: crate::chatgpt_plan::Plans) -> Self {
+        self.configure(|i| i.chatgpt_plan = Some(Arc::new(plans)))
+    }
+
+    pub fn chatgpt_plan_start(&self, who: &Principal, redirect: &str) -> Result<(Uuid, String)> {
+        let person = who
+            .user_id()
+            .ok_or_else(|| Error::Denied("only a person can connect a ChatGPT plan".into()))?;
+        self.inner
+            .chatgpt_plan
+            .as_ref()
+            .ok_or_else(|| Error::Denied("ChatGPT plan is not enabled".into()))?
+            .start(person, redirect)
+    }
+
+    pub fn chatgpt_plan_status(&self, who: &Principal) -> Result<Value> {
+        let person = who
+            .user_id()
+            .ok_or_else(|| Error::Denied("only a person can view a ChatGPT plan".into()))?;
+        self.inner
+            .chatgpt_plan
+            .as_ref()
+            .ok_or_else(|| Error::Denied("ChatGPT plan is not enabled".into()))?
+            .status(person)
+    }
+
+    pub async fn chatgpt_plan_disconnect(&self, who: &Principal) -> Result<bool> {
+        let person = who
+            .user_id()
+            .ok_or_else(|| Error::Denied("only a person can disconnect a ChatGPT plan".into()))?;
+        self.inner
+            .chatgpt_plan
+            .as_ref()
+            .ok_or_else(|| Error::Denied("ChatGPT plan is not enabled".into()))?
+            .disconnect(&self.inner.pool, person)
+            .await
+    }
+
+    pub async fn chatgpt_plan_finish(
+        &self,
+        who: &Principal,
+        attempt: Uuid,
+        callback: &str,
+    ) -> Result<()> {
+        let person = who
+            .user_id()
+            .ok_or_else(|| Error::Denied("only a person can connect a ChatGPT plan".into()))?;
+        self.inner
+            .chatgpt_plan
+            .as_ref()
+            .ok_or_else(|| Error::Denied("ChatGPT plan is not enabled".into()))?
+            .finish(&self.inner.pool, person, attempt, callback)
+            .await
     }
 
     /// Put subagents' worktrees under `root` (tests).
@@ -1764,7 +1821,7 @@ impl Threads {
             )));
         }
         let bindings = if approve && tool == comparison::NAME {
-            Some(self.comparison_bindings(&call.get::<_, Value>(2))?)
+            Some(self.comparison_bindings(&call.get::<_, Value>(2), thread.started_by)?)
         } else {
             None
         };

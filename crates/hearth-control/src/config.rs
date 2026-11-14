@@ -196,6 +196,17 @@ pub struct Config {
 pub struct ComparisonConfig {
     #[serde(default)]
     pub sentinel: Option<SentinelConfig>,
+    #[serde(default)]
+    pub chatgpt_plan: Option<ChatgptPlanConfig>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct ChatgptPlanConfig {
+    pub store_dir: PathBuf,
+    pub host_id: uuid::Uuid,
+    pub account_slot: uuid::Uuid,
+    pub routes: Vec<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
