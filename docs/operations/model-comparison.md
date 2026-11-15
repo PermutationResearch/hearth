@@ -97,3 +97,65 @@ route is not admitted by this comparison path. Comparison is unavailable in
 evaluation-only mode, whose separate grants are bound to a single model route.
 OpenAI's ChatGPT plan access for paid or remotely hosted products may require
 additional approval; check OpenAI's current eligibility before offering it.
+
+## Owned AMD CPU-attested comparison routes
+
+Owned SNP routes are configured separately from ordinary models and are offered
+only to the comparison tool. They never fall back to an ordinary model route.
+Each call, including synthesis, reserves and settles against the initiating
+person's thread, team and person limits. Missing or invalid usage retains the
+reservation. The approval event records the endpoint, launch measurement,
+minimum TCB policy, route fingerprint and transport fingerprint; changes to
+those settings require a new approval. Credential and CA contents are loaded
+at startup and are not written into the event. Restart after changing them.
+
+Install the Research Chat `owned-snp-hearth.mjs` executable beside its
+`owned-snp-transport.mjs`, together with the separately built AMD verifier.
+Then configure the following inside `control.toml`, replacing every example
+with operator-approved values:
+
+```toml
+[comparison.owned_snp]
+bridge = "/opt/research/owned-snp-hearth.mjs"
+
+[[comparison.owned_snp.routes]]
+origin = "https://owned-inference.example"
+ca_file = "/etc/hearth/owned-snp-ca.pem"
+credential_file = "/etc/hearth/owned-snp-token"
+verifier = "/opt/hearth/bin/owned-snp-verifier"
+measurement = "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+minimum_tcb = "1"
+minimum_launch_tcb = "1"
+
+[comparison.owned_snp.routes.model]
+name = "owned-a"
+kind = "openai-compatible"
+base_url = "http://127.0.0.1:1/v1" # unused: this route is comparison-only
+model = "local-model"
+context_window_tokens = 32000
+max_output_tokens = 1024
+timeout_secs = 90
+input_usd_per_mtok = 1.0
+output_usd_per_mtok = 1.0
+cache_read_usd_per_mtok = 1.0
+cache_write_usd_per_mtok = 1.0
+```
+
+Choose distinct names from all normal models. The credential must be a private
+regular file with at least 32 bytes; its contents are passed to the helper over
+stdin, never in process arguments or approval events. The helper, its adjacent
+module, the verifier and configuration are trusted operator-managed code. The
+backend must enforce the forwarded output limit and report actual usage. A
+route result reports `amd-sev-snp-cpu`: this does not establish workload,
+model-weight, GPU or answer integrity. `requireVerified: true` continues to
+refuse because CPU evidence alone does not meet that stronger contract. Do not
+activate a route before qualifying the real host, measured guest, confined key,
+collateral and backend behavior as described in Research Chat's owned-hardware
+contract.
+
+The built-in agent can see the question and context before requesting this tool,
+using the thread's configured model. Conversation history and approved arguments
+are also stored in Hearth, and optional Sentinel inspection is a separate data
+transfer. CPU-attested comparison calls do not make those other paths private.
+The first selected route synthesizes all opinions, so placing an ordinary model
+first sends the owned model's answer to that ordinary provider.

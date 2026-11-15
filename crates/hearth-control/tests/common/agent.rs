@@ -330,6 +330,7 @@ struct Tuning {
     desktop_driver: Option<String>,
     research: Option<hearth_control::research::Research>,
     comparison: bool,
+    owned_snp: Option<hearth_control::owned_snp::Routes>,
     sentinel: Option<hearth_control::sentinel::Sentinel>,
     chatgpt_plan: Option<hearth_control::chatgpt_plan::Plans>,
     extra_models: Vec<ModelConfig>,
@@ -413,6 +414,27 @@ pub async fn world_researched(
         None,
         Tuning {
             research: Some(research),
+            ..Tuning::default()
+        },
+    )
+    .await
+}
+
+pub async fn world_owned_snp(
+    chat: Vec<Reply>,
+    small: Vec<Reply>,
+    routes: hearth_control::owned_snp::Routes,
+) -> World {
+    build(
+        chat,
+        small,
+        Duration::from_secs(30),
+        ModelKind::OpenaiCompatible,
+        false,
+        None,
+        Tuning {
+            comparison: true,
+            owned_snp: Some(routes),
             ..Tuning::default()
         },
     )
@@ -518,6 +540,7 @@ async fn build(
         desktop_driver,
         research,
         comparison,
+        owned_snp,
         sentinel,
         chatgpt_plan,
         extra_models,
@@ -608,6 +631,9 @@ async fn build(
             }
             if comparison {
                 threads = threads.with_comparison(sentinel);
+            }
+            if let Some(routes) = owned_snp {
+                threads = threads.with_owned_snp(routes).unwrap();
             }
             if let Some(plans) = chatgpt_plan {
                 threads = threads.with_chatgpt_plan(plans);

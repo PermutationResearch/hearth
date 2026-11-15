@@ -688,7 +688,7 @@ async fn serve(config: &Config) -> Result<()> {
                 })
                 .transpose()?;
             let threads = threads.with_comparison(sentinel);
-            if let Some(plan) = &comparison.chatgpt_plan {
+            let threads = if let Some(plan) = &comparison.chatgpt_plan {
                 for route in &plan.routes {
                     let model =
                         config
@@ -716,6 +716,11 @@ async fn serve(config: &Config) -> Result<()> {
                     plan.host_id,
                     plan.routes.clone(),
                 )?)
+            } else {
+                threads
+            };
+            if let Some(owned) = &comparison.owned_snp {
+                threads.with_owned_snp(hearth_control::owned_snp::Routes::from_config(owned)?)?
             } else {
                 threads
             }

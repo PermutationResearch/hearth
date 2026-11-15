@@ -191,13 +191,15 @@ pub struct Config {
     pub comparison: Option<ComparisonConfig>,
 }
 
-#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct ComparisonConfig {
     #[serde(default)]
     pub sentinel: Option<SentinelConfig>,
     #[serde(default)]
     pub chatgpt_plan: Option<ChatgptPlanConfig>,
+    #[serde(default)]
+    pub owned_snp: Option<crate::owned_snp::Config>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]

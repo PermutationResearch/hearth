@@ -1167,3 +1167,223 @@ async fn without_a_research_server_the_tools_are_not_offered() {
     assert!(!offered.contains("compare_venue_prices"), "{offered}");
     assert!(!offered.contains("verify_research_run"), "{offered}");
 }
+
+#[tokio::test]
+async fn owned_cpu_comparison_waits_for_approval_binds_policy_and_accounts_each_call() {
+    use hearth_control::{
+        models::{ModelConfig, ModelKind},
+        owned_snp::{Config, RouteConfig, Routes},
+    };
+    use std::os::unix::fs::PermissionsExt;
+    let dir = common::TempDir::new();
+    // Optional Linux qualification fixture uses the real JS bridge and TLS
+    // gateway with a synthetic verifier; the normal suite uses a stub bridge.
+    let external = std::env::var_os("HEARTH_OWNED_FIXTURE_DIR").map(std::path::PathBuf::from);
+    let root = external.as_ref().unwrap_or(&dir.0);
+    let bridge = root.join(if external.is_some() {
+        "owned-snp-hearth.mjs"
+    } else {
+        "bridge"
+    });
+    let marker = root.join("calls");
+    let ca = root.join("ca");
+    let key = root.join("key");
+    let (origin, verifier) = if external.is_some() {
+        (
+            format!(
+                "https://127.0.0.1:{}",
+                std::fs::read_to_string(root.join("port")).unwrap().trim()
+            ),
+            root.join("verifier"),
+        )
+    } else {
+        std::fs::write(&ca, "synthetic-ca").unwrap();
+        std::fs::write(&key, "fixture-".repeat(6)).unwrap();
+        std::fs::set_permissions(&key, std::fs::Permissions::from_mode(0o600)).unwrap();
+        let script = format!(
+            "#!/bin/sh\ncat >/dev/null\nprintf x >> '{}'\nprintf '%s' '{{\"content\":\"owned answer\",\"tool_calls\":[],\"usage\":{{\"prompt_tokens\":10,\"completion_tokens\":5}},\"attestation\":{{\"status\":\"verified\",\"scope\":\"cpu\",\"transport\":\"encrypted-to-attested-cpu\"}}}}'\n",
+            marker.display()
+        );
+        std::fs::write(&bridge, script).unwrap();
+        std::fs::set_permissions(&bridge, std::fs::Permissions::from_mode(0o700)).unwrap();
+        ("https://owned.example".into(), "/trusted/verifier".into())
+    };
+    let model = ModelConfig {
+        name: "owned".into(),
+        kind: ModelKind::OpenaiCompatible,
+        base_url: "http://127.0.0.1:1/v1".into(),
+        model: "local".into(),
+        key_file: None,
+        input_usd_per_mtok: 1.0,
+        output_usd_per_mtok: 1.0,
+        cache_read_usd_per_mtok: 1.0,
+        cache_write_usd_per_mtok: 1.0,
+        context_window_tokens: Some(32000),
+        max_output_tokens: 1024,
+        timeout_secs: 20,
+        prompt_cache: Some(false),
+    };
+    let measurement = "ab".repeat(48);
+    let config = Config {
+        bridge,
+        routes: vec![RouteConfig {
+            model,
+            origin,
+            ca_file: ca,
+            credential_file: key,
+            verifier,
+            measurement: measurement.clone(),
+            minimum_tcb: "1".into(),
+            minimum_launch_tcb: "1".into(),
+        }],
+    };
+    let routes = Routes::from_config(&config).unwrap();
+    let mut changed = config.clone();
+    changed.routes[0].measurement = "cd".repeat(48);
+    assert_ne!(
+        routes.binding("owned"),
+        Routes::from_config(&changed).unwrap().binding("owned"),
+        "a changed measurement must require a new approval"
+    );
+    let measured = hearth_testmodel::Usage {
+        input_tokens: 10,
+        output_tokens: 5,
+        ..Default::default()
+    };
+    let w = common::agent::world_owned_snp(
+        vec![
+            Reply::tool(
+                "owned-call",
+                "compare_model_perspectives",
+                json!({"question":"What matters?","providers":["owned","small"]}),
+            )
+            .with_usage(measured),
+            Reply::text("done").with_usage(measured),
+        ],
+        vec![Reply::text("other answer").with_usage(measured)],
+        routes,
+    )
+    .await;
+    let t = w.start("compare", json!({"token_budget":100000})).await;
+    assert_eq!(w.settled(&t).await["state"], "waiting_approval");
+    assert!(
+        w.chat.requests()[0].body["tools"]
+            .to_string()
+            .contains("owned"),
+        "owned route must be offered to the comparison tool"
+    );
+    assert!(
+        !marker.exists(),
+        "owned transport must not run before approval"
+    );
+    let client = w.h.db.connect().await;
+    let id = uuid::Uuid::parse_str(&t).unwrap();
+    let person: uuid::Uuid = client
+        .query_one("SELECT started_by FROM threads WHERE id=$1", &[&id])
+        .await
+        .unwrap()
+        .get(0);
+    for person_id in [None, Some(person)] {
+        assert_eq!(
+            w.call(
+                &w.admin,
+                "PUT",
+                "/api/v1/teams/acme/gateway-budgets",
+                Some(json!({"person_id":person_id,"limit_micros":10000000}))
+            )
+            .await
+            .0,
+            StatusCode::OK
+        );
+    }
+    assert_eq!(
+        w.decide(&w.alice, &t, "owned-call", "approve").await,
+        StatusCode::ACCEPTED
+    );
+    w.settled(&t).await;
+    let approved = w
+        .events(&t)
+        .await
+        .into_iter()
+        .find(|(kind, _)| kind == "tool.approved")
+        .unwrap()
+        .1;
+    assert_eq!(
+        approved["comparison_bindings"]["models"]["owned"]["owned_snp"]["measurement"],
+        measurement
+    );
+    assert!(
+        !approved.to_string().contains(
+            std::fs::read_to_string(&config.routes[0].credential_file)
+                .unwrap()
+                .trim()
+        )
+    );
+    let results = w.results(&t).await;
+    assert_eq!(results[0]["is_error"], false, "{results:?}");
+    let answer: Value = serde_json::from_str(results[0]["output"].as_str().unwrap()).unwrap();
+    assert_eq!(answer["results"][0]["attestation_scope"], "amd-sev-snp-cpu");
+    assert!(
+        answer["results"][1].get("attestation_scope").is_none(),
+        "ordinary route retains its existing output shape"
+    );
+    assert_eq!(answer["synthesis"]["attestation_scope"], "amd-sev-snp-cpu");
+    assert_eq!(std::fs::read(&marker).unwrap(), b"xx");
+    let row = client.query_one("SELECT count(*), count(*) FILTER (WHERE outcome='ok' AND input_tokens>0 AND output_tokens>0) FROM model_calls WHERE thread_id=$1 AND purpose='comparison'", &[&id]).await.unwrap();
+    assert_eq!(row.get::<_, i64>(0), 3);
+    assert_eq!(row.get::<_, i64>(1), 3);
+}
+
+#[tokio::test]
+async fn owned_bridge_timeout_covers_a_stalled_input_pipe() {
+    use hearth_control::{
+        models::{ModelConfig, ModelKind},
+        owned_snp::{Config, RouteConfig, Routes},
+    };
+    use std::os::unix::fs::PermissionsExt;
+    let dir = common::TempDir::new();
+    let bridge = dir.0.join("stalled-bridge");
+    let ca = dir.0.join("ca");
+    let key = dir.0.join("key");
+    std::fs::write(&bridge, "#!/bin/sh\nexec sleep 20\n").unwrap();
+    std::fs::set_permissions(&bridge, std::fs::Permissions::from_mode(0o700)).unwrap();
+    std::fs::write(&ca, "synthetic-ca").unwrap();
+    std::fs::write(&key, "fixture-".repeat(6)).unwrap();
+    std::fs::set_permissions(&key, std::fs::Permissions::from_mode(0o600)).unwrap();
+    let model = ModelConfig {
+        name: "owned".into(),
+        kind: ModelKind::OpenaiCompatible,
+        base_url: "http://127.0.0.1:1/v1".into(),
+        model: "local".into(),
+        key_file: None,
+        input_usd_per_mtok: 1.0,
+        output_usd_per_mtok: 1.0,
+        cache_read_usd_per_mtok: 1.0,
+        cache_write_usd_per_mtok: 1.0,
+        context_window_tokens: Some(32000),
+        max_output_tokens: 1024,
+        timeout_secs: 1,
+        prompt_cache: Some(false),
+    };
+    let routes = Routes::from_config(&Config {
+        bridge,
+        routes: vec![RouteConfig {
+            model,
+            origin: "https://owned.example".into(),
+            ca_file: ca,
+            credential_file: key,
+            verifier: "/trusted/verifier".into(),
+            measurement: "ab".repeat(48),
+            minimum_tcb: "1".into(),
+            minimum_launch_tcb: "1".into(),
+        }],
+    })
+    .unwrap();
+    let outcome = tokio::time::timeout(
+        Duration::from_secs(5),
+        routes.call("owned", "system", &"x".repeat(1024 * 1024)),
+    )
+    .await
+    .expect("the configured deadline must cover writing to the bridge");
+    assert!(outcome.unwrap_err().to_string().contains("timed out"));
+}

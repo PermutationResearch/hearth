@@ -58,6 +58,7 @@ pub mod notes;
 pub mod notifications;
 pub mod oidc;
 pub mod otel;
+pub mod owned_snp;
 pub mod pact;
 pub mod papercuts;
 pub mod people;

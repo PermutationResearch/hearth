@@ -660,6 +660,7 @@ struct Inner {
     /// (`[research]`).
     research: Option<Arc<crate::research::Research>>,
     comparison_enabled: bool,
+    owned_snp: Option<Arc<crate::owned_snp::Routes>>,
     sentinel: Option<Arc<crate::sentinel::Sentinel>>,
     chatgpt_plan: Option<Arc<crate::chatgpt_plan::Plans>>,
     /// What placement counts for a machine created without a disk size
@@ -779,6 +780,7 @@ impl Threads {
                 previews: None,
                 research: None,
                 comparison_enabled: false,
+                owned_snp: None,
                 sentinel: None,
                 chatgpt_plan: None,
                 assumed_disk_gib: crate::placement::Policy::default().assumed_disk_gib,
@@ -885,6 +887,19 @@ impl Threads {
         })
     }
 
+    pub fn with_owned_snp(self, routes: crate::owned_snp::Routes) -> Result<Self> {
+        if routes
+            .names()
+            .iter()
+            .any(|name| self.inner.models.get(name).is_some())
+        {
+            return Err(Error::Invalid(
+                "owned SNP names must be distinct from ordinary model routes".into(),
+            ));
+        }
+        Ok(self.configure(|i| i.owned_snp = Some(Arc::new(routes))))
+    }
+
     pub fn with_chatgpt_plan(self, plans: crate::chatgpt_plan::Plans) -> Self {
         self.configure(|i| i.chatgpt_plan = Some(Arc::new(plans)))
     }
@@ -980,7 +995,10 @@ impl Threads {
             specs.extend(crate::research::specs());
         }
         if self.inner.comparison_enabled && !self.inner.models.evaluation_grants_required() {
-            let routes = self.inner.models.names();
+            let mut routes = self.inner.models.names();
+            if let Some(owned) = &self.inner.owned_snp {
+                routes.extend(owned.names());
+            }
             if routes.len() >= 2 {
                 specs.push(comparison::spec(&routes));
             }
