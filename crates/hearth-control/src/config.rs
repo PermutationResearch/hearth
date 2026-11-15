@@ -132,6 +132,10 @@ pub struct Config {
     /// identity-bound evaluation token grant. Existing deployments stay off.
     #[serde(default)]
     pub evaluation_only: bool,
+    /// Reserved for clone-backed run isolation. Enabling it is refused until
+    /// every execution path and the review lifecycle support isolation.
+    #[serde(default)]
+    pub isolated_runs: bool,
     /// Prices for billing statements; usage is metered either way.
     #[serde(default)]
     pub billing: crate::billing::Prices,
@@ -340,6 +344,12 @@ impl Config {
             .map_err(|e| Error::Invalid(format!("cannot read {}: {e}", path.display())))?;
         let config: Config = toml::from_str(&text)
             .map_err(|e| Error::Invalid(format!("{}: {e}", path.display())))?;
+        if config.isolated_runs {
+            return Err(Error::Invalid(
+                "isolated runs are not available: clone-backed execution and review are incomplete"
+                    .into(),
+            ));
+        }
         config.placement.validate()?;
         config.redaction.validate()?;
         config.tools.machine_status.validate()?;

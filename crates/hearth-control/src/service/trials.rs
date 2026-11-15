@@ -63,14 +63,7 @@ impl<R: HostRpc> Control<R> {
                 &spec,
                 Some(&src),
                 None,
-            )
-            .await?;
-        // Recorded before the host is asked, so a lost reply or a restart
-        // still finds the trial by its call.
-        client
-            .execute(
-                "UPDATE machines SET trial_of = $2, trial_call = $3 WHERE id = $1",
-                &[&id, &src.id, &key],
+                Some(&key),
             )
             .await?;
         let target = Target {

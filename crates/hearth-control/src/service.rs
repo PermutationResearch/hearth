@@ -1364,6 +1364,7 @@ impl<R: HostRpc> Control<R> {
                 req,
                 None,
                 ready.as_deref(),
+                None,
             )
             .await?;
         let target = Target {
@@ -1750,6 +1751,7 @@ impl<R: HostRpc> Control<R> {
                 &host_name,
                 &spec,
                 Some(&src),
+                None,
                 None,
             )
             .await?;
@@ -3355,6 +3357,7 @@ impl<R: HostRpc> Control<R> {
         spec: &NewMachine,
         clone_of: Option<&Machine>,
         template: Option<&[TemplateHost]>,
+        trial_call: Option<&str>,
     ) -> Result<Host> {
         let policy = &self.placement;
         let want = Amount::one(
@@ -3428,6 +3431,18 @@ impl<R: HostRpc> Control<R> {
             clone_of.map(|m| m.id),
         )
         .await?;
+        if let Some(call) = trial_call {
+            let source = clone_of.ok_or_else(|| {
+                Error::Internal("a trial reservation requires its source machine".into())
+            })?;
+            // Recovery must be able to find every committed trial reservation,
+            // even if the process stops immediately after this transaction.
+            tx.execute(
+                "UPDATE machines SET trial_of = $2, trial_call = $3 WHERE id = $1",
+                &[&id, &source.id, &call],
+            )
+            .await?;
+        }
         tx.commit().await?;
         Ok(host)
     }

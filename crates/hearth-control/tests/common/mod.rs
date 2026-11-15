@@ -231,6 +231,7 @@ pub struct FakeRpc {
     reply_next: Mutex<Option<Value>>,
     partial_resources: Mutex<std::collections::BTreeSet<String>>,
     start_reply: Mutex<Option<std::result::Result<Value, String>>>,
+    trial_reply: Mutex<Option<std::result::Result<Value, String>>>,
     /// Where `connect` (the host's vsock relay) leads, when set.
     relay_to: Mutex<Option<std::net::SocketAddr>>,
     /// Called with each new disk's host name (create, clone, trial clone).
@@ -277,6 +278,7 @@ impl FakeRpc {
             reply_next: Mutex::new(None),
             partial_resources: Mutex::new(Default::default()),
             start_reply: Mutex::new(None),
+            trial_reply: Mutex::new(None),
             relay_to: Mutex::new(None),
             on_made: Mutex::new(None),
             _dir: dir,
@@ -307,6 +309,11 @@ impl FakeRpc {
     /// Replace a start's reply only after the real in-process host acted.
     pub fn override_start_reply(&self, reply: std::result::Result<Value, String>) {
         *self.start_reply.lock().unwrap() = Some(reply);
+    }
+
+    /// Replace a trial-clone reply after the in-process host has acted.
+    pub fn override_trial_reply(&self, reply: std::result::Result<Value, String>) {
+        *self.trial_reply.lock().unwrap() = Some(reply);
     }
 
     pub fn fail_next(&self, error: &str) {
@@ -413,6 +420,11 @@ impl HostRpc for FakeRpc {
         };
         if request["op"] == "start"
             && let Some(reply) = self.start_reply.lock().unwrap().take()
+        {
+            return reply.map_err(Error::Host);
+        }
+        if request["op"] == "trial_clone"
+            && let Some(reply) = self.trial_reply.lock().unwrap().take()
         {
             return reply.map_err(Error::Host);
         }
