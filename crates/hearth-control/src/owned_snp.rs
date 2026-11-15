@@ -130,13 +130,18 @@ impl Routes {
         names.sort();
         names
     }
-    pub fn model(&self, name: &str) -> Option<Arc<Model>> {
+    pub(crate) fn model(&self, name: &str) -> Option<Arc<Model>> {
         self.routes.get(name).map(|r| r.model.clone())
     }
     pub fn binding(&self, name: &str) -> Option<Value> {
         self.routes.get(name).map(|r| r.binding.clone())
     }
-    pub async fn call(&self, name: &str, system: &str, prompt: &str) -> Result<(String, Usage)> {
+    pub(crate) async fn call(
+        &self,
+        name: &str,
+        system: &str,
+        prompt: &str,
+    ) -> Result<(String, Usage)> {
         let route = self
             .routes
             .get(name)
@@ -190,6 +195,9 @@ impl Routes {
             input_tokens: usage["prompt_tokens"].as_u64(),
             output_tokens: usage["completion_tokens"].as_u64(),
             cached_input_tokens: usage["prompt_tokens_details"]["cached_tokens"].as_u64(),
+            cache_creation_input_tokens: usage["cache_creation_input_tokens"]
+                .as_u64()
+                .or_else(|| usage["prompt_tokens_details"]["cache_write_tokens"].as_u64()),
             ..Default::default()
         };
         let measured = route

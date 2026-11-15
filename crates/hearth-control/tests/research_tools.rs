@@ -1201,7 +1201,7 @@ async fn owned_cpu_comparison_waits_for_approval_binds_policy_and_accounts_each_
         std::fs::write(&key, "fixture-".repeat(6)).unwrap();
         std::fs::set_permissions(&key, std::fs::Permissions::from_mode(0o600)).unwrap();
         let script = format!(
-            "#!/bin/sh\ncat >/dev/null\nprintf x >> '{}'\nprintf '%s' '{{\"content\":\"owned answer\",\"tool_calls\":[],\"usage\":{{\"prompt_tokens\":10,\"completion_tokens\":5}},\"attestation\":{{\"status\":\"verified\",\"scope\":\"cpu\",\"transport\":\"encrypted-to-attested-cpu\"}}}}'\n",
+            "#!/bin/sh\ncat >/dev/null\nprintf x >> '{}'\nprintf '%s' '{{\"content\":\"owned answer\",\"tool_calls\":[],\"usage\":{{\"prompt_tokens\":10,\"completion_tokens\":5,\"cache_creation_input_tokens\":3}},\"attestation\":{{\"status\":\"verified\",\"scope\":\"cpu\",\"transport\":\"encrypted-to-attested-cpu\"}}}}'\n",
             marker.display()
         );
         std::fs::write(&bridge, script).unwrap();
@@ -1217,7 +1217,7 @@ async fn owned_cpu_comparison_waits_for_approval_binds_policy_and_accounts_each_
         input_usd_per_mtok: 1.0,
         output_usd_per_mtok: 1.0,
         cache_read_usd_per_mtok: 1.0,
-        cache_write_usd_per_mtok: 1.0,
+        cache_write_usd_per_mtok: 2.0,
         context_window_tokens: Some(32000),
         max_output_tokens: 1024,
         timeout_secs: 20,
@@ -1332,6 +1332,12 @@ async fn owned_cpu_comparison_waits_for_approval_binds_policy_and_accounts_each_
     let row = client.query_one("SELECT count(*), count(*) FILTER (WHERE outcome='ok' AND input_tokens>0 AND output_tokens>0) FROM model_calls WHERE thread_id=$1 AND purpose='comparison'", &[&id]).await.unwrap();
     assert_eq!(row.get::<_, i64>(0), 3);
     assert_eq!(row.get::<_, i64>(1), 3);
+    let priced = client.query("SELECT cache_write_tokens,cost_micros FROM model_calls WHERE thread_id=$1 AND purpose='comparison' AND model='owned'", &[&id]).await.unwrap();
+    assert_eq!(priced.len(), 2);
+    for call in priced {
+        assert_eq!(call.get::<_, Option<i64>>(0), Some(3));
+        assert_eq!(call.get::<_, Option<i64>>(1), Some(18));
+    }
 }
 
 #[tokio::test]
@@ -1345,9 +1351,9 @@ async fn owned_bridge_timeout_covers_a_stalled_input_pipe() {
     let bridge = dir.0.join("stalled-bridge");
     let ca = dir.0.join("ca");
     let key = dir.0.join("key");
-    std::fs::write(&bridge, "#!/bin/sh\nexec sleep 20\n").unwrap();
+    std::fs::write(&bridge, "#!/bin/sh\nexec sleep 60\n").unwrap();
     std::fs::set_permissions(&bridge, std::fs::Permissions::from_mode(0o700)).unwrap();
-    std::fs::write(&ca, "synthetic-ca").unwrap();
+    std::fs::write(&ca, "x".repeat(1024 * 1024)).unwrap();
     std::fs::write(&key, "fixture-".repeat(6)).unwrap();
     std::fs::set_permissions(&key, std::fs::Permissions::from_mode(0o600)).unwrap();
     let model = ModelConfig {
@@ -1379,11 +1385,65 @@ async fn owned_bridge_timeout_covers_a_stalled_input_pipe() {
         }],
     })
     .unwrap();
-    let outcome = tokio::time::timeout(
-        Duration::from_secs(5),
-        routes.call("owned", "system", &"x".repeat(1024 * 1024)),
+    let measured = hearth_testmodel::Usage {
+        input_tokens: 10,
+        output_tokens: 5,
+        ..Default::default()
+    };
+    let w = common::agent::world_owned_snp(
+        vec![
+            Reply::tool(
+                "stalled",
+                "compare_model_perspectives",
+                json!({"question":"What matters?", "providers":["owned", "small"]}),
+            )
+            .with_usage(measured),
+        ],
+        vec![],
+        routes,
     )
-    .await
-    .expect("the configured deadline must cover writing to the bridge");
-    assert!(outcome.unwrap_err().to_string().contains("timed out"));
+    .await;
+    let t = w.start("compare", json!({"token_budget":100000})).await;
+    assert_eq!(w.settled(&t).await["state"], "waiting_approval");
+    let client = w.h.db.connect().await;
+    let id = uuid::Uuid::parse_str(&t).unwrap();
+    let person: uuid::Uuid = client
+        .query_one("SELECT started_by FROM threads WHERE id=$1", &[&id])
+        .await
+        .unwrap()
+        .get(0);
+    for person_id in [None, Some(person)] {
+        assert_eq!(
+            w.call(
+                &w.admin,
+                "PUT",
+                "/api/v1/teams/acme/gateway-budgets",
+                Some(json!({"person_id":person_id,"limit_micros":10000000}))
+            )
+            .await
+            .0,
+            StatusCode::OK
+        );
+    }
+    assert_eq!(
+        w.decide(&w.alice, &t, "stalled", "approve").await,
+        StatusCode::ACCEPTED
+    );
+    tokio::time::timeout(Duration::from_secs(30), w.settled(&t))
+        .await
+        .expect("the configured deadline must cover writing to the bridge");
+    let result = w.results(&t).await;
+    assert_eq!(result[0]["is_error"], true, "{result:?}");
+    assert!(result[0]["output"].as_str().unwrap().contains("timed out"));
+    let row = client.query_one("SELECT c.outcome,c.input_tokens,r.reserved_micros,t.tokens_used FROM comparison_reservations r JOIN model_calls c ON c.id=r.model_call_id JOIN threads t ON t.id=c.thread_id WHERE c.thread_id=$1", &[&id]).await.unwrap();
+    assert_eq!(row.get::<_, Option<String>>(0).as_deref(), Some("error"));
+    assert_eq!(row.get::<_, Option<i64>>(1), None);
+    assert!(
+        row.get::<_, i64>(2) > 0 && row.get::<_, i64>(3) >= 32000,
+        "unknown usage retains both holds"
+    );
+    assert!(
+        w.compressor.requests().is_empty(),
+        "the next model must not run after the timeout"
+    );
 }

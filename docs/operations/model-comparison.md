@@ -145,8 +145,11 @@ Choose distinct names from all normal models. The credential must be a private
 regular file with at least 32 bytes; its contents are passed to the helper over
 stdin, never in process arguments or approval events. The helper, its adjacent
 module, the verifier and configuration are trusted operator-managed code. The
-backend must enforce the forwarded output limit and report actual usage. A
-route result reports `amd-sev-snp-cpu`: this does not establish workload,
+backend must enforce the forwarded output limit and report `prompt_tokens` and
+`completion_tokens`. It may report cache writes as `cache_creation_input_tokens`
+or `prompt_tokens_details.cache_write_tokens`; configure their estimated price.
+These counts are backend-reported, not proven by CPU attestation; a faulty or
+dishonest backend can underreport them. A route result reports `amd-sev-snp-cpu`: this does not establish workload,
 model-weight, GPU or answer integrity. `requireVerified: true` continues to
 refuse because CPU evidence alone does not meet that stronger contract. Do not
 activate a route before qualifying the real host, measured guest, confined key,
