@@ -159,6 +159,33 @@ alone, `no_sequence_of_operations_breaks_the_path` took 65 s: 505 checks, 0 fail
 changed only in `hearth-approval`, where `interrupted` now delegates to
 `interrupted_as` with the same logic. They were not run again at `34b08a62`.
 
-**Not run:** the other `hearth-control` test files (about 150 of 189), and
-`real_code_tools` (above). No red proof has been made for `tests/approval_path.rs`:
-nothing shows its tests fail when the wiring they check is broken.
+**The other 157 `hearth-control` test files, natively on macOS** at `8639cbbe` (same
+code as `34b08a62`, plus red proofs), against a private PostgreSQL 16:
+
+- 134 files passed. 19 of those ran no tests: 12 need `--features synthetic-provider`
+  (below), `upstream_driver` is Linux-only, and 6 are ignored without real models or
+  hosts.
+- 23 files failed, 86 tests in all. The same 23 files were then run on the base,
+  `0223ae03`, in a separate worktree. Every test that failed on this branch also
+  failed there. `heartbox_review` did worse on the base: 4 failures against this
+  branch's 1, so 3 of its tests are flaky. None of the 86 is in code this branch
+  changed; they fail where macOS differs from the Linux these tests target (git, shell
+  and terminal setup, fleet scripts).
+- With `--features synthetic-provider`, 12 files: 8 passed, including `provider_runtime`
+  except for one test. `gateway_grants` (9), `gateway_proxy` (15) and `native_gateway`
+  (2) fail before any Hearth code runs: macOS's `/usr/bin/openssl` (LibreSSL) cannot
+  generate the ED25519 keys they need. `provider_runtime`'s
+  `uncertain_native_verification_requires_reconciliation_without_completion` fails on
+  a `verify.failed` field written in `threads/runtime.rs`, which this branch does not
+  change. Rerunning it on the base was stopped by the 4 GB disk guard, so that it fails
+  there too is not shown.
+
+**Red proofs for the control-plane tests.** Three more,
+`tests/mutations/approval-path-{trigger-and-typed-steps-agree,auto-is-not-a-grant-in-ask,replay-refuses-a-start-without-approval}`,
+each break what one test in `tests/approval_path.rs` guards. Their checks run through
+the Lima VM, which another session held, so they were replayed natively with the same
+test selectors (`REGRESSION_MUTATIONS_DIR` pointing at native copies of the checks).
+All 3 were caught. The VM checks themselves have not been replayed.
+
+**Not run anywhere:** `real_code_tools` (above), and the gateway and native tests
+above on Linux at this branch.

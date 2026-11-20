@@ -48,6 +48,13 @@ Each check runs one Kani harness through `scripts/gate-approval-path.sh --harnes
 so a catch is Kani failing the proof, not a test failing. They need Kani and no VM:
 the crate has no dependencies. Replay them with `scripts/gate-approval-path.sh`.
 
+`approval-path-trigger-and-typed-steps-agree`, `approval-path-auto-is-not-a-grant-in-ask`
+and `approval-path-replay-refuses-a-start-without-approval` are ordinary Rust red proofs
+for `crates/hearth-control/tests/approval_path.rs`, with checks through the Lima VM. On
+2026-11-20 the VM was in use by another session, so all three were replayed natively on
+the committed tree with the checks' test selectors and caught. The VM checks have not
+been replayed.
+
 ## Approval-flow model — 2026-11-05
 
 `tests/mutations/approval-flow-*` patch `docs/formal/ApprovalFlow.tla`, not Hearth's
