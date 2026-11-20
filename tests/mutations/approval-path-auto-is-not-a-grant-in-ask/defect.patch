@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/tools.rs b/crates/hearth-control/src/tools.rs
+--- a/crates/hearth-control/src/tools.rs
++++ b/crates/hearth-control/src/tools.rs
+@@ -993,7 +993,7 @@
+ /// only writes the machine's task graph ([`TASK_GRAPH`]).
+ pub fn needs_approval(spec: &Spec, mode: &str, arguments: &Value) -> bool {
+     spec.class == Class::Outside
+-        || (mode == "ask" && changes(spec, arguments) && !TASK_GRAPH.contains(&spec.name))
++        || (mode == "ask" && changes(spec, arguments) && !TASK_GRAPH.contains(&spec.name) && spec.name != "bash")
+ }
+ 
+ /// What happens to a call, by [`decide`].
