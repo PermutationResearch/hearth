@@ -92,6 +92,7 @@ fn configured() -> ToolSetup {
 async fn call(setup: &ToolSetup, transport: &Transport, tool: &str, args: Value) -> tools::Outcome {
     let (_keep, mut cancel) = watch::channel(false);
     tools::run_machine_tool_with(
+        &common::permit(),
         setup,
         transport,
         &target(),

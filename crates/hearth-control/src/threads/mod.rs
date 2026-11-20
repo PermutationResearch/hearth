@@ -1797,11 +1797,14 @@ impl Threads {
             .ok_or_else(|| Error::NotFound(format!("no tool call {call_id} in this thread")))?;
         let call_state: String = call.get(0);
         let tool: String = call.get(1);
-        if call_state != "pending_approval" || state != "waiting_approval" {
-            return Err(Error::Conflict(format!(
-                "tool call {call_id} is not waiting for a decision (it is {call_state})"
-            )));
-        }
+        let pending = match calls::pending(call_id, &call_state) {
+            Some(pending) if state == "waiting_approval" => pending,
+            _ => {
+                return Err(Error::Conflict(format!(
+                    "tool call {call_id} is not waiting for a decision (it is {call_state})"
+                )));
+            }
+        };
         // A question is answered (Threads::answer) or declined, never approved:
         // an approved `ask` would run with nothing to return.
         if approve && tool == "ask" {
@@ -1809,13 +1812,13 @@ impl Threads {
                 "tool call {call_id} is a question; answer it or decline it"
             )));
         }
-        let decided = if approve { "approved" } else { "denied" };
-        tx.execute(
-            "UPDATE thread_tool_calls SET state = $3, decided_by = $4, decided_at = clock_timestamp()
-              WHERE thread_id = $1 AND call_id = $2",
-            &[&id, &call_id, &decided, &user],
-        )
-        .await?;
+        // The decision is one step of the call, by this person. An approved
+        // call starts when the run picks it up again (`execute`).
+        if approve {
+            calls::record(&tx, id, call_id, pending.approve(), Some(user)).await?;
+        } else {
+            calls::record(&tx, id, call_id, pending.deny(), Some(user)).await?;
+        }
         let mut events = vec![
             insert_event(
                 &tx,

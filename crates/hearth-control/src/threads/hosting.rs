@@ -18,10 +18,11 @@ impl Threads {
 
     pub(super) async fn publish_port(
         &self,
+        permit: &tools::Permit,
         thread: &Thread,
-        call_id: &str,
         arguments: &Value,
     ) -> Result<Outcome> {
+        let call_id = permit.call().as_str();
         let Some(site) = &self.inner.hosting else {
             return Ok(Outcome::error("There is no tool called publish_port."));
         };

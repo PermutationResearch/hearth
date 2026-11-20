@@ -29,6 +29,12 @@ use serde_json::Value;
 use tokio_postgres::NoTls;
 use uuid::Uuid;
 
+/// A permit for a test that runs a tool directly, with no thread or call
+/// behind it: the test stands for the person, as a person's own command does.
+pub fn permit() -> hearth_control::tools::Permit {
+    hearth_control::tools::Permit::persons_own("test".to_owned())
+}
+
 pub struct TestDb {
     pub pool: Pool,
     pub url: String,

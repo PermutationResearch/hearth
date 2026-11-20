@@ -13,6 +13,12 @@ two together when either changes. The red proofs in
 `tests/mutations/approval-flow-*` patch the model, not the code: they show that an
 invariant can fail, not that Hearth holds it.
 
+The Rust side of a call's states is `crates/hearth-approval`: the steps a row may
+take, and the permit a call needs to run. Kani proves that crate
+(`docs/verification/approval-path.md`). This model and that crate are two
+descriptions of the same path, checked by different tools; a test compares the
+crate's steps with the row's trigger, and nothing compares either with this model.
+
 ## Where the facts come from
 
 | In the model | In the code |

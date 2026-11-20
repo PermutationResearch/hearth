@@ -1,10 +1,74 @@
 //! Tool calls: approval by mode, running them in the machine over SSH (or
 //! here, for the memory tools), the verify check, and friction capture.
 
+use hearth_approval::{Attempt, Authority, Call, Ended, Open, Pending, Running, State, Step};
+
 use super::*;
 use crate::authz::{self, Decision, Subject};
 use crate::improvement::FailureClass;
 use crate::registry;
+
+/// A call its row records as running.
+type RunningCall = Call<String, Running>;
+
+/// The call `call_id` as a row in `state` records it, when it waits for a
+/// person: the only stage a person's decision or answer applies to.
+pub(super) fn pending(call_id: &str, state: &str) -> Option<Call<String, Pending>> {
+    match Open::recorded(call_id.to_owned(), State::recorded(state)?)? {
+        Open::Pending(pending) => Some(pending),
+        _ => None,
+    }
+}
+
+/// Write one step of a call's state as a compare-and-set, and return what
+/// the step leads to. A step whose row has moved on changes nothing and
+/// leads nowhere: no permit, no next stage.
+pub(super) async fn record<T>(
+    tx: &impl GenericClient,
+    thread: Uuid,
+    call_id: &str,
+    step: Step<T>,
+    decided_by: Option<Uuid>,
+) -> Result<T> {
+    let (from, to) = (step.from().as_str(), step.to().as_str());
+    let rows = match step.to() {
+        State::PendingApproval => {
+            tx.execute(
+                "UPDATE thread_tool_calls SET state = $3
+                  WHERE thread_id = $1 AND call_id = $2 AND state = $4",
+                &[&thread, &call_id, &to, &from],
+            )
+            .await?
+        }
+        State::Approved | State::Denied => {
+            tx.execute(
+                "UPDATE thread_tool_calls
+                    SET state = $3, decided_by = coalesce($5, decided_by), decided_at = clock_timestamp()
+                  WHERE thread_id = $1 AND call_id = $2 AND state = $4",
+                &[&thread, &call_id, &to, &from, &decided_by],
+            )
+            .await?
+        }
+        State::Running => {
+            tx.execute(
+                "UPDATE thread_tool_calls SET state = $3, started_at = clock_timestamp()
+                  WHERE thread_id = $1 AND call_id = $2 AND state = $4",
+                &[&thread, &call_id, &to, &from],
+            )
+            .await?
+        }
+        _ => {
+            tx.execute(
+                "UPDATE thread_tool_calls SET state = $3, finished_at = clock_timestamp()
+                  WHERE thread_id = $1 AND call_id = $2 AND state = $4",
+                &[&thread, &call_id, &to, &from],
+            )
+            .await?
+        }
+    };
+    step.written(rows)
+        .map_err(|_| Error::Conflict("this tool call is no longer admissible".into()))
+}
 
 /// Is the latest earlier call with this tool and these arguments one whose
 /// outcome nobody knows? Uncertain after a restart, or found out mid-call
@@ -68,10 +132,13 @@ pub(super) async fn starter_access(
 
 /// What recovery found for a detached call ([`Threads::reattach`]).
 enum Collected {
+    /// It was not started detached (or runs elsewhere, on a fleet worker):
+    /// recovery treats it as before.
+    Attached(RunningCall),
     /// Its result is recorded; the run stops when there is an ending.
     Ended(Option<Ending>),
     /// Its result cannot be known: why, for the `uncertain` result.
-    Lost(String),
+    Lost(RunningCall, String),
 }
 
 impl Threads {
@@ -130,27 +197,29 @@ impl Threads {
             let state: String = row.get(3);
             let cut_off: bool = row.get(4);
             let filtered: bool = row.get(5);
-            match state.as_str() {
-                "running" => {
+            let open = State::recorded(&state)
+                .and_then(|state| Open::recorded(call_id.clone(), state))
+                .ok_or_else(|| Error::Internal(format!("tool call {call_id} is {state}")))?;
+            match open {
+                Open::Running(call) => {
                     // Its control plane stopped mid-call. A detached one is
                     // collected from the machine; one that only reads runs
                     // again (tools::Replay); any other never does.
-                    let lost = match self
-                        .reattach(thread, &call_id, &tool, &arguments, cancelled)
+                    let (call, lost) = match self
+                        .reattach(thread, call, &tool, &arguments, cancelled)
                         .await?
                     {
-                        Some(Collected::Ended(None)) => continue,
-                        Some(Collected::Ended(Some(ending))) => return Ok(Some(ending)),
-                        Some(Collected::Lost(why)) => Some(why),
-                        None => None,
+                        Collected::Ended(None) => continue,
+                        Collected::Ended(Some(ending)) => return Ok(Some(ending)),
+                        Collected::Lost(call, why) => (call, Some(why)),
+                        Collected::Attached(call) => (call, None),
                     };
                     if lost.is_none() {
                         match self.interrupted(thread, &call_id, &tool, specs).await? {
                             tools::Interrupted::RunAgain(attempt) => {
                                 if let Some(ending) = self
                                     .run_again(
-                                        thread, &call_id, &tool, &arguments, attempt, specs,
-                                        cancelled,
+                                        thread, call, &tool, &arguments, attempt, specs, cancelled,
                                     )
                                     .await?
                                 {
@@ -164,7 +233,7 @@ impl Threads {
                                         thread,
                                         &call_id,
                                         &tool,
-                                        "failed",
+                                        call.end(Ended::Failed),
                                         &Outcome::error(REPLAY_LIMIT),
                                     )
                                     .await?;
@@ -194,7 +263,7 @@ impl Threads {
                             thread,
                             &call_id,
                             &tool,
-                            "uncertain",
+                            call.end(Ended::Uncertain),
                             &Outcome::uncertain(text),
                         )
                         .await?;
@@ -211,7 +280,7 @@ impl Threads {
                     .await;
                     return Ok(Some(Ending::Failed(RECONCILIATION.into())));
                 }
-                "pending_approval" => {
+                Open::Pending(_) => {
                     // Found on resume: the pause was recorded but the thread
                     // was running again (recovery).
                     let mut client = self.inner.pool.get().await?;
@@ -221,7 +290,7 @@ impl Threads {
                     tx.commit().await?;
                     return Ok(Some(Ending::WaitingApproval));
                 }
-                "approved" => {
+                Open::Approved(_) => {
                     if let Some(ending) = self
                         .execute(thread, &call_id, &tool, &arguments, specs, cancelled)
                         .await?
@@ -229,7 +298,7 @@ impl Threads {
                         return Ok(Some(ending));
                     }
                 }
-                _ if cut_off => {
+                Open::Proposed(call) if cut_off => {
                     // A25: the reply stopped at the output-token limit, so
                     // these arguments may be incomplete. Never admitted.
                     let seq = self
@@ -237,7 +306,7 @@ impl Threads {
                             thread,
                             &call_id,
                             &tool,
-                            "failed",
+                            call.fail(),
                             &Outcome::error(super::run::cut_off_call(&tool)),
                         )
                         .await?;
@@ -255,7 +324,7 @@ impl Threads {
                     .await;
                     continue;
                 }
-                _ if filtered => {
+                Open::Proposed(call) if filtered => {
                     // The provider's content filter cut into the reply, so
                     // these arguments may be incomplete too. Never admitted.
                     let seq = self
@@ -263,7 +332,7 @@ impl Threads {
                             thread,
                             &call_id,
                             &tool,
-                            "failed",
+                            call.fail(),
                             &Outcome::error(hearth_agent_transport::filtered_call(&tool)),
                         )
                         .await?;
@@ -281,14 +350,14 @@ impl Threads {
                     .await;
                     continue;
                 }
-                _ => {
+                Open::Proposed(call) => {
                     let Some(_) = specs.iter().find(|s| s.name == tool) else {
                         let seq = self
                             .call_result(
                                 thread,
                                 &call_id,
                                 &tool,
-                                "failed",
+                                call.fail(),
                                 &Outcome::error(format!("There is no tool called {tool}.")),
                             )
                             .await?;
@@ -311,7 +380,7 @@ impl Threads {
                                 thread,
                                 &call_id,
                                 &tool,
-                                "failed",
+                                call.fail(),
                                 &Outcome::error("The arguments were not valid JSON."),
                             )
                             .await?;
@@ -333,8 +402,14 @@ impl Threads {
                     if tool == "ask"
                         && let Err(why) = super::questions::validate(&arguments)
                     {
-                        self.call_result(thread, &call_id, &tool, "failed", &Outcome::error(why))
-                            .await?;
+                        self.call_result(
+                            thread,
+                            &call_id,
+                            &tool,
+                            call.fail(),
+                            &Outcome::error(why),
+                        )
+                        .await?;
                         continue;
                     }
                     if let Some(ending) = self
@@ -396,7 +471,7 @@ impl Threads {
             .iter()
             .find(|s| s.name == tool)
             .ok_or_else(|| Error::Internal(format!("no tool {tool}")))?;
-        let pinned = {
+        let (permit, pinned) = {
             let mut client = self.inner.pool.get().await?;
             let tx = client.transaction().await?;
             lock(&tx, thread.id).await?;
@@ -411,13 +486,15 @@ impl Threads {
                 &[&thread.id, &call_id],
             ).await?;
             let mode: String = row.get(0);
-            let state: String = row.get(1);
-            if row.get::<_, String>(2) != "running"
-                || !matches!(state.as_str(), "proposed" | "approved")
-            {
-                return Err(Error::Conflict(
-                    "this tool call is no longer admissible".into(),
-                ));
+            let inadmissible = || Error::Conflict("this tool call is no longer admissible".into());
+            // The call as its row holds it now, under the thread's lock:
+            // only one still proposed, or approved by a person, may start.
+            let open = State::recorded(row.get::<_, &str>(1))
+                .and_then(|state| Open::recorded(call_id.to_owned(), state))
+                .filter(|open| matches!(open, Open::Proposed(_) | Open::Approved(_)))
+                .ok_or_else(inadmissible)?;
+            if row.get::<_, String>(2) != "running" {
+                return Err(inadmissible());
             }
             if let Some(ending) = starter_access(&tx, thread).await? {
                 return Ok(Some(ending));
@@ -429,7 +506,8 @@ impl Threads {
             let rules = crate::approval_rules::active(&tx, thread.team_id).await?;
             let admission = tools::decide(spec, &mode, arguments, &rules);
             if let tools::Admission::Refuse(rule) = admission {
-                let events = refuse_by_rule(&tx, thread, call_id, tool, rule).await?;
+                let events =
+                    refuse_by_rule(&tx, thread, call_id, tool, rule, open.refuse()).await?;
                 tx.commit().await?;
                 for event in events {
                     self.publish(thread.id, Live::Event(event));
@@ -437,98 +515,104 @@ impl Threads {
                 tracing::Span::current().record("hearth.tool.outcome", "denied");
                 return Ok(None);
             }
-            // Only a person can say whether the earlier call landed. Neither
-            // `auto` nor an allow rule was given with that in mind, so this
-            // holds what they would run. It never overrides a deny (above).
-            let repeats_uncertain = state != "approved"
-                && matches!(admission, tools::Admission::Run)
-                && tools::changes(spec, arguments)
-                && repeats_uncertain(&tx, thread.id, call_id, tool, arguments).await?;
-            let admission = if repeats_uncertain {
-                tools::Admission::Wait(None)
-            } else {
-                admission
+            // The step that starts it: on the approval a person gave, or on
+            // the standing policy `decide` named. Anything else waits.
+            let (starting, repeats_uncertain) = match open {
+                Open::Approved(call) => (Ok(call.start()), false),
+                Open::Proposed(call) => {
+                    // Only a person can say whether the earlier call landed.
+                    // Neither `auto` nor an allow rule was given with that in
+                    // mind, so this holds what they would run. It never
+                    // overrides a deny (above).
+                    let repeats_uncertain = matches!(admission, tools::Admission::Run(_))
+                        && tools::changes(spec, arguments)
+                        && repeats_uncertain(&tx, thread.id, call_id, tool, arguments).await?;
+                    match admission {
+                        tools::Admission::Run(grant) if !repeats_uncertain => {
+                            (Ok(call.admit(grant)), false)
+                        }
+                        tools::Admission::Wait(held_by) => {
+                            (Err((call.hold(), held_by)), repeats_uncertain)
+                        }
+                        _ => (Err((call.hold(), None)), repeats_uncertain),
+                    }
+                }
+                Open::Pending(_) | Open::Running(_) => return Err(inadmissible()),
             };
-            if state != "approved"
-                && let tools::Admission::Wait(held_by) = admission
-            {
-                tx.execute(
-                    "UPDATE thread_tool_calls SET state = 'pending_approval'
-                      WHERE thread_id = $1 AND call_id = $2",
-                    &[&thread.id, &call_id],
-                )
-                .await?;
-                self.pause(&tx, thread.id).await?;
-                let mut pending = json!({
-                    "call_id": call_id, "tool": tool, "arguments": arguments,
-                    "class": spec.class.as_str(), "mode": mode,
-                });
-                let mut waiting = json!({
-                    "agent": thread.id, "title": thread.title, "call_id": call_id,
-                    "tool": tool, "arguments": arguments,
-                });
-                let mut body = format!("{tool}: {arguments}");
-                if repeats_uncertain {
-                    pending["repeats_uncertain"] = json!(true);
-                    body = format!(
-                        "An identical earlier call's result is unknown, so it may already have run. {body}"
-                    );
-                }
-                if let Some(rule) = held_by {
-                    pending["rule"] = rule.to_json();
-                    waiting["rule"] = rule.to_json();
-                    body = format!(
-                        "Held by the team's rule #{} ({}): {}. {body}",
-                        rule.id,
-                        rule.summary(),
-                        rule.reason.trim_end_matches('.')
-                    );
-                }
-                let event =
-                    insert_event(&tx, thread.id, &Principal::System, "tool.pending", pending)
-                        .await?;
-                notifications::notify(
-                    &tx,
-                    notifications::Note {
-                        user: thread.started_by,
-                        team: Some(thread.team_id),
-                        kind: "approval",
-                        title: if tool == "ask" {
-                            format!("\"{}\" has a question for you", thread.title)
-                        } else {
-                            format!("\"{}\" waits for your decision", thread.title)
+            let starting = match starting {
+                Ok(starting) => starting,
+                Err((holding, held_by)) => {
+                    record(&tx, thread.id, call_id, holding, None).await?;
+                    self.pause(&tx, thread.id).await?;
+                    let mut pending = json!({
+                        "call_id": call_id, "tool": tool, "arguments": arguments,
+                        "class": spec.class.as_str(), "mode": mode,
+                    });
+                    let mut waiting = json!({
+                        "agent": thread.id, "title": thread.title, "call_id": call_id,
+                        "tool": tool, "arguments": arguments,
+                    });
+                    let mut body = format!("{tool}: {arguments}");
+                    if repeats_uncertain {
+                        pending["repeats_uncertain"] = json!(true);
+                        body = format!(
+                            "An identical earlier call's result is unknown, so it may already have run. {body}"
+                        );
+                    }
+                    if let Some(rule) = held_by {
+                        pending["rule"] = rule.to_json();
+                        waiting["rule"] = rule.to_json();
+                        body = format!(
+                            "Held by the team's rule #{} ({}): {}. {body}",
+                            rule.id,
+                            rule.summary(),
+                            rule.reason.trim_end_matches('.')
+                        );
+                    }
+                    let event =
+                        insert_event(&tx, thread.id, &Principal::System, "tool.pending", pending)
+                            .await?;
+                    notifications::notify(
+                        &tx,
+                        notifications::Note {
+                            user: thread.started_by,
+                            team: Some(thread.team_id),
+                            kind: "approval",
+                            title: if tool == "ask" {
+                                format!("\"{}\" has a question for you", thread.title)
+                            } else {
+                                format!("\"{}\" waits for your decision", thread.title)
+                            },
+                            body: match arguments["questions"][0]["question"].as_str() {
+                                Some(question) if tool == "ask" => tools::cut(question, 300),
+                                _ => tools::cut(&body, 300),
+                            },
+                            thread: Some(thread.id),
+                            teammate: thread.teammate_id,
+                            routine: None,
                         },
-                        body: match arguments["questions"][0]["question"].as_str() {
-                            Some(question) if tool == "ask" => tools::cut(question, 300),
-                            _ => tools::cut(&body, 300),
-                        },
-                        thread: Some(thread.id),
-                        teammate: thread.teammate_id,
-                        routine: None,
-                    },
-                )
-                .await?;
-                tx.commit().await?;
-                self.publish(thread.id, Live::Event(event));
-                // A subagent's approval shows in its parent too (T-D7).
-                if let Some(parent) = thread.parent_thread_id {
-                    self.append(parent, &Principal::System, "agent.waiting", waiting)
-                        .await?;
+                    )
+                    .await?;
+                    tx.commit().await?;
+                    self.publish(thread.id, Live::Event(event));
+                    // A subagent's approval shows in its parent too (T-D7).
+                    if let Some(parent) = thread.parent_thread_id {
+                        self.append(parent, &Principal::System, "agent.waiting", waiting)
+                            .await?;
+                    }
+                    tracing::Span::current().record("hearth.tool.outcome", "pending_approval");
+                    return Ok(Some(Ending::WaitingApproval));
                 }
-                tracing::Span::current().record("hearth.tool.outcome", "pending_approval");
-                return Ok(Some(Ending::WaitingApproval));
-            }
+            };
+            // The row records the start, or there is no permit and nothing runs.
+            let permit = record(&tx, thread.id, call_id, starting, None).await?;
             // Run without approval only because it reads: run it pinned.
-            let pinned = state != "approved" && tools::reads_unasked(spec, &mode, arguments);
-            tx.execute(
-                "UPDATE thread_tool_calls SET state = 'running', started_at = clock_timestamp()
-                  WHERE thread_id = $1 AND call_id = $2 AND state IN ('proposed', 'approved')",
-                &[&thread.id, &call_id],
-            )
-            .await?;
+            let pinned = permit.authority() != Authority::Person
+                && tools::reads_unasked(spec, &mode, arguments);
             let mut started = json!({
                 "call_id": call_id, "tool": tool, "arguments": arguments,
                 "replay": spec.replay_on_restart().as_str(),
+                "admitted_by": permit.authority().as_str(),
             });
             // Recovery collects such a call from the machine (`reattach`).
             if self.detaches(tool, pinned) {
@@ -538,9 +622,9 @@ impl Threads {
                 insert_event(&tx, thread.id, &Principal::System, "tool.started", started).await?;
             tx.commit().await?;
             self.publish(thread.id, Live::Event(event));
-            pinned
+            (permit, pinned)
         };
-        self.run_admitted(thread, call_id, tool, arguments, spec, pinned, cancelled)
+        self.run_admitted(thread, permit, tool, arguments, spec, pinned, cancelled)
             .await
     }
 
@@ -556,19 +640,19 @@ impl Threads {
             otel.status_code = tracing::field::Empty,
             gen_ai.operation.name = "execute_tool",
             gen_ai.tool.name = %tool,
-            gen_ai.tool.call.id = %call_id,
+            gen_ai.tool.call.id = %call.key(),
             gen_ai.conversation.id = %thread.id,
             hearth.tool.outcome = tracing::field::Empty,
-            hearth.tool.replay = attempt,
+            hearth.tool.replay = attempt.number(),
         )
     )]
     async fn run_again(
         &self,
         thread: &Thread,
-        call_id: &str,
+        call: RunningCall,
         tool: &str,
         arguments: &Value,
-        attempt: i64,
+        attempt: Attempt,
         specs: &[Spec],
         cancelled: &mut watch::Receiver<Option<Principal>>,
     ) -> Result<Option<Ending>> {
@@ -577,7 +661,8 @@ impl Threads {
             .iter()
             .find(|s| s.name == tool)
             .ok_or_else(|| Error::Internal(format!("no tool {tool}")))?;
-        let replayed = {
+        let call_id = call.key().clone();
+        let (replayed, permit) = {
             let mut client = self.inner.pool.get().await?;
             let tx = client.transaction().await?;
             lock(&tx, thread.id).await?;
@@ -610,7 +695,8 @@ impl Threads {
                 tool,
                 arguments,
             ) {
-                let events = refuse_by_rule(&tx, thread, call_id, tool, rule).await?;
+                let refused = Open::Running(call).refuse();
+                let events = refuse_by_rule(&tx, thread, &call_id, tool, rule, refused).await?;
                 tx.commit().await?;
                 for event in events {
                     self.publish(thread.id, Live::Event(event));
@@ -618,6 +704,8 @@ impl Threads {
                 tracing::Span::current().record("hearth.tool.outcome", "denied");
                 return Ok(None);
             }
+            // It only reads, which `attempt` is the proof of: it runs again.
+            let permit = call.again(attempt);
             tx.execute(
                 "UPDATE thread_tool_calls SET started_at = clock_timestamp()
                   WHERE thread_id = $1 AND call_id = $2",
@@ -630,7 +718,7 @@ impl Threads {
                 &Principal::System,
                 "tool.replayed",
                 json!({
-                    "call_id": call_id, "tool": tool, "attempt": attempt,
+                    "call_id": call_id, "tool": tool, "attempt": attempt.number(),
                     "after": "control plane restart",
                 }),
             )
@@ -642,7 +730,8 @@ impl Threads {
                 "tool.started",
                 json!({
                     "call_id": call_id, "tool": tool, "arguments": arguments,
-                    "replay": spec.replay_on_restart().as_str(), "attempt": attempt,
+                    "replay": spec.replay_on_restart().as_str(), "attempt": attempt.number(),
+                    "admitted_by": permit.authority().as_str(),
                 }),
             )
             .await?;
@@ -650,7 +739,7 @@ impl Threads {
             let seq = replayed.seq;
             self.publish(thread.id, Live::Event(replayed));
             self.publish(thread.id, Live::Event(started));
-            seq
+            (seq, permit)
         };
         self.friction_now(
             thread,
@@ -661,13 +750,14 @@ impl Threads {
                 summary: "a call that only reads was run again after a control plane restart"
                     .into(),
                 detail: format!(
-                    "{tool} (replay {attempt}) {}",
+                    "{tool} (replay {}) {}",
+                    attempt.number(),
                     tools::cut(&arguments.to_string(), 300)
                 ),
             },
         )
         .await;
-        self.run_admitted(thread, call_id, tool, arguments, spec, false, cancelled)
+        self.run_admitted(thread, permit, tool, arguments, spec, false, cancelled)
             .await
     }
 
@@ -701,25 +791,29 @@ impl Threads {
         Ok(tools::interrupted(recorded.as_deref(), now, replayed))
     }
 
-    /// Run a call that is admitted and journaled as started, and record its
-    /// result. A `pinned` call ([`tools::reads_unasked`]) runs with only the
-    /// system's programs.
+    /// Run the call `permit` admits, which is journaled as started, and
+    /// record its result. Taking the permit is what makes this the one run
+    /// of that admission. A `pinned` call ([`tools::reads_unasked`]) runs
+    /// with only the system's programs.
     #[allow(clippy::too_many_arguments)]
     async fn run_admitted(
         &self,
         thread: &Thread,
-        call_id: &str,
+        permit: tools::Permit,
         tool: &str,
         arguments: &Value,
         spec: &Spec,
         pinned: bool,
         cancelled: &mut watch::Receiver<Option<Principal>>,
     ) -> Result<Option<Ending>> {
+        let call_id = permit.call().as_str();
         let outcome = if spec.machine {
             match self.fleet_command(thread.id).await {
                 Ok(Some(bound)) => {
-                    self.run_fleet_machine_tool(bound, thread, tool, arguments, pinned, cancelled)
-                        .await
+                    self.run_fleet_machine_tool(
+                        &permit, bound, thread, tool, arguments, pinned, cancelled,
+                    )
+                    .await
                 }
                 Err(err) => Outcome::uncertain(format!("fleet execution binding refused: {err}"))
                     .with_failure_class(FailureClass::UnexpectedEnvironment),
@@ -736,6 +830,7 @@ impl Threads {
                             .await
                         } else if self.detaches(tool, pinned) {
                             tools::run_detached_bash(
+                                &permit,
                                 &session.key,
                                 &session.target,
                                 &thread.workdir,
@@ -746,6 +841,7 @@ impl Threads {
                             .await
                         } else if pinned {
                             tools::run_pinned_bash(
+                                &permit,
                                 &session.key,
                                 &session.target,
                                 &thread.workdir,
@@ -755,6 +851,7 @@ impl Threads {
                             .await
                         } else {
                             tools::run_machine_tool_with(
+                                &permit,
                                 &self.inner.tool_setup,
                                 &session.key,
                                 &session.target,
@@ -789,11 +886,12 @@ impl Threads {
                         outcome
                     }
                     Reach::AccessLost(why) => {
+                        let call_id = call_id.to_owned();
                         self.call_result(
                             thread,
-                            call_id,
+                            &call_id,
                             tool,
-                            "failed",
+                            permit.spent().end(Ended::Failed),
                             &Outcome::error(&why)
                                 .with_failure_class(FailureClass::UnexpectedEnvironment),
                         )
@@ -807,16 +905,17 @@ impl Threads {
         } else if tool == "note" {
             self.propose_note(thread, call_id, arguments).await?
         } else if tool == tools::try_in_clone::NAME {
-            self.try_in_clone(thread, call_id, arguments, cancelled)
+            self.try_in_clone(&permit, thread, arguments, cancelled)
                 .await?
         } else if tool == tools::expose_port::NAME {
-            self.expose_port(thread, call_id, arguments).await?
+            self.expose_port(&permit, thread, arguments).await?
         } else if tool == tools::publish_port::NAME {
-            self.publish_port(thread, call_id, arguments).await?
+            self.publish_port(&permit, thread, arguments).await?
         } else {
-            self.run_local(thread, tool, arguments, cancelled).await
+            self.run_local(&permit, thread, tool, arguments, cancelled)
+                .await
         };
-        self.finish_call(thread, call_id, tool, outcome, cancelled)
+        self.finish_call(thread, permit.spent(), tool, outcome, cancelled)
             .await
     }
 
@@ -825,7 +924,7 @@ impl Threads {
     async fn finish_call(
         &self,
         thread: &Thread,
-        call_id: &str,
+        call: RunningCall,
         tool: &str,
         mut outcome: Outcome,
         cancelled: &mut watch::Receiver<Option<Principal>>,
@@ -834,20 +933,22 @@ impl Threads {
             outcome.cancelled = true;
             outcome.failure_class = Some(FailureClass::UserAborted);
         }
-        let state = if outcome.cancelled {
-            "cancelled"
+        let ended = if outcome.cancelled {
+            Ended::Cancelled
         } else if outcome.is_error {
-            "failed"
+            Ended::Failed
         } else {
-            "done"
+            Ended::Done
         };
+        let call_id = call.key().clone();
+        let step = call.end(ended);
         let span = tracing::Span::current();
-        span.record("hearth.tool.outcome", state);
+        span.record("hearth.tool.outcome", step.to().as_str());
         if outcome.is_error {
             span.record("otel.status_code", "ERROR");
         }
         let seq = self
-            .call_result(thread, call_id, tool, state, &outcome)
+            .call_result(thread, &call_id, tool, step, &outcome)
             .await?;
         for friction in &outcome.friction {
             self.friction_now(thread, Some(seq), friction).await;
@@ -870,19 +971,21 @@ impl Threads {
     }
 
     /// Collect a detached call its control plane stopped in the middle of.
-    /// `None` when the call was not started detached (or runs elsewhere, on
-    /// a fleet worker); recovery then treats it as before.
+    /// [`Collected::Attached`] hands the call back when it was not started
+    /// detached (or runs elsewhere, on a fleet worker); recovery then treats
+    /// it as before.
     async fn reattach(
         &self,
         thread: &Thread,
-        call_id: &str,
+        call: RunningCall,
         tool: &str,
         arguments: &Value,
         cancelled: &mut watch::Receiver<Option<Principal>>,
-    ) -> Result<Option<Collected>> {
+    ) -> Result<Collected> {
         if tool != "bash" {
-            return Ok(None);
+            return Ok(Collected::Attached(call));
         }
+        let call_id = call.key().as_str();
         // What is left of its own timeout, counted from when it started.
         let remaining: Option<f64> = self
             .inner
@@ -902,10 +1005,10 @@ impl Threads {
             .await?
             .map(|row| row.get::<_, Option<f64>>(0).unwrap_or(0.0));
         let Some(remaining) = remaining else {
-            return Ok(None);
+            return Ok(Collected::Attached(call));
         };
         if !matches!(self.fleet_command(thread.id).await, Ok(None)) {
-            return Ok(None);
+            return Ok(Collected::Attached(call));
         }
         let found = match self.reach(thread, call_id, cancelled).await? {
             Reach::Ready(mut session) => {
@@ -933,9 +1036,16 @@ impl Threads {
                 tools::cut(&outcome.text, 300)
             )),
             Reach::AccessLost(why) => {
-                self.call_result(thread, call_id, tool, "failed", &Outcome::error(&why))
-                    .await?;
-                return Ok(Some(Collected::Ended(Some(Ending::AccessLost(why)))));
+                let call_id = call_id.to_owned();
+                self.call_result(
+                    thread,
+                    &call_id,
+                    tool,
+                    call.end(Ended::Failed),
+                    &Outcome::error(&why),
+                )
+                .await?;
+                return Ok(Collected::Ended(Some(Ending::AccessLost(why))));
             }
         };
         let (kind, reason) = match &found {
@@ -949,13 +1059,13 @@ impl Threads {
             json!({"call_id": call_id, "tool": tool, "found": kind, "reason": reason}),
         )
         .await?;
-        Ok(Some(match found {
+        Ok(match found {
             tools::Reattached::Ended(outcome) => Collected::Ended(
-                self.finish_call(thread, call_id, tool, outcome, cancelled)
+                self.finish_call(thread, call, tool, outcome, cancelled)
                     .await?,
             ),
-            tools::Reattached::Lost(why) => Collected::Lost(why),
-        }))
+            tools::Reattached::Lost(why) => Collected::Lost(call, why),
+        })
     }
 
     /// Wake the machine (as the starter) and sign the agent key for this
@@ -1117,9 +1227,10 @@ impl Threads {
         })))
     }
 
-    /// Tools that do not need the machine.
+    /// Tools that do not need the machine, for the call `permit` admits.
     pub(super) async fn run_local(
         &self,
+        _permit: &tools::Permit,
         thread: &Thread,
         tool: &str,
         arguments: &Value,
@@ -1612,24 +1723,21 @@ impl Threads {
         Ok(Verified::Failed(None, outcome.text))
     }
 
-    /// Finish a call and journal its result. Returns the result's seq.
+    /// Finish a call with the step that settles it, and journal its result.
+    /// Returns the result's seq.
     pub(super) async fn call_result(
         &self,
         thread: &Thread,
         call_id: &str,
         tool: &str,
-        state: &str,
+        settling: Step<()>,
         outcome: &Outcome,
     ) -> Result<i64> {
+        let state = settling.to().as_str();
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
         lock(&tx, thread.id).await?;
-        tx.execute(
-            "UPDATE thread_tool_calls SET state = $3, finished_at = clock_timestamp()
-              WHERE thread_id = $1 AND call_id = $2",
-            &[&thread.id, &call_id, &state],
-        )
-        .await?;
+        record(&tx, thread.id, call_id, settling, None).await?;
         // The association may have changed since the run loaded its thread.
         let repo_id: Option<Uuid> = tx
             .query_one("SELECT repo_id FROM threads WHERE id = $1", &[&thread.id])
@@ -1792,13 +1900,9 @@ pub(super) async fn refuse_by_rule(
     call_id: &str,
     tool: &str,
     rule: &crate::approval_rules::Rule,
+    refused: Step<()>,
 ) -> Result<Vec<StoredEvent>> {
-    tx.execute(
-        "UPDATE thread_tool_calls SET state = 'denied', decided_at = clock_timestamp()
-          WHERE thread_id = $1 AND call_id = $2",
-        &[&thread.id, &call_id],
-    )
-    .await?;
+    record(tx, thread.id, call_id, refused, None).await?;
     let denied = insert_event(
         tx,
         thread.id,

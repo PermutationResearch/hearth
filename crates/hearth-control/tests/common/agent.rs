@@ -694,6 +694,35 @@ impl World {
         .0
     }
 
+    /// Add an approval rule to `team` as `token`; a `bash` rule's `command`
+    /// is its words, space-separated. Returns the rule's id.
+    pub async fn add_rule(
+        &self,
+        token: &str,
+        team: &str,
+        decision: &str,
+        tool: &str,
+        command: Option<&str>,
+        reason: &str,
+    ) -> i64 {
+        let mut body = json!({"decision": decision, "tool": tool, "reason": reason});
+        if let Some(command) = command {
+            body["command"] = json!(command.split(' ').collect::<Vec<_>>());
+        }
+        let (status, listing) = self
+            .call(
+                token,
+                "POST",
+                &format!("/api/v1/teams/{team}/approval-rules"),
+                Some(body),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{listing}");
+        listing["rules"].as_array().unwrap().last().unwrap()["id"]
+            .as_i64()
+            .unwrap()
+    }
+
     pub async fn results(&self, id: &str) -> Vec<Value> {
         self.events(id)
             .await
