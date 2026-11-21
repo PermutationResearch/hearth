@@ -1,7 +1,9 @@
 # Approval path: check real journals against the model
 
-**Status:** step 0 built 2026-11-21 (see [Step 0 as built](#step-0-as-built)); steps
-1 to 5 not started. Written from `feat/integration-candidate` at `bbd955ce` (PR #19
+**Status:** step 0 built 2026-11-21 (see [Step 0 as built](#step-0-as-built)); step 1,
+the event map, written 2026-11-21 as
+[approval-flow-events.md](../formal/approval-flow-events.md); steps 2 to 5 not
+started. Written from `feat/integration-candidate` at `bbd955ce` (PR #19
 merged).
 
 Related: [the formal model](../formal/README.md),
