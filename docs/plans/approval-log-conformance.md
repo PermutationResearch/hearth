@@ -1,7 +1,8 @@
 # Approval path: check real journals against the model
 
-**Status:** plan, 2026-11-21. Decisions recorded below; nothing built or run yet.
-Written from `feat/integration-candidate` at `bbd955ce` (PR #19 merged).
+**Status:** step 0 built 2026-11-21 (see [Step 0 as built](#step-0-as-built)); steps
+1 to 5 not started. Written from `feat/integration-candidate` at `bbd955ce` (PR #19
+merged).
 
 Related: [the formal model](../formal/README.md),
 [the approval path: proved, tested, trusted](../verification/approval-path.md),

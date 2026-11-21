@@ -55,6 +55,10 @@ for `crates/hearth-control/tests/approval_path.rs`, with checks through the Lima
 the committed tree with the checks' test selectors and caught. The VM checks have not
 been replayed.
 
+`approval-path-turn-end-cancels-are-journaled` (2026-11-21) guards `Threads::finish`:
+each call a turn's end cancels gets a `tool.cancelled` event before the turn's own end.
+The defect keeps the cancel and drops the events, which is how it was before.
+
 ## Approval-flow model — 2026-11-05
 
 `tests/mutations/approval-flow-*` patch `docs/formal/ApprovalFlow.tla`, not Hearth's

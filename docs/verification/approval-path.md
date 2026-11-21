@@ -72,6 +72,7 @@ async code.
 | `decide`: an outside call never runs on a policy; a grant names a policy that applies; deny and ask rules only restrict; a whole-tool deny refuses every call | same file, four property tests | nothing |
 | A recorded journal replays to the same decisions, each re-derived from its recorded inputs; four altered journals do not replay | same file, `a_recorded_journal_replays_to_the_same_decisions` and the test after it | nothing |
 | What a real control plane journals for those calls is that recording | same file, `a_real_runs_journal_is_the_recorded_one` | Postgres and the test sshd (Linux) |
+| A turn's end journals `tool.cancelled` for each call it cancels, before its own end event, and that journal replays; a cancel of a call already running does not replay | same file, `a_cancelled_turn_journals_each_call_it_never_started` and `a_journal_that_cancels_a_running_call_does_not_replay` | Postgres and the test sshd (Linux) for the first |
 | The egress allowlist admits exactly what one of its entries covers, and an entry more refuses nothing | `crates/hearth-egress/src/allowlist.rs`, two property tests | nothing |
 | A budget hold covers every usage the model's window can carry; it is refused, not guessed, without a plain price and window; a request's output limit never shrinks it | `src/gateway_proxy/pricing.rs`, three property tests | nothing |
 | Five planted defects in the typed path are each caught by Kani | `tests/mutations/approval-path-*` | Kani |
@@ -89,7 +90,9 @@ Neither proved nor tested here:
   are trusted.
 - **Two writes do not go through the typed path.** `Threads::finish` cancels calls that
   have not started and marks running ones uncertain, in bulk. The trigger allows both;
-  the model includes them as `TurnEnds`.
+  the model includes them as `TurnEnds`. Each call they touch is journaled, before the
+  turn's end event: `tool.cancelled` for one cancelled, a `tool.result` with state
+  `uncertain` for one that was running.
 - **`decide` goes by what a tool declares.** A tool declared as changing nothing, or a
   command `read_only::command` takes as reading, runs on `no_change`.
 - **Holding a permit is not checked at run time.** It is a parameter. That nothing
@@ -103,8 +106,6 @@ Neither proved nor tested here:
 
 - **No expiry.** A call that waits for a person waits until someone decides or the turn
   ends. There is no `expired` state, so nothing is proved about one.
-- **A cancel at turn end has no event of its own.** The turn's ending event is its
-  record; the calls it cancelled are not listed.
 
 ## Run it again
 
