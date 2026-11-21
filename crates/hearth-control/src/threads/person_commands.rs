@@ -286,7 +286,10 @@ impl Threads {
             session.close().await;
             return Ok(Ending::Nothing);
         }
+        // The person typed this command themselves: they are its authority.
+        let permit = tools::Permit::persons_own(call);
         let outcome = tools::run_machine_tool_with(
+            &permit,
             &self.inner.tool_setup,
             &session.key,
             &session.target,

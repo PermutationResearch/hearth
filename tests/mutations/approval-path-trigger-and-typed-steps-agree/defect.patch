@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-approval/src/state.rs b/crates/hearth-approval/src/state.rs
+--- a/crates/hearth-approval/src/state.rs
++++ b/crates/hearth-approval/src/state.rs
+@@ -67,7 +67,7 @@
+             (
+                 Proposed,
+                 PendingApproval | Running | Denied | Failed | Cancelled
+-            ) | (PendingApproval, Approved | Denied | Cancelled)
++            ) | (PendingApproval, Approved | Running | Denied | Cancelled)
+                 | (Approved, Running | Denied | Cancelled)
+                 | (Running, Done | Failed | Uncertain | Cancelled | Denied)
+         )

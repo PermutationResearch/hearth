@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-approval/src/call.rs b/crates/hearth-approval/src/call.rs
+--- a/crates/hearth-approval/src/call.rs
++++ b/crates/hearth-approval/src/call.rs
+@@ -179,7 +179,7 @@
+ 
+     /// What the step leads to, when its write changed exactly the one row.
+     pub fn written(self, rows: u64) -> Result<T, Lost> {
+-        if rows == 1 { Ok(self.then) } else { Err(Lost) }
++        if rows <= 1 { Ok(self.then) } else { Err(Lost) }
+     }
+ }
+ 

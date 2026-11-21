@@ -15,6 +15,7 @@ members = [
   "crates/hearth-actions",
   "crates/hearth-desktop",
   "crates/hearth-egress",
+  "crates/hearth-approval",
   # The agent chain, lifted from Company OS; see crates/agent/PROVENANCE.md.
   "crates/agent/core",
   "crates/agent/tools",
