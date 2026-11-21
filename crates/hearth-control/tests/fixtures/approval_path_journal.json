@@ -21,6 +21,7 @@
       "arguments": {
         "command": "touch a.txt"
       },
+      "class": "inside",
       "replay": "never",
       "admitted_by": "allow_rule"
     }
@@ -55,6 +56,7 @@
       "arguments": {
         "path": "notes.txt"
       },
+      "class": "inside",
       "replay": "safe",
       "admitted_by": "no_change"
     }
@@ -189,6 +191,7 @@
       "arguments": {
         "env": "prod"
       },
+      "class": "outside",
       "replay": "never",
       "admitted_by": "person"
     }
@@ -223,6 +226,7 @@
       "arguments": {
         "command": "mkdir auto-made"
       },
+      "class": "inside",
       "replay": "never",
       "admitted_by": "auto"
     }

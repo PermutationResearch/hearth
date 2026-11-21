@@ -611,7 +611,7 @@ impl Threads {
                 && tools::reads_unasked(spec, &mode, arguments);
             let mut started = json!({
                 "call_id": call_id, "tool": tool, "arguments": arguments,
-                "replay": spec.replay_on_restart().as_str(),
+                "class": spec.class.as_str(), "replay": spec.replay_on_restart().as_str(),
                 "admitted_by": permit.authority().as_str(),
             });
             // Recovery collects such a call from the machine (`reattach`).
@@ -730,7 +730,8 @@ impl Threads {
                 "tool.started",
                 json!({
                     "call_id": call_id, "tool": tool, "arguments": arguments,
-                    "replay": spec.replay_on_restart().as_str(), "attempt": attempt.number(),
+                    "class": spec.class.as_str(), "replay": spec.replay_on_restart().as_str(),
+                    "attempt": attempt.number(),
                     "admitted_by": permit.authority().as_str(),
                 }),
             )
