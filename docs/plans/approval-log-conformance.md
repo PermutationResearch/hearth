@@ -196,8 +196,8 @@ after it.
   `Reattached` and `MarkedUncertain` journal `reattached`; new action
   `ReattachLosesAccess`; new invariant `CancelledRowIsJournaled`. The turn-end red
   proof's patch was rebased onto the new `Finish`. TLC on `ApprovalFlow.cfg`:
-  12,675,998 distinct states, no error. The `approval-flow-*` red proofs were not
-  replayed.
+  12,675,998 distinct states, no error. `regression-mutation-check.sh` on the 8
+  `approval-flow-*` red proofs, on the committed tree: all 8 caught.
 - **Trace spec** (`TraceApprovalFlow.tla`): extends the model. Each step's journal
   records, then its turn event, must be the next lines of the trace; a step with no
   line counts as unseen, at most `MaxUnseen` in a row. TLC reports acceptance as a
