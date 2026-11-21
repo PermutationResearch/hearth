@@ -209,5 +209,8 @@ The four Linux failures, none in code this branch changes:
   rust-analyzer itself answered "No references found at position". The tool ran and
   passed the server's answer back.
 
-The first three failed the same way on the base commit on macOS. None of the four has
-been run on the base commit on Linux.
+**On the base commit on Linux** (fcnest, `0223ae03`, with the owner's go-ahead): the
+first three failed the same way, the same single test in each file. The rust-analyzer
+rename passed on the base, so it was run twice more on this branch at `e5cf8650`; it
+passed both times (17.5 s and 10.0 s). Its one failure was rust-analyzer's own,
+intermittent. None of the four is caused by this branch.
