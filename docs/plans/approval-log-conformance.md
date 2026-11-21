@@ -154,3 +154,32 @@ untested here, so it should not be the gate.
 
 Stop points: after step 0, after the event map (step 1), after the known-positive
 run (step 3), and before merging.
+
+## Step 0 as built
+
+2026-11-21, commit `cd84b430`.
+
+- `Threads::finish` (`threads/run.rs`) cancels unstarted calls with
+  `UPDATE … RETURNING` and writes one `tool.cancelled` event per call
+  (`{call_id, tool, state: "cancelled"}`), in reply order, in the same transaction
+  and before the turn's end event. Running calls still get their `uncertain`
+  `tool.result`. All of these events are published after the commit, in order.
+- The model and memory see no change: `run_messages` and `turn_entries` skip kinds
+  they do not read. The console's event fold skips it too.
+- `tests/approval_path.rs`: the replay accepts `tool.cancelled` for a proposed, held
+  or approved call (as the row's trigger allows) and refuses it for a running one.
+  `a_cancelled_turn_journals_each_call_it_never_started` cancels a real turn with
+  one call held and one behind it, and checks both events, their place before
+  `turn.cancelled`, and the replay.
+- Red proof: `tests/mutations/approval-path-turn-end-cancels-are-journaled` keeps the
+  cancel and drops the events.
+
+**Runs**, in fcnest (Linux aarch64, `-j 1`, Postgres and the test sshd), on a tree
+identical to `cd84b430`: `approval_path` 11 passed, `thread_tools` 43, `threads` 27,
+`thread_properties` 2, `tool_replay` 7. `regression-mutation-check.sh
+approval-path-turn-end-cancels-are-journaled` on the committed tree: CAUGHT (the check
+passed clean and failed with the defect, matching `expect`). `rustfmt --check` on the
+two Rust files: clean.
+
+**Not run:** clippy (fcnest had 3.4 GB free, too little for a separate check build),
+the rest of the `hearth-control` suites, and the console tests.
