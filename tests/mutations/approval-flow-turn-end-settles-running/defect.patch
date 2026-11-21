@@ -1,11 +1,11 @@
 diff --git a/docs/formal/ApprovalFlow.tla b/docs/formal/ApprovalFlow.tla
 --- a/docs/formal/ApprovalFlow.tla
 +++ b/docs/formal/ApprovalFlow.tla
-@@ -134,7 +134,6 @@
+@@ -135,7 +135,6 @@ Claim ==
  Finish(ending) ==
      /\ state' = [c \in Calls |->
                      IF state[c] \in {"proposed", "pending_approval", "approved"} THEN "cancelled"
 -                    ELSE IF state[c] = "running" THEN "uncertain"
                      ELSE state[c]]
-     /\ journal' = journal \o SelectSeq([c \in 1..N |-> Result(c, "uncertain", TRUE)],
-                                        LAMBDA e : state[e.c] = "running")
+     /\ journal' = journal
+                   \o SelectSeq([c \in 1..N |-> Ev("cancelled", c)],
