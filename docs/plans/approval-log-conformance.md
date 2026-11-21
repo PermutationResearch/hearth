@@ -1,8 +1,7 @@
 # Approval path: check real journals against the model
 
-**Status:** proposal, 2026-11-21, for the owner to approve before any code. Written
-from `feat/integration-candidate` at `bbd955ce` (PR #19 merged). Nothing here has
-been built or run.
+**Status:** plan, 2026-11-21. Decisions recorded below; nothing built or run yet.
+Written from `feat/integration-candidate` at `bbd955ce` (PR #19 merged).
 
 Related: [the formal model](../formal/README.md),
 [the approval path: proved, tested, trusted](../verification/approval-path.md),
@@ -27,6 +26,19 @@ crate."
 So TLC proves things about a model that may have drifted from the code, and nothing
 would notice the drift.
 
+## Decisions
+
+Taken 2026-11-21.
+
+1. **Turn-end cancels get one journal event per call.** Without it a cancelled call
+   looks like one nobody touched, and the trace would have to let cancels happen
+   unseen. This lands as its own first commit (step 0), before any trace work.
+2. **Real journals come from heartbox exports only.** They exist, they are
+   repeatable, and each can be recorded with its hash. A periodic export from the
+   running control plane touches a live service; it can be proposed later, read-only,
+   once the gate has shown it rejects the four altered journals.
+3. **Base branch: `feat/integration-candidate`**, as for PR #19. Not main.
+
 ## What to build
 
 Trace validation: take a journal from a real run and ask TLC whether that sequence
@@ -34,50 +46,82 @@ of events is a behavior the model allows. If it is not, either the code did
 something the model forbids (a bug) or the model no longer describes the code
 (drift). Both are worth knowing.
 
-1. **Event map.** One table from journal events to model actions. A first guess from
-   the event names and the model's comments, to be confirmed against the code:
+0. **Per-call cancel event.** `Threads::finish` writes one event per call it cancels
+   or marks uncertain, in the same transaction as the bulk update. Update the recorded
+   journal fixture and replay tests to match, and add a red proof under
+   `tests/mutations/` that drops the event.
+
+1. **Event map.** Every action in the model's `Next` falls into exactly one class:
+
+   - **seen:** a journal event says it happened;
+   - **recorded elsewhere:** another durable record says it happened (a table or log
+     to be named per action);
+   - **unseen:** nothing records it.
+
+   No action whose effect the journal records may be unseen. In particular `Starts`,
+   `Approves`, `Denies`, `Refused`, `Answers`, `RunsAgain`, `Reattached` and, after
+   step 0, the turn-end cancels are always seen. First guess for the seen class, to
+   be confirmed against the code that writes each event:
 
    | Journal event | Model action |
    | --- | --- |
    | `tool.pending` | `Waits` |
    | `tool.approved` | `Approves` |
-   | `tool.denied` | `Denies` or `Refused` (to check: the event may carry which) |
+   | `tool.denied` with `rule`, written by the system | `Refused` |
+   | `tool.denied` without `rule`, written by a person | `Denies` |
    | `tool.started` (with `admitted_by`) | `Starts` |
    | `tool.replayed` | `RunsAgain` |
    | `tool.reattached` | `Reattached` |
    | `tool.answered` | `Answers` |
    | `tool.result` | the call settling (to check which action) |
+   | `turn.*` | the turn-ending actions (to check one by one) |
+
+   **A denial is never ambiguous.** `tool.denied` has two writers today:
+   `Threads::decide` (`threads/mod.rs`), a person's decision, with `session` in the
+   payload; and `calls::refuse_by_rule` (`threads/calls.rs`), a team rule, written by
+   the system with `rule` in the payload. The trace maps by that shape and fails on an
+   event that matches neither or both. If step 1 finds a third writer, or the shape
+   turns out not to separate them, add an explicit field to the event instead of
+   letting the trace accept both.
 
 2. **Trace spec.** A `TraceApprovalFlow.tla` that extends `ApprovalFlow` and allows
    each step only if it matches the next journal line. A small script turns an
    exported journal into a generated `.tla` module that holds the trace as a
    sequence constant. (TLC's `Json` module would read the journal directly, but it
-   ships in the CommunityModules jar, which `scripts/tlc.sh` does not fetch.) Actions that leave no line (`Claim`,
-   `LeaseExpires`, `Recovers`, turn-end cancels) may happen in between, unobserved.
+   ships in the CommunityModules jar, which `scripts/tlc.sh` does not fetch.)
+
+   **Unseen steps are capped.** If any number of unseen steps could fall between two
+   lines, the checker could explain away a missing `tool.started`. So:
+
+   - a constant `MaxUnseen` bounds the unseen steps between two journal lines, and
+     the gate runs with the smallest value the known-good journals need;
+   - a recorded-elsewhere action may occur only where its other record says it did;
+   - a failing or passing run reports how many unseen steps each gap used, so a
+     rising count is visible in review.
 
 3. **Known positive first.** Run it on
    `crates/hearth-control/tests/fixtures/approval_path_journal.json`, which must pass,
    and on the four altered journals that already fail the replay test, which must
-   fail. A checker that has not been shown to fail on a bad journal proves nothing.
+   fail. Also add one altered journal with a `tool.started` removed, which must fail
+   at the chosen `MaxUnseen`. A checker that has not been shown to fail on a bad
+   journal proves nothing.
 
-4. **Real journals.** Then run it on journals exported from real runs
-   (`crates/hearth-cli/src/heartbox/export_journal.rs` is the likely source). Export
-   only event kinds, call ids, states and `admitted_by`, never arguments or results.
+4. **Real journals.** Then run it on heartbox exports
+   (`crates/hearth-cli/src/heartbox/export_journal.rs`), recording each export's hash
+   with its result. Keep only event kinds, call ids, states, `admitted_by`, `rule`
+   and the writer, never arguments or results.
 
 5. **Gate.** `scripts/gate-approval-conform.sh`, check-only, through the
-   `scripts/tlc.sh` the flow gate already uses. A trace that fails prints the journal
-   line where the model and the run disagree.
+   `scripts/tlc.sh` the flow gate already uses. It prints PASS or FAIL per step and
+   replays its red proofs. A trace that fails prints the journal line where the model
+   and the run disagree.
 
-## Gaps already visible from reading
+## Remaining gaps
 
-These limit what a passing trace can show. Each needs either an owner decision or a
-small logging change first:
+These limit what a passing trace can show:
 
-- **A cancel at turn end has no event of its own** (approval-path.md, "Not there").
-  The trace cannot tell a cancelled call from one that was never touched. One event
-  per cancelled call would close this.
-- **`Threads::finish` writes in bulk, outside the typed path.** It shows up only as
-  the turn's end event.
+- **`Threads::finish` writes in bulk, outside the typed path.** Step 0 makes each call
+  it touches visible; the write itself still does not go through `hearth-approval`.
 - **`kind` is given to the model, not derived.** A trace can check that a call
   journaled as a read was replayed within the limit, but not that it really was a
   read.
@@ -89,29 +133,23 @@ small logging change first:
 
 Use TLC through the existing `scripts/tlc.sh`. With the trace generated as a `.tla`
 module, this needs only the `tla2tools.jar` that script already pins; reading JSON
-directly would add the CommunityModules jar, pinned and hashed the same way. everystate (`mattzcarey/everystate`, Rust, has a
-`conform` command) can be tried later beside it, but it is nine days old (created
-2026-11-12) and its claims are untested here, so it should not be the gate.
+directly would add the CommunityModules jar, pinned and hashed the same way.
+everystate (`mattzcarey/everystate`, Rust, has a `conform` command) can be tried
+later beside it, but it is nine days old (created 2026-11-12) and its claims are
+untested here, so it should not be the gate.
 
 ## Done means
 
-- The event map is written and each row was checked against the code that writes
-  the event.
-- The fixture journal passes and the four altered journals fail, with output
-  recorded.
-- At least one real exported journal was checked, with the result recorded either
-  way.
+- Step 0 is merged with its red proof.
+- The event map classifies every action in `Next`, and each seen row was checked
+  against the code that writes the event.
+- The fixture journal passes; the four altered journals and the one missing
+  `tool.started` fail, with output recorded.
+- At least one heartbox export was checked, with its hash and result recorded
+  either way.
 - The gate script exists and is documented in `docs/formal/README.md`. That README's
   "nothing checks that they still agree" line is updated to say exactly what is now
   checked and what is still not.
 
-## Decisions for the owner
-
-1. Add a per-call event for turn-end cancels, or accept unobserved cancels in the
-   trace?
-2. Where do real journals come from: heartbox exports only, or a periodic export
-   from the running control plane?
-3. Base branch: `feat/integration-candidate`, as for PR #19?
-
-Suggested stop points: after the event map (step 1), after the known-positive run
-(step 3), and before merging.
+Stop points: after step 0, after the event map (step 1), after the known-positive
+run (step 3), and before merging.
