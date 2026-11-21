@@ -187,5 +187,27 @@ the Lima VM, which another session held, so they were replayed natively with the
 test selectors (`REGRESSION_MUTATIONS_DIR` pointing at native copies of the checks).
 All 3 were caught. The VM checks themselves have not been replayed.
 
-**Not run anywhere:** `real_code_tools` (above), and the gateway and native tests
-above on Linux at this branch.
+**The same 35 files and `real_code_tools` on Linux** (fcnest, 2026-11-20, at
+`e7647ff4`, the same code as above), with the owner's go-ahead to stop the live VM for
+it:
+
+| Files | Result |
+| --- | --- |
+| The 23 that failed on macOS | 20 passed. 3 tests failed, below |
+| The 12 with `--features synthetic-provider` | All passed, `provider_runtime` 10 of 10 and the three gateway files included: their macOS failures were macOS's |
+| `real_code_tools` with `--include-ignored` (rust-analyzer, gdb 15, cc in the VM) | 8 of 9 passed |
+
+The four Linux failures, none in code this branch changes:
+
+- `http_auth` `the_api_needs_a_live_session`: 401 where it expects 204.
+- `purchase_gateway_e2e`: the test needs `HEARTH_TEST_NODE` (Node 24) and the payments
+  adapter's dependencies, which the VM does not have.
+- `workspace_reviews` `journal_retry_permissions_and_context_have_no_dispatch_side_effect`:
+  sharing a machine with a CLI token is refused (`browser_required`), a rule older than
+  this branch.
+- `real_code_tools` `a_rust_analyzer_rename_changes_every_file_and_still_builds`:
+  rust-analyzer itself answered "No references found at position". The tool ran and
+  passed the server's answer back.
+
+The first three failed the same way on the base commit on macOS. None of the four has
+been run on the base commit on Linux.
