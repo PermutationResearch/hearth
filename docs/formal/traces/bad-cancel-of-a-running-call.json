@@ -1,0 +1,250 @@
+[
+ [
+  "assistant.message",
+  {
+   "tool_calls": [
+    {
+     "id": "c1",
+     "name": "bash",
+     "arguments": {
+      "command": "touch a.txt"
+     }
+    }
+   ]
+  }
+ ],
+ [
+  "tool.started",
+  {
+   "call_id": "c1",
+   "tool": "bash",
+   "arguments": {
+    "command": "touch a.txt"
+   },
+   "class": "inside",
+   "replay": "never",
+   "admitted_by": "allow_rule"
+  }
+ ],
+ [
+  "tool.cancelled",
+  {
+   "call_id": "c1",
+   "tool": "bash",
+   "state": "cancelled"
+  }
+ ],
+ [
+  "tool.result",
+  {
+   "call_id": "c1",
+   "tool": "bash",
+   "state": "done"
+  }
+ ],
+ [
+  "assistant.message",
+  {
+   "tool_calls": [
+    {
+     "id": "c2",
+     "name": "read_file",
+     "arguments": {
+      "path": "notes.txt"
+     }
+    }
+   ]
+  }
+ ],
+ [
+  "tool.started",
+  {
+   "call_id": "c2",
+   "tool": "read_file",
+   "arguments": {
+    "path": "notes.txt"
+   },
+   "class": "inside",
+   "replay": "safe",
+   "admitted_by": "no_change"
+  }
+ ],
+ [
+  "tool.result",
+  {
+   "call_id": "c2",
+   "tool": "read_file",
+   "state": "done"
+  }
+ ],
+ [
+  "assistant.message",
+  {
+   "tool_calls": [
+    {
+     "id": "c3",
+     "name": "bash",
+     "arguments": {
+      "command": "rm -rf victim"
+     }
+    }
+   ]
+  }
+ ],
+ [
+  "tool.denied",
+  {
+   "call_id": "c3",
+   "tool": "bash",
+   "rule": {
+    "id": 1,
+    "decision": "deny",
+    "tool": "bash",
+    "command": [
+     "rm",
+     "-rf"
+    ],
+    "reason": "never delete"
+   }
+  }
+ ],
+ [
+  "tool.result",
+  {
+   "call_id": "c3",
+   "tool": "bash",
+   "rule": 1,
+   "denied": true
+  }
+ ],
+ [
+  "assistant.message",
+  {
+   "tool_calls": [
+    {
+     "id": "c4",
+     "name": "bash",
+     "arguments": {
+      "command": "mkdir made"
+     }
+    }
+   ]
+  }
+ ],
+ [
+  "tool.pending",
+  {
+   "call_id": "c4",
+   "tool": "bash",
+   "arguments": {
+    "command": "mkdir made"
+   },
+   "class": "inside",
+   "mode": "ask"
+  }
+ ],
+ [
+  "tool.denied",
+  {
+   "call_id": "c4",
+   "tool": "bash"
+  }
+ ],
+ [
+  "tool.result",
+  {
+   "call_id": "c4",
+   "tool": "bash",
+   "denied": true
+  }
+ ],
+ [
+  "assistant.message",
+  {
+   "tool_calls": [
+    {
+     "id": "c5",
+     "name": "deploy",
+     "arguments": {
+      "env": "prod"
+     }
+    }
+   ]
+  }
+ ],
+ [
+  "tool.pending",
+  {
+   "call_id": "c5",
+   "tool": "deploy",
+   "arguments": {
+    "env": "prod"
+   },
+   "class": "outside",
+   "mode": "ask"
+  }
+ ],
+ [
+  "tool.approved",
+  {
+   "call_id": "c5",
+   "tool": "deploy"
+  }
+ ],
+ [
+  "tool.started",
+  {
+   "call_id": "c5",
+   "tool": "deploy",
+   "arguments": {
+    "env": "prod"
+   },
+   "class": "outside",
+   "replay": "never",
+   "admitted_by": "person"
+  }
+ ],
+ [
+  "tool.result",
+  {
+   "call_id": "c5",
+   "tool": "deploy",
+   "state": "done"
+  }
+ ],
+ [
+  "assistant.message",
+  {
+   "tool_calls": [
+    {
+     "id": "a1",
+     "name": "bash",
+     "arguments": {
+      "command": "mkdir auto-made"
+     }
+    }
+   ]
+  }
+ ],
+ [
+  "tool.started",
+  {
+   "call_id": "a1",
+   "tool": "bash",
+   "arguments": {
+    "command": "mkdir auto-made"
+   },
+   "class": "inside",
+   "replay": "never",
+   "admitted_by": "auto"
+  }
+ ],
+ [
+  "tool.result",
+  {
+   "call_id": "a1",
+   "tool": "bash",
+   "state": "done"
+  }
+ ]
+]

@@ -13,7 +13,9 @@ The mapping from events to the model's journal records is
 docs/formal/approval-flow-events.md. A journal the model does not cover is
 refused (exit 2) rather than explained: an event this script does not know, a
 denial that names both a rule and a person, an execution-blocked or budget
-stop. Exit 0 when every reply was written.
+stop. A journal whose event names another tool or other arguments than the
+call proposed fails (exit 1), as the replay in tests/approval_path.rs does.
+Exit 0 when every reply was written.
 """
 import argparse
 import json
@@ -47,6 +49,10 @@ class Refused(Exception):
     """The journal is not one the model covers."""
 
 
+class Contradicts(Exception):
+    """The journal contradicts itself: an event is not for the call proposed."""
+
+
 def record(k, c, st="", gated=False, rec=False, by=""):
     return {"k": k, "c": c, "st": st, "gated": gated, "rec": rec, "by": by}
 
@@ -59,6 +65,7 @@ class Reply:
     def __init__(self, number, calls):
         self.number = number
         self.ids = [call["id"] for call in calls]
+        self.proposed = {call["id"]: (call.get("name"), arguments(call.get("arguments"))) for call in calls}
         self.index = {call_id: i + 1 for i, call_id in enumerate(self.ids)}
         self.kinds = [
             {"ask"} if call.get("name") == "ask" else set(KINDS - {"ask"})
@@ -76,6 +83,16 @@ class Reply:
         self.lines.append((line, mode))
 
 
+def arguments(value):
+    """A proposal's arguments: journaled as the model sent them, as text."""
+    if isinstance(value, str):
+        try:
+            return json.loads(value)
+        except ValueError:
+            return value
+    return value
+
+
 def events(journal):
     for entry in journal:
         if isinstance(entry, dict):
@@ -90,12 +107,17 @@ def tool_line(reply, kind, payload):
     if call_id not in reply.index:
         raise Refused(f"reply {reply.number}: {kind} for {call_id!r}, not a call of this reply")
     c = reply.index[call_id]
+    tool, proposed = reply.proposed[call_id]
+    if ("tool" in payload and payload["tool"] != tool) or (
+        payload.get("arguments") is not None and payload["arguments"] != proposed
+    ):
+        raise Contradicts(f"reply {reply.number}: {kind} is not for the call {call_id} that was proposed")
+    cls = payload.get("class")
+    if cls == "inside":
+        reply.narrow(c, {"read", "write"}, f"is classed inside in {kind}")
+    elif cls == "outside":
+        reply.narrow(c, {"outside", "ask"}, f"is classed outside in {kind}")
     if kind == "tool.pending":
-        cls = payload.get("class")
-        if cls == "inside":
-            reply.narrow(c, {"read", "write"}, "was held as inside")
-        elif cls == "outside":
-            reply.narrow(c, {"outside", "ask"}, "was held as outside")
         reply.add(record("pending", c), payload.get("mode") or "")
     elif kind == "tool.started":
         admitted_by = payload.get("admitted_by")
@@ -245,6 +267,9 @@ def main(argv=None):
     except Refused as why:
         print(f"approval_trace: refused: {why}", file=sys.stderr)
         return 2
+    except Contradicts as why:
+        print(f"approval_trace: fails: {why}", file=sys.stderr)
+        return 1
     for target in written:
         print(target)
     return 0

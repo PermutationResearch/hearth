@@ -17,7 +17,7 @@ Every action is in exactly one class:
 | Model action | Journal events, in order | Written by | How the trace tells it apart |
 | --- | --- | --- | --- |
 | `Waits(g)` | `tool.pending` | `Threads::execute` (`threads/calls.rs`) | the only writer of `tool.pending` |
-| `Starts(g)` | `tool.started` without `attempt` | `Threads::execute` (`threads/calls.rs`), committed with the row's `running` | `admitted_by = "person"` is the model's `gated`; any policy name is not |
+| `Starts(g)` | `tool.started` without `attempt` | `Threads::execute` (`threads/calls.rs`), committed with the row's `running` | `admitted_by = "person"` is the model's `gated`; any policy name is not. Since step 3 it carries `class` (inside or outside), so a call's kind is known even when it was never held |
 | `Refused(g)` | `tool.denied` with `rule`, then `tool.result` with `denied` | `calls::refuse_by_rule`, called from `execute` | the call was `proposed` or `approved` |
 | `ReplayRefused(g)` | the same two events | `calls::refuse_by_rule`, called from `run_again` | the call was `running` |
 | `RunsAgain(g)` | `tool.replayed`, then `tool.started` with `attempt` | `Threads::run_again` (`threads/calls.rs`) | the only writer of `tool.replayed` |

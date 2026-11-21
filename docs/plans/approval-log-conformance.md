@@ -3,7 +3,8 @@
 **Status:** step 0 built 2026-11-21 (see [Step 0 as built](#step-0-as-built)); step 1,
 the event map, written 2026-11-21 as
 [approval-flow-events.md](../formal/approval-flow-events.md); step 2, the trace spec,
-built 2026-11-21 (see [Step 2 as built](#step-2-as-built)); steps 3 to 5 not
+built 2026-11-21 (see [Step 2 as built](#step-2-as-built)); step 3, the known
+journals, run 2026-11-21 (see [Step 3 as run](#step-3-as-run)); steps 4 and 5 not
 started. Written from `feat/integration-candidate` at `bbd955ce` (PR #19
 merged).
 
@@ -227,4 +228,38 @@ Real exports (step 4) carry both.
 
 **Not done here:** an `admitted_by` policy is checked only as person or not; a rule
 change is an unseen step, since audit rows are not in the export.
+
+## Step 3 as run
+
+2026-11-21. The known journals and what each must do are in
+[`docs/formal/traces/README.md`](../formal/traces/README.md): the fixture and one
+hand-written cancel must pass; seven altered journals must fail.
+
+**Two bad journals passed at first.** Both got through because the checker knew less
+than the Rust replay does:
+
+- `bad-outside-call-on-a-policy`: with no `tool.pending`, nothing in the journal said
+  `deploy` leaves the machine, so the checker let it be a write that runs on `auto`.
+  Fixed in the code: `tool.started` now journals the call's `class`, in `execute` and
+  `run_again` (`threads/calls.rs`), and the converter narrows a call's kind by it. The
+  fixture's four `tool.started` events gain `class`.
+- `bad-start-for-other-arguments`: the converter did not compare an event's tool and
+  arguments with the proposal. It now does, as `replay` in `tests/approval_path.rs`
+  does, and fails the journal before TLC (exit 1).
+
+**Runs**, after the fixes:
+
+- `scripts/approval-conform.sh` on each: both good journals PASS; all seven bad ones
+  FAIL, each at the reply and line the README lists.
+- `python3 -m unittest scripts/test_approval_trace.py`: 18 passed.
+- fcnest (Linux, `-j 1`, Postgres and the test sshd): `approval_path` 11 passed,
+  `tool_replay` 7 passed.
+- Red proof for the field, by hand: with the two `class` lines taken out of
+  `calls.rs`, `a_real_runs_journal_is_the_recorded_one` failed (exit 101, "journals
+  these calls differently from the recording"); with them back, it passed. No
+  `tests/mutations/` entry was added for it.
+
+**Still not covered:** a journal with a lost-access reattach, a replay, a recovery or
+a reconciliation. The fixture has none, and none was written by hand. Real exports
+(step 4) are where those should come from.
 

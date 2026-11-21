@@ -8,12 +8,13 @@
 # JOURNAL is what scripts/approval_trace.py reads. A reply is accepted when TLC
 # finds a behaviour that matches all its lines, which TLC reports as a violation
 # of TraceNotDone. A reply no behaviour matches is rejected, with the most lines
-# any behaviour matched. Exit 1 when a reply is rejected, 2 when the journal is
-# refused (outside the model), 3 when TLC could not give an answer.
+# any behaviour matched. Exit 1 when a reply is rejected or an event is not for
+# the call proposed, 2 when the journal is refused (outside the model), 3 when
+# TLC could not give an answer.
 set -uo pipefail
 
 journal="${1:-}"
-[[ -n "${journal}" && -f "${journal}" ]] || { sed -n '2,12p' "$0"; exit 2; }
+[[ -n "${journal}" && -f "${journal}" ]] || { sed -n '2,13p' "$0"; exit 2; }
 # Absolute, since the rest runs from the repository root.
 journal="$(cd "$(dirname "${journal}")" && pwd)/$(basename "${journal}")"
 shift
@@ -23,13 +24,20 @@ max_unseen=1
 case "${1:-}" in
   --max-unseen) max_unseen="${2:?--max-unseen needs a number}" ;;
   "") ;;
-  *) sed -n '2,12p' "$0"; exit 2 ;;
+  *) sed -n '2,13p' "$0"; exit 2 ;;
 esac
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/approval-conform.XXXXXX")" || exit 3
 trap 'rm -rf "${work}"' EXIT
 
-python3 scripts/approval_trace.py "${journal}" "${work}" --max-unseen "${max_unseen}" >"${work}/replies" || exit $?
+python3 scripts/approval_trace.py "${journal}" "${work}" --max-unseen "${max_unseen}" >"${work}/replies"
+converted=$?
+if ((converted == 1)); then
+  echo "FAIL  journal: an event is not for the call that was proposed (above)"
+  exit 1
+elif ((converted != 0)); then
+  exit "${converted}"
+fi
 
 rejected=0
 broken=0

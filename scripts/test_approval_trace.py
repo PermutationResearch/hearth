@@ -52,7 +52,7 @@ class FixtureTests(unittest.TestCase):
     def test_kinds_narrow_by_what_the_events_say(self):
         self.assertEqual(
             [r.kinds for r in self.found],
-            [[{"write", "outside"}], [{"read"}], [{"read", "write", "outside"}], [{"read", "write"}], [{"outside"}], [{"write", "outside"}]],
+            [[{"write"}], [{"read"}], [{"read", "write", "outside"}], [{"read", "write"}], [{"outside"}], [{"write"}]],
         )
 
     def test_a_held_line_keeps_its_mode(self):
@@ -113,6 +113,28 @@ class RefusalTests(unittest.TestCase):
             ["tool.approved", {"call_id": "c1"}],
             ["tool.started", {"call_id": "c1", "admitted_by": "person", "replay": "safe"}],
         ], "no kind allows")
+
+
+class ContradictionTests(unittest.TestCase):
+    def test_a_start_for_other_arguments_than_proposed(self):
+        journal = [
+            ["assistant.message", {"tool_calls": [{"id": "c1", "name": "deploy", "arguments": '{"env": "prod"}'}]}],
+            ["tool.started", {"call_id": "c1", "tool": "deploy", "arguments": {"env": "staging"}, "admitted_by": "person"}],
+        ]
+        with self.assertRaisesRegex(approval_trace.Contradicts, "not for the call c1"):
+            approval_trace.replies(journal)
+
+    def test_a_start_of_another_tool_than_proposed(self):
+        journal = [reply(("c1", "read_file")), ["tool.started", {"call_id": "c1", "tool": "bash", "admitted_by": "auto"}]]
+        with self.assertRaisesRegex(approval_trace.Contradicts, "not for the call c1"):
+            approval_trace.replies(journal)
+
+    def test_a_start_names_its_class(self):
+        found, _ = approval_trace.replies([
+            reply(("c1", "deploy")),
+            ["tool.started", {"call_id": "c1", "class": "outside", "replay": "never", "admitted_by": "auto"}],
+        ])
+        self.assertEqual(found[0].kinds, [{"outside"}], "outside and never replaying is only an outside call")
 
 
 class CommandTests(unittest.TestCase):
