@@ -2,7 +2,8 @@
 
 **Status:** step 0 built 2026-11-21 (see [Step 0 as built](#step-0-as-built)); step 1,
 the event map, written 2026-11-21 as
-[approval-flow-events.md](../formal/approval-flow-events.md); steps 2 to 5 not
+[approval-flow-events.md](../formal/approval-flow-events.md); step 2, the trace spec,
+built 2026-11-21 (see [Step 2 as built](#step-2-as-built)); steps 3 to 5 not
 started. Written from `feat/integration-candidate` at `bbd955ce` (PR #19
 merged).
 
@@ -185,3 +186,45 @@ two Rust files: clean.
 
 **Not run:** clippy (fcnest had 3.4 GB free, too little for a separate check build),
 the rest of the `hearth-control` suites, and the console tests.
+
+## Step 2 as built
+
+2026-11-21. Model commit `70105f1f`; trace spec, converter and runner in the commit
+after it.
+
+- **Model** (`ApprovalFlow.tla`): `Finish` journals `cancelled` per unstarted call;
+  `Reattached` and `MarkedUncertain` journal `reattached`; new action
+  `ReattachLosesAccess`; new invariant `CancelledRowIsJournaled`. The turn-end red
+  proof's patch was rebased onto the new `Finish`. TLC on `ApprovalFlow.cfg`:
+  12,675,998 distinct states, no error. The `approval-flow-*` red proofs were not
+  replayed.
+- **Trace spec** (`TraceApprovalFlow.tla`): extends the model. Each step's journal
+  records, then its turn event, must be the next lines of the trace; a step with no
+  line counts as unseen, at most `MaxUnseen` in a row. TLC reports acceptance as a
+  violation of `TraceNotDone`.
+- **Converter** (`scripts/approval_trace.py`, tests in
+  `scripts/test_approval_trace.py`): cuts a journal into model replies, maps events
+  as `approval-flow-events.md` says, narrows each call's kind from its events, and
+  refuses what the model does not cover.
+- **Runner** (`scripts/approval-conform.sh JOURNAL [--max-unseen K]`): PASS or FAIL
+  per reply, with the first line no behaviour matched.
+
+**Runs**, on macOS with TLC 1.7.4:
+
+- `python3 -m unittest scripts/test_approval_trace.py`: 15 passed.
+- The fixture `approval_path_journal.json`: all 6 replies PASS at `MaxUnseen` 1,
+  2 and 3. At 0, five replies FAIL (a rule set before the turn, or the call reaching
+  the machine, is an unseen step), so the default is 1.
+- One bad journal as a first check (step 3 does this properly): the fixture without
+  c5's `tool.approved` FAILs reply 5 at the gated `started`.
+- A cancel-while-waiting journal with turn events: PASS; the same without
+  `turn.cancel_requested`: FAIL at the first `cancelled`.
+
+**What the fixture cannot show.** Its recording (`recorded()` in
+`tests/approval_path.rs`) keeps neither turn events nor `reconciliation_required`,
+so its replies are checked with turn steps unseen and every result's `rec` false.
+Real exports (step 4) carry both.
+
+**Not done here:** an `admitted_by` policy is checked only as person or not; a rule
+change is an unseen step, since audit rows are not in the export.
+

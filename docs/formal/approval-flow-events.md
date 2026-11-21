@@ -25,6 +25,7 @@ Every action is in exactly one class:
 | `GivesUp(g)` | `tool.result` with `state = "failed"` | `resolve_calls` through `call_result` | the call was `running` and the journal already holds `MaxReplays` `tool.replayed` for it |
 | `MarkedUncertain(g)` | `tool.result` with `state = "uncertain"` and `reconciliation_required`; first `tool.reattached` with `found = "lost"` if the call was detached | `resolve_calls` through `call_result`; `Threads::reattach` | the call was `running` when a later generation found it |
 | `Reattached(g)` | `tool.reattached` with `found = "ended"`, then `tool.result` with `done` or `failed` | `Threads::reattach`, then `finish_call` | the only writer of `tool.reattached` |
+| `ReattachLosesAccess(g)` | `tool.result` with `state = "failed"`, no `tool.reattached` | `Threads::reattach` through `call_result` | the call was `running`, a write, and the starter had lost access; added to the model in step 2 |
 | `Approves(c)` | `tool.approved` | `Threads::decide` (`threads/mod.rs`) | the only writer |
 | `Denies(c)` | `tool.denied` with `session` and no `rule`, written by a person, then `tool.result` with `denied` | `Threads::decide` | no `rule` and a person as actor |
 | `Answers(c)`, answered | `tool.answered`, then `tool.result` with `done` | `Threads::answer` (`threads/questions.rs`) | the only writer of `tool.answered` |
@@ -67,22 +68,32 @@ whose effect the journal records. So an unseen step cannot stand in for a missin
 
 ## Where the model and the code differ
 
-Found while making this map. Step 2 has to settle each one, by changing the model or
-by mapping around it, and say which.
+Found while making this map, and settled in step 2 (model commit `70105f1f`, trace
+spec `TraceApprovalFlow.tla`). How each was settled follows it.
 
 1. **`Finish` journals no cancel.** Since step 0 the code writes `tool.cancelled` for
    each call a turn's end cancels. The model's `Finish` appends only the `uncertain`
    results. The model needs a `cancelled` event there.
+   *Settled:* the model's `Finish` now journals a `cancelled` record per unstarted call
+   before the `uncertain` results, and `CancelledRowIsJournaled` holds.
 2. **`tool.reattached` is not in the model.** The code writes it before the result
    when it collects a detached call. The model's `Reattached` and `MarkedUncertain`
    append only the result. Either add the event to the model or let the trace consume
    `tool.reattached` as part of the next step.
+   *Settled:* in the model. `Reattached` journals `reattached` then its result;
+   `MarkedUncertain` may journal `reattached` first for a write.
 3. **The model's journal has no turn events.** It is "restricted to tool-call events".
    The `turn.*`, `turn.cancel_requested` and `thread.mode` rows map to changes of
    `thread`, `cancelReq` and `mode`, not to journal entries.
+   *Settled:* by mapping. The trace spec gives each action the turn event it leaves
+   (`Mark`), after its journal records, when the export kept turn events.
 4. **`reattach` can end a run on lost access** with a `failed` result and no
    `tool.reattached`. The model reaches that state only through `Reattached` and then
    `AccessEnds`. Check whether that order is what the journal shows.
+   *Settled:* in the model, with `ReattachLosesAccess`. No journal with this path has
+   been checked yet.
 5. **`Recovers` on a blocked thread writes no `turn.resumed`.** Blocked threads are
    outside the model ("legacy execution-blocked threads" in the README), so a trace
    containing one should be refused, not explained.
+   *Settled:* `scripts/approval_trace.py` refuses a journal with an execution-blocked or
+   budget stop.
