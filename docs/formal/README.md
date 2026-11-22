@@ -69,6 +69,12 @@ runs TLC on each reply. The gate runs every journal with a known answer
 bash scripts/gate-approval-conform.sh --quick
 ```
 
+Before a push, `.githooks/pre-push` runs the same quick gate on each pushed commit
+that changes the checker, the model or its journals
+(`scripts/approval-conform-pre-push.sh`), in a temporary worktree of that commit. A
+push changing only `threads/mod.rs` runs the converter's tests. The full gate, whose
+red proofs patch files, is left to a person.
+
 The known journals are the recorded fixture, harness journals from nine tests, and
 eleven bad journals that must fail at a known line ([traces/README.md](traces/README.md)).
 No production journal has been checked: the live instance runs a build older than the
