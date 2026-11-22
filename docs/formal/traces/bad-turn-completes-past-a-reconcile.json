@@ -1,0 +1,89 @@
+[
+ {
+  "actor_kind": "user",
+  "kind": "thread.created",
+  "payload": {
+   "mode": "auto"
+  },
+  "seq": 1
+ },
+ {
+  "actor_kind": "user",
+  "kind": "user.message",
+  "payload": {},
+  "seq": 2
+ },
+ {
+  "actor_kind": "system",
+  "kind": "turn.started",
+  "payload": {},
+  "seq": 3
+ },
+ {
+  "actor_kind": "system",
+  "kind": "context.request",
+  "payload": {},
+  "seq": 4
+ },
+ {
+  "actor_kind": "system",
+  "kind": "assistant.message",
+  "payload": {
+   "tool_calls": [
+    {
+     "arguments": "{\"command\":\"echo ran >> runs.log; sleep 3005\",\"timeout_secs\":600}",
+     "id": "u1",
+     "name": "bash"
+    }
+   ]
+  },
+  "seq": 5
+ },
+ {
+  "actor_kind": "system",
+  "kind": "tool.started",
+  "payload": {
+   "admitted_by": "auto",
+   "arguments": {
+    "command": "echo ran >> runs.log; sleep 3005",
+    "timeout_secs": 600
+   },
+   "call_id": "u1",
+   "class": "inside",
+   "replay": "never",
+   "tool": "bash"
+  },
+  "seq": 6
+ },
+ {
+  "actor_kind": "system",
+  "kind": "turn.resumed",
+  "payload": {
+   "reason": "the previous run lease expired"
+  },
+  "seq": 7
+ },
+ {
+  "actor_kind": "system",
+  "kind": "tool.result",
+  "payload": {
+   "call_id": "u1",
+   "reconciliation_required": true,
+   "state": "uncertain",
+   "tool": "bash"
+  },
+  "seq": 8
+ },
+ {
+  "actor_kind": "system",
+  "kind": "changes.snapshot",
+  "payload": {},
+  "seq": 9
+ },
+ {
+  "actor_kind": "system",
+  "kind": "turn.completed",
+  "payload": {},
+  "seq": 10
+ }
+]

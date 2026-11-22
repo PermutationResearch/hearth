@@ -4,9 +4,9 @@
 the event map, written 2026-11-21 as
 [approval-flow-events.md](../formal/approval-flow-events.md); step 2, the trace spec,
 built 2026-11-21 (see [Step 2 as built](#step-2-as-built)); step 3, the known
-journals, run 2026-11-21 (see [Step 3 as run](#step-3-as-run)); step 4 started
-and waits on a decision, since no real journal in the current shape exists (see
-[Step 4 so far](#step-4-so-far)); step 5 not started. Written from
+journals, run 2026-11-21 (see [Step 3 as run](#step-3-as-run)); step 4 run
+2026-11-21 on harness journals, as the owner chose (see [Step 4 as run](#step-4-as-run));
+step 5 not started. Written from
 `feat/integration-candidate` at `bbd955ce` (PR #19
 merged).
 
@@ -46,7 +46,8 @@ Taken 2026-11-21.
    once the gate has shown it rejects the four altered journals.
    *Correction (step 4):* `export_journal.rs` is the receipt log of heartbox file
    exports, not a journal export. The heartbox journals that exist are the two
-   recorded in `docs/verification/`; see [Step 4 so far](#step-4-so-far).
+   recorded in `docs/verification/`, both too old to check. The owner chose journals
+   from the test harness instead; see [Step 4 as run](#step-4-as-run).
 3. **Base branch: `feat/integration-candidate`**, as for PR #19. Not main.
 
 ## What to build
@@ -268,10 +269,10 @@ than the Rust replay does:
 a reconciliation. The fixture has none, and none was written by hand. Real exports
 (step 4) are where those should come from.
 
-## Step 4 so far
+## Step 4 as run
 
-2026-11-21. Stopped for a decision: no real journal written by the current code
-exists to check.
+2026-11-21. No real journal written by the current code existed to check, so the
+owner chose the first option below: journals from the test harness.
 
 **What was looked for.** The plan named `crates/hearth-cli/src/heartbox/export_journal.rs`
 as the source, without checking it; it is the receipt log of heartbox file exports
@@ -295,7 +296,7 @@ writer: a rule's refusal must be written by the system and a person's denial by 
 user. Converter tests: 22 passed. Every known journal of step 3 still gives its
 known answer.
 
-**Options for the source** (the owner's call):
+**Options for the source** (the owner chose 1):
 
 1. Journals from the current control plane in the test harness (real Postgres, HTTP
    API, real SSH tools, a scripted model), written as full rows, for the paths no
@@ -305,4 +306,29 @@ known answer.
    through `GET /api/v1/threads/{id}/events`. Touches the live service.
 3. Check the old journals with `admitted_by` unknown, letting a start be gated or
    not. Weaker: it cannot catch a start a person never approved.
+
+**Harness journals.** Nine existing tests in `thread_tools.rs` and `detached_calls.rs`
+now call `World::export_journal`, which writes their journal only when
+`HEARTH_APPROVAL_JOURNALS` is set. Run in fcnest, they wrote the nine journals in
+[`docs/formal/traces/harness/`](../formal/traces/harness/). They cover recovery, a
+replay, a replay given up at the limit, a replay refused by a new deny rule,
+reconcile endings, detached calls collected and lost, a cancel racing recovery, and
+an uncertain call held for a person when issued again.
+
+**Runs:**
+
+- fcnest (Linux, `-j 1`): `thread_tools` 43 passed (the filter did not apply, so all
+  ran); `detached_calls`' three tests passed, run by name. Mac disk stayed at 4.3 to
+  4.4 GiB free, under a guard set to stop the build at 1.5 GiB.
+- All nine harness journals PASS at `MaxUnseen` 1.
+- Four bad journals made from them FAIL where each goes wrong: a replay with no
+  recovery, a write run again, a read given up after one replay, a turn completing
+  past a reconcile ([traces README](../formal/traces/README.md)).
+- Across all 22 journals (11 good, 11 bad), each gives its known answer.
+- Converter tests: 23 passed. Building one bad journal by hand repeated two `seq`
+  numbers and reordered it; the converter now refuses a journal that repeats a
+  `seq`.
+
+**Still not covered:** a lost-access reattach (`ReattachLosesAccess`), which no test
+drives, and production traffic, which waits for a redeploy (option 2).
 

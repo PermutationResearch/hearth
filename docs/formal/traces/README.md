@@ -21,6 +21,11 @@ bash scripts/approval-conform.sh docs/formal/traces/bad-start-without-approval.j
 | `bad-cancel-of-a-running-call.json` | FAIL reply 1, line 2 | a turn's end cancels c1 after it started |
 | `bad-result-without-start.json` | FAIL reply 1, line 1 | c1 has a result and no start |
 | `bad-cancel-without-request.json` | FAIL reply 1, line 2 | a waiting call is cancelled with no `turn.cancel_requested` |
+| `bad-replay-without-recovery.json` | FAIL reply 1, line 2 | a read runs again with no `turn.resumed` before it |
+| `bad-write-run-again-after-a-restart.json` | FAIL reply 1, line 3 | a write cut short by a restart runs again |
+| `bad-read-given-up-too-soon.json` | FAIL reply 1, line 6 | a read is given up after one replay, not two |
+| `bad-turn-completes-past-a-reconcile.json` | FAIL reply 1, line 4 | a turn completes after a result that needs reconciling |
+| `harness/*.json` (9) | PASS | nowhere: see below |
 
 How they were made:
 
@@ -33,6 +38,31 @@ How they were made:
   `a_cancelled_turn_journals_each_call_it_never_started` checks, with the turn events
   the fixture's recording drops. `bad-cancel-without-request` is it without
   `turn.cancel_requested`.
+- The last four `bad-` journals are harness journals (below) altered at one point:
+  a `turn.resumed` removed; a write's uncertain result replaced by a replay; one
+  replay of three removed; a reconcile ending replaced by `turn.completed`. Their
+  rows keep unique `seq` numbers; the converter refuses a journal that repeats one.
+
+## Harness journals
+
+`harness/` holds the journals of nine existing tests, written by the current control
+plane (real Postgres, HTTP API, SSH tools; a scripted model). They cover what the
+fixture does not: recovery (`turn.resumed`), a replay, a replay given up at the
+limit, a replay refused by a deny rule that arrived meanwhile, reconcile endings,
+detached calls collected and lost, a cancel racing recovery, and an uncertain call
+issued again and held for a person. A lost-access reattach is still not covered: no
+test drives it.
+
+Each test calls `World::export_journal` (`crates/hearth-control/tests/common/agent.rs`),
+which writes nothing unless `HEARTH_APPROVAL_JOURNALS` names a directory. It keeps
+rows' `seq`, kind and writer, and only the payload fields the check reads, never
+outputs or texts. To write them again (fcnest):
+
+```sh
+bash scripts/lima-dev.sh shell env HEARTH_APPROVAL_JOURNALS=/home/cno.guest/approval-journals cargo test --locked --offline -j 1 -p hearth-control --test thread_tools -- --test-threads=1
+```
+
+and the same with `--test detached_calls`, then copy the files out with `limactl copy`.
 
 When the fixture changes, the journals made from it change with it. Only the call
 each one alters differs from the fixture.

@@ -150,6 +150,12 @@ class ExportFormatTests(unittest.TestCase):
         self.assertTrue(known)
         self.assertEqual([line["k"] for line, _ in found[0].lines], ["started"])
 
+    def test_a_repeated_seq_is_refused(self):
+        rows = self.rows()
+        rows[0]["seq"] = 2
+        with self.assertRaisesRegex(approval_trace.Refused, "repeats a seq"):
+            approval_trace.replies(rows)
+
     def test_a_file_of_threads_is_one_journal_per_thread(self):
         document = [{"thread": {"id": "aaaaaaaa-1"}, "events": self.rows()}, {"thread": {"id": "bbbbbbbb-2"}, "events": []}]
         self.assertEqual([label for label, _ in approval_trace.threads(document)], ["aaaaaaaa", "bbbbbbbb"])

@@ -104,6 +104,9 @@ def threads(document):
 def events(journal):
     """(kind, payload, actor_kind or None), in journal order."""
     if journal and all(isinstance(e, dict) and "seq" in e for e in journal):
+        seqs = [e["seq"] for e in journal]
+        if len(set(seqs)) != len(seqs):
+            raise Refused("the journal repeats a seq, so its order is unknown")
         journal = sorted(journal, key=lambda e: e["seq"])
     for entry in journal:
         if isinstance(entry, dict):
