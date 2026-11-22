@@ -6,7 +6,8 @@ the event map, written 2026-11-21 as
 built 2026-11-21 (see [Step 2 as built](#step-2-as-built)); step 3, the known
 journals, run 2026-11-21 (see [Step 3 as run](#step-3-as-run)); step 4 run
 2026-11-21 on harness journals, as the owner chose (see [Step 4 as run](#step-4-as-run));
-step 5 not started. Written from
+step 5, the gate, built 2026-11-21 (see [Step 5 as built](#step-5-as-built)). All
+steps are done; merging is the last stop point. Written from
 `feat/integration-candidate` at `bbd955ce` (PR #19
 merged).
 
@@ -157,7 +158,9 @@ untested here, so it should not be the gate.
 - The fixture journal passes; the four altered journals and the one missing
   `tool.started` fail, with output recorded.
 - At least one heartbox export was checked, with its hash and result recorded
-  either way.
+  either way. *Met differently:* both recorded heartbox journals were checked and
+  refused as too old (hashes in Step 4); harness journals, the owner's choice, were
+  checked instead.
 - The gate script exists and is documented in `docs/formal/README.md`. That README's
   "nothing checks that they still agree" line is updated to say exactly what is now
   checked and what is still not.
@@ -331,4 +334,38 @@ an uncertain call held for a person when issued again.
 
 **Still not covered:** a lost-access reattach (`ReattachLosesAccess`), which no test
 drives, and production traffic, which waits for a redeploy (option 2).
+
+## Step 5 as built
+
+2026-11-21. `scripts/gate-approval-conform.sh` prints PASS or FAIL for:
+
+- the converter's tests;
+- every journal under `docs/formal/traces` having an expected answer in
+  `docs/formal/traces/expected.tsv`;
+- each known journal giving that answer. A bad journal must fail at its listed reply
+  and line, or before TLC where listed, not anywhere;
+- without `--quick`, the red proofs `tests/mutations/approval-conform-*`: a start's
+  arguments not compared with the proposal, its `class` ignored, a person's approval
+  not read as gated, and the model's turn end not journaling cancels.
+
+`docs/formal/README.md` now says what checks the model against the code (journals,
+for the paths they take) and what does not (the crate directly, production
+journals, a lost-access reattach). `docs/verification/approval-path.md`'s Trusted
+entry for the model says the same, and `docs/decisions/approval-flow-spec.md` has a
+dated entry with the decisions.
+
+**Runs**, on macOS on the committed tree:
+
+- `scripts/gate-approval-conform.sh --quick`: 24 PASS, about 58 s.
+- `scripts/gate-approval-conform.sh`: 25 PASS, exit 0, 1 min 37 s. Red proofs: 4 of
+  4 caught. Its first run failed: the argument defect, `if False and A or B`, still
+  raised on `B`, so it changed nothing and survived. Replaced by a defect that drops
+  the raise, it is caught.
+- The unseen-step cap has no red proof: raising `MaxUnseen` to 50 rejects every bad
+  journal still. The model's bounds on generations and admin changes already limit
+  unseen steps, and with turn events known an unseen step cannot stand in for a line.
+
+**Not done:** checking production journals (needs the live instance redeployed with
+this branch), a journal with a lost-access reattach (no test drives it), and wiring
+the gate into `scripts/check-before-push.sh`.
 

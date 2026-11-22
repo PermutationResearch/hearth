@@ -59,6 +59,17 @@ been replayed.
 each call a turn's end cancels gets a `tool.cancelled` event before the turn's own end.
 The defect keeps the cancel and drops the events, which is how it was before.
 
+## Approval trace check — 2026-11-21
+
+`tests/mutations/approval-conform-*` patch the trace check
+(`scripts/approval_trace.py`) or the model, and each check runs one known journal
+through `scripts/approval-conform.sh`: TLC on the Mac, no VM. The defects: a start's
+arguments not compared with the proposal; its `class` ignored; a person's approval not
+read as the model's gated start; the model's turn end not journaling cancels.
+`scripts/gate-approval-conform.sh` replays them. On 2026-11-21 all four were caught
+on the committed tree. The first version of the argument defect did nothing
+(`if False and A or B` still raised on `B`) and survived; it was replaced.
+
 ## Approval-flow model — 2026-11-05
 
 `tests/mutations/approval-flow-*` patch `docs/formal/ApprovalFlow.tla`, not Hearth's

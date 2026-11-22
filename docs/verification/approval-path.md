@@ -98,7 +98,9 @@ Neither proved nor tested here:
 - **Holding a permit is not checked at run time.** It is a parameter. That nothing
   else builds one rests on Rust's privacy and on the test above for `persons_own`.
 - **The TLA+ model** (`docs/formal/ApprovalFlow.tla`) describes the same path and is
-  checked by TLC. Nothing compares it with this crate.
+  checked by TLC. Nothing compares it with this crate directly. Journals the control
+  plane writes are checked against it (`scripts/gate-approval-conform.sh`), which
+  covers the paths those journals take and no others.
 - **The model gateway** whose budget hold is tested is built only in tests; nothing
   mounts it in the running control plane.
 
