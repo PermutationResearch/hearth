@@ -29,6 +29,8 @@ Host Protocol socket and MCP all carry the same `Via`.
 |---|---|---|
 | Read, list, attach | yes | yes |
 | Deny a tool call or provider permission | yes: it only reduces authority | yes |
+| Reject a fleet landing | yes: it only reduces authority | yes |
+| Approve a fleet landing | no | yes |
 | Approve a tool call or provider permission | no, prints a decision link | yes |
 | Answer a question | no, prints a link | yes |
 | Switch a thread to auto, start a thread in auto | no, prints a link | yes (*) |
@@ -95,3 +97,22 @@ Every audit row made by a person's session names it (`detail.session`: `web` or
 - Scripts and smoke tests that create machines or approve with `hearth` need a
   browser session instead.
 - A console form that asks for `auto` can send a person to sign in, and they retry.
+
+## 2026-11-22: fleet landings and heartbox imports
+
+Found while drafting an approval inbox: two decisions had no browser check on the
+path from their route to their decision, and were not in the table above.
+
+- **Fleet landing** (`fleet/store.rs` `decide_review`): any person with editor or
+  owner access could approve, through any `Via`. The owner decided it needs a
+  browser. Approving now calls `require_browser`; rejecting stays open to a token,
+  like denying a tool call, since it only takes authority away. Test:
+  `a_cli_token_may_reject_a_landing_but_not_approve_one` (`tests/fleet_store.rs`).
+- **Heartbox import** (`heartbox/publisher.rs` `import`, also reachable as the
+  `heartbox_import` MCP tool and `hearth heartbox import`): a token holder,
+  including an agent with the MCP tool, can publish a reviewed package into a
+  project. The owner decided it needs a browser. **Not enforced yet**: no console
+  page can import a review, so the check would leave no way to import at all. It
+  needs a way to decide in a browser first (a decision link, as tool calls have,
+  or a review page), then the check.
+
