@@ -1,0 +1,23 @@
+# journal	expected answer (pass, or fail with the reply and line no behaviour matched, or fail journal: before TLC)
+crates/hearth-control/tests/fixtures/approval_path_journal.json	pass
+docs/formal/traces/good-cancel-while-waiting.json	pass
+docs/formal/traces/harness/a_call_cut_short_by_a_restart_is_uncertain_and_never_run_again.json	pass
+docs/formal/traces/harness/a_call_killed_while_no_control_plane_ran_is_uncertain.json	pass
+docs/formal/traces/harness/a_call_left_running_when_a_cancel_beats_recovery_is_uncertain_and_the_next_turn_knows.json	pass
+docs/formal/traces/harness/a_call_that_finished_while_no_control_plane_ran_is_collected.json	pass
+docs/formal/traces/harness/a_call_the_machine_has_no_record_of_is_uncertain_and_not_launched.json	pass
+docs/formal/traces/harness/a_read_cut_short_by_a_restart_runs_again_and_the_turn_goes_on.json	pass
+docs/formal/traces/harness/a_read_cut_short_by_a_restart_stops_when_a_deny_rule_arrived_meanwhile.json	pass
+docs/formal/traces/harness/a_read_cut_short_every_time_is_given_up_without_reconciliation.json	pass
+docs/formal/traces/harness/an_uncertain_call_issued_again_later_waits_for_a_person_even_in_auto.json	pass
+docs/formal/traces/bad-start-without-approval.json	fail reply-05 line 2
+docs/formal/traces/bad-outside-call-on-a-policy.json	fail reply-05 line 1
+docs/formal/traces/bad-write-started-twice.json	fail reply-06 line 2
+docs/formal/traces/bad-start-for-other-arguments.json	fail journal
+docs/formal/traces/bad-cancel-of-a-running-call.json	fail reply-01 line 2
+docs/formal/traces/bad-result-without-start.json	fail reply-01 line 1
+docs/formal/traces/bad-cancel-without-request.json	fail reply-01 line 2
+docs/formal/traces/bad-replay-without-recovery.json	fail reply-01 line 2
+docs/formal/traces/bad-write-run-again-after-a-restart.json	fail reply-01 line 3
+docs/formal/traces/bad-read-given-up-too-soon.json	fail reply-01 line 6
+docs/formal/traces/bad-turn-completes-past-a-reconcile.json	fail reply-01 line 4
