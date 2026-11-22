@@ -3,9 +3,10 @@
 
     python3 scripts/approval_trace.py JOURNAL OUT_DIR [--max-unseen K]
 
-JOURNAL is JSON: a list of [kind, payload] pairs, or of {"kind", "payload"}
-objects, in journal order (crates/hearth-control/tests/fixtures/
-approval_path_journal.json is one). For each model reply that proposed tool
+JOURNAL is JSON: a list of [kind, payload] pairs (crates/hearth-control/tests/
+fixtures/approval_path_journal.json), or of thread_events rows ({"seq", "kind",
+"payload", "actor_kind", ...}, put in seq order), or a list of threads each with
+its "events" (a heartbox evidence file). Each thread is checked on its own. For each model reply that proposed tool
 calls, OUT_DIR/reply-NN/ gets ApprovalTraceData.tla (the reply's lines) and
 run.cfg (TLC's configuration). scripts/approval-conform.sh runs TLC on them.
 
@@ -93,16 +94,26 @@ def arguments(value):
     return value
 
 
+def threads(document):
+    """(label, events) per thread: a file of threads, or one journal."""
+    if document and all(isinstance(t, dict) and "events" in t for t in document):
+        return [(str((t.get("thread") or {}).get("id", i))[:8], t["events"]) for i, t in enumerate(document)]
+    return [("", document)]
+
+
 def events(journal):
+    """(kind, payload, actor_kind or None), in journal order."""
+    if journal and all(isinstance(e, dict) and "seq" in e for e in journal):
+        journal = sorted(journal, key=lambda e: e["seq"])
     for entry in journal:
         if isinstance(entry, dict):
-            yield entry["kind"], entry.get("payload") or {}
+            yield entry["kind"], entry.get("payload") or {}, entry.get("actor_kind")
         else:
             kind, payload = entry
-            yield kind, payload or {}
+            yield kind, payload or {}, None
 
 
-def tool_line(reply, kind, payload):
+def tool_line(reply, kind, payload, actor=None):
     call_id = payload.get("call_id")
     if call_id not in reply.index:
         raise Refused(f"reply {reply.number}: {kind} for {call_id!r}, not a call of this reply")
@@ -140,7 +151,11 @@ def tool_line(reply, kind, payload):
     elif kind == "tool.denied":
         if "rule" in payload and "session" in payload:
             raise Refused(f"reply {reply.number}: {call_id} denied by a rule and a person at once")
-        reply.add(record("denied", c, by="rule" if "rule" in payload else "person"))
+        by = "rule" if "rule" in payload else "person"
+        # A rule's refusal is written by the system, a person's denial by them.
+        if actor is not None and actor != {"rule": "system", "person": "user"}[by]:
+            raise Contradicts(f"reply {reply.number}: {call_id} denied by {by}, written by {actor}")
+        reply.add(record("denied", c, by=by))
     elif kind in SIMPLE:
         reply.add(record(SIMPLE[kind], c))
     else:
@@ -167,10 +182,10 @@ def turn_line(kind, payload):
 def replies(journal):
     """The journal's model replies that proposed calls, with their lines."""
     pairs = list(events(journal))
-    turn_events = any(kind.startswith("turn.") for kind, _ in pairs)
+    turn_events = any(kind.startswith("turn.") for kind, _, _ in pairs)
     found = []
     reply = None
-    for kind, payload in pairs:
+    for kind, payload, actor in pairs:
         if kind == "assistant.message":
             calls = payload.get("tool_calls") or []
             reply = Reply(len(found) + 1, calls) if calls else None
@@ -179,7 +194,7 @@ def replies(journal):
         elif kind.startswith("tool."):
             if reply is None:
                 raise Refused(f"{kind} for {payload.get('call_id')!r} outside any reply")
-            tool_line(reply, kind, payload)
+            tool_line(reply, kind, payload, actor)
         elif turn_events:
             line = turn_line(kind, payload)
             if line is not None and reply is not None:
@@ -239,14 +254,24 @@ def config(reply, turn_events, max_unseen):
 
 
 def write(journal_path, out_dir, max_unseen):
-    journal = json.loads(Path(journal_path).read_text())
-    found, turn_events = replies(journal)
     written = []
+    for label, journal in threads(json.loads(Path(journal_path).read_text())):
+        written += write_thread(journal_path, label, journal, out_dir, max_unseen)
+    return written
+
+
+def write_thread(journal_path, label, journal, out_dir, max_unseen):
+    try:
+        found, turn_events = replies(journal)
+    except (Refused, Contradicts) as why:
+        raise type(why)(f"thread {label}: {why}" if label else str(why)) from None
+    written = []
+    prefix = f"{label}-" if label else ""
     for reply in found:
         if not reply.lines:
-            print(f"reply {reply.number}: no events for {', '.join(reply.ids)}; skipped", file=sys.stderr)
+            print(f"{prefix}reply {reply.number}: no events for {', '.join(reply.ids)}; skipped", file=sys.stderr)
             continue
-        target = Path(out_dir) / f"reply-{reply.number:02d}"
+        target = Path(out_dir) / f"{prefix}reply-{reply.number:02d}"
         target.mkdir(parents=True, exist_ok=True)
         (target / "ApprovalTraceData.tla").write_text(
             data_module(reply, turn_events, Path(journal_path).name)

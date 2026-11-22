@@ -137,6 +137,40 @@ class ContradictionTests(unittest.TestCase):
         self.assertEqual(found[0].kinds, [{"outside"}], "outside and never replaying is only an outside call")
 
 
+class ExportFormatTests(unittest.TestCase):
+    def rows(self):
+        return [
+            {"seq": 3, "kind": "tool.started", "actor_kind": "system", "payload": {"call_id": "c1", "admitted_by": "auto"}},
+            {"seq": 1, "kind": "turn.started", "actor_kind": "user", "payload": {}},
+            {"seq": 2, "kind": "assistant.message", "actor_kind": "system", "payload": {"tool_calls": [{"id": "c1", "name": "bash"}]}},
+        ]
+
+    def test_rows_are_read_in_seq_order(self):
+        found, known = approval_trace.replies(self.rows())
+        self.assertTrue(known)
+        self.assertEqual([line["k"] for line, _ in found[0].lines], ["started"])
+
+    def test_a_file_of_threads_is_one_journal_per_thread(self):
+        document = [{"thread": {"id": "aaaaaaaa-1"}, "events": self.rows()}, {"thread": {"id": "bbbbbbbb-2"}, "events": []}]
+        self.assertEqual([label for label, _ in approval_trace.threads(document)], ["aaaaaaaa", "bbbbbbbb"])
+
+    def test_a_persons_denial_written_by_the_system_contradicts(self):
+        rows = [
+            {"seq": 1, "kind": "assistant.message", "actor_kind": "system", "payload": {"tool_calls": [{"id": "c1", "name": "deploy"}]}},
+            {"seq": 2, "kind": "tool.denied", "actor_kind": "system", "payload": {"call_id": "c1", "session": "web"}},
+        ]
+        with self.assertRaisesRegex(approval_trace.Contradicts, "denied by person, written by system"):
+            approval_trace.replies(rows)
+
+    def test_a_rules_refusal_written_by_a_person_contradicts(self):
+        rows = [
+            {"seq": 1, "kind": "assistant.message", "actor_kind": "system", "payload": {"tool_calls": [{"id": "c1", "name": "bash"}]}},
+            {"seq": 2, "kind": "tool.denied", "actor_kind": "user", "payload": {"call_id": "c1", "rule": {"id": 1}}},
+        ]
+        with self.assertRaisesRegex(approval_trace.Contradicts, "denied by rule, written by user"):
+            approval_trace.replies(rows)
+
+
 class CommandTests(unittest.TestCase):
     def test_writes_a_module_and_a_configuration_per_reply(self):
         with tempfile.TemporaryDirectory(prefix="hearth-approval-trace-") as out:

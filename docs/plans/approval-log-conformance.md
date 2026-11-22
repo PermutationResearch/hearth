@@ -4,8 +4,10 @@
 the event map, written 2026-11-21 as
 [approval-flow-events.md](../formal/approval-flow-events.md); step 2, the trace spec,
 built 2026-11-21 (see [Step 2 as built](#step-2-as-built)); step 3, the known
-journals, run 2026-11-21 (see [Step 3 as run](#step-3-as-run)); steps 4 and 5 not
-started. Written from `feat/integration-candidate` at `bbd955ce` (PR #19
+journals, run 2026-11-21 (see [Step 3 as run](#step-3-as-run)); step 4 started
+and waits on a decision, since no real journal in the current shape exists (see
+[Step 4 so far](#step-4-so-far)); step 5 not started. Written from
+`feat/integration-candidate` at `bbd955ce` (PR #19
 merged).
 
 Related: [the formal model](../formal/README.md),
@@ -42,6 +44,9 @@ Taken 2026-11-21.
    repeatable, and each can be recorded with its hash. A periodic export from the
    running control plane touches a live service; it can be proposed later, read-only,
    once the gate has shown it rejects the four altered journals.
+   *Correction (step 4):* `export_journal.rs` is the receipt log of heartbox file
+   exports, not a journal export. The heartbox journals that exist are the two
+   recorded in `docs/verification/`; see [Step 4 so far](#step-4-so-far).
 3. **Base branch: `feat/integration-candidate`**, as for PR #19. Not main.
 
 ## What to build
@@ -111,8 +116,8 @@ something the model forbids (a bug) or the model no longer describes the code
    at the chosen `MaxUnseen`. A checker that has not been shown to fail on a bad
    journal proves nothing.
 
-4. **Real journals.** Then run it on heartbox exports
-   (`crates/hearth-cli/src/heartbox/export_journal.rs`), recording each export's hash
+4. **Real journals.** Then run it on real journals (`thread_events` rows, as the
+   heartbox evidence in `docs/verification/` records them), recording each one's hash
    with its result. Keep only event kinds, call ids, states, `admitted_by`, `rule`
    and the writer, never arguments or results.
 
@@ -262,4 +267,42 @@ than the Rust replay does:
 **Still not covered:** a journal with a lost-access reattach, a replay, a recovery or
 a reconciliation. The fixture has none, and none was written by hand. Real exports
 (step 4) are where those should come from.
+
+## Step 4 so far
+
+2026-11-21. Stopped for a decision: no real journal written by the current code
+exists to check.
+
+**What was looked for.** The plan named `crates/hearth-cli/src/heartbox/export_journal.rs`
+as the source, without checking it; it is the receipt log of heartbox file exports
+(before and after images for undo), not a thread journal. The real `thread_events`
+journals in the repository are two heartbox runs:
+
+| Journal | sha256 | Threads | Tool calls | Result |
+| --- | --- | --- | --- | --- |
+| `docs/verification/heartbox-2026-10-25/live/evidence/real-heartbox-882e2ee6-…/journal-and-usage.json` | `b723694f…ccfe388c` | 3 | 2 | refused: `tool.started` has no `admitted_by` |
+| `docs/verification/heartbox-autonomous-wakeup-2026-10-27/final/post-wakeup-journal.json` | `28b96ec2…53572cae` | 1 | 4 | refused: `tool.started` has no `admitted_by` |
+
+Both were recorded before `admitted_by` (PR #19, 2026-11-19), `tool.cancelled`
+(step 0) and `class` on `tool.started` (step 3). Their `tool.started` events carry
+only `call_id`. The `real-model-journey` files hold per-scenario summaries with no
+call ids. The live instance's latest deploy notes (`~/.hearth-live/deploy-*`) are
+from 2026-10-31, so an export from it would lack the same fields.
+
+**Built meanwhile.** The converter reads the export format: `thread_events` rows, put
+in `seq` order, and a file of threads, each checked on its own. It checks a denial's
+writer: a rule's refusal must be written by the system and a person's denial by a
+user. Converter tests: 22 passed. Every known journal of step 3 still gives its
+known answer.
+
+**Options for the source** (the owner's call):
+
+1. Journals from the current control plane in the test harness (real Postgres, HTTP
+   API, real SSH tools, a scripted model), written as full rows, for the paths no
+   journal covers yet: a replay, a recovery, a reconciliation, a lost-access
+   reattach. No live service is touched. They are not production traffic.
+2. Redeploy the live instance with this branch, then export real threads read-only
+   through `GET /api/v1/threads/{id}/events`. Touches the live service.
+3. Check the old journals with `admitted_by` unknown, letting a start be gated or
+   not. Weaker: it cannot catch a start a person never approved.
 
