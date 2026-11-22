@@ -677,6 +677,11 @@ async fn a_call_cut_short_by_a_restart_is_uncertain_and_never_run_again() {
         "recovery must not automatically ask the model to continue uncertain work"
     );
     assert!(w.papercut("uncertain").await.is_some());
+    w.export_journal(
+        &id,
+        "a_call_cut_short_by_a_restart_is_uncertain_and_never_run_again",
+    )
+    .await;
 }
 
 /// A person's next message starts a new run, so the stop for reconciliation no
@@ -740,6 +745,11 @@ async fn an_uncertain_call_issued_again_later_waits_for_a_person_even_in_auto() 
     assert_eq!(w.call_state(&id, "u2").await, "done");
     assert_eq!(w.call_state(&id, "u3").await, "done");
     assert_eq!(std::fs::read_to_string(&log).unwrap(), "ran\nran\nran\n");
+    w.export_journal(
+        &id,
+        "an_uncertain_call_issued_again_later_waits_for_a_person_even_in_auto",
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -809,6 +819,11 @@ async fn a_call_left_running_when_a_cancel_beats_recovery_is_uncertain_and_the_n
     assert_eq!(w.settled(&id).await["state"], "idle");
     assert_eq!(w.kinds(&id).await.last().unwrap(), "turn.completed");
     assert_eq!(w.chat.requests().len(), 2);
+    w.export_journal(
+        &id,
+        "a_call_left_running_when_a_cancel_beats_recovery_is_uncertain_and_the_next_turn_knows",
+    )
+    .await;
 }
 
 /// Hold every command on the test machine that names `file` until the
@@ -994,6 +1009,11 @@ async fn a_read_cut_short_by_a_restart_runs_again_and_the_turn_goes_on() {
         w.papercut("replayed").await.is_some(),
         "replays are counted"
     );
+    w.export_journal(
+        &id,
+        "a_read_cut_short_by_a_restart_runs_again_and_the_turn_goes_on",
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -1041,6 +1061,11 @@ async fn a_read_cut_short_every_time_is_given_up_without_reconciliation() {
     );
     assert_eq!(w.results(&id).await[0]["reconciliation_required"], false);
     assert!(w.papercut("replay_limit").await.is_some());
+    w.export_journal(
+        &id,
+        "a_read_cut_short_every_time_is_given_up_without_reconciliation",
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -2680,4 +2705,9 @@ async fn a_read_cut_short_by_a_restart_stops_when_a_deny_rule_arrived_meanwhile(
         payloads(&w, &id, "tool.replayed").await.is_empty(),
         "a refused replay is not a replay"
     );
+    w.export_journal(
+        &id,
+        "a_read_cut_short_by_a_restart_stops_when_a_deny_rule_arrived_meanwhile",
+    )
+    .await;
 }

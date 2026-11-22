@@ -417,6 +417,14 @@ fn replay(journal: &[(String, Value)], specs: &[Spec]) -> Result<Vec<String>, St
                 }
                 _ => return Err(off_the_path()),
             },
+            // The turn ended before the call started. `Threads::finish`
+            // cancels it outside the typed path, as the row's trigger allows.
+            "tool.cancelled" => match open {
+                Some(Open::Proposed(_) | Open::Pending(_) | Open::Approved(_)) => {
+                    (State::Cancelled, "cancelled when the turn ended".to_owned())
+                }
+                _ => return Err(off_the_path()),
+            },
             "tool.started" => {
                 let by = payload["admitted_by"].as_str().unwrap_or_default();
                 let permit = match (open, payload["attempt"].as_i64()) {
@@ -660,6 +668,30 @@ fn a_journal_that_starts_a_call_nothing_admitted_does_not_replay() {
     );
 }
 
+#[test]
+fn a_journal_that_cancels_a_running_call_does_not_replay() {
+    let specs = specs();
+    let journal: Vec<(String, Value)> = serde_json::from_str(RECORDED).unwrap();
+    // A turn's end cancels only calls that have not started.
+    let cancelled_while_running: Vec<_> = journal
+        .iter()
+        .flat_map(|(kind, payload)| {
+            let mut events = vec![(kind.clone(), payload.clone())];
+            if kind == "tool.started" && payload["call_id"] == "c1" {
+                events.push((
+                    "tool.cancelled".to_owned(),
+                    json!({"call_id": "c1", "tool": "bash", "state": "cancelled"}),
+                ));
+            }
+            events
+        })
+        .collect();
+    assert_eq!(
+        replay(&cancelled_while_running, &specs),
+        Err("c1: tool.cancelled while running".to_owned())
+    );
+}
+
 /// One thread in `ask` under a deny and an allow rule, one in `auto`: every
 /// way a call is decided. What the control plane journals for them is the
 /// checked-in recording, and it replays to the same decisions.
@@ -738,4 +770,52 @@ async fn a_real_runs_journal_is_the_recorded_one() {
         "replaying is deterministic"
     );
     assert_eq!(first.unwrap().join("\n"), DECISIONS);
+}
+
+/// A cancel at a turn's end journals each call it cancels, the held one and
+/// the one behind it, before the turn's own end, and the journal replays.
+#[tokio::test]
+async fn a_cancelled_turn_journals_each_call_it_never_started() {
+    let w = world(
+        vec![
+            Reply::tool("d1", "deploy", json!({"env": "prod"})).and_tool(
+                "d2",
+                "read_file",
+                json!({"path": "notes.txt"}),
+            ),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("ship it", json!({})).await;
+    let thread = w.settled(&id).await;
+    assert_eq!(thread["state"], "waiting_approval", "{thread}");
+    let (status, _) = w
+        .call(
+            &w.alice,
+            "POST",
+            &format!("/api/v1/threads/{id}/cancel"),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    w.settled(&id).await;
+
+    let kinds = w.kinds(&id).await;
+    assert_eq!(
+        &kinds[kinds.len() - 3..],
+        ["tool.cancelled", "tool.cancelled", "turn.cancelled"],
+        "the cancelled calls are journaled before the turn's end: {kinds:?}"
+    );
+    let journal = recorded(w.events(&id).await);
+    assert_eq!(
+        replay(&journal, &specs()).map(|decided| decided.join("\n")),
+        Ok("\
+d1: proposed
+d2: proposed
+d1: held for a person
+d1: cancelled when the turn ended
+d2: cancelled when the turn ended"
+            .to_owned())
+    );
 }

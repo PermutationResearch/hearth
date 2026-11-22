@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Guard: a turn's end journals each call it cancels before the turn's own end
+# Runs in the Lima VM through scripts/lima-dev.sh (which syncs this tree first);
+# the test needs PostgreSQL and the test sshd.
+# A run that executes zero tests is refused, so a filter typo cannot pass.
+set -uo pipefail
+out=$(bash scripts/lima-dev.sh cargo test --locked --offline -j 1 -p hearth-control --test approval_path -- --exact a_cancelled_turn_journals_each_call_it_never_started --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

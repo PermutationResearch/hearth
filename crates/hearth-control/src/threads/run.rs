@@ -1038,17 +1038,37 @@ impl Threads {
             &[&id, &owner],
         )
         .await?;
-        tx.execute(
-            "UPDATE thread_tool_calls SET state = 'cancelled', finished_at = clock_timestamp()
-              WHERE thread_id = $1 AND state IN ('proposed', 'pending_approval', 'approved')",
-            &[&id],
-        )
-        .await?;
+        // Calls this turn will never start. Each is journaled, so the journal
+        // tells a cancelled call from one nobody touched. The model is not
+        // told: `run_messages` and `turn_entries` read no `tool.cancelled`.
+        let cancelled = tx
+            .query(
+                "WITH cancelled AS (
+                    UPDATE thread_tool_calls SET state = 'cancelled', finished_at = clock_timestamp()
+                     WHERE thread_id = $1 AND state IN ('proposed', 'pending_approval', 'approved')
+                     RETURNING call_id, tool, reply_seq, position)
+                 SELECT call_id, tool FROM cancelled ORDER BY reply_seq, position",
+                &[&id],
+            )
+            .await?;
+        let mut call_events = Vec::new();
+        for call in cancelled {
+            let call_id: String = call.get(0);
+            let tool: String = call.get(1);
+            let event = insert_event(
+                &tx,
+                id,
+                &Principal::System,
+                "tool.cancelled",
+                json!({"call_id": call_id, "tool": tool, "state": "cancelled"}),
+            )
+            .await?;
+            call_events.push(event);
+        }
         // Nothing is running this turn's calls any more, and no later turn
         // reads them (`resolve_calls` selects by run), so a row left `running`
         // here gets its result now or never. A cancel or lost access seen on
         // recovery, or an error after the call ran, all arrive here that way.
-        let mut uncertain_events = Vec::new();
         let calls = tx
             .query(
                 "WITH finished AS (
@@ -1090,7 +1110,7 @@ impl Threads {
                 },
             )
             .await?;
-            uncertain_events.push(event);
+            call_events.push(event);
         }
         if let Some(run) = &run
             && thread.execution_block_reason().is_none()
@@ -1147,7 +1167,7 @@ impl Threads {
         )
         .await?;
         tx.commit().await?;
-        for event in uncertain_events {
+        for event in call_events {
             self.publish(id, Live::Event(event));
         }
         self.publish(id, Live::Event(event));

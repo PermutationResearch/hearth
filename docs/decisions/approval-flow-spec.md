@@ -112,3 +112,22 @@ The wider files and clippy remain not run.
 **Correction to the first entry's session report:** "critic" does exist on this branch:
 `CriticVerdict` and `gate()` in `crates/hearth-control/src/improvement.rs`. The search that
 missed it used `critic\b`, which cannot match `CriticVerdict`. This model does not cover it.
+
+## 2026-11-21: Journals checked against the model
+
+Plan and runs: `docs/plans/approval-log-conformance.md` (PR #20). Decisions taken:
+
+- Each call a turn's end cancels gets its own `tool.cancelled` event, and `tool.started`
+  carries the call's `class`. Without them a journal could not tell a cancelled call
+  from an untouched one, or an outside call started on a policy from a write.
+- The model follows the code where the event map found them apart: `Finish` journals
+  cancels, `Reattached` journals `reattached`, and `ReattachLosesAccess` was added.
+- A journal is checked one model reply at a time. A step that leaves no journal line
+  is unseen, at most `MaxUnseen` = 1 in a row, the smallest the known good journals
+  need. No known bad journal depends on the cap: with it raised to 50 all are still
+  rejected, since the model's generation and admin bounds also limit unseen steps.
+- Journals come from the test harness, not production, by the owner's choice: the two
+  heartbox journals recorded in `docs/verification/` and the live instance's build
+  both predate `admitted_by`. Checking production journals waits for a redeploy.
+- The gate is `scripts/gate-approval-conform.sh`, check-only, about a minute and a
+  half on the Mac with its red proofs.

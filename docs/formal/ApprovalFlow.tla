@@ -129,15 +129,19 @@ Claim ==
     /\ alive' = alive \cup {gen + 1}
 
 \* Threads::finish (run.rs). `proposed`, `pending_approval` and `approved` rows are
-\* cancelled. A row still `running` becomes `uncertain` with its result, since no
-\* later turn would read it.
+\* cancelled, each with a `tool.cancelled` event. A row still `running` becomes
+\* `uncertain` with its result, since no later turn would read it. The cancels are
+\* journaled first, then the results, each in call order.
 Finish(ending) ==
     /\ state' = [c \in Calls |->
                     IF state[c] \in {"proposed", "pending_approval", "approved"} THEN "cancelled"
                     ELSE IF state[c] = "running" THEN "uncertain"
                     ELSE state[c]]
-    /\ journal' = journal \o SelectSeq([c \in 1..N |-> Result(c, "uncertain", TRUE)],
-                                       LAMBDA e : state[e.c] = "running")
+    /\ journal' = journal
+                  \o SelectSeq([c \in 1..N |-> Ev("cancelled", c)],
+                               LAMBDA e : state[e.c] \in {"proposed", "pending_approval", "approved"})
+                  \o SelectSeq([c \in 1..N |-> Result(c, "uncertain", TRUE)],
+                               LAMBDA e : state[e.c] = "running")
     /\ thread' = ending
     /\ owner' = 0
     /\ live' = FALSE
@@ -300,7 +304,8 @@ GivesUp(g) ==
     /\ UNCHANGED << kind, thread, owner, live, gen, alive, busy, did, mode, rule, access, cancelReq, effects, replays, admin >>
 
 \* calls.rs:106 and reattach (calls.rs:815): a detached bash is collected from the
-\* machine. It may report done only if it reached the machine.
+\* machine, journaled as `tool.reattached` before its result. It may report done
+\* only if it reached the machine.
 Reattached(g) ==
     LET c == First IN
     /\ Ready(g) /\ c # 0
@@ -309,17 +314,31 @@ Reattached(g) ==
     /\ \E st \in {"done", "failed"} :
         /\ st = "done" => effects[c] > 0
         /\ state' = [state EXCEPT ![c] = st]
-        /\ journal' = Append(journal, Result(c, st, FALSE))
+        /\ journal' = journal \o << Ev("reattached", c), Result(c, st, FALSE) >>
     /\ UNCHANGED << kind, thread, owner, live, gen, alive, busy, did, mode, rule, access, cancelReq, effects, replays, admin >>
 
-\* calls.rs:152-189: anything that may have had effects is never run again.
+\* calls.rs:152-189: anything that may have had effects is never run again. A
+\* detached write whose result was lost is journaled `tool.reattached` first.
 MarkedUncertain(g) ==
     LET c == First IN
     /\ Ready(g) /\ c # 0
     /\ state[c] = "running"
     /\ kind[c] \in {"write", "outside"}
     /\ state' = [state EXCEPT ![c] = "uncertain"]
-    /\ journal' = Append(journal, Result(c, "uncertain", TRUE))
+    /\ \E lost \in IF kind[c] = "write" THEN {<< >>, << Ev("reattached", c) >>} ELSE {<< >>} :
+        journal' = journal \o lost \o << Result(c, "uncertain", TRUE) >>
+    /\ UNCHANGED << kind, thread, owner, live, gen, alive, busy, did, mode, rule, access, cancelReq, effects, replays, admin >>
+
+\* reattach (calls.rs), on lost access: waking the machine to collect a detached
+\* call finds the starter can no longer use it, after resolve_calls checked. The
+\* call fails with no `tool.reattached`; AccessEnds then ends the run.
+ReattachLosesAccess(g) ==
+    LET c == First IN
+    /\ Owner(g) /\ Free(g) /\ ~cancelReq /\ ~access /\ ~Reconcile /\ c # 0
+    /\ state[c] = "running"
+    /\ kind[c] = "write"
+    /\ state' = [state EXCEPT ![c] = "failed"]
+    /\ journal' = Append(journal, Result(c, "failed", FALSE))
     /\ UNCHANGED << kind, thread, owner, live, gen, alive, busy, did, mode, rule, access, cancelReq, effects, replays, admin >>
 
 ----------------------------------------------------------------------------
@@ -425,7 +444,7 @@ Next ==
         \/ Refused(g) \/ Waits(g) \/ Starts(g) \/ PausesAgain(g)
         \/ ReachesMachine(g) \/ RecordsResult(g)
         \/ RunsAgain(g) \/ ReplayRefused(g) \/ GivesUp(g) \/ Reattached(g) \/ MarkedUncertain(g)
-        \/ WorkerStops(g)
+        \/ ReattachLosesAccess(g) \/ WorkerStops(g)
     \/ LeaseExpires \/ Recovers
     \/ \E c \in Calls : Approves(c) \/ Denies(c) \/ Answers(c)
     \/ RequestsCancel \/ EndsWaiting \/ LosesAccess
@@ -520,7 +539,7 @@ OneResult ==
                         journal[i].k = "result" /\ journal[i].c = c }) <= 1
 
 \* A settled row matches its result. `cancelled` rows from Finish carry no result,
-\* by design, so they are not covered.
+\* by design, so they are not covered here; CancelledRowIsJournaled covers them.
 SettledRowHasItsResult ==
     \A c \in Calls :
         state[c] \in {"done", "failed", "uncertain", "denied"} =>
@@ -528,6 +547,16 @@ SettledRowHasItsResult ==
                 /\ journal[i].k = "result"
                 /\ journal[i].c = c
                 /\ journal[i].st = state[c]
+
+\* A cancelled row says so in the journal: a `tool.cancelled` from Finish, or a
+\* result for a call the cancel signal reached while it ran.
+CancelledRowIsJournaled ==
+    \A c \in Calls :
+        state[c] = "cancelled" =>
+            \E i \in DOMAIN journal :
+                /\ journal[i].c = c
+                /\ \/ journal[i].k = "cancelled"
+                   \/ journal[i].k = "result" /\ journal[i].st = "cancelled"
 
 \* Action properties: what a single step may do.
 

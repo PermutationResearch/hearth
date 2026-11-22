@@ -1,0 +1,12 @@
+diff --git a/docs/formal/ApprovalFlow.tla b/docs/formal/ApprovalFlow.tla
+--- a/docs/formal/ApprovalFlow.tla
++++ b/docs/formal/ApprovalFlow.tla
+@@ -138,8 +138,6 @@ Finish(ending) ==
+                     ELSE IF state[c] = "running" THEN "uncertain"
+                     ELSE state[c]]
+     /\ journal' = journal
+-                  \o SelectSeq([c \in 1..N |-> Ev("cancelled", c)],
+-                               LAMBDA e : state[e.c] \in {"proposed", "pending_approval", "approved"})
+                   \o SelectSeq([c \in 1..N |-> Result(c, "uncertain", TRUE)],
+                                LAMBDA e : state[e.c] = "running")
+     /\ thread' = ending

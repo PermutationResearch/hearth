@@ -1,0 +1,50 @@
+[
+ [
+  "turn.started",
+  {}
+ ],
+ [
+  "assistant.message",
+  {
+   "tool_calls": [
+    {
+     "id": "d1",
+     "name": "deploy"
+    },
+    {
+     "id": "d2",
+     "name": "read_file"
+    }
+   ]
+  }
+ ],
+ [
+  "tool.pending",
+  {
+   "call_id": "d1",
+   "tool": "deploy",
+   "class": "outside",
+   "mode": "ask"
+  }
+ ],
+ [
+  "tool.cancelled",
+  {
+   "call_id": "d1",
+   "tool": "deploy",
+   "state": "cancelled"
+  }
+ ],
+ [
+  "tool.cancelled",
+  {
+   "call_id": "d2",
+   "tool": "read_file",
+   "state": "cancelled"
+  }
+ ],
+ [
+  "turn.cancelled",
+  {}
+ ]
+]
