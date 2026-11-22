@@ -1,6 +1,4 @@
 diff --git a/scripts/approval_trace.py b/scripts/approval_trace.py
-old mode 100755
-new mode 100644
 --- a/scripts/approval_trace.py
 +++ b/scripts/approval_trace.py
 @@ -125,7 +125,7 @@ def tool_line(reply, kind, payload, actor=None):
