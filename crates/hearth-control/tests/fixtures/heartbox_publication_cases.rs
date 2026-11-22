@@ -8,13 +8,83 @@ use sha2::{Digest, Sha256};
 use std::time::Duration;
 use uuid::Uuid;
 
+/// The manifest hash a review page shows, which an import names.
+fn shown(review: &hearth_control::heartbox::review_types::ReviewPackage) -> String {
+    review.metadata().unwrap()["manifest_sha256"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+/// Importing is a person's decision (docs/decisions/decisions-need-a-browser.md): a
+/// CLI token is sent to the review page, and an import must name the manifest hash
+/// the page showed. Each refusal publishes nothing.
+#[tokio::test]
+async fn an_import_needs_a_browser_and_the_manifest_hash_it_was_shown() {
+    with_fixture("true", async |f| {
+        std::fs::write(f.db.world.worker.join("selected.txt"), b"after\n").unwrap();
+        let review = f.db.review(&["selected.txt"]).await;
+        let (session, rid) = (f.db.session.id, review.review_id);
+        let token = hearth_control::principal::Principal::User {
+            id: f.db.alice.user_id().unwrap(),
+            instance_admin: false,
+            via: hearth_control::principal::Via::Token,
+        };
+        let refusals = [
+            (&token, shown(&review), "needs a browser"),
+            (&f.db.alice, "0".repeat(64), "reload the review"),
+            (&f.db.alice, String::new(), "names the manifest hash"),
+        ];
+        for (who, hash, why) in refusals {
+            let id = Uuid::new_v4();
+            let refused = f
+                .runtime
+                .import(who, session, rid, id, "fixture", &hash)
+                .await
+                .unwrap_err()
+                .to_string();
+            assert!(refused.contains(why), "{refused}");
+            assert!(
+                f.runtime.store.get(&f.db.alice, session, id).await.is_err(),
+                "a refused import publishes nothing"
+            );
+        }
+        let to_page = format!("/heartboxes/{session}/reviews/{rid}");
+        let refused = f
+            .runtime
+            .import(
+                &token,
+                session,
+                rid,
+                Uuid::new_v4(),
+                "fixture",
+                &shown(&review),
+            )
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(
+            refused.contains(&to_page),
+            "the token is sent to the review page: {refused}"
+        );
+        let id = Uuid::new_v4();
+        f.runtime
+            .import(&f.db.alice, session, rid, id, "fixture", &shown(&review))
+            .await
+            .unwrap();
+        let published = settled(&f.runtime, &f.db.alice, session, id).await;
+        assert_eq!(published.state, "published", "{:?}", published.error);
+    })
+    .await;
+}
+
 #[tokio::test]
 async fn selected_import_and_current_policy_undo_preserve_later_unrelated_history() {
     with_fixture("grep -q '^after$' selected.txt",async |f| {
         std::fs::write(f.db.world.worker.join("selected.txt"),b"after\n").unwrap();
         let review=f.db.review(&["selected.txt"]).await;
         f.db.dispose_worker().await;
-        let id=Uuid::new_v4();f.runtime.import(&f.db.alice,f.db.session.id,review.review_id,id,"fixture").await.unwrap();
+        let id=Uuid::new_v4();f.runtime.import(&f.db.alice,f.db.session.id,review.review_id,id,"fixture",&shown(&review)).await.unwrap();
         let published=settled(&f.runtime,&f.db.alice,f.db.session.id,id).await;
         assert_eq!(published.state,"published","{:?}",published.error);
         assert!(published.evidence.as_ref().unwrap()["candidate"]["proposal"]["task"].is_null());
@@ -52,6 +122,7 @@ async fn configured_verification_rejection_never_changes_the_canonical_checkout(
                 review.review_id,
                 id,
                 "fixture",
+                &shown(&review),
             )
             .await
             .unwrap();
@@ -93,6 +164,7 @@ async fn overlapping_canonical_edits_produce_a_visible_conflict_without_overwrit
                 review.review_id,
                 id,
                 "fixture",
+                &shown(&review),
             )
             .await
             .unwrap();
@@ -151,6 +223,7 @@ async fn canonical_staging_refuses_bytes_that_differ_from_the_approved_review() 
                 review.review_id,
                 id,
                 "fixture",
+                &shown(&review),
             )
             .await
             .unwrap();
@@ -183,6 +256,7 @@ async fn lost_publication_reply_is_reconciled_without_verification_or_publicatio
                 review.review_id,
                 id,
                 "fixture",
+                &shown(&review),
             )
             .await
             .unwrap();
@@ -232,6 +306,7 @@ async fn canonical_revocation_cancels_and_joins_the_owned_remote_execution() {
                 review.review_id,
                 id,
                 "fixture",
+                &shown(&review),
             )
             .await
             .unwrap();
@@ -293,6 +368,7 @@ async fn known_dirty_checkout_refusal_preserves_edits_and_is_terminal_conflict()
                 review.review_id,
                 id,
                 "fixture",
+                &shown(&review),
             )
             .await
             .unwrap();
@@ -336,6 +412,7 @@ async fn an_old_effect_cannot_execute_after_another_instance_claims_observation(
                 review.review_id,
                 id,
                 "fixture",
+                &shown(&review),
             )
             .await
             .unwrap();
@@ -414,6 +491,7 @@ async fn verification_that_edits_the_candidate_cannot_publish_even_when_it_exits
                 review.review_id,
                 id,
                 "fixture",
+                &shown(&review),
             )
             .await
             .unwrap();

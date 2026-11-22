@@ -31,6 +31,7 @@ Host Protocol socket and MCP all carry the same `Via`.
 | Deny a tool call or provider permission | yes: it only reduces authority | yes |
 | Reject a fleet landing | yes: it only reduces authority | yes |
 | Approve a fleet landing | no | yes |
+| Import a Heartbox review | no, names its review page | yes, from that page, naming the manifest hash it showed |
 | Approve a tool call or provider permission | no, prints a decision link | yes |
 | Answer a question | no, prints a link | yes |
 | Switch a thread to auto, start a thread in auto | no, prints a link | yes (*) |
@@ -111,8 +112,14 @@ path from their route to their decision, and were not in the table above.
 - **Heartbox import** (`heartbox/publisher.rs` `import`, also reachable as the
   `heartbox_import` MCP tool and `hearth heartbox import`): a token holder,
   including an agent with the MCP tool, can publish a reviewed package into a
-  project. The owner decided it needs a browser. **Not enforced yet**: no console
-  page can import a review, so the check would leave no way to import at all. It
-  needs a way to decide in a browser first (a decision link, as tool calls have,
-  or a review page), then the check.
+  project. The owner decided it needs a browser, decided from a review page rather
+  than a decision link: a link carries the decision in its URL, easy to click blind,
+  forward or replay, while the page renders the import from the server's records.
+  `/heartboxes/{session}/reviews/{review}` in the console shows the heartbox, its
+  source, the review, base and head, the bundle and manifest hashes and every
+  file's change. Approving posts the manifest hash it showed; `Publications::import`
+  refuses a token (naming the page) and any hash other than the review's. Tests:
+  `an_import_needs_a_browser_and_the_manifest_hash_it_was_shown`
+  (`tests/fixtures/heartbox_publication_cases.rs`), the HTTP front-door journey, and
+  `web/console/tests/heartbox-review-page.test.tsx`.
 
