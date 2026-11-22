@@ -166,7 +166,20 @@ NATIVE_IDENTITY"#,
     lab.evidence.checkpoint("selected_review_export",json!({"session":session.id,"review":reviewed.id,"sha256":format!("{:x}",Sha256::digest(&exported_bytes)),"metadata":runtime.reviews.get(&who,session.id,reviewed.id).await.unwrap()}));
     let publication = runtime
         .publications
-        .import(&who, session.id, reviewed.id, Uuid::new_v4(), "native")
+        .import(
+            &who,
+            session.id,
+            reviewed.id,
+            Uuid::new_v4(),
+            "native",
+            runtime
+                .reviews
+                .get(&who, session.id, reviewed.id)
+                .await
+                .unwrap()["manifest_sha256"]
+                .as_str()
+                .unwrap(),
+        )
         .await
         .unwrap();
     let published = publication_wait(&runtime, &who, session.id, publication.id).await;
