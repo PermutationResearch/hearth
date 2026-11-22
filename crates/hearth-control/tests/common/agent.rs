@@ -658,6 +658,73 @@ impl World {
         self.events(id).await.into_iter().map(|(k, _)| k).collect()
     }
 
+    /// With `HEARTH_APPROVAL_JOURNALS` set to a directory, write the thread's
+    /// journal there as `<name>.json`, for the approval trace check
+    /// (`scripts/approval-conform.sh`, `docs/formal/traces/harness/`). Rows keep
+    /// their seq, kind and writer; payloads keep only the fields the check reads,
+    /// never outputs or texts. Without the variable it does nothing.
+    pub async fn export_journal(&self, id: &str, name: &str) {
+        const KEPT: [&str; 19] = [
+            "call_id",
+            "tool",
+            "arguments",
+            "class",
+            "mode",
+            "rule",
+            "repeats_uncertain",
+            "replay",
+            "admitted_by",
+            "attempt",
+            "state",
+            "denied",
+            "reconciliation_required",
+            "session",
+            "found",
+            "error",
+            "reason",
+            "requires_workspace_migration",
+            "requires_verify_review",
+        ];
+        let Some(dir) = std::env::var_os("HEARTH_APPROVAL_JOURNALS") else {
+            return;
+        };
+        let client = self.h.db.connect().await;
+        let rows: Vec<Value> = client
+            .query(
+                "SELECT seq, kind, actor_kind, payload FROM thread_events
+                  WHERE thread_id = $1::text::uuid ORDER BY seq",
+                &[&id],
+            )
+            .await
+            .unwrap()
+            .iter()
+            .map(|r| {
+                let kind: String = r.get(1);
+                let payload: Value = r.get(3);
+                let kept = if kind == "assistant.message" {
+                    let calls: Vec<Value> = payload["tool_calls"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(|c| json!({"id": c["id"], "name": c["name"], "arguments": c["arguments"]}))
+                        .collect();
+                    json!({"tool_calls": calls})
+                } else {
+                    let fields: serde_json::Map<String, Value> = KEPT
+                        .iter()
+                        .filter(|key| !payload[**key].is_null())
+                        .map(|key| ((*key).to_owned(), payload[*key].clone()))
+                        .collect();
+                    Value::Object(fields)
+                };
+                json!({"seq": r.get::<_, i64>(0), "kind": kind, "actor_kind": r.get::<_, String>(2), "payload": kept})
+            })
+            .collect();
+        let path = std::path::Path::new(&dir).join(format!("{name}.json"));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(&path, serde_json::to_string_pretty(&rows).unwrap() + "\n").unwrap();
+    }
+
     pub async fn calls(&self, id: &str) -> Vec<Value> {
         self.call(
             &self.alice,
