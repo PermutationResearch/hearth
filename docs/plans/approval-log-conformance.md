@@ -366,6 +366,11 @@ dated entry with the decisions.
   unseen steps, and with turn events known an unseen step cannot stand in for a line.
 
 **Not done:** checking production journals (needs the live instance redeployed with
-this branch), a journal with a lost-access reattach (no test drives it), and wiring
-the gate into `scripts/check-before-push.sh`.
+this branch), a journal with a lost-access reattach (no test drives it), and running
+the gate before a push.
+
+**Later, 2026-11-21:** Hearth has no `scripts/check-before-push.sh`; that name is
+HSM-II's. Hearth's push check is `.githooks/pre-push`, which now runs the quick gate
+on pushed commits that change the checker, the model or its journals
+(`scripts/approval-conform-pre-push.sh`, branch `feat/pre-push-approval-conform`).
 
