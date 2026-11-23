@@ -1,0 +1,16 @@
+diff --git a/crates/hearth-nix-cache/src/staged.rs b/crates/hearth-nix-cache/src/staged.rs
+index 6a85388..1154f54 100644
+--- a/crates/hearth-nix-cache/src/staged.rs
++++ b/crates/hearth-nix-cache/src/staged.rs
+@@ -315,10 +315,7 @@ fn check_closure(
+         let verified = paths.get(path).expect("only paths in the cache are pushed");
+         for reference in verified.info().references() {
+             if !paths.contains_key(reference) {
+-                return Err(Refusal::MissingReference {
+-                    path: path.full(),
+-                    reference: reference.full(),
+-                });
++                continue;
+             }
+             pending.push(reference);
+         }

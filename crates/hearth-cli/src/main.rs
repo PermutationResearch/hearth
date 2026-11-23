@@ -4,6 +4,7 @@
 #[macro_use]
 mod output;
 
+mod apps;
 mod attach;
 mod chatgpt;
 mod evals;
@@ -19,6 +20,7 @@ mod tasks;
 mod teammates;
 mod threads;
 mod warfare;
+mod watch;
 
 use std::process::ExitCode;
 
@@ -40,6 +42,9 @@ SIGN-IN
   chatgpt connect [--no-browser]        connect your ChatGPT plan for comparisons
   chatgpt status|disconnect             view or remove your plan connection
 
+APPS
+  app new <name> --team <team> --thread <id>  create a journal-bound app and ingest grant
+
 TEAMS
   team list
   team create <slug> <name>             instance admins only; you become the owner
@@ -49,6 +54,7 @@ TEAMS
 
 MACHINES (named <team>/<machine>)
   machine list <team>
+  (create, stop, resize, clone and delete need the console; a CLI token can only start)
   machine create <team>/<name> --image <image> [--vcpus 2] [--mem-mib 1024] [--disk-gib N]
   machine show <team>/<name>
   machine start <team>/<name>           boots it and waits for SSH
@@ -79,13 +85,14 @@ THREADS (the machine's agent; a thread is named by its id)
                                         A provider change requires a new thread.
   thread list <team>/<machine>
   thread show <id>
+  watch <id> [--after SEQ]              print journal events and follow until interrupted
   thread attach <id> [--follow]         print the thread and follow its turn (--follow: keep
                                         following later turns)
   thread send <id> '<message>' [--attach]
   thread calls <id>                     tool calls, with the ids approve and deny take
-  thread approve <id> <call> [--attach]
-  thread deny <id> <call> [--attach]
-  thread mode <id> auto|ask
+  thread approve <id> <call> [--attach]  prints a link: a person approves in a browser
+  thread deny <id> <call> [--attach]     works from the CLI: it only reduces authority
+  thread mode <id> auto|ask              auto needs the console
   thread budget <id> <tokens>|none
   thread cancel <id>
 
@@ -389,7 +396,9 @@ async fn run(mut args: Vec<String>) -> Result<()> {
         }
         "team" => team(args).await,
         "machine" => machine(args).await,
+        "app" => apps::app(args).await,
         "thread" => threads::thread(args).await,
+        "watch" => watch::watch(args).await,
         "provider" => providers::provider(args).await,
         "warfare" => warfare::run(args).await,
         "routine" => routines::routine(args).await,

@@ -1,0 +1,11 @@
+--- a/crates/hearth-control/src/principal.rs
++++ b/crates/hearth-control/src/principal.rs
+@@ -87,7 +87,7 @@
+             via: Via::Browser { session_age_secs },
+             ..
+         } = self
+-            && *session_age_secs > RECENT_SIGN_IN_SECS
++            && *session_age_secs > i64::MAX - 1
+         {
+             return Err(Error::RecentSignInRequired(format!(
+                 "{what} needs a recent sign-in: sign in again, then retry."

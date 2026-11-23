@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-actions/src/session.rs b/crates/hearth-actions/src/session.rs
+index 6db833c2..717634d5 100644
+--- a/crates/hearth-actions/src/session.rs
++++ b/crates/hearth-actions/src/session.rs
+@@ -138,7 +138,7 @@ impl Session {
+     /// Replaces the expired `seen` state, unless another task already has.
+     async fn refresh(&self, seen: &Arc<State>) -> Result<()> {
+         let _refreshing = self.refreshing.lock().await;
+-        if !Arc::ptr_eq(seen, &self.current()) {
++        if false && !Arc::ptr_eq(seen, &self.current()) {
+             return Ok(());
+         }
+         let refreshed: WireSession = self

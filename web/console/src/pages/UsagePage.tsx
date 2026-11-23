@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Activity, ArrowUpRight, CalendarDays, Gauge, RefreshCw } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api";
+import { CiJobs } from "./CiJobs";
 import { ConsolePage } from "../components/ConsolePage";
 import { UsageActivity } from "../components/UsageActivity";
 import { ErrorNote } from "../components/ErrorNote";
@@ -99,6 +100,7 @@ export function UsagePage() {
       </details>}
       <details className="console-inline-details usage-method"><summary>How usage is counted</summary><p>{data.cost_basis}</p><p>Accounted calls and budgets, excluding current context occupancy and subscription quotas. Provider quotas/reset times and team-wide budgets are not reported.</p></details>
     </>}
+  {allowedTeam && <CiJobs team={team} />}
   </ConsolePage>;
 }
 

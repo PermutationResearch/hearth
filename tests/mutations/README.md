@@ -22,6 +22,79 @@ The script refuses to patch a file with uncommitted changes. While Hearth's work
 is uncommitted, replay the mutations in a committed snapshot of the working tree
 instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 
+## Read-only commands: shortened long options — 2026-11-07
+
+`read-only-long-option-abbreviations` guards `read_only::program`: an argument
+that is a prefix of a refused long option is refused like the full name,
+because getopt_long accepts any unambiguous prefix. Before the fix,
+`sort --out=F` wrote a file and `sort --compress=sh` ran a program in `ask` mode
+with no approval (security review, 2026-11-07). The same change refuses a
+refused short flag inside a group: `base64 -Do out` wrote `out` (checked on
+macOS) and `rg -iz` ran a decompressor. `rg` 15.2 rejects shortened long flags,
+so its prefix cases only make it more cautious. The defect removes the prefix
+comparison. Tests ran natively on macOS against `96164af9`: without the fix,
+3 of 12 failed (prefixes) and then 2 of 12 (groups); with it, 12 of 12 passed.
+The defect was replayed natively on the committed tree with the check's test
+selector and caught (one test ran, exit 101, `expect` matched). The VM `check`
+has not been replayed. The grouped-flag change has no proof of its own here.
+`read_only.rs` and `tests/read_only_commands.rs` are identical on `96164af9`
+and on `5777d1dd`, where this was cherry-picked.
+
+## Approval path — 2026-11-19
+
+`tests/mutations/approval-path-*` patch `crates/hearth-approval`, the typed path a
+tool call takes to a permit ([what is proved](../../docs/verification/approval-path.md)).
+Each check runs one Kani harness through `scripts/gate-approval-path.sh --harness`,
+so a catch is Kani failing the proof, not a test failing. They need Kani and no VM:
+the crate has no dependencies. Replay them with `scripts/gate-approval-path.sh`.
+
+`approval-path-trigger-and-typed-steps-agree`, `approval-path-auto-is-not-a-grant-in-ask`
+and `approval-path-replay-refuses-a-start-without-approval` are ordinary Rust red proofs
+for `crates/hearth-control/tests/approval_path.rs`, with checks through the Lima VM. On
+2026-11-20 the VM was in use by another session, so all three were replayed natively on
+the committed tree with the checks' test selectors and caught. The VM checks have not
+been replayed.
+
+`approval-path-turn-end-cancels-are-journaled` (2026-11-21) guards `Threads::finish`:
+each call a turn's end cancels gets a `tool.cancelled` event before the turn's own end.
+The defect keeps the cancel and drops the events, which is how it was before.
+
+## Approval trace check — 2026-11-21
+
+`tests/mutations/approval-conform-*` patch the trace check
+(`scripts/approval_trace.py`) or the model, and each check runs one known journal
+through `scripts/approval-conform.sh`: TLC on the Mac, no VM. The defects: a start's
+arguments not compared with the proposal; its `class` ignored; a person's approval not
+read as the model's gated start; the model's turn end not journaling cancels.
+`scripts/gate-approval-conform.sh` replays them. On 2026-11-21 all four were caught
+on the committed tree. The first version of the argument defect did nothing
+(`if False and A or B` still raised on `B`) and survived; it was replaced.
+
+## Approval-flow model — 2026-11-05
+
+`tests/mutations/approval-flow-*` patch `docs/formal/ApprovalFlow.tla`, not Hearth's
+code: they show that an invariant can fail, not that the Rust holds it. Replay them
+with `scripts/gate-approval-flow.sh`, which needs Java and no VM.
+
+`tests/mutations/turn-end-*` patch the Rust: they guard `Threads::finish` settling a call
+left `running` ([decision log](../../docs/decisions/approval-flow-spec.md)). Both were
+caught on fcnest.
+
+## Published apps and anonymous visitors — 2026-11-04
+
+`tests/mutations/hosting-visitor-*`, `hosting-connection-budget-is-taken` and
+`mcp-link-follows-the-pages-rule` guard the fixes in
+[the decision log](../../docs/decisions/github-actions-runner.md). All four were caught
+natively with `HEARTH_ACTIONS_CARGO` naming a plain cargo. None has run through the
+default Lima path.
+
+## GitHub Actions runner, piece 0 — 2026-11-04
+
+`tests/mutations/actions-*` guard the scale set client, its ledger and the job
+gate ([plan](../../docs/plans/github-actions-runner.md)). Replay them with
+`scripts/gate-actions.sh`, where `HEARTH_ACTIONS_CARGO` can name a plain cargo,
+because neither crate has a Linux-only dependency.
+
 ## Console UX pass — 2026-10-31
 
 The console's approval card now asks in words (`approvalQuestion`) and the
@@ -99,7 +172,7 @@ All 291 patches apply on `c69d80e` with it.
 the renderer's broke the patch's trailing context. The defect is unchanged
 (`renderer.is_some() || renderer.is_none()`). On hearthtest the baseline passed
 and the defect was caught (exit 101, `no renderer is configured, so the tool is
-not offered`). All 295 patches apply with it and the three new proofs.
+not offered`). At that historical checkpoint, all 295 patches applied with it and the three new proofs. At `66e8730`, the inventory is 310 immediate replay directories; `console-question-replaces-approval` no longer applies. An applicability check of all 310 patches found this one stale; no replay was executed in this reconciliation.
 
 ## Remade replays — 2026-10-28
 
@@ -461,3 +534,76 @@ applying after a refactor is reported as BROKEN; regenerate it against the new c
 ## Combined native-prompt verification — 2026-10-24
 
 The [combined Linux receipt](../../docs/verification/combined-native-2026-10-24/README.md) supersedes the earlier pending behavior checks for `native-context-fits-the-prompt-frame`, `native-prompt-budget-counts-json-escaping`, `native-view-tightens-persisted-batches` and `native-prompt-persists-constrained-view`. All four retained defects were caught at their expected assertions using the exact guarded Cargo selectors; restored native/OptChat checks passed. The coordinator used in-VM commands rather than invoking the Mac outer wrappers. All 129 patches apply; the other 125 mutation checks were not rerun in this continuation.
+
+## Guest egress proxy — 2026-11-03
+
+Fifty-five proofs guard guest egress (`crates/hearth-egress`, hearth-host and the control plane's ingest) ([spec](../../docs/plans/guest-egress.md),
+[decisions](../../docs/decisions/guest-egress.md)). Their checks run cargo in
+the Lima VM by default; `HEARTH_EGRESS_CARGO` names another cargo, because the
+crate builds on any host. `scripts/gate-egress.sh` replays them all.
+
+- `egress-allowlist-substring`: `*.github.com` does not match `evilgithub.com`.
+- `egress-host-labels-only`: a name with anything but host labels is refused, whatever it ends with.
+- `egress-resolves-checked-spelling`: the resolver gets the spelling the allowlist checked, not the client's.
+- `egress-wildcard-not-numeric`: a wildcard over a numeric name is refused at start.
+- `egress-host-overwritten`: a plain request's `Host` is the name the allowlist checked.
+- `egress-fold-stays-with-its-header`: a folded line cannot extend the new `Host`.
+- `egress-ssrf-private-range`: link-local `169.254/16` is never public.
+- `egress-ssrf-mixed-answer`: one private address anywhere in an answer refuses the name.
+- `egress-port-443-only`: `CONNECT` to another port is refused and logged.
+- `egress-log-every-tunnel`: a refused request still writes its one line.
+- `egress-tunnel-limit`: a request above the machine's tunnel limit is refused.
+- `egress-head-bytes-charged`: header bytes count against the minute's budget.
+- `egress-dns-logged`: an answered DNS query writes its one line.
+- `egress-dns-unlisted-refused`: a name not on the allowlist is refused and never reaches upstream.
+- `egress-dns-listed-name-resolves`: a name on the allowlist is still forwarded and answered.
+- `egress-dns-refusal-logged`: a name refused by the allowlist writes its one line.
+- `egress-dns-one-question`: a second question cannot ride behind a listed one.
+- `egress-dns-reads-the-live-list`: a name approved or removed while the forwarder runs takes effect at once.
+- `egress-guest-no-timesyncd`: the NixOS guest does not run `timesyncd`, because NTP has no route out.
+- `egress-dns-limit`: a query over the minute's budget is refused and never reaches upstream.
+- `egress-dns-tcp-answer`: a TCP query is forwarded over TCP, so a truncated UDP answer can be retried whole.
+- `egress-tap-rule-names-guest-and-host`: a TAP's egress accepts name its guest and host addresses.
+- `egress-tap-rules-only-when-opted-in`: without the egress config no TAP opens a port.
+- `egress-host-tells-slot-up`: hearth-egress hears when a slot comes up.
+- `egress-events-refuse-bad-slots`: an event for slot 0 or past the last slot is ignored.
+- `egress-boot-flag-only-when-opted-in`: without the egress config a guest boots without `hearth.egress=1`.
+- `egress-dispatcher-checks-proxy-address`: agent commands get proxy variables only for a machine's own proxy address.
+- `egress-dispatcher-refuses-links`: a proxy file that is a symbolic link is ignored.
+- `egress-log-leaves-a-partial-line`: a line still being written waits for the next read.
+- `egress-log-reads-only-day-files`: a link named like a day file is not read.
+- `egress-log-identity-is-the-first-line`: a growing file keeps its identity.
+- `egress-ingest-rows-and-cursor-together`: a read's rows and cursor commit in one transaction.
+- `egress-ingest-re-read-dedupes`: a re-read line is dropped by the unique key.
+- `egress-ingest-events-only-from-new-rows`: a re-read repeats no audit row or papercut.
+- `egress-ingest-caps-denials`: endless names cannot write endless audit rows.
+- `egress-list-refusals-by-default`: the list shows refusals unless everything is asked for.
+- `egress-approved-file-exact-names-only`: a wildcard or address in the approved file is refused.
+- `egress-removal-closes-open-tunnels`: a tunnel closes when its name leaves the list.
+- `egress-allowlist-read-per-request`: a name allowed while running works at its next request.
+- `egress-host-writes-exact-names-only`: hearth-host writes nothing but exact names.
+- `egress-only-an-admin-decides`: a team owner cannot allow a name.
+- `egress-ask-needs-a-refusal`: only a name this machine was refused can be asked for.
+- `egress-host-catches-up-on-digest`: a host that missed a decision gets the list again.
+- `egress-removal-reaches-the-host`: removing a name sends the shorter list.
+- `egress-nixos-firewall-opens-the-taps`: a NixOS host's firewall lets a guest reach its proxy and DNS (evaluation only).
+- `egress-session-checks-proxy-address`: a provider session gets proxy variables only for a machine's own address.
+- `egress-log-partial-line-finishes-a-day`: a partial last line does not hold a finished day.
+- `egress-log-long-line-moves-on`: a line longer than a chunk does not stop the log.
+- `egress-ingest-apart-from-approved-names`: the log comes in when the approved names cannot be sent.
+- `egress-approved-sent-once-per-tick`: the approved names are sent once per tick.
+- `egress-ingest-older-line-has-no-owner`: a line older than its slot's machine is not that machine's.
+- `egress-ingest-normalises-names`: a name is stored as the allowlist compares it.
+- `egress-states-only-this-machines-names`: a machine sees where only its own refused names stand.
+- `egress-retention-lookups-expire-sooner`: lookups expire sooner than requests.
+- `egress-retention-bounded-batch`: pruning removes a bounded batch each tick.
+
+## Keep-rate observer and Fleet attribution
+
+`keep-rate-helper-bound-to-proposal`, `keep-rate-waits-seven-days`
+(`tests/improvement_observer.rs`), `fleet-association-needs-published-evidence` and
+`signals-attribute-only-through-fleet-evidence` (`tests/improvement.rs`) guard the
+Fleet-verified improvement attribution and the on-demand keep-rate observation
+(`docs/operations/improvement-reporting.md`). Each `check` runs one test through the
+Lima VM. Written without a build: the defects are checked only with `git apply --check`
+and have not been replayed.

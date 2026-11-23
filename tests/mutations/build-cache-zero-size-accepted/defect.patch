@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-nix-cache/src/narinfo.rs b/crates/hearth-nix-cache/src/narinfo.rs
+index b3bcf3a..d94bfa1 100644
+--- a/crates/hearth-nix-cache/src/narinfo.rs
++++ b/crates/hearth-nix-cache/src/narinfo.rs
+@@ -131,7 +131,7 @@ impl NarInfo {
+         let nar_size = size(required(fields.nar_size, "NarSize")?, "NarSize")?;
+         // Nix cannot compute a signature for a path of unknown size, and it records an
+         // unknown size as zero.
+-        if nar_size == 0 {
++        if false {
+             return Err(Refusal::malformed("NarSize", "must not be zero"));
+         }
+         if sha256(required(fields.file_hash, "FileHash")?, "FileHash")? != nar_hash {

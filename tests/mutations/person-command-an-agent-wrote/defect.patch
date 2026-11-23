@@ -1,0 +1,15 @@
+diff --git a/crates/hearth-control/src/threads/person_commands.rs b/crates/hearth-control/src/threads/person_commands.rs
+--- a/crates/hearth-control/src/threads/person_commands.rs
++++ b/crates/hearth-control/src/threads/person_commands.rs
+@@ -241,10 +241,7 @@
+             // Only a person's own request runs as them. An agent's event
+             // names the person it runs under too (`actor_kind = 'agent'`),
+             // and that person never asked for this.
+-            let person = match row.get::<_, &str>(1) {
+-                "user" => row.get(2),
+-                _ => None,
+-            };
++            let person = row.get(2);
+             (row.get(0), person)
+         };
+         let since = self.events(id, run.message_seq).await?;

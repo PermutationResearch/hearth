@@ -29,6 +29,12 @@ use serde_json::Value;
 use tokio_postgres::NoTls;
 use uuid::Uuid;
 
+/// A permit for a test that runs a tool directly, with no thread or call
+/// behind it: the test stands for the person, as a person's own command does.
+pub fn permit() -> hearth_control::tools::Permit {
+    hearth_control::tools::Permit::persons_own("test".to_owned())
+}
+
 pub struct TestDb {
     pub pool: Pool,
     pub url: String,
@@ -229,6 +235,10 @@ pub struct FakeRpc {
     calls: Mutex<Vec<Value>>,
     fail_next: Mutex<Option<String>>,
     reply_next: Mutex<Option<Value>>,
+    /// Replies for the calls after `reply_next`, in order.
+    replies_after: Mutex<std::collections::VecDeque<Value>>,
+    /// Ops that fail with this message, every time.
+    fail_ops: Mutex<std::collections::BTreeMap<String, String>>,
     partial_resources: Mutex<std::collections::BTreeSet<String>>,
     start_reply: Mutex<Option<std::result::Result<Value, String>>>,
     trial_reply: Mutex<Option<std::result::Result<Value, String>>>,
@@ -276,6 +286,8 @@ impl FakeRpc {
             calls: Mutex::new(Vec::new()),
             fail_next: Mutex::new(None),
             reply_next: Mutex::new(None),
+            replies_after: Mutex::new(Default::default()),
+            fail_ops: Mutex::new(Default::default()),
             partial_resources: Mutex::new(Default::default()),
             start_reply: Mutex::new(None),
             trial_reply: Mutex::new(None),
@@ -304,6 +316,24 @@ impl FakeRpc {
     /// that misbehaves.
     pub fn reply_next(&self, reply: Value) {
         *self.reply_next.lock().unwrap() = Some(reply);
+    }
+
+    /// One more given reply, after `reply_next` and any earlier ones.
+    pub fn then_reply(&self, reply: Value) {
+        self.replies_after.lock().unwrap().push_back(reply);
+    }
+
+    /// Every call of `op` fails with `error`.
+    pub fn fail_on_op(&self, op: &str, error: &str) {
+        self.fail_ops
+            .lock()
+            .unwrap()
+            .insert(op.to_owned(), error.to_owned());
+    }
+
+    /// Ops fail no more.
+    pub fn clear_failures(&self) {
+        self.fail_ops.lock().unwrap().clear();
     }
 
     /// Replace a start's reply only after the real in-process host acted.
@@ -378,11 +408,28 @@ impl HostRpc for FakeRpc {
 
     async fn call(&self, _host: &registry::Host, request: &Value) -> Result<Value> {
         self.calls.lock().unwrap().push(request.clone());
+        if let Some(error) = request["op"]
+            .as_str()
+            .and_then(|op| self.fail_ops.lock().unwrap().get(op).cloned())
+        {
+            return Err(Error::Host(error));
+        }
         if let Some(reply) = self.reply_next.lock().unwrap().take() {
+            return Ok(reply);
+        }
+        if let Some(reply) = self.replies_after.lock().unwrap().pop_front() {
             return Ok(reply);
         }
         if let Some(error) = self.fail_next.lock().unwrap().take() {
             return Err(Error::Host(error));
+        }
+        if request["op"] == "retire_absent_machine" {
+            let name = request["name"]
+                .as_str()
+                .ok_or_else(|| Error::Host("retirement needs a native name".into()))?;
+            if self.partial_resources.lock().unwrap().contains(name) {
+                return Ok(Value::Bool(false));
+            }
         }
         if request["op"] == "resource_presence" {
             let name = request["name"]
@@ -492,7 +539,107 @@ pub fn user(id: Uuid) -> Principal {
     Principal::User {
         id,
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     }
+}
+
+/// Seed the durable rows that a successfully published Fleet worker leaves.
+/// This is a database fixture, not a test of the Fleet publication protocol.
+/// `worker` must be an existing thread of `machine` started by `user`; it
+/// becomes the child of a new coordinator thread. Returns the Fleet run.
+pub async fn published_fleet(
+    db: &TestDb,
+    team: Uuid,
+    machine: Uuid,
+    user: Uuid,
+    worker: Uuid,
+    repo: &str,
+    target_ref: &str,
+) -> Uuid {
+    fleet_fixture(
+        db, team, machine, user, worker, repo, target_ref, true, true,
+    )
+    .await
+}
+
+/// Like [`published_fleet`], but the integration is verified, not published.
+pub async fn unpublished_fleet(
+    db: &TestDb,
+    team: Uuid,
+    machine: Uuid,
+    user: Uuid,
+    worker: Uuid,
+    repo: &str,
+    target_ref: &str,
+) -> Uuid {
+    fleet_fixture(
+        db, team, machine, user, worker, repo, target_ref, false, true,
+    )
+    .await
+}
+
+/// Like [`published_fleet`], but the candidate's artifact digest disagrees
+/// with the attempt's receipt.
+pub async fn malformed_fleet(
+    db: &TestDb,
+    team: Uuid,
+    machine: Uuid,
+    user: Uuid,
+    worker: Uuid,
+    repo: &str,
+    target_ref: &str,
+) -> Uuid {
+    fleet_fixture(
+        db, team, machine, user, worker, repo, target_ref, true, false,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn fleet_fixture(
+    db: &TestDb,
+    team: Uuid,
+    machine: Uuid,
+    user: Uuid,
+    worker: Uuid,
+    repo: &str,
+    target_ref: &str,
+    published: bool,
+    valid: bool,
+) -> Uuid {
+    let c = db.connect().await;
+    let coordinator = Uuid::new_v4();
+    let run = Uuid::new_v4();
+    let item = Uuid::new_v4();
+    let holder = Uuid::new_v4();
+    let integration = Uuid::new_v4();
+    c.execute("INSERT INTO threads (id,team_id,machine_id,started_by,title,model,profile_digest) VALUES ($1,$2,$3,$4,'coordinator','model','profile')", &[&coordinator,&team,&machine,&user]).await.unwrap();
+    c.execute(
+        "UPDATE threads SET parent_thread_id = $2, depth = 1 WHERE id = $1",
+        &[&worker, &coordinator],
+    )
+    .await
+    .unwrap();
+    let task: i64 = c.query_one("INSERT INTO machine_tasks (machine_id,team_id,title,created_by_user) VALUES ($1,$2,'task',$3) RETURNING id", &[&machine,&team,&user]).await.unwrap().get(0);
+    c.execute("INSERT INTO fleet_runs (id,coordinator,team_id,machine_id,started_by,repo,target_ref,verify,max_parallel,max_attempts,timeout_secs) VALUES ($1,$2,$3,$4,$5,$6,$7,'[\"true\"]'::jsonb,1,1,60)", &[&run,&coordinator,&team,&machine,&user,&repo,&target_ref]).await.unwrap();
+    c.execute(
+        "INSERT INTO fleet_items (id,run_id,task_id,paths) VALUES ($1,$2,$3,ARRAY['*'])",
+        &[&item, &run, &task],
+    )
+    .await
+    .unwrap();
+    let receipt = serde_json::json!({"attempt":worker,"epoch":1,"manifest_sha256":"d".repeat(64),"bundle_sha256":"e".repeat(64)});
+    c.execute("INSERT INTO fleet_attempts (id,item_id,epoch,holder,worker_thread,lease_expires_at,state,base_head,proposal_head,receipt) VALUES ($1,$2,1,$3,$1,now(),'integrated',repeat('a',40),repeat('b',40),$4)", &[&worker,&item,&holder,&receipt]).await.unwrap();
+    c.execute(
+        "UPDATE fleet_items SET active_attempt=$2,state='integrated' WHERE id=$1",
+        &[&item, &worker],
+    )
+    .await
+    .unwrap();
+    let state = if published { "published" } else { "verified" };
+    let verification = serde_json::json!({"status":0,"candidate":{"commit":"c".repeat(40),"parent":"a".repeat(40),"proposal":{"attempt":worker,"epoch":1,"base":"a".repeat(40),"head":"b".repeat(40)},"manifest_sha256":if valid { "d".repeat(64) } else { "f".repeat(64) },"bundle_sha256":"e".repeat(64)}});
+    c.execute("INSERT INTO fleet_integrations (id,attempt_id,operation_id,generation,expected_head,candidate_head,state,verification,published_at) VALUES ($1,$2,$3,1,repeat('a',40),repeat('c',40),$4,$5,CASE WHEN $4='published' THEN now() ELSE NULL END)", &[&integration,&worker,&Uuid::new_v4(),&state,&verification]).await.unwrap();
+    run
 }
 
 /// A team `acme` with an enrolled host and four people:

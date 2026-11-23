@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/service/egress.rs b/crates/hearth-control/src/service/egress.rs
+index 1772019d..a6f88861 100644
+--- a/crates/hearth-control/src/service/egress.rs
++++ b/crates/hearth-control/src/service/egress.rs
+@@ -248,7 +248,7 @@ impl<R: HostRpc> Control<R> {
+     pub async fn prune_egress(&self) -> Result<u64> {
+         let client = self.pool.get().await?;
+         let mut removed = 0;
+-        for (kind, days) in [("request", KEEP_REQUEST_DAYS), ("dns", KEEP_DNS_DAYS)] {
++        for (kind, days) in [("request", KEEP_REQUEST_DAYS), ("dns", KEEP_REQUEST_DAYS)] {
+             removed += client
+                 .execute(
+                     "DELETE FROM egress_requests WHERE id IN (

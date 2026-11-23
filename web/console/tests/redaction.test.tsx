@@ -252,6 +252,21 @@ describe("the Redaction page", () => {
 });
 
 describe("a run's page", () => {
+  it("shows a deferred sweep whose outcome needs reconciliation", async () => {
+    const detail = {
+      ...run("completed"),
+      shard_list: [],
+      deferred_threads: [{ thread_id: "t1", deferred_at_unix: 1, swept_at_unix: null, state: "uncertain" }],
+    };
+    serve({
+      "GET /api/v1/me": () => ({ body: me(true) }),
+      "GET /api/v1/me/notifications": () => ({ body: { unread: 0, items: [] } }),
+      "GET /api/v1/redaction/runs/r1": () => ({ body: detail }),
+    });
+    show("/redaction/runs/r1");
+    expect(await screen.findByText("sweep uncertain; reconciliation required")).toBeTruthy();
+  });
+
   it("shows what it found, the threads left for later, its shards and where the WAL stood", async () => {
     const finished = Math.floor(Date.now() / 1000) - 30;
     const detail: RedactionRunDetail = {

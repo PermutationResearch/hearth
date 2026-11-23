@@ -48,6 +48,8 @@ COMMANDS
                               show a team's quota and usage, or change the given limits
   team bill <slug> [--month YYYY-MM]
                               a team's usage and charges for a month (a statement, not an invoice)
+  thread triage-week <team> --week YYYY-MM-DD
+                              weekly deterministic post-turn signal counts (UTC)
   thread memory check <id>    compare a thread's memory with what its journal implies, and
                               each summary with its recorded digest (reads only)
   thread memory restore <id>  put back memory messages the journal implies and the log lost
@@ -269,6 +271,20 @@ async fn redaction_command(config: &Config, words: &[&str], mut args: Vec<String
 
 /// (docs/operations/thread-memory.md).
 async fn thread_command(config: &Config, words: &[&str], mut args: Vec<String>) -> Result<()> {
+    if words == ["triage-week"] {
+        let week = flag(&mut args, "--week")?
+            .ok_or_else(|| Error::Invalid("triage-week needs --week YYYY-MM-DD".into()))?;
+        let team = if args.is_empty() {
+            return Err(Error::Invalid("missing team slug".into()));
+        } else {
+            args.remove(0)
+        };
+        no_more(&args)?;
+        let pool = db::pool_as(&config.database_url, 1, config.database_role.as_deref())?;
+        let report = hearth_control::thread_triage::weekly_report(&pool, &team, &week).await?;
+        println!("{}", serde_json::to_string_pretty(&report)?);
+        return Ok(());
+    }
     let ["memory"] = words else {
         return Err(Error::Invalid("unknown thread command (see --help)".into()));
     };
@@ -650,6 +666,12 @@ async fn serve(config: &Config) -> Result<()> {
         Some(runtime) => threads.with_fleet_tools(runtime.clone()),
         None => threads,
     };
+    let threads = match config.github_issue_trigger.clone() {
+        Some(settings) => threads.with_github_issue_trigger(
+            hearth_control::github_issue_trigger::Trigger::load(settings)?,
+        ),
+        None => threads,
+    };
     let threads = match config.checkpoints {
         Some(checkpoints) => threads.with_checkpoints(checkpoints.keep)?,
         None => threads,
@@ -666,6 +688,30 @@ async fn serve(config: &Config) -> Result<()> {
             &preview.domain,
             public_url,
         )?),
+        None => threads,
+    };
+    let threads = match config.github_comment_trigger.clone() {
+        Some(settings) => {
+            let mut secret = std::fs::read(&settings.secret_file).map_err(|e| {
+                hearth_control::Error::Invalid(format!("the GitHub comment secret: {e}"))
+            })?;
+            if secret.ends_with(b"\n") {
+                secret.pop();
+            }
+            if secret.len() < 16 || secret.len() > 1024 {
+                return Err(hearth_control::Error::Invalid(
+                    "the GitHub comment secret must be 16 to 1024 bytes".into(),
+                ));
+            }
+            threads.with_comment_trigger(settings, secret)
+        }
+        None => threads,
+    };
+    let threads = match &config.hosting {
+        Some(hosting) => threads.with_hosting(
+            hearth_control::hosting::HostingSite::new(&hosting.domain, public_url)?
+                .with_new_connections_per_minute(hosting.new_connections_per_minute),
+        ),
         None => threads,
     };
     let threads = match &config.research {
@@ -801,6 +847,29 @@ async fn serve(config: &Config) -> Result<()> {
             tokio::time::sleep(std::time::Duration::from_secs(15)).await;
         }
     }));
+    // Post-turn observations never run as part of a thread transaction.
+    let triage_pool = db::pool_as(&config.database_url, 2, config.database_role.as_deref())?;
+    loops.push(tokio::spawn(async move {
+        loop {
+            let delay = match hearth_control::thread_triage::scan_batch(&triage_pool).await {
+                Ok(batch) if batch.events > 0 => {
+                    if batch.terminals > 0 {
+                        println!(
+                            "thread triage scanned {} terminal event(s), {} unpaired",
+                            batch.terminals, batch.unpaired
+                        );
+                    }
+                    std::time::Duration::from_secs(1)
+                }
+                Ok(_) => std::time::Duration::from_secs(30),
+                Err(error) => {
+                    eprintln!("hearth-control: thread triage: {error}");
+                    std::time::Duration::from_secs(30)
+                }
+            };
+            tokio::time::sleep(delay).await;
+        }
+    }));
     // Runs whose control plane stopped resume once their lease expires.
     let recovery = app.threads.clone();
     loops.push(tokio::spawn(async move {
@@ -844,18 +913,39 @@ async fn serve(config: &Config) -> Result<()> {
                     for (host, error) in sampled.failed {
                         eprintln!("hearth-control: usage of host {host}: {error}");
                     }
+                    for (host, error) in sampled.egress_failed {
+                        eprintln!("hearth-control: egress log of host {host}: {error}");
+                    }
                 }
                 Err(e) => eprintln!("hearth-control: usage sampling: {e}"),
             }
             tokio::time::sleep(sample_every).await;
         }
     }));
-    let sweeper = app.clone();
     let every = std::time::Duration::from_secs(config.idle_sweep_secs.max(1));
+    let creation_sweeper = app.clone();
     loops.push(tokio::spawn(async move {
         loop {
             tokio::time::sleep(every).await;
-            match sweeper
+            if let Err(e) = creation_sweeper.control.reconcile_creating_machines().await {
+                eprintln!("hearth-control: creation reconciliation: {e}");
+            }
+        }
+    }));
+    let power_sweeper = app.clone();
+    loops.push(tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(every).await;
+            if let Err(e) = power_sweeper.control.reconcile_running_machines().await {
+                eprintln!("hearth-control: machine reconciliation: {e}");
+            }
+        }
+    }));
+    let idle_sweeper = app.clone();
+    loops.push(tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(every).await;
+            match idle_sweeper
                 .control
                 .idle_sweep()
                 .instrument(otel::tick("idle sweep"))
@@ -869,6 +959,32 @@ async fn serve(config: &Config) -> Result<()> {
             }
         }
     }));
+    // The watchdog, when configured: cheap journal queries once a minute.
+    if let Some(settings) = config.watchdog.clone() {
+        let watching = app.clone();
+        loops.push(tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+                if let Err(e) = watching
+                    .threads
+                    .watchdog_pass(&watching.control, &settings)
+                    .await
+                {
+                    eprintln!("hearth-control: watchdog: {e}");
+                }
+            }
+        }));
+    }
+    // The GitHub Actions runner: one loop per scale set, when configured.
+    if let Some(settings) = config.github_actions.clone() {
+        for set in hearth_control::ci::scale_sets(&settings) {
+            let app = app.clone();
+            let pool = pool.clone();
+            loops.push(tokio::spawn(async move {
+                hearth_control::ci::serve(set, app, pool).await;
+            }));
+        }
+    }
     // Routines (T-D16): each due one starts a thread as the person it runs as;
     // then each free teammate takes its next ask.
     let routines = app.clone();
@@ -1072,7 +1188,7 @@ async fn serve(config: &Config) -> Result<()> {
         let _ = task.await;
     }
     match redaction.release().await {
-        Ok(n) if n > 0 => println!("handed {n} redaction shard(s) to other instances"),
+        Ok(n) if n > 0 => println!("marked {n} interrupted redaction batch(es) uncertain"),
         Ok(_) => {}
         Err(e) => eprintln!("hearth-control: releasing redaction shards: {e}"),
     }

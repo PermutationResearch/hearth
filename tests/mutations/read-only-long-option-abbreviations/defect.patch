@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/read_only.rs b/crates/hearth-control/src/read_only.rs
+index f24641c2..faf6ab95 100644
+--- a/crates/hearth-control/src/read_only.rs
++++ b/crates/hearth-control/src/read_only.rs
+@@ -131,7 +131,7 @@ pub(crate) fn program(argv: &[String]) -> bool {
+                     || (p.starts_with("--")
+                         && option.starts_with("--")
+                         && option.len() > 2
+-                        && p.starts_with(option))
++                        && false)
+             })
+         })
+     };

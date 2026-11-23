@@ -19,7 +19,7 @@ export type CallStatus =
 export type RenderSize = { scheme: "light" | "dark"; width: number; height: number };
 
 export type Item =
-  | { kind: "user"; seq: number; text: string; at: number; to?: string[] }
+  | { kind: "user"; seq: number; text: string; at: number; to?: string[]; byThread?: string }
   | { kind: "mention"; seq: number; handle: string; thread?: string; reason?: string }
   | { kind: "agent"; seq: number; text: string }
   | {
@@ -213,7 +213,14 @@ export function timeline(events: ThreadEvent[]): Item[] {
         break;
       case "user.message":
         ended = false;
-        items.push({ kind: "user", seq: e.seq, text: str(p.text), at: e.at_unix });
+        items.push({
+          kind: "user",
+          seq: e.seq,
+          text: str(p.text),
+          at: e.at_unix,
+          // Another thread's agent wrote it, for the same person.
+          ...(e.actor_kind === "agent" ? { byThread: str(p.by_thread) } : {}),
+        });
         break;
       case "provider.session.started": {
         const next = scopeOf(p.scope);
@@ -426,6 +433,16 @@ export function timeline(events: ThreadEvent[]): Item[] {
         if (opened) opened.revoked = true;
         break;
       }
+      case "host.published":
+        items.push({
+          kind: "note",
+          seq: e.seq,
+          text: `Port ${typeof p.port === "number" ? p.port : "?"} is published at ${str(p.url)}${p.visibility === "link" ? " for people with its link" : ", where anyone on the internet can reach it"}.`,
+        });
+        break;
+      case "host.revoked":
+        items.push({ kind: "note", seq: e.seq, text: `${str(p.name)} was unpublished.` });
+        break;
       case "render.shown":
         items.push({
           kind: "render",
@@ -693,6 +710,9 @@ const NOUN: Record<CallKind, [string, string, string]> = {
  * of thing the call does and where, never only the tool's name. */
 export function approvalQuestion(tool: string, machine: string | null): string {
   const on = machine ? ` on ${machine}` : "";
+  if (tool === "publish_port") {
+    return `Put a server${on} on the public internet? Anyone with its name or link can reach it, with no sign-in.`;
+  }
   switch (callKind(tool)) {
     case "command":
       return `Run a command${on}?`;

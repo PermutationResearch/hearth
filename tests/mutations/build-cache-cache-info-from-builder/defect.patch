@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-nix-cache/src/staged.rs b/crates/hearth-nix-cache/src/staged.rs
+index 6a85388..bfe08b3 100644
+--- a/crates/hearth-nix-cache/src/staged.rs
++++ b/crates/hearth-nix-cache/src/staged.rs
+@@ -130,7 +130,7 @@ impl Publication {
+         match request {
+             // A constant: `nix-cache-info` is unsigned, and stock Nix fails on a `Priority`
+             // it cannot parse. A substituter's priority is set in its URL instead.
+-            Request::CacheInfo => Some(Answer::Text(format!("StoreDir: {STORE_DIR}\n"))),
++            Request::CacheInfo => Some(Answer::Text(format!("StoreDir: {STORE_DIR}\nPriority: \n"))),
+             Request::NarInfo(hash) => {
+                 let path = self.by_hash.get(hash)?;
+                 Some(Answer::Text(self.paths.get(path)?.render()))

@@ -35,6 +35,10 @@
 # this script does not send it anywhere. Keep the passphrase elsewhere.
 set -euo pipefail
 
+# A running machine's device cache is flushed before the snapshot, so the
+# backup holds writes the guest was told were finished (scripts/lib/flush-devices.sh).
+. "$(dirname "$0")/lib/flush-devices.sh"
+
 usage() { sed -n '2,35p' "$0"; exit 2; }
 
 DB="" POOL="" OUT="" PASS="" CONTROL="" HOST="" KEEP=0
@@ -99,6 +103,7 @@ datasets=()
 for tree in images machines; do
   if zfs list -H -o name "$POOL/$tree" >/dev/null 2>&1; then datasets+=("$tree"); fi
 done
+flush_device_tree "$POOL/machines"
 zfs snapshot -r "$POOL@$snap"
 snapshotted=1
 for tree in "${datasets[@]}"; do

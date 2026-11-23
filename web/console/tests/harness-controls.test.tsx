@@ -74,7 +74,7 @@ it("keeps once-per-session choices in its menus: fleet work and details in the s
   expect(screen.queryByRole("button", { name: "Stop session" })).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "Session details" }));
   expect(screen.getByRole("region", { name: "Session details" }).textContent).toContain("9,566 accounted");
-  await userEvent.click(screen.getByRole("button", { name: "Show fleet work" }));
+  await userEvent.click(screen.getByRole("button", { name: "Show mission and fleet work" }));
   expect(fleet).toHaveBeenCalledOnce();
   await userEvent.click(screen.getByRole("button", { name: "Appearance" }));
   expect(screen.getByRole("combobox", { name: "Interface" })).toBeTruthy();

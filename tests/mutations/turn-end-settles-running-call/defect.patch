@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/run.rs b/crates/hearth-control/src/threads/run.rs
+--- a/crates/hearth-control/src/threads/run.rs
++++ b/crates/hearth-control/src/threads/run.rs
+@@ -1053,7 +1053,7 @@
+             .query(
+                 "WITH finished AS (
+                     UPDATE thread_tool_calls SET state = 'uncertain', finished_at = clock_timestamp()
+-                     WHERE thread_id = $1 AND state = 'running'
++                     WHERE thread_id = $1 AND state = 'running' AND false
+                      RETURNING call_id, tool, arguments, reply_seq, position)
+                  SELECT call_id, tool, arguments FROM finished ORDER BY reply_seq, position",
+                 &[&id],

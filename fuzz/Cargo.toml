@@ -17,6 +17,7 @@ hearth-agent-provider-http = { path = "../crates/agent/provider-http", default-f
 hearth-provider-registry = { path = "../crates/hearth-provider-registry" }
 hearth-render-sanitize = { path = "../crates/hearth-render-sanitize" }
 hearth-hashline = { path = "../crates/hearth-hashline" }
+hearth-nix-cache = { path = "../crates/hearth-nix-cache" }
 
 [workspace]
 members = ["."]
@@ -59,6 +60,13 @@ bench = false
 [[bin]]
 name = "hashline"
 path = "fuzz_targets/hashline.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "nix_cache"
+path = "fuzz_targets/nix_cache.rs"
 test = false
 doc = false
 bench = false

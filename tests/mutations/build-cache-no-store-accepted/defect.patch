@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-nix-cache/src/staged.rs b/crates/hearth-nix-cache/src/staged.rs
+index 6a85388..5dd97d9 100644
+--- a/crates/hearth-nix-cache/src/staged.rs
++++ b/crates/hearth-nix-cache/src/staged.rs
+@@ -344,7 +344,7 @@ fn check_cache_info(text: &str) -> Result<(), Refusal> {
+             _ => return Err(Refusal::malformed(CACHE_INFO, "has an unknown field")),
+         }
+     }
+-    if store_dir {
++    if store_dir || true {
+         Ok(())
+     } else {
+         Err(Refusal::malformed(CACHE_INFO, "names no store"))

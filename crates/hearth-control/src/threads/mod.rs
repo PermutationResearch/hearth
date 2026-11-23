@@ -54,6 +54,7 @@ use crate::{Error, Result};
 
 mod agent_wakeup;
 mod agents;
+pub mod app_ingest;
 mod boards;
 pub mod bus;
 mod calls;
@@ -61,6 +62,7 @@ mod changes;
 mod compaction;
 mod comparison;
 mod configuration;
+mod decision_links;
 mod eval;
 mod evals;
 mod evaluation_grants;
@@ -70,7 +72,10 @@ mod fleet_wakeup;
 mod goals;
 mod heartbox;
 mod history_search;
-mod journal;
+mod hosting;
+mod improvement_observer;
+pub(crate) mod journal;
+mod landing;
 mod loops;
 mod memory_check;
 mod native_runtime;
@@ -79,12 +84,14 @@ mod person_commands;
 mod previews;
 mod progress;
 mod providers;
+pub use decision_links::DecisionKind;
 mod questions;
 mod recovery;
 mod redaction;
 mod renders;
 mod restore;
 mod review;
+mod router;
 mod routines;
 mod run;
 mod runtime;
@@ -177,6 +184,8 @@ const VERIFY_TIMEOUT: Duration = Duration::from_secs(600);
 const MEMORY_TOOL_CHARS: usize = 2000;
 const RECONCILIATION: &str = "Remote effects require reconciliation before continuing. Inspect the machine's state before starting another turn.";
 const UNCERTAIN: &str = "The control plane stopped while this call was running, so its result is \
+unknown and it was not run again. Check the machine's state before relying on it.";
+const RUN_ENDED: &str = "This turn ended before this call's result was recorded, so its result is \
 unknown and it was not run again. Check the machine's state before relying on it.";
 const REPLAY_LIMIT: &str = "The control plane stopped while this call was running, and again each \
 time it was run again, so it was not run again. It only reads, so nothing needs reconciling.";
@@ -293,6 +302,10 @@ pub struct Thread {
     /// (docs/plans/in-machine-desktop.md, choice 2).
     #[serde(skip)]
     pub starter_owns_machine: bool,
+    /// A published Fleet worker's configured checkout association, for the
+    /// improvement loop's attribution; `None` means unassociated, never
+    /// guessed. It does not verify a remote repository identity.
+    pub repo_id: Option<Uuid>,
 }
 
 const THREAD_COLUMNS: &str = "id, team_id, machine_id, started_by, title, model, mode, state, \
@@ -314,7 +327,7 @@ const THREAD_COLUMNS: &str = "id, team_id, machine_id, started_by, title, model,
     (SELECT g.wave FROM goal_threads g WHERE g.thread_id = threads.id), \
     (SELECT g.role FROM goal_threads g WHERE g.thread_id = threads.id), \
     EXISTS (SELECT 1 FROM machine_grants mg WHERE mg.machine_id = threads.machine_id \
-            AND mg.user_id = threads.started_by AND mg.role = 'owner')";
+            AND mg.user_id = threads.started_by AND mg.role = 'owner'), threads.repo_id";
 
 impl Thread {
     fn from_row(row: &tokio_postgres::Row) -> Thread {
@@ -356,6 +369,7 @@ impl Thread {
             goal_wave: row.get(34),
             goal_role: row.get(35),
             starter_owns_machine: row.get(36),
+            repo_id: row.get(37),
         }
     }
 
@@ -381,6 +395,15 @@ impl Thread {
         Principal::User {
             id: self.started_by,
             instance_admin: false,
+            via: crate::principal::Via::Internal,
+        }
+    }
+
+    /// The thread's agent as the author of what it writes to another thread.
+    fn as_agent(&self) -> Author {
+        Author::Agent {
+            person: self.started_by,
+            thread: self.id,
         }
     }
 
@@ -414,7 +437,7 @@ impl Thread {
 }
 
 /// One API call starts an agent: this is the whole definition.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct NewThread {
     pub message: String,
     pub title: Option<String>,
@@ -478,6 +501,8 @@ pub(super) struct Origin {
     pub configuration_reload: bool,
     /// The parent's `spawn_agent` request that started it ([`agents`]).
     pub spawn: Option<agents::Spawn>,
+    /// The thread whose agent asked a teammate for this work ([`teammates`]).
+    pub asked_by_agent: Option<Uuid>,
 }
 
 /// What a person may set when starting a thread on a task (TS-D2); the
@@ -614,6 +639,7 @@ pub struct Threads {
 
 struct Inner {
     pool: deadpool_postgres::Pool,
+    github_issue_trigger: Option<crate::github_issue_trigger::Trigger>,
     models: Models,
     providers: hearth_provider_registry::ProviderRegistry,
     native: Option<NativeRuntime>,
@@ -662,6 +688,10 @@ struct Inner {
     /// Where previews are served; `None`: `expose_port` is not offered
     /// (`[preview]`).
     previews: Option<crate::previews::Site>,
+    /// Where apps are published; `None`: `publish_port` is not offered.
+    hosting: Option<crate::hosting::HostingSite>,
+    /// The pull request comment trigger: its settings and secret.
+    comment_trigger: Option<(crate::config::GithubCommentTrigger, Vec<u8>)>,
     /// The research MCP server; `None`: the research tools are not offered
     /// (`[research]`).
     research: Option<Arc<crate::research::Research>>,
@@ -755,6 +785,7 @@ impl Threads {
         Self {
             inner: Arc::new(Inner {
                 pool,
+                github_issue_trigger: None,
                 models,
                 providers: hearth_provider_registry::ProviderRegistry::production(),
                 native: None,
@@ -784,6 +815,8 @@ impl Threads {
                 checkpointed: StdMutex::new(HashMap::new()),
                 renderer: None,
                 previews: None,
+                hosting: None,
+                comment_trigger: None,
                 research: None,
                 comparison_enabled: false,
                 owned_snp: None,
@@ -824,6 +857,10 @@ impl Threads {
     /// The same, with smaller memory limits (tests).
     pub fn with_limits(self, limits: Limits) -> Self {
         self.configure(|i| i.limits = limits)
+    }
+
+    pub fn with_github_issue_trigger(self, trigger: crate::github_issue_trigger::Trigger) -> Self {
+        self.configure(|i| i.github_issue_trigger = Some(trigger))
     }
 
     /// The programs machine tools may start (`[tools]` in the config).
@@ -991,12 +1028,16 @@ impl Threads {
         if self.inner.previews.is_some() {
             specs.push(tools::expose_port::spec());
         }
+        if self.inner.hosting.is_some() {
+            specs.push(tools::publish_port::spec());
+        }
         if self.inner.tool_setup.integration_factory.is_some() {
             specs.push(tools::integration_spec());
         }
         if self.inner.tool_setup.desktop_driver.is_some() {
             specs.extend(tools::desktop::specs());
         }
+        specs.extend(tools::router::specs());
         if self.inner.research.is_some() {
             specs.extend(crate::research::specs());
         }
@@ -1054,6 +1095,15 @@ impl Threads {
     /// to a goal run. Any other thread is offered exactly what it was before.
     fn specs_for(&self, thread: &Thread) -> Vec<Spec> {
         let mut specs = self.specs();
+        // Only a thread whose recorded selection names them has the Router's tools.
+        let selected = |name: &str| {
+            thread.configuration.as_ref().is_some_and(|c| {
+                c["tools"]
+                    .as_array()
+                    .is_some_and(|names| names.iter().any(|n| n.as_str() == Some(name)))
+            })
+        };
+        specs.retain(|s| !tools::router::ROUTER_ONLY.contains(&s.name) || selected(s.name));
         if !thread.starter_owns_machine {
             // The desktop belongs to the machine's owner: another person's
             // thread may not drive it.
@@ -1139,6 +1189,10 @@ impl Threads {
         origin: Origin,
         provider: Option<&str>,
     ) -> Result<Thread> {
+        let new = NewThread {
+            mode: who.mode_for_token(new.mode)?,
+            ..new
+        };
         let user = who
             .user_id()
             .ok_or_else(|| Error::Denied("only people start threads".into()))?;
@@ -1313,6 +1367,36 @@ impl Threads {
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
         lock_current_run(&tx).await?;
+        // Recovery locks the same ask before settling it. A late starter may
+        // not create a thread after recovery has made its outcome uncertain.
+        if let Some(ask) = row.origin.teammate_ask {
+            let state: Option<String> = tx
+                .query_opt(
+                    "SELECT state FROM teammate_asks WHERE id = $1 FOR UPDATE",
+                    &[&ask],
+                )
+                .await?
+                .map(|row| row.get(0));
+            if state.as_deref() != Some("starting") {
+                return Err(Error::Conflict(format!(
+                    "teammate ask {ask} is no longer starting"
+                )));
+            }
+        }
+        if let Some(firing) = row.origin.routine_firing {
+            let pending: Option<bool> = tx
+                .query_opt(
+                    "SELECT outcome IS NULL FROM routine_firings WHERE id = $1 FOR UPDATE",
+                    &[&firing],
+                )
+                .await?
+                .map(|row| row.get(0));
+            if pending != Some(true) {
+                return Err(Error::Conflict(format!(
+                    "routine firing {firing} is no longer starting"
+                )));
+            }
+        }
         let handover = match row.origin.predecessor {
             Some(from) => Some(successors::prepare(&tx, from, row.origin.revert_before).await?),
             None => None,
@@ -1474,13 +1558,22 @@ impl Threads {
         if let Some(notes) = &notes {
             payload["notes_sha256"] = json!(hex(&Sha256::digest(notes.as_bytes())));
         }
-        let created = insert_event(&tx, row.id, actor, "thread.created", payload).await?;
+        // An agent wrote a thread it started, under its person's authority:
+        // the audit row below stays the person's, the journal says who wrote it.
+        let author = match row.parent.or(row.origin.asked_by_agent) {
+            Some(by) => Author::Agent {
+                person: row.started_by,
+                thread: by,
+            },
+            None => actor.into(),
+        };
+        let created = insert_event_by(&tx, row.id, author, "thread.created", payload).await?;
         let owner = self.claim(&tx, row.id).await?;
         let mut message = json!({"text": text});
         if let Some(turn) = turn_id {
             message["turn_id"] = json!(turn);
         }
-        let initial = insert_event(&tx, row.id, actor, "user.message", message).await?;
+        let initial = insert_event_by(&tx, row.id, author, "user.message", message).await?;
         let succeeded = match &handover {
             Some(handover) => Some(
                 insert_event(
@@ -1722,6 +1815,9 @@ impl Threads {
         let thread = thread.expect("at least one setting was requested");
         if let Some(mode) = mode {
             check_mode(mode)?;
+            if mode == "auto" && thread.mode != "auto" {
+                who.require_recent_sign_in("Switching a thread to auto")?;
+            }
         }
         if budget.flatten().is_some_and(|value| value <= 0) {
             return Err(Error::Invalid("token_budget must be positive".into()));
@@ -1806,6 +1902,9 @@ impl Threads {
         call_id: &str,
         approve: bool,
     ) -> Result<()> {
+        if approve {
+            who.require_browser("Approving a tool call")?;
+        }
         let action = if approve {
             Action::ApproveTool
         } else {
@@ -1832,11 +1931,14 @@ impl Threads {
             .ok_or_else(|| Error::NotFound(format!("no tool call {call_id} in this thread")))?;
         let call_state: String = call.get(0);
         let tool: String = call.get(1);
-        if call_state != "pending_approval" || state != "waiting_approval" {
-            return Err(Error::Conflict(format!(
-                "tool call {call_id} is not waiting for a decision (it is {call_state})"
-            )));
-        }
+        let pending = match calls::pending(call_id, &call_state) {
+            Some(pending) if state == "waiting_approval" => pending,
+            _ => {
+                return Err(Error::Conflict(format!(
+                    "tool call {call_id} is not waiting for a decision (it is {call_state})"
+                )));
+            }
+        };
         // A question is answered (Threads::answer) or declined, never approved:
         // an approved `ask` would run with nothing to return.
         if approve && tool == "ask" {
@@ -1849,14 +1951,14 @@ impl Threads {
         } else {
             None
         };
-        let decided = if approve { "approved" } else { "denied" };
-        tx.execute(
-            "UPDATE thread_tool_calls SET state = $3, decided_by = $4, decided_at = clock_timestamp()
-              WHERE thread_id = $1 AND call_id = $2",
-            &[&id, &call_id, &decided, &user],
-        )
-        .await?;
-        let mut decision = json!({"call_id": call_id, "tool": tool});
+        // The decision is one step of the call, by this person. An approved
+        // call starts when the run picks it up again (`execute`).
+        if approve {
+            calls::record(&tx, id, call_id, pending.approve(), Some(user)).await?;
+        } else {
+            calls::record(&tx, id, call_id, pending.deny(), Some(user)).await?;
+        }
+        let mut decision = json!({"call_id": call_id, "tool": tool, "session": who.session_kind()});
         if let Some(bindings) = bindings {
             decision["comparison_bindings"] = bindings;
         }
@@ -2149,6 +2251,28 @@ impl Threads {
             for (_, task) in compactions.into_iter().chain(late) {
                 let _ = task.await;
             }
+        }
+    }
+
+    /// Abort a background pass while retaining its finished handle (tests).
+    #[doc(hidden)]
+    pub async fn abort_compaction_for_tests(&self, id: Uuid) {
+        {
+            let passes = self.inner.compactions.lock().unwrap();
+            passes.get(&id).expect("background pass must exist").abort();
+        }
+        loop {
+            let finished = self
+                .inner
+                .compactions
+                .lock()
+                .unwrap()
+                .get(&id)
+                .is_some_and(|task| task.is_finished());
+            if finished {
+                break;
+            }
+            tokio::task::yield_now().await;
         }
     }
 
@@ -2459,6 +2583,24 @@ impl Threads {
                 "its worktree is being removed; try again when that finishes".into(),
             ));
         }
+        // A landing holds its child and parent; once it may have merged, it does
+        // not lapse (migration 96).
+        let landing: bool = tx
+            .query_one(
+                "SELECT EXISTS (SELECT 1 FROM worktree_landings
+                                 WHERE (child_thread = $1 OR parent_thread = $1)
+                                   AND (state = 'publishing'
+                                        OR (state = 'reserved'
+                                            AND reserved_until > clock_timestamp())))",
+                &[&id],
+            )
+            .await?
+            .get(0);
+        if landing {
+            return Err(Error::Conflict(
+                "a worktree is being landed here; try again when that finishes".into(),
+            ));
+        }
         let owner = self.new_run_owner();
         let claimed = tx.execute(
             "UPDATE threads SET state = 'running', lease_owner = $2,
@@ -2499,6 +2641,32 @@ impl Threads {
         if who.user_id().is_none() {
             return Err(Error::Denied("only people send messages".into()));
         }
+        self.start_turn(
+            id,
+            who.into(),
+            text,
+            turn_id,
+            audit_thread.map(|t| (who, t)),
+        )
+        .await
+    }
+
+    /// A parent's message to its subagent: the same turn, written as the
+    /// parent's agent. It is not a message from a person, so it is not audited
+    /// as one.
+    async fn steer(&self, child: Uuid, parent: &Thread, text: &str) -> Result<()> {
+        self.start_turn(child, parent.as_agent(), text, None, None)
+            .await
+    }
+
+    async fn start_turn(
+        &self,
+        id: Uuid,
+        author: Author,
+        text: &str,
+        turn_id: Option<String>,
+        audit: Option<(&Principal, &Thread)>,
+    ) -> Result<()> {
         if self.fleet_command(id).await?.is_some() {
             return Err(Error::Conflict(
                 "fleet worker continuation requires a new fenced attempt from its coordinator"
@@ -2531,8 +2699,8 @@ impl Threads {
         if let Some(turn) = turn_id {
             payload["turn_id"] = json!(turn);
         }
-        let event = insert_event(&tx, id, who, "user.message", payload).await?;
-        if let Some(thread) = audit_thread {
+        let event = insert_event_by(&tx, id, author, "user.message", payload).await?;
+        if let Some((who, thread)) = audit {
             Self::audit_message(&tx, who, thread).await?;
         }
         tx.commit().await?;

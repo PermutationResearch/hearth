@@ -91,8 +91,8 @@ user_id() { sql "SELECT id FROM users WHERE email = '$1'"; }
 # count_is <sql> <n>: read on every call, so until_true re-reads it.
 count_is() { [ "$(sql "$1")" = "$2" ]; }
 
-as "$ALICE" machine create acme/dev --image ubuntu --mem-mib 1024 > /dev/null
-as "$ALICE" machine share acme/dev bob@example.test --role editor > /dev/null
+e2e_in_browser "$ALICE" machine create acme/dev --image ubuntu --mem-mib 1024 > /dev/null
+e2e_in_browser "$ALICE" machine share acme/dev bob@example.test --role editor > /dev/null
 
 # --- a teammate with a home ---------------------------------------------------------------------
 check "@scribe was added" bash -c "XDG_CONFIG_HOME='$ALICE' '$HEARTH' teammate add acme/dev scribe --name Scribe --mode ask --brief '$BRIEF' | grep -q 'lives on dev'"
@@ -105,15 +105,15 @@ check "alice's ask started a thread at once ($T1)" test -n "$T1"
 check "it waits for her approval (mode ask)" until_true 120 is_state "$T1" waiting_approval
 check "the teammate shows it waits" test "$(as "$ALICE" teammate show acme scribe | sed -n 's/^status: *//p' | cut -d, -f1)" = waiting
 check "bob's ask waits in the inbox" bash -c "XDG_CONFIG_HOME='$BOB' '$HEARTH' teammate ask acme scribe 'note second' | grep -q 'is queued'"
-as "$ALICE" thread approve "$T1" c1 > /dev/null
+e2e_in_browser "$ALICE" thread approve "$T1" c1 > /dev/null
 check "the first thread finished" until_true 120 is_state "$T1" idle
 check "the dispatcher started bob's ask on its own" until_true 30 count_is "SELECT count(*) FROM teammate_asks WHERE state = 'started'" 2
 T2=$(sql "SELECT t.id FROM threads t JOIN teammate_asks a ON a.id = t.teammate_ask_id WHERE a.message = 'note second'")
 check "it acts as bob, who asked" test "$(sql "SELECT started_by FROM threads WHERE id = '$T2'")" = "$(user_id bob@example.test)"
 check "it was told what the first thread concluded" bash -c "psql -h /var/run/postgresql -d '$E2E_DB' -tAc \"SELECT preamble FROM threads WHERE id = '$T2'\" | grep -q '\"note first\" (idle): noted first'"
 check "it waits for an approval too" until_true 60 is_state "$T2" waiting_approval
-check "even the owner cannot approve another person's thread" bash -c "! XDG_CONFIG_HOME='$ALICE' '$HEARTH' thread approve '$T2' c2 2>/dev/null"
-as "$BOB" thread approve "$T2" c2 > /dev/null
+check "even the owner cannot approve another person's thread" e2e_refused_in_browser "$ALICE" thread approve "$T2" c2
+e2e_in_browser "$BOB" thread approve "$T2" c2 > /dev/null
 check "the second thread finished" until_true 120 is_state "$T2" idle
 # Each ask runs as the person who asked, in their own home (slice 3 K-D1 B).
 check "alice's ask wrote in her home" test "$(as "$ALICE" ssh acme/dev -- cat /home/alice/notes.txt)" = first
@@ -156,8 +156,8 @@ expected_indices=$(jq -c '[range(0; length)]' "$WORK/script.json")
 check "scripted replies are non-null and in exact order ($reply_indices)" test "$reply_indices" = "$expected_indices"
 check "every model call settled successfully" test "$(sql "SELECT count(*) FROM model_calls WHERE outcome IS DISTINCT FROM 'ok' OR finished_at IS NULL")" = 0
 
-as "$ALICE" machine stop acme/dev > /dev/null
-as "$ALICE" machine delete acme/dev > /dev/null
+e2e_in_browser "$ALICE" machine stop acme/dev > /dev/null
+e2e_in_browser "$ALICE" machine delete acme/dev > /dev/null
 
 echo
 echo "screenshots: $(find "$OUT/screens" -name '*.png' 2>/dev/null | wc -l) in $OUT/screens"

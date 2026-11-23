@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-egress/src/dns.rs b/crates/hearth-egress/src/dns.rs
+--- a/crates/hearth-egress/src/dns.rs
++++ b/crates/hearth-egress/src/dns.rs
+@@ -361,7 +361,7 @@
+                 logged: true,
+             };
+         };
+-        if !self.allowlist.current().permits(&question.name) {
++        if self.allowlist.current().is_empty() {
+             return Decision {
+                 reply: Some(reply(query, &question, REFUSED)),
+                 name,

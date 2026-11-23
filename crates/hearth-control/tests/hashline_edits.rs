@@ -55,7 +55,16 @@ impl Machine {
     async fn run(&self, tool: &str, args: Value) -> Outcome {
         let (_keep, mut cancel) = watch::channel(false);
         let workdir = self.sshd.work().to_str().unwrap().to_owned();
-        tools::run_machine_tool(&self.key, &self.target, &workdir, tool, &args, &mut cancel).await
+        tools::run_machine_tool(
+            &common::permit(),
+            &self.key,
+            &self.target,
+            &workdir,
+            tool,
+            &args,
+            &mut cancel,
+        )
+        .await
     }
 
     fn write(&self, name: &str, text: &str) {

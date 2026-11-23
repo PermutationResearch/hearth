@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-nix-cache/src/narinfo.rs b/crates/hearth-nix-cache/src/narinfo.rs
+index b3bcf3a..4b342f3 100644
+--- a/crates/hearth-nix-cache/src/narinfo.rs
++++ b/crates/hearth-nix-cache/src/narinfo.rs
+@@ -118,7 +118,7 @@ impl NarInfo {
+                 "Deriver" => once(&mut fields.deriver, value, "Deriver")?,
+                 "CA" => once(&mut fields.content_address, value, "CA")?,
+                 "Sig" => fields.signatures.push(value),
+-                _ => return Err(Refusal::malformed(FIELD, "has an unknown field")),
++                _ => {}
+             }
+         }
+ 

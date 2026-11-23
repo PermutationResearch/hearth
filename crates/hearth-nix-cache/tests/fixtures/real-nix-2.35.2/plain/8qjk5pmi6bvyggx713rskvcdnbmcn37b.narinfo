@@ -1,0 +1,10 @@
+StorePath: /nix/store/8qjk5pmi6bvyggx713rskvcdnbmcn37b-hearth-fixture-top
+URL: nar/0mj9xif1q6ghy0fzpa4w0a000p46jsmfn3ck7dif6yrhb64vzyz7.nar
+Compression: none
+FileHash: sha256:0mj9xif1q6ghy0fzpa4w0a000p46jsmfn3ck7dif6yrhb64vzyz7
+FileSize: 176
+NarHash: sha256:0mj9xif1q6ghy0fzpa4w0a000p46jsmfn3ck7dif6yrhb64vzyz7
+NarSize: 176
+References: x5il8rfkil9s4xxw828aikg1kn6lzqhs-hearth-fixture-dep
+Deriver: 8xag832klhwyvsh6r024w24aqmlahv58-hearth-fixture-top.drv
+Sig: hearth-fixture-1:hZHmew/KxPOuIAGlQxbZ1FVsT74HxlNHyopXULp6VVJb/PKW25sVXfXrxf85dw6iPKuWRwqVdSpb+kpJCTClCQ==

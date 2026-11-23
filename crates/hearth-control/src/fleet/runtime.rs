@@ -127,6 +127,10 @@ impl FleetRuntime {
 }
 #[async_trait::async_trait]
 impl FleetTools for FleetRuntime {
+    fn authorize_observation(&self, machine: Uuid, repository: &str) -> Result<()> {
+        self.project(machine, repository).map(|_| ())
+    }
+
     async fn command_for(&self, thread: Uuid) -> Result<Option<BoundFleetCommand>> {
         let c = self.pool.get().await?;
         let row=c.query_opt("SELECT a.id,a.item_id,i.run_id,i.task_id,a.epoch,a.holder,i.paths,r.machine_id,r.repo,r.started_by,e.resource_id,a.worker_thread,t.started_by,t.machine_id FROM fleet_attempts a JOIN fleet_items i ON i.id=a.item_id JOIN fleet_runs r ON r.id=i.run_id LEFT JOIN fleet_environments e ON e.attempt_id=a.id LEFT JOIN threads t ON t.id=$1 WHERE a.id=$1 OR a.worker_thread=$1", &[&thread]).await?;

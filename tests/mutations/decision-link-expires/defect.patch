@@ -1,0 +1,12 @@
+--- a/crates/hearth-control/src/threads/decision_links.rs
++++ b/crates/hearth-control/src/threads/decision_links.rs
+@@ -179,8 +179,7 @@
+         let row = client
+             .query_opt(
+                 "SELECT id, thread_id, kind, target, requested_by FROM decision_links
+-                  WHERE token_sha256 = $1 AND used_at IS NULL
+-                    AND expires_at > clock_timestamp()",
++                  WHERE token_sha256 = $1 AND used_at IS NULL",
+                 &[&sha256_hex(token)],
+             )
+             .await?

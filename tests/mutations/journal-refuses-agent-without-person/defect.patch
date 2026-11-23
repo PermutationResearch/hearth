@@ -1,0 +1,9 @@
+diff --git a/crates/hearth-control/migrations/0097_agent_journal_author.sql b/crates/hearth-control/migrations/0097_agent_journal_author.sql
+--- a/crates/hearth-control/migrations/0097_agent_journal_author.sql
++++ b/crates/hearth-control/migrations/0097_agent_journal_author.sql
+@@ -20,4 +20,4 @@
+ $$;
+ 
+ ALTER TABLE thread_events ADD CONSTRAINT thread_events_actor_person
+-    CHECK ((actor_kind IN ('user', 'agent')) = (actor_user IS NOT NULL));
++    CHECK ((actor_kind = 'user') <= (actor_user IS NOT NULL));

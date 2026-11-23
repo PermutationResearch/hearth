@@ -1115,3 +1115,63 @@ fn legacy_schema_is_never_published_without_durable_account_quarantine() {
     assert!(narrowed["cert_access"].get("principals").is_none());
     assert!(host.start("alpha").is_err());
 }
+
+#[test]
+fn a_first_start_records_its_phases_in_order() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create_with(&host, "alpha", Some(access())).unwrap();
+    seed_disk(&host, "alpha");
+    host.start_with("alpha", Some(&[person("alice", 2000)]))
+        .unwrap();
+
+    let timings = host.timings("alpha").unwrap();
+    let start = &timings["start"];
+    assert_eq!(start["ok"], true, "a successful start says so: {start}");
+    let marks = &start["marks_ms"];
+    let order = [
+        "request",
+        "appliance_start",
+        "appliance_end",
+        "volume_ready",
+        "vmm_spawned",
+        "ssh_ready",
+    ];
+    let values: Vec<f64> = order
+        .iter()
+        .map(|name| {
+            marks
+                .get(*name)
+                .and_then(serde_json::Value::as_f64)
+                .unwrap_or_else(|| panic!("missing mark {name}: {marks}"))
+        })
+        .collect();
+    assert!(
+        values.windows(2).all(|pair| pair[0] <= pair[1]),
+        "phases must be recorded in order: {values:?}"
+    );
+    // The appliance session must be timed, not inferred.
+    assert!(
+        marks["appliance_end"].as_f64().unwrap() >= marks["appliance_start"].as_f64().unwrap(),
+        "appliance marks must bracket the session: {marks}"
+    );
+
+    let create = &timings["create"];
+    assert_eq!(create["ok"], true);
+    for name in ["request", "clone_start", "clone_done"] {
+        assert!(
+            create["marks_ms"].get(name).is_some(),
+            "missing create mark {name}"
+        );
+    }
+}
+
+#[test]
+fn timings_are_null_until_an_operation_runs() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create_with(&host, "alpha", Some(access())).unwrap();
+    let timings = host.timings("alpha").unwrap();
+    assert!(timings["start"].is_null(), "no start yet: {timings}");
+    assert!(timings["create"].is_object());
+}

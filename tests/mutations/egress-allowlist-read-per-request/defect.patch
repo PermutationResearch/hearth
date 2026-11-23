@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-egress/src/proxy.rs b/crates/hearth-egress/src/proxy.rs
+index af720d2d..9783b259 100644
+--- a/crates/hearth-egress/src/proxy.rs
++++ b/crates/hearth-egress/src/proxy.rs
+@@ -560,7 +560,7 @@ impl<R: Resolve + 'static> Proxy<R> {
+             return Ok(());
+         };
+ 
+-        let allowlist = self.allowlist.current();
++        let allowlist = std::sync::Arc::new(crate::allowlist::Allowlist::default());
+         let address = match self.guard.target(&out.host, port, &allowlist).await {
+             Target::Address(address) => address,
+             Target::Refused(denied) => {

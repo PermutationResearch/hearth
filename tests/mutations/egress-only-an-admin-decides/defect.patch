@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/service/egress.rs b/crates/hearth-control/src/service/egress.rs
+index a5dd572d..1bd81073 100644
+--- a/crates/hearth-control/src/service/egress.rs
++++ b/crates/hearth-control/src/service/egress.rs
+@@ -673,8 +673,6 @@ impl<R: HostRpc> Control<R> {
+         id: Uuid,
+         allow: bool,
+     ) -> Result<AllowOutcome> {
+-        self.require(who, Action::ManageEgress, Target::default())
+-            .await?;
+         let decider = match who {
+             Principal::User { id, .. } => Some(*id),
+             _ => None,

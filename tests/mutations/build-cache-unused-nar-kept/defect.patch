@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-nix-cache/src/staged.rs b/crates/hearth-nix-cache/src/staged.rs
+index 6a85388..7b5efc1 100644
+--- a/crates/hearth-nix-cache/src/staged.rs
++++ b/crates/hearth-nix-cache/src/staged.rs
+@@ -272,7 +272,7 @@ pub fn verify_staged(dir: &Path, expected: &Expected<'_>) -> Result<Publication,
+         });
+     }
+     let named: BTreeSet<String> = nars.keys().map(nar_file).collect();
+-    if let Some(unused) = nar_files.difference(&named).next() {
++    if let Some(unused) = nar_files.difference(&named).next().filter(|_| false) {
+         return Err(Refusal::UnexpectedEntry {
+             entry: format!("{NAR_DIR}/{unused}"),
+         });

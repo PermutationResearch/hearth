@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-nix-cache/src/staged.rs b/crates/hearth-nix-cache/src/staged.rs
+index 6a85388..60f57ef 100644
+--- a/crates/hearth-nix-cache/src/staged.rs
++++ b/crates/hearth-nix-cache/src/staged.rs
+@@ -196,7 +196,7 @@ pub fn verify_staged(dir: &Path, expected: &Expected<'_>) -> Result<Publication,
+             if fs::read_dir(&path)
+                 .map_err(io_error(&path))?
+                 .next()
+-                .is_some()
++                .is_some_and(|_| false)
+             {
+                 return Err(Refusal::UnexpectedEntry { entry: name });
+             }

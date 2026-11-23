@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/service/ci.rs b/crates/hearth-control/src/service/ci.rs
+index 5da1a8ad..e4a5ec55 100644
+--- a/crates/hearth-control/src/service/ci.rs
++++ b/crates/hearth-control/src/service/ci.rs
+@@ -196,7 +196,7 @@ impl<R: HostRpc> Control<R> {
+         let machines = self.list_machines(&ci_principal(runs_as), team).await?;
+         let mut seen = Vec::new();
+         for machine in machines.into_iter().filter(|m| m.name.starts_with(prefix)) {
+-            let running = self.ci_refresh(&machine).await;
++            let running = machine.state == "running";
+             seen.push((machine.name, running));
+         }
+         Ok(seen)

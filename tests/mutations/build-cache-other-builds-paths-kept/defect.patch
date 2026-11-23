@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-nix-cache/src/staged.rs b/crates/hearth-nix-cache/src/staged.rs
+index 6a85388..9cf566d 100644
+--- a/crates/hearth-nix-cache/src/staged.rs
++++ b/crates/hearth-nix-cache/src/staged.rs
+@@ -323,7 +323,7 @@ fn check_closure(
+             pending.push(reference);
+         }
+     }
+-    if let Some(extra) = paths.keys().find(|path| !reached.contains(path)) {
++    if let Some(extra) = paths.keys().find(|path| !reached.contains(path)).filter(|_| false) {
+         return Err(Refusal::UnexpectedPath { path: extra.full() });
+     }
+     Ok(())

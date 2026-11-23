@@ -311,6 +311,23 @@ impl<E: IntegrationExecutor> Integrator<E> {
         }
     }
 
+    /// The files `commit` conflicts with the target in. Reads only, and empty when
+    /// it merges cleanly, so a refused `prepare` can name them.
+    pub async fn conflicting_paths(&self, commit: &str) -> Result<Vec<String>> {
+        oid(commit)?;
+        let script = format!(
+            "{}\nREPO={}\nREF={}\nCOMMIT={}\n{}\n{}",
+            scripts::ENVIRONMENT,
+            quote(&self.target.repository),
+            quote(&self.target.target_ref),
+            quote(commit),
+            scripts::VIEW,
+            scripts::CONFLICTS,
+        );
+        let out = self.run(&script, GIT_TIMEOUT, "conflict listing").await?;
+        Ok(out.lines().map(str::to_owned).collect())
+    }
+
     pub async fn prepare(
         &self,
         proposal: &Proposal,

@@ -82,7 +82,7 @@ export function ControlStrip({ profile, onApply, onRestore, runtime, workspace, 
       <button type="button" className="quiet harness-panel-action narrow-only" onClick={() => toggle("wallet")}>Wallet &amp; payments…</button>
       <button type="button" className="quiet harness-panel-action narrow-only" onClick={() => toggle("appearance")}>Appearance…</button>
       <dl className="harness-session-details"><dt>Provider</dt><dd>{runtime}</dd><dt>Workspace</dt><dd>{workspace}</dd><dt>Connection</dt><dd>{connected ? "Connected" : "Reconnecting"}</dd>{details}</dl>
-      {onFleet && <button type="button" className="quiet harness-panel-action" aria-pressed={!!fleetOpen} onClick={() => { onFleet(); close(true); }}>{fleetOpen ? "Hide fleet work" : "Show fleet work"}</button>}
+      {onFleet && <button type="button" className="quiet harness-panel-action" aria-pressed={!!fleetOpen} onClick={() => { onFleet(); close(true); }}>{fleetOpen ? "Hide mission and fleet work" : "Show mission and fleet work"}</button>}
     </section>
     {editing && <ProfileEditor open onClose={() => setEditing(false)} profile={profile} onApply={onApply} onDescribeWorkspace={onDescribeWorkspace} authoringNote={authoringNote} />}
   </div>;

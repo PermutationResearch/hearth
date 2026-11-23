@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-egress/src/dns.rs b/crates/hearth-egress/src/dns.rs
+--- a/crates/hearth-egress/src/dns.rs
++++ b/crates/hearth-egress/src/dns.rs
+@@ -372,7 +372,7 @@
+         }
+         let answered = match transport {
+             Transport::Udp => exchange_udp(self.upstream, query, question.id).await,
+-            Transport::Tcp => exchange_tcp(self.upstream, query, question.id).await,
++            Transport::Tcp => exchange_udp(self.upstream, query, question.id).await,
+         };
+         match answered {
+             Ok((answer, parsed)) => Decision {

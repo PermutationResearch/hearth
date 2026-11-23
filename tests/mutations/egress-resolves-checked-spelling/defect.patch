@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-egress/src/guard.rs b/crates/hearth-egress/src/guard.rs
+--- a/crates/hearth-egress/src/guard.rs
++++ b/crates/hearth-egress/src/guard.rs
+@@ -222,7 +222,7 @@
+                 let Some(name) = allow.admit(host) else {
+                     return Target::Refused(Denied::Allowlist);
+                 };
+-                let Ok(addrs) = self.resolver.resolve(&name, port).await else {
++                let Ok(addrs) = self.resolver.resolve(host, port).await else {
+                     return Target::Refused(Denied::Unresolvable);
+                 };
+                 if addrs.is_empty() {

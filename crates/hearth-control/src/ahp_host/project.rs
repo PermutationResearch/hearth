@@ -183,7 +183,7 @@ impl Projector {
                         "type": "chat/turnStarted",
                         "turnId": id,
                         "startedAt": iso(event.at_unix),
-                        "message": {"text": p["text"].as_str().unwrap_or(""), "origin": {"kind": if event.kind == "user.message" { "user" } else { "systemNotification" }}},
+                        "message": {"text": p["text"].as_str().unwrap_or(""), "origin": {"kind": if event.kind == "user.message" && event.actor_kind != "agent" { "user" } else { "systemNotification" }}},
                     }),
                     Some(Echo::TurnStarted(id.clone())),
                 ));

@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-egress/src/proxy.rs b/crates/hearth-egress/src/proxy.rs
+--- a/crates/hearth-egress/src/proxy.rs
++++ b/crates/hearth-egress/src/proxy.rs
+@@ -164,7 +164,7 @@
+                 .unwrap_or_default()
+                 .trim()
+                 .to_ascii_lowercase();
+-            dropping = matches!(name.as_str(), "proxy-connection" | "connection" | "host");
++            dropping = matches!(name.as_str(), "proxy-connection" | "connection");
+         }
+         if dropping {
+             continue;

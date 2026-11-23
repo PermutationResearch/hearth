@@ -55,6 +55,7 @@ impl Fixture {
         let who = Principal::User {
             id: user,
             instance_admin: false,
+            via: hearth_control::principal::Via::Internal,
         };
         let store = FleetStore::new(db.pool.clone());
         let run = store
@@ -212,6 +213,7 @@ async fn retention_requires_explicit_owner_consent_exact_resource_and_bounded_ho
         Principal::User {
             id: Uuid::new_v4(),
             instance_admin: true,
+            via: hearth_control::principal::Via::Internal,
         },
     ] {
         assert!(
@@ -657,7 +659,7 @@ async fn diagnostic_manifest_preserves_journal_pointer_without_copying_raw_logs_
         &[&f.scope.machine],
     ).await.unwrap().get(0);
     tx.execute(
-        "INSERT INTO thread_events(thread_id,seq,machine_id,machine_seq,actor_kind,kind,payload) VALUES($1,1,$2,$3,'agent','fixture.secret','{\"raw\":\"fixture-private-log\"}')",
+        "INSERT INTO thread_events(thread_id,seq,machine_id,machine_seq,actor_kind,kind,payload) VALUES($1,1,$2,$3,'system','fixture.secret','{\"raw\":\"fixture-private-log\"}')",
         &[&worker, &f.scope.machine, &machine_seq],
     ).await.unwrap();
     tx.commit().await.unwrap();

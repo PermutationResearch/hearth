@@ -1,0 +1,11 @@
+--- a/crates/hearth-control/src/threads/mod.rs
++++ b/crates/hearth-control/src/threads/mod.rs
+@@ -1063,7 +1063,7 @@
+         provider: Option<&str>,
+     ) -> Result<Thread> {
+         let new = NewThread {
+-            mode: who.mode_for_token(new.mode)?,
++            mode: new.mode,
+             ..new
+         };
+         let user = who

@@ -51,10 +51,10 @@ as() { local who="$1"; shift; XDG_CONFIG_HOME="$who" "$HEARTH" "$@"; }
 e2e_login "$ALICE" alice@example.test >/dev/null
 e2e_login "$BOB" bob@example.test >/dev/null
 as "$ALICE" team create acme Acme >/dev/null
-as "$ALICE" team add acme bob@example.test --role member >/dev/null
+e2e_in_browser "$ALICE" team add acme bob@example.test --role member >/dev/null
 
 # --- a real machine, created and started through the API ---------------------
-as "$ALICE" machine create acme/dev --image ubuntu --mem-mib 512 > "$WORK/created.json"
+e2e_in_browser "$ALICE" machine create acme/dev --image ubuntu --mem-mib 512 > "$WORK/created.json"
 PRINCIPAL=$(jq -r .host_machine_name "$WORK/created.json")
 as "$ALICE" machine start acme/dev > /dev/null
 [ "$(as "$ALICE" machine show acme/dev | jq -r .state)" = running ] && pass "machine created and started through the API" || fail "machine not running"
@@ -111,14 +111,14 @@ if as "$BOB" ssh acme/dev -- true > "$WORK/bob.out" 2>&1; then
 else
   grep -q 403 "$WORK/bob.out" && pass "a member without a grant gets no certificate" || fail "bob refused for another reason: $(cat "$WORK/bob.out")"
 fi
-as "$ALICE" machine share acme/dev bob@example.test --role editor > /dev/null
+e2e_in_browser "$ALICE" machine share acme/dev bob@example.test --role editor > /dev/null
 if as "$BOB" ssh acme/dev -- true > "$WORK/bob.out" 2>&1; then
   fail "bob got in before his account was written"
 else
   grep -q "next starts" "$WORK/bob.out" && pass "a running machine says bob's account comes at its next start" || fail "bob before restart: $(cat "$WORK/bob.out")"
 fi
 
-as "$ALICE" machine stop acme/dev > /dev/null
+e2e_in_browser "$ALICE" machine stop acme/dev > /dev/null
 as "$ALICE" machine start acme/dev > /dev/null
 unprivileged "$ALICE" acme/dev "owner after restart"
 unprivileged "$BOB" acme/dev "editor after restart"
@@ -130,7 +130,7 @@ as "$ALICE" machine unshare acme/dev bob@example.test > /dev/null
 if as "$BOB" ssh acme/dev -- true > /dev/null 2>&1; then fail "bob still gets a certificate after unshare"; else pass "after unsharing, bob gets no new certificate"; fi
 status=$(as "$ALICE" machine accounts acme/dev | jq -r '.[] | select(.login == "bob") | .status')
 [ "$status" = locks_at_next_start ] && pass "bob's account locks at the next start" || fail "bob's status: $status"
-as "$ALICE" machine stop acme/dev > /dev/null
+e2e_in_browser "$ALICE" machine stop acme/dev > /dev/null
 as "$ALICE" machine start acme/dev > /dev/null
 shell=$(as "$ALICE" ssh acme/dev -- getent passwd bob 2>/dev/null | cut -d: -f7)
 [ "$shell" = /usr/sbin/nologin ] && pass "after the restart bob's account is locked" || fail "bob's shell: $shell"
@@ -142,13 +142,13 @@ issued=$(psql -h /var/run/postgresql -d "$E2E_DB" -tAc "SELECT count(*) FROM ssh
 audit=$(as "$ALICE" team audit acme --limit 200)
 echo "$audit" | grep -q "denied .*bob@example.test .*machine.ssh" && pass "the refusals are audited" || fail "no audited ssh denial"
 
-as "$ALICE" machine stop acme/dev > /dev/null
-as "$ALICE" machine delete acme/dev > /dev/null
+e2e_in_browser "$ALICE" machine stop acme/dev > /dev/null
+e2e_in_browser "$ALICE" machine delete acme/dev > /dev/null
 
 # --- NixOS: accounts through activation, and sudo itself --------------------------------
 if [ -n "$NIX_KERNEL" ]; then
   sudo $E2E_HH image import nixos --os nixos --kernel "$NIX_KERNEL" --rootfs-ext4 "$NIX_EXT4" --size-gib 4 > /dev/null
-  as "$ALICE" machine create acme/nix --image nixos --mem-mib 1024 > /dev/null
+  e2e_in_browser "$ALICE" machine create acme/nix --image nixos --mem-mib 1024 > /dev/null
   as "$ALICE" machine start acme/nix > /dev/null
   got=$(as "$ALICE" ssh acme/nix -- id -un 2>&1 || true)
   [ "$got" = alice ] && pass "NixOS: alice logs in to her own account" || fail "NixOS login: $got"
@@ -158,13 +158,13 @@ if [ -n "$NIX_KERNEL" ]; then
   failed=$(as "$ALICE" ssh acme/nix -- systemctl --failed --no-legend --plain 2>/dev/null | wc -l)
   [ "$failed" = 0 ] && pass "NixOS: no failed units with accounts written" || fail "NixOS failed units: $failed"
   as "$ALICE" ssh acme/nix -- 'echo kept > ~/nix-marker && sync' > /dev/null
-  as "$ALICE" machine stop acme/nix > /dev/null
+  e2e_in_browser "$ALICE" machine stop acme/nix > /dev/null
   as "$ALICE" machine start acme/nix > /dev/null
   got=$(as "$ALICE" ssh acme/nix -- cat /home/alice/nix-marker 2>&1 || true)
   [ "$got" = kept ] && pass "NixOS: the account and its home survive the next boot's activation" || fail "NixOS after restart: $got"
   unprivileged "$ALICE" acme/nix "NixOS owner after restart"
-  as "$ALICE" machine stop acme/nix > /dev/null
-  as "$ALICE" machine delete acme/nix > /dev/null
+  e2e_in_browser "$ALICE" machine stop acme/nix > /dev/null
+  e2e_in_browser "$ALICE" machine delete acme/nix > /dev/null
 fi
 [ -z "$(sudo ls "$HROOT/machines")" ] && pass "machines stopped and deleted through the API" || fail "machine left on the host"
 

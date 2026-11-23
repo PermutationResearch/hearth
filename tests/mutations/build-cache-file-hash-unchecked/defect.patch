@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-nix-cache/src/narinfo.rs b/crates/hearth-nix-cache/src/narinfo.rs
+index b3bcf3a..7167710 100644
+--- a/crates/hearth-nix-cache/src/narinfo.rs
++++ b/crates/hearth-nix-cache/src/narinfo.rs
+@@ -134,7 +134,7 @@ impl NarInfo {
+         if nar_size == 0 {
+             return Err(Refusal::malformed("NarSize", "must not be zero"));
+         }
+-        if sha256(required(fields.file_hash, "FileHash")?, "FileHash")? != nar_hash {
++        if false && sha256(required(fields.file_hash, "FileHash")?, "FileHash")? != nar_hash {
+             return Err(Refusal::malformed(
+                 "FileHash",
+                 "must equal NarHash when uncompressed",

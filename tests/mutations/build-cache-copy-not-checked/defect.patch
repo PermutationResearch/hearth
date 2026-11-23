@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-nix-cache/src/staged.rs b/crates/hearth-nix-cache/src/staged.rs
+index 6a85388..ae6094a 100644
+--- a/crates/hearth-nix-cache/src/staged.rs
++++ b/crates/hearth-nix-cache/src/staged.rs
+@@ -116,7 +116,7 @@ impl Publication {
+                     reader: open_regular(&source)?,
+                     writer: &writer,
+                 };
+-                verified.check_nar(&mut tee, &source)?;
++                let _ = verified.check_nar(&mut tee, &source);
+                 writer.sync_all().map_err(io_error(&target))?;
+             }
+         }

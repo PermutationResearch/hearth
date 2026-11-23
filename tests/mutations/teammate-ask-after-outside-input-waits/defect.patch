@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/teammates.rs b/crates/hearth-control/src/threads/teammates.rs
+index d642c6d1..6ded6651 100644
+--- a/crates/hearth-control/src/threads/teammates.rs
++++ b/crates/hearth-control/src/threads/teammates.rs
+@@ -724,7 +724,7 @@ impl Threads {
+                 // person's approval for changes even if the teammate is auto,
+                 // and so does an ask relayed by a thread that read such input:
+                 // a Router woken by a comment passes on what the comment said.
+-                mode: Some(if ask.via == "github" || ask.outside_input {
++                mode: Some(if ask.via == "github" {
+                     "ask".into()
+                 } else {
+                     m.mode.clone()

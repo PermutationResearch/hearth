@@ -42,6 +42,7 @@ import { ReviewWorkbench } from "../components/ReviewFeedback";
 import { ProjectSpecs } from "../components/ProjectSpecs";
 import { appendReviewContext } from "../workbench";
 import { FleetPanel } from "../components/FleetPanel";
+import { MissionBoard } from "../components/MissionBoard";
 import { ContextUsage, ThreadProgress } from "../components/ThreadTelemetry";
 import { providerLabel } from "../components/ProviderField";
 import { ErrorNote } from "../components/ErrorNote";
@@ -377,7 +378,10 @@ function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: { 
           </div>
         </header>
         {presentation.error && <p role="alert" className="harness-notice">{presentation.error}</p>}
-        {fleetOpen && <section aria-label="Fleet controls"><FleetPanel threadId={t.id} canEdit={steer} /></section>}
+        {fleetOpen && <section aria-label="Fleet controls">
+          {t.machine && <MissionBoard team={t.team} machine={t.machine} threadId={t.id} />}
+          <FleetPanel threadId={t.id} canEdit={steer} />
+        </section>}
         <div className="harness-approval-dock" role="region" aria-label="Thread approvals">
           {isNative(t.provider) && (
             <NativeApprovals
@@ -759,6 +763,11 @@ function JournalItem({ item, steer, team, onChanges, revertThread }: { item: Ite
           <div className="j-user-bubble">
             {item.to && item.to.length > 0 && (
               <span className="j-to small">To {item.to.map((h) => `@${h}`).join(", ")} · </span>
+            )}
+            {item.byThread && (
+              <span className="j-to small">
+                From <Link to={`/threads/${encodeURIComponent(item.byThread)}`}>another thread's agent</Link> ·{" "}
+              </span>
             )}
             {item.text}
           </div>

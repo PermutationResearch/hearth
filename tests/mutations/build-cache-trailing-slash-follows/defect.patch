@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-nix-cache/src/staged.rs b/crates/hearth-nix-cache/src/staged.rs
+index 6a85388..90747ed 100644
+--- a/crates/hearth-nix-cache/src/staged.rs
++++ b/crates/hearth-nix-cache/src/staged.rs
+@@ -162,7 +162,7 @@ pub fn verify_staged(dir: &Path, expected: &Expected<'_>) -> Result<Publication,
+         return Err(Refusal::malformed("roots", "must not be empty"));
+     }
+     // Without its trailing slash: `lstat("link/")` follows the link.
+-    let dir: PathBuf = dir.components().collect();
++    let dir: PathBuf = dir.to_path_buf();
+     let metadata = fs::symlink_metadata(&dir).map_err(io_error(&dir))?;
+     if !metadata.is_dir() {
+         return Err(Refusal::WrongFileType {

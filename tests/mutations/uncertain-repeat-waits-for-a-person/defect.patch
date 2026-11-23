@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/calls.rs b/crates/hearth-control/src/threads/calls.rs
+--- a/crates/hearth-control/src/threads/calls.rs
++++ b/crates/hearth-control/src/threads/calls.rs
+@@ -431,7 +431,7 @@
+                 && matches!(admission, tools::Admission::Run)
+                 && tools::changes(spec, arguments)
+                 && repeats_uncertain(&tx, thread.id, call_id, tool, arguments).await?;
+-            let admission = if repeats_uncertain {
++            let admission = if false {
+                 tools::Admission::Wait(None)
+             } else {
+                 admission

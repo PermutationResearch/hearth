@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/landing.rs b/crates/hearth-control/src/threads/landing.rs
+--- a/crates/hearth-control/src/threads/landing.rs
++++ b/crates/hearth-control/src/threads/landing.rs
+@@ -377,7 +377,7 @@
+                     .conflicting_paths(&head)
+                     .await
+                     .unwrap_or_default();
+-                if paths.is_empty() {
++                if true || paths.is_empty() {
+                     return Err(Error::Conflict(reason));
+                 }
+                 return Err(Error::Conflict(format!(

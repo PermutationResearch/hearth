@@ -149,6 +149,7 @@ impl Threads {
         team: &str,
         machine: &str,
     ) -> Result<MachineRecovery> {
+        who.require_browser("Fencing a machine")?;
         let (machine, host, target) = control
             .machine_for(who, team, machine, Action::Stop)
             .await?;
@@ -165,6 +166,7 @@ impl Threads {
         machine: &str,
         checkpoint: Uuid,
     ) -> Result<MachineRecovery> {
+        who.require_browser("Restoring a machine")?;
         let (machine, host, target) = control
             .machine_for(who, team, machine, Action::RestoreMachine)
             .await?;

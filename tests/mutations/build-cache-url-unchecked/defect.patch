@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-nix-cache/src/narinfo.rs b/crates/hearth-nix-cache/src/narinfo.rs
+index b3bcf3a..7f2acbf 100644
+--- a/crates/hearth-nix-cache/src/narinfo.rs
++++ b/crates/hearth-nix-cache/src/narinfo.rs
+@@ -146,7 +146,7 @@ impl NarInfo {
+                 "must equal NarSize when uncompressed",
+             ));
+         }
+-        if required(fields.url, "URL")? != format!("nar/{nar_hash}.nar") {
++        if required(fields.url, "URL")?.is_empty() {
+             return Err(Refusal::malformed(
+                 "URL",
+                 "must be the file the NAR's hash names",

@@ -1,0 +1,11 @@
+--- a/scripts/lib/e2e.sh
++++ b/scripts/lib/e2e.sh
+@@ -564,6 +564,5 @@
+   rm -f "$xdg/browser-status"
+   e2e_in_browser "$@" >/dev/null 2>&1
+   got=$?
+-  [ "$got" = 1 ] && [ "$(cat "$xdg/browser-status" 2>/dev/null)" = 403 ] &&
+-    ! grep -qE '"code":"(browser_required|recent_sign_in_required)"' "$xdg/browser-reply"
+-}
++  [ "$got" = 1 ] && [ "$(cat "$xdg/browser-status" 2>/dev/null)" = 403 ]
++}

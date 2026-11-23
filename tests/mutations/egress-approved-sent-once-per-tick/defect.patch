@@ -1,0 +1,14 @@
+diff --git a/crates/hearth-control/src/service/egress.rs b/crates/hearth-control/src/service/egress.rs
+index 1772019d..5bd2ee7a 100644
+--- a/crates/hearth-control/src/service/egress.rs
++++ b/crates/hearth-control/src/service/egress.rs
+@@ -328,6 +328,9 @@ impl<R: HostRpc> Control<R> {
+         let read: LogRead = serde_json::from_value(reply)
+             .map_err(|e| Error::Host(format!("an egress log reply that cannot be read: {e}")))?;
+         let reported = read.enabled.then(|| read.allow_digest.clone());
++        if read.enabled {
++            let _ = self.sync_approved(host, read.allow_digest.as_deref()).await;
++        }
+         let (true, Some(name), Some(identity)) = (read.enabled, &read.file, &read.identity) else {
+             return Ok(ReadDone {
+                 reported,

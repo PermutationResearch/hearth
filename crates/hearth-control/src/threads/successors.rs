@@ -118,6 +118,7 @@ impl Threads {
         id: Uuid,
         revert: Revert,
     ) -> Result<Thread> {
+        who.require_browser("Reverting a thread")?;
         let from = self
             .authorized(control, who, id, Action::SetThreadMode)
             .await?;

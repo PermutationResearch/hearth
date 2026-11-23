@@ -12,7 +12,11 @@ members = [
   "crates/hearth-render",
   "crates/hearth-render-sanitize",
   "crates/hearth-hashline",
+  "crates/hearth-actions",
   "crates/hearth-desktop",
+  "crates/hearth-egress",
+  "crates/hearth-nix-cache",
+  "crates/hearth-approval",
   "crates/hearth-mcp-http",
   # The agent chain, lifted from Company OS; see crates/agent/PROVENANCE.md.
   "crates/agent/core",
@@ -23,6 +27,8 @@ members = [
   "crates/agent/context",
   "crates/agent/runtime",
 ]
+# Built alone into the CI guest image, with its own lock (images/nixos/ci-runner.nix).
+exclude = ["crates/hearth-ci-gate"]
 resolver = "3"
 
 [workspace.package]

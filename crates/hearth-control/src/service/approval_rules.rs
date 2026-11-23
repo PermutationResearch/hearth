@@ -40,6 +40,7 @@ impl<R: HostRpc> Control<R> {
         new: &NewRule,
         tools: &[&str],
     ) -> Result<Value> {
+        who.require_recent_sign_in("Adding a standing approval rule")?;
         let team = self.visible_team(who, team_slug).await?;
         self.require(who, Action::ManageApprovalRules, scope(&team))
             .await?;
@@ -68,6 +69,7 @@ impl<R: HostRpc> Control<R> {
         team_slug: &str,
         id: i64,
     ) -> Result<()> {
+        who.require_recent_sign_in("Removing a standing approval rule")?;
         let team = self.visible_team(who, team_slug).await?;
         self.require(who, Action::ManageApprovalRules, scope(&team))
             .await?;

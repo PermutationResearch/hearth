@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-egress/src/proxy.rs b/crates/hearth-egress/src/proxy.rs
+--- a/crates/hearth-egress/src/proxy.rs
++++ b/crates/hearth-egress/src/proxy.rs
+@@ -155,7 +155,7 @@
+     }
+     // A line that starts with whitespace continues the header above it, so it
+     // goes with that header. The first has only the `Host` above to continue.
+-    let mut dropping = true;
++    let mut dropping = false;
+     for line in lines {
+         if !line.starts_with([' ', '\t']) {
+             let name = line

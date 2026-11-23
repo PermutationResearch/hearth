@@ -398,6 +398,40 @@ async fn a_trial_cut_short_by_a_restart_is_uncertain_and_its_copy_deleted() {
     assert_eq!(w.chat.requests().len(), 1);
 }
 
+#[tokio::test]
+async fn a_trial_left_running_when_a_cancel_beats_recovery_has_its_copy_deleted() {
+    let w = world(
+        vec![Reply::tool(
+            "t2",
+            "try_in_clone",
+            json!({"command": "echo ran >> trial-runs.log; sleep 3010"}),
+        )],
+        Duration::from_secs(30),
+    )
+    .await;
+    let id = w.start("try it", json!({"mode": "auto"})).await;
+    let log = w.sshd.work().join("trial-runs.log");
+    wait_file(&log).await;
+    assert_eq!(trials(&w).await.len(), 1);
+    w.h.app.threads.crash_for_tests().await;
+    kill("^sleep 3010");
+
+    let cancel = format!("/api/v1/threads/{id}/cancel");
+    let (status, body) = w.call(&w.alice, "POST", &cancel, None).await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    let next = take_over(&w, &id).await;
+    next.idle_for_tests().await;
+
+    assert_eq!(w.kinds(&id).await.last().unwrap(), "turn.cancelled");
+    assert_eq!(w.call_state(&id, "t2").await, "uncertain");
+    let text = output(&w, &id, "t2").await;
+    assert!(
+        text.contains("Its copy trial-") && text.contains(" was deleted."),
+        "{text}"
+    );
+    assert!(trials(&w).await.is_empty(), "the cancel deleted the copy");
+}
+
 async fn take_over(w: &World, id: &str) -> Threads {
     let db = w.h.db.connect().await;
     db.execute(

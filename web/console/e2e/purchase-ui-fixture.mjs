@@ -6,7 +6,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { handleCommand } from '../../../adapters/payments/src/helper.ts';
 import { canonical } from '../../../adapters/payments/src/helper-types.ts';
 import { startPaymentFixture } from '../../../adapters/payments/tests/helper-fixture.ts';
-import { thread, machine, me, events } from './harness-fixture-data.mjs';
+import { thread, machine, me, events, openSessionPanel } from './harness-fixture-data.mjs';
 
 const base = process.env.HEARTH_UI_SMOKE_URL ?? 'http://127.0.0.1:5199';
 const out = process.env.HEARTH_UI_SMOKE_OUT ?? '/private/tmp/hearth-purchase-ui-smoke';
@@ -20,10 +20,6 @@ const results = [];
 let walletActions = 0;
 await mkdir(out, { recursive: true });
 async function respond(route, body, status = 200) { return route.fulfill({ status, contentType: 'application/json', body: canonical(body) }); }
-async function openWallet(page) {
-  const button = page.getByRole('button', { name: 'Wallet', exact: true });
-  if (await button.getAttribute('aria-expanded') !== 'true') await button.click();
-}
 
 async function purchases(route, path) {
   const request = route.request();
@@ -117,10 +113,11 @@ try {
       let recovered = false;
       for (const profile of ['hearth', 'chatgpt-style', 'claude-style', 'workbench']) {
         const before = walletActions;
-        await page.getByRole('combobox', { name: 'Interface', exact: true }).selectOption(profile);
+        const appearance = await openSessionPanel(page, 'appearance');
+        await appearance.getByRole('combobox', { name: 'Interface', exact: true }).selectOption(profile);
         await expect(page.locator(`[data-interface="${profile}"]`)).toBeVisible();
         await expect(composer).toHaveValue('Keep my draft while purchasing data');
-        await openWallet(page);
+        await openSessionPanel(page, 'wallet');
         await expect(page.getByRole('button', { name: 'Payments', exact: true })).toBeInViewport();
         await page.getByRole('button', { name: 'Payments', exact: true }).click();
         const dialog = page.getByRole('dialog', { name: 'Payments', exact: true });
@@ -153,7 +150,7 @@ try {
               await expect(composer).toBeVisible();
               // Unsent text is memory-only; this reload tests transfer recovery.
               await composer.fill('Keep my draft while purchasing data');
-              await openWallet(page);
+              await openSessionPanel(page, 'wallet');
               await page.getByRole('button', { name: 'Payments', exact: true }).click();
               await dialog.getByRole('button', { name: 'Recover payment', exact: true }).click();
               recovered = true;

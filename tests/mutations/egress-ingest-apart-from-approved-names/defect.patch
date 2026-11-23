@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/service/egress.rs b/crates/hearth-control/src/service/egress.rs
+index 1772019d..3bd3cd86 100644
+--- a/crates/hearth-control/src/service/egress.rs
++++ b/crates/hearth-control/src/service/egress.rs
+@@ -294,7 +294,7 @@ impl<R: HostRpc> Control<R> {
+         if let Some(reported) = reported
+             && let Err(error) = self.sync_approved(host, reported.as_deref()).await
+         {
+-            total.approved_error = Some(error.to_string());
++            return Err(error);
+         }
+         match failed {
+             Some(error) => Err(error),

@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-egress/src/guard.rs b/crates/hearth-egress/src/guard.rs
+index 1e82d12..1499490 100644
+--- a/crates/hearth-egress/src/guard.rs
++++ b/crates/hearth-egress/src/guard.rs
+@@ -228,7 +228,7 @@ impl<R: Resolve> Guard<R> {
+                 if addrs.is_empty() {
+                     return Target::Refused(Denied::Unresolvable);
+                 }
+-                if addrs.iter().any(|addr| !is_public(*addr)) {
++                if !is_public(addrs[0]) {
+                     return Target::Refused(Denied::PrivateRange);
+                 }
+                 // Pin an address from the answer that was checked.

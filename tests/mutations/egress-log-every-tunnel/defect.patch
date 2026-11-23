@@ -1,0 +1,15 @@
+diff --git a/crates/hearth-egress/src/proxy.rs b/crates/hearth-egress/src/proxy.rs
+index 9e4c858..571a9f0 100644
+--- a/crates/hearth-egress/src/proxy.rs
++++ b/crates/hearth-egress/src/proxy.rs
+@@ -448,7 +448,9 @@ impl<R: Resolve + 'static> Proxy<R> {
+         let started = Instant::now();
+         let mut outcome = Outcome::default();
+         let _ = self.exchange(&mut stream, &mut outcome).await;
+-        self.record(slot, &outcome, started.elapsed()).await;
++        if outcome.denied.is_none() {
++            self.record(slot, &outcome, started.elapsed()).await;
++        }
+     }
+ 
+     /// Refuses a connection without reading it, and logs that it happened.

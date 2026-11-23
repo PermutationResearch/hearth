@@ -143,6 +143,7 @@ async fn durable_cancel_joins_home_command_blocked_on_canonical_publication_lock
             &Principal::User {
                 id: user,
                 instance_admin: false,
+                via: hearth_control::principal::Via::Internal,
             },
             f.run,
         )

@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/service/egress.rs b/crates/hearth-control/src/service/egress.rs
+index b16328a..005da1d 100644
+--- a/crates/hearth-control/src/service/egress.rs
++++ b/crates/hearth-control/src/service/egress.rs
+@@ -473,7 +473,7 @@ pub async fn recent_outbound(
+             "SELECT extract(epoch FROM at)::float8, kind, method, host, port, status,
+                     bytes_up, bytes_down, ms, denied_reason
+                FROM egress_requests
+-              WHERE machine_id = $1 AND (NOT $2 OR denied_reason IS NOT NULL)
++              WHERE machine_id = $1 AND (NOT $2 OR TRUE)
+               ORDER BY at DESC, id DESC
+               LIMIT $3",
+             &[&machine, &denied_only, &limit],

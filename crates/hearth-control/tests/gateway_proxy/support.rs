@@ -347,6 +347,7 @@ impl Fixture {
         let who = Principal::User {
             id: self.person,
             instance_admin: false,
+            via: hearth_control::principal::Via::Internal,
         };
         accounting
             .set_limit(&who, self.team, None, 100_000_000)

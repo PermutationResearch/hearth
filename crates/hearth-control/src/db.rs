@@ -416,14 +416,104 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("../migrations/0078_machine_previews.sql"),
     },
     Migration {
+        version: 79,
+        name: "queue_uncertainty",
+        sql: include_str!("../migrations/0079_queue_uncertainty.sql"),
+    },
+    Migration {
+        version: 80,
+        name: "job_reconciliations",
+        sql: include_str!("../migrations/0080_job_reconciliations.sql"),
+    },
+    Migration {
+        version: 81,
+        name: "reconcile_more_jobs",
+        sql: include_str!("../migrations/0081_reconcile_more_jobs.sql"),
+    },
+    Migration {
+        version: 82,
+        name: "compaction_authorizations",
+        sql: include_str!("../migrations/0082_compaction_authorizations.sql"),
+    },
+    Migration {
+        version: 83,
+        name: "thread_triage",
+        sql: include_str!("../migrations/0083_thread_triage.sql"),
+    },
+    Migration {
+        version: 84,
+        name: "github_issue_trigger",
+        sql: include_str!("../migrations/0084_github_issue_trigger.sql"),
+    },
+    Migration {
+        version: 85,
+        name: "improvement_signals",
+        sql: include_str!("../migrations/0085_improvement_signals.sql"),
+    },
+    Migration {
         version: 86,
-        name: "comparison_accounting",
-        sql: include_str!("../migrations/0086_comparison_accounting.sql"),
+        name: "app_ingest",
+        sql: include_str!("../migrations/0086_app_ingest.sql"),
     },
     Migration {
         version: 87,
+        name: "improvement_fleet_attribution",
+        sql: include_str!("../migrations/0087_improvement_fleet_attribution.sql"),
+    },
+    Migration {
+        version: 89,
+        name: "egress_requests",
+        sql: include_str!("../migrations/0089_egress_requests.sql"),
+    },
+    Migration {
+        version: 90,
+        name: "egress_allow",
+        sql: include_str!("../migrations/0090_egress_allow.sql"),
+    },
+    Migration {
+        version: 91,
+        name: "egress_retention",
+        sql: include_str!("../migrations/0091_egress_retention.sql"),
+    },
+    Migration {
+        version: 92,
+        name: "github_actions",
+        sql: include_str!("../migrations/0092_github_actions.sql"),
+    },
+    Migration {
+        version: 93,
+        name: "hosting_routes",
+        sql: include_str!("../migrations/0093_hosting_routes.sql"),
+    },
+    Migration {
+        version: 94,
+        name: "router_workers",
+        sql: include_str!("../migrations/0094_router_workers.sql"),
+    },
+    Migration {
+        version: 95,
+        name: "decision_links",
+        sql: include_str!("../migrations/0095_decision_links.sql"),
+    },
+    Migration {
+        version: 96,
+        name: "worktree_landings",
+        sql: include_str!("../migrations/0096_worktree_landings.sql"),
+    },
+    Migration {
+        version: 97,
+        name: "agent_journal_author",
+        sql: include_str!("../migrations/0097_agent_journal_author.sql"),
+    },
+    Migration {
+        version: 98,
+        name: "comparison_accounting",
+        sql: include_str!("../migrations/0098_comparison_accounting.sql"),
+    },
+    Migration {
+        version: 99,
         name: "unpriced_usage_baseline",
-        sql: include_str!("../migrations/0087_unpriced_usage_baseline.sql"),
+        sql: include_str!("../migrations/0099_unpriced_usage_baseline.sql"),
     },
 ];
 

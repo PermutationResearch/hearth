@@ -1,0 +1,10 @@
+--- a/crates/hearth-host/src/host.rs
++++ b/crates/hearth-host/src/host.rs
+@@ -410,7 +410,6 @@
+             }
+         };
+         self.sys.checkpoint("launch-spawned");
+-        timings.mark("vmm_spawned");
+         // Record the pid before waiting, so a crash during boot is reconciled
+         // by the next command instead of leaving an orphan VMM.
+         machine.power = Power::Running { pid };

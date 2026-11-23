@@ -8,7 +8,7 @@ use uuid::Uuid;
 async fn comparison_migration_preserves_existing_gateway_budgets() {
     let before: Vec<Migration> = MIGRATIONS
         .iter()
-        .filter(|m| m.version < 86)
+        .filter(|m| m.version < 98)
         .map(|m| Migration {
             version: m.version,
             name: m.name,
@@ -32,7 +32,7 @@ async fn comparison_migration_preserves_existing_gateway_budgets() {
         )
         .await
         .unwrap();
-    assert_eq!(migrate(&mut client).await.unwrap(), vec![86, 87]);
+    assert_eq!(migrate(&mut client).await.unwrap(), vec![98, 99]);
     let limit: i64 = client
         .query_one(
             "SELECT limit_micros FROM gateway_budgets WHERE team_id=$1 AND person_id IS NULL",
@@ -389,13 +389,18 @@ async fn legacy_root_threads_are_classified_without_rewriting_their_workspace_or
     );
     for (id, workdir, snapshot) in before {
         let row = client.query_one(
-            "SELECT to_jsonb(t) - ARRAY['requires_workspace_migration', 'requires_verify_review', 'provider', 'provider_binding', 'predecessor_thread_id', 'loop_id', 'loop_iteration'], requires_workspace_migration,
+            "SELECT to_jsonb(t) - ARRAY['requires_workspace_migration', 'requires_verify_review', 'provider', 'provider_binding', 'predecessor_thread_id', 'loop_id', 'loop_iteration', 'repo_id'], requires_workspace_migration,
                 (SELECT text FROM thread_memory_log WHERE thread_id = t.id),
                 (SELECT payload->>'workdir' FROM thread_events WHERE thread_id = t.id), provider, provider_binding,
-                predecessor_thread_id, loop_id
+                predecessor_thread_id, loop_id, repo_id
              FROM threads t WHERE id = $1", &[&id],
         ).await.unwrap();
         assert_eq!(row.get::<_, serde_json::Value>(0), snapshot);
+        assert_eq!(
+            row.get::<_, Option<Uuid>>(8),
+            None,
+            "legacy threads have no inferred repository"
+        );
         assert_eq!(
             row.get::<_, bool>(1),
             workdir == "/root" || workdir.starts_with("/root/")
@@ -767,4 +772,67 @@ async fn privilege_cutover_quarantines_all_written_legacy_accounts_and_historica
         .unwrap()
         .get(0);
     assert_eq!(quarantined, 4);
+}
+
+#[tokio::test]
+async fn upgrade_keeps_interrupted_starts_uncertain() {
+    let before = MIGRATIONS.iter().position(|m| m.version == 79).unwrap();
+    let db = TestDb::with_migrations(&MIGRATIONS[..before]).await;
+    let mut client = db.connect().await;
+    let (user, team, machine, mate, routine) = (
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+    );
+    client
+        .execute(
+            "INSERT INTO users(id, oidc_issuer, oidc_subject) VALUES ($1, 'test', 'queue-upgrade')",
+            &[&user],
+        )
+        .await
+        .unwrap();
+    client
+        .execute(
+            "INSERT INTO teams(id, slug, name) VALUES ($1, 'queue-upgrade', 'Queue upgrade')",
+            &[&team],
+        )
+        .await
+        .unwrap();
+    client.execute("INSERT INTO teammates(id, team_id, handle, name, machine_id, brief, mode, workdir, token_budget, created_by) VALUES ($1, $2, 'mate', 'Mate', $3, 'brief', 'ask', '~', 100, $4)", &[&mate, &team, &machine, &user]).await.unwrap();
+    client.execute("INSERT INTO routines(id, team_id, machine_id, name, schedule, time_zone, message, mode, workdir, token_budget, runs_as, created_by) VALUES ($1, $2, $3, 'routine', '@daily', 'UTC', 'work', 'ask', '~', 100, $4, $4)", &[&routine, &team, &machine, &user]).await.unwrap();
+    client.execute("INSERT INTO teammate_asks(teammate_id, asked_by, message, state, started_at) VALUES ($1, $2, 'work', 'starting', now())", &[&mate, &user]).await.unwrap();
+    client
+        .execute(
+            "INSERT INTO routine_firings(routine_id, due_at) VALUES ($1, now())",
+            &[&routine],
+        )
+        .await
+        .unwrap();
+    migrate_with(&mut client, MIGRATIONS).await.unwrap();
+    let ask: String = client
+        .query_one(
+            "SELECT state FROM teammate_asks WHERE teammate_id = $1",
+            &[&mate],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    let firing: Option<String> = client
+        .query_one(
+            "SELECT outcome FROM routine_firings WHERE routine_id = $1",
+            &[&routine],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(ask, "uncertain", "a pre-upgrade start must not be reissued");
+    assert_eq!(
+        firing.as_deref(),
+        Some("uncertain"),
+        "a pre-upgrade firing needs reconciliation"
+    );
+    drop(client);
+    db.drop_db().await;
 }

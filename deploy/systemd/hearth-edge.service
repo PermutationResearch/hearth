@@ -1,0 +1,20 @@
+# TLS for published apps: see hearth-edge.Caddyfile. Needs the operator's DNS record
+# (`*.apps.example` or exact names) pointing here, and ports 80 and 443 open.
+[Unit]
+Description=Hearth edge proxy for published apps
+After=network-online.target hearth-control.service
+Wants=network-online.target
+
+[Service]
+Environment=HEARTH_CONTROL_ADDR=127.0.0.1:8080
+ExecStart=/usr/bin/caddy run --adapter caddyfile --config /etc/hearth/hearth-edge.Caddyfile
+DynamicUser=yes
+StateDirectory=hearth-edge
+Environment=XDG_DATA_HOME=/var/lib/hearth-edge
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

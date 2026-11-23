@@ -134,6 +134,7 @@ async fn fixture_with_options(
     let who = Principal::User {
         id: user,
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     };
     let store = FleetStore::new(w.h.db.pool.clone());
     let run = store
@@ -383,6 +384,39 @@ async fn an_expired_worker_binding_never_falls_back_to_the_home_machine() {
     assert_eq!(certificates, 0);
     threads.crash_for_tests().await;
 }
+#[tokio::test]
+async fn a_workers_task_is_written_by_its_coordinators_agent() {
+    let (w, threads, attempt, _) = fixture(
+        vec![Reply::text("parent done"), Reply::text("worker done")],
+        false,
+    )
+    .await;
+    let id = threads
+        .start_fleet_worker(&attempt, "/workspace", "do one task")
+        .await
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(10), threads.idle_for_tests())
+        .await
+        .unwrap();
+    let id = id.to_string();
+    let coordinator: String =
+        w.h.db
+            .connect()
+            .await
+            .query_one(
+                "SELECT parent_thread_id::text FROM threads WHERE id = $1::text::uuid",
+                &[&id],
+            )
+            .await
+            .unwrap()
+            .get(0);
+    let written = w.written(&id).await;
+    let task = written.iter().find(|e| e.kind == "user.message").unwrap();
+    assert_eq!(task.actor_kind, "agent", "{task:?}");
+    assert_eq!(task.payload["by_thread"], coordinator.as_str(), "{task:?}");
+    threads.crash_for_tests().await;
+}
+
 #[tokio::test]
 async fn a_bound_worker_cannot_spawn_nested_agents() {
     let (w, threads, attempt, _) = fixture(

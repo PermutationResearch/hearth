@@ -15,10 +15,11 @@ impl Threads {
 
     pub(super) async fn expose_port(
         &self,
+        permit: &tools::Permit,
         thread: &Thread,
-        call_id: &str,
         arguments: &Value,
     ) -> Result<Outcome> {
+        let call_id = permit.call().as_str();
         let Some(site) = &self.inner.previews else {
             return Ok(Outcome::error("There is no tool called expose_port."));
         };

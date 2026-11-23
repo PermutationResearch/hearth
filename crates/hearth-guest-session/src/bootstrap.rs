@@ -381,6 +381,9 @@ async fn run_payload(
         .env("LOGNAME", &binding.login)
         .env("PATH", "/usr/bin:/bin")
         .env("LANG", "C.UTF-8")
+        .envs(crate::read_proxy_env(std::path::Path::new(
+            crate::EGRESS_ENV,
+        )))
         .stdin(Stdio::inherit())
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())

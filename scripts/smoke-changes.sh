@@ -90,8 +90,8 @@ diff_has() { jq -r "$1" <<<"$2" | grep -qxF -- "$3"; }        # diff_has <jq pat
 in_worktrees() { on_machine git -C /home/alice/repo worktree list | grep -qF -- "$1"; }
 not_in_worktrees() { ! in_worktrees "$1"; }
 
-as "$ALICE" machine create acme/dev --image nixos --mem-mib 1024 > /dev/null
-as "$ALICE" machine share acme/dev bob@example.test --role viewer > /dev/null
+e2e_in_browser "$ALICE" machine create acme/dev --image nixos --mem-mib 1024 > /dev/null
+e2e_in_browser "$ALICE" machine share acme/dev bob@example.test --role viewer > /dev/null
 
 # --- 1. a thread outside any repository -------------------------------------------------------
 as "$ALICE" thread new acme/dev "make a repository" --attach > "$WORK/t1.out" 2> "$WORK/t1.err"
@@ -151,8 +151,8 @@ for action in thread.changes worktree.remove; do
 done
 check "every model call has a ledger row" test "$(sql "SELECT count(*) FROM model_calls")" = "$(wc -l < "$WORK/requests.jsonl")"
 
-as "$ALICE" machine stop acme/dev > /dev/null
-as "$ALICE" machine delete acme/dev > /dev/null
+e2e_in_browser "$ALICE" machine stop acme/dev > /dev/null
+e2e_in_browser "$ALICE" machine delete acme/dev > /dev/null
 
 echo
 echo "screenshots: $(find "$OUT/screens" -name '*.png' 2>/dev/null | wc -l) in $OUT/screens"

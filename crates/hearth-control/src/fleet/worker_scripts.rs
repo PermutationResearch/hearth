@@ -63,6 +63,26 @@ have=$(sha256sum -- "$DIR/seed.bundle"); have=${have%% *}
 printf '%s\n%s\n' "${bytes//[[:space:]]/}" "$have"
 "#;
 
+// A subagent's branch, for landing. Only committed work leaves, and only a clean
+// worktree on its own branch exports; the exit codes name each refusal.
+pub(super) const EXPORT_BRANCH: &str = r#"
+[ "$(g symbolic-ref HEAD)" = "$REF" ] || exit 24
+export GIT_INDEX_FILE="$source_index" GIT_OPTIONAL_LOCKS=0
+[ -z "$(g status --porcelain=v1 --ignore-submodules=none)" ] || exit 25
+head=$(g rev-parse --verify "$REF^{commit}")
+[ "$head" != "$BASE" ] || exit 26
+g merge-base --is-ancestor "$BASE" "$head" || exit 27
+mkdir -p -- "$DIR"
+[ ! -L "$DIR" ] || exit 23
+[ ! -e "$DIR/branch.bundle" ] || exit 23
+bundle_commit "$DIR/branch.bundle" "$head" "$BASE"
+bytes=$(wc -c < "$DIR/branch.bundle")
+[ "$bytes" -gt 0 ] && [ "$bytes" -le "$LIMIT" ] || exit 28
+sync -f "$DIR"
+have=$(sha256sum -- "$DIR/branch.bundle"); have=${have%% *}
+printf '%s %s\n' "$head" "$have"
+"#;
+
 // Receive and verify the full bundle before creating a new working tree. The
 // native image provides no repository, host credential or pre-created branch.
 pub(super) const PREPARE_WORKSPACE: &str = r#"

@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-egress/src/allowlist.rs b/crates/hearth-egress/src/allowlist.rs
+index 9b05899..800ca6b 100644
+--- a/crates/hearth-egress/src/allowlist.rs
++++ b/crates/hearth-egress/src/allowlist.rs
+@@ -152,7 +152,7 @@ impl Rule {
+                 host == name
+                     || (host.len() > name.len()
+                         && host.ends_with(name.as_str())
+-                        && host.as_bytes()[host.len() - name.len() - 1] == b'.')
++                        && host.as_bytes()[host.len() - name.len() - 1] != 0)
+             }
+         }
+     }

@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/improvement_observer.rs b/crates/hearth-control/src/threads/improvement_observer.rs
+index 91fb96b3..8d09f78f 100644
+--- a/crates/hearth-control/src/threads/improvement_observer.rs
++++ b/crates/hearth-control/src/threads/improvement_observer.rs
+@@ -57,7 +57,6 @@ const EVIDENCE_SQL: &str = r#"SELECT p.worker_thread, r.coordinator, t.repo_id,
+     AND registered.team_id = p.team_id
+   JOIN fleet_runs anchor ON anchor.id = registered.fleet_run_id
+  WHERE p.integration_id = $1 AND p.team_id = $2
+-   AND g.published_at <= clock_timestamp() - interval '7 days'
+    AND anchor.team_id = p.team_id AND anchor.machine_id = p.machine_id
+    AND anchor.repo = p.repo AND anchor.target_ref = p.target_ref
+    AND registered.default_ref = p.target_ref"#;

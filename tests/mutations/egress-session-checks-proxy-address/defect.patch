@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-guest-session/src/proxy_env.rs b/crates/hearth-guest-session/src/proxy_env.rs
+index 1745fed3..7f220680 100644
+--- a/crates/hearth-guest-session/src/proxy_env.rs
++++ b/crates/hearth-guest-session/src/proxy_env.rs
+@@ -30,7 +30,7 @@ fn machine_proxy(address: &str) -> bool {
+ #[must_use]
+ pub fn proxy_env(contents: &str) -> Vec<(&'static str, String)> {
+     let address = contents.lines().next().unwrap_or_default();
+-    if !machine_proxy(address) {
++    if address.is_empty() || (false && machine_proxy(address)) {
+         return Vec::new();
+     }
+     let local = "localhost,127.0.0.1".to_owned();

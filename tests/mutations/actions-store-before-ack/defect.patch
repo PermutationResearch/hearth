@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-actions/src/driver.rs b/crates/hearth-actions/src/driver.rs
+index a74f81c8..8b511173 100644
+--- a/crates/hearth-actions/src/driver.rs
++++ b/crates/hearth-actions/src/driver.rs
+@@ -153,7 +153,7 @@ impl<G: GitHub, S: Store, M: Machines, C: Clock> Driver<G, S, M, C> {
+     /// Stores a message, acknowledges it, and acts on what changed.
+     pub async fn handle(&mut self, message: &Message) -> Result<Vec<Note>> {
+         self.ledger.apply(message, self.clock.now());
+-        self.save().await?;
++        let _ = self.save().await;
+         self.github.delete_message(message.id).await?;
+         self.last = Some(message.id);
+         self.act().await

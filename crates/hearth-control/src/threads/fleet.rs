@@ -13,6 +13,14 @@ pub trait FleetTools: Send + Sync {
     /// None means an ordinary persistent-machine thread. Missing/expired
     /// authority for a managed worker is an error, never None.
     async fn command_for(&self, thread: Uuid) -> Result<Option<BoundFleetCommand>>;
+
+    /// Recheck that a repository remains configured for Fleet observation.
+    /// Providers that cannot establish this must reject the observation.
+    fn authorize_observation(&self, _machine: Uuid, _repository: &str) -> Result<()> {
+        Err(Error::Conflict(
+            "fleet observation is not configured".into(),
+        ))
+    }
 }
 
 impl Threads {
@@ -40,8 +48,10 @@ impl Threads {
         Ok(None)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(super) async fn run_fleet_machine_tool(
         &self,
+        permit: &tools::Permit,
         bound: BoundFleetCommand,
         thread: &Thread,
         tool: &str,
@@ -62,6 +72,7 @@ impl Threads {
                 .await
             } else if pinned {
                 tools::run_pinned_bash(
+                    permit,
                     bound.command.as_ref(),
                     &bound.target,
                     &thread.workdir,
@@ -71,6 +82,7 @@ impl Threads {
                 .await
             } else {
                 tools::run_machine_tool_with(
+                    permit,
                     &self.inner.tool_setup,
                     bound.command.as_ref(),
                     &bound.target,
