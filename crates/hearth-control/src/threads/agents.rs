@@ -215,8 +215,7 @@ impl Threads {
                         child.id
                     )));
                 }
-                self.start_run(child.id, &thread.starter(), message, None, None)
-                    .await?;
+                self.steer(child.id, thread, message).await?;
                 Ok(Outcome::ok(format!(
                     "Sent; subagent {} works on it now.",
                     child.id
@@ -224,7 +223,6 @@ impl Threads {
             }
             "stop_agent" => {
                 let child = self.child(thread, args).await?;
-                let starter = thread.starter();
                 let mut client = self.inner.pool.get().await?;
                 let tx = client.transaction().await?;
                 lock(&tx, child.id).await?;
@@ -242,9 +240,15 @@ impl Threads {
                         child.id
                     )));
                 }
-                let event =
-                    insert_event(&tx, child.id, &starter, "turn.cancel_requested", json!({}))
-                        .await?;
+                // The agent asks; Hearth ends the turn. No person stopped it.
+                let event = insert_event_by(
+                    &tx,
+                    child.id,
+                    thread.as_agent(),
+                    "turn.cancel_requested",
+                    json!({}),
+                )
+                .await?;
                 tx.commit().await?;
                 if let Some(run) = self
                     .inner
@@ -254,12 +258,12 @@ impl Threads {
                     .get(&child.id)
                     .filter(|run| Some(run.owner.as_str()) == owner.as_deref())
                 {
-                    let _ = run.cancel.send(Some(starter.clone()));
+                    let _ = run.cancel.send(Some(Principal::System));
                 }
                 self.publish(child.id, Live::Event(event));
                 drop(client);
                 if state == "waiting_approval" {
-                    match self.end_waiting(&child, &starter).await {
+                    match self.end_waiting(&child, &Principal::System).await {
                         Ok(()) | Err(Error::Conflict(_)) => {}
                         Err(error) => return Err(error),
                     }

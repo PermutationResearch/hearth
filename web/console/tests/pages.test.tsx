@@ -370,6 +370,23 @@ describe("thread", () => {
     for (const e of events) FakeEventSource.last?.emit("event", e);
   }
 
+  it("says which messages another thread's agent wrote", async () => {
+    await open("owner", [
+      journal[0],
+      {
+        seq: 2,
+        at_unix: 2,
+        actor_kind: "agent",
+        actor_user: "u1",
+        kind: "user.message",
+        payload: { text: "count again", by_thread: "parent-1" },
+      },
+    ]);
+    await screen.findByText(/count again/);
+    const links = screen.getAllByRole("link", { name: "another thread's agent" });
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/threads/parent-1"]);
+  });
+
   /** The agent asks instead of running something. */
   const asked: ThreadEvent[] = [
     journal[0],

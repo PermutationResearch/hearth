@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/mod.rs b/crates/hearth-control/src/threads/mod.rs
+--- a/crates/hearth-control/src/threads/mod.rs
++++ b/crates/hearth-control/src/threads/mod.rs
+@@ -2411,7 +2411,7 @@
+     /// parent's agent. It is not a message from a person, so it is not audited
+     /// as one.
+     async fn steer(&self, child: Uuid, parent: &Thread, text: &str) -> Result<()> {
+-        self.start_turn(child, parent.as_agent(), text, None, None)
++        self.start_turn(child, Author::Person(parent.started_by), text, None, None)
+             .await
+     }
+ 

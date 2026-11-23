@@ -1,0 +1,12 @@
+diff --git a/web/console/src/pages/ThreadView.tsx b/web/console/src/pages/ThreadView.tsx
+--- a/web/console/src/pages/ThreadView.tsx
++++ b/web/console/src/pages/ThreadView.tsx
+@@ -760,7 +760,7 @@
+             {item.to && item.to.length > 0 && (
+               <span className="j-to small">To {item.to.map((h) => `@${h}`).join(", ")} · </span>
+             )}
+-            {item.byThread && (
++            {false && item.byThread && (
+               <span className="j-to small">
+                 From <Link to={`/threads/${encodeURIComponent(item.byThread)}`}>another thread's agent</Link> ·{" "}
+               </span>

@@ -8,7 +8,7 @@ mod common;
 use std::process::Command;
 use std::time::Duration;
 
-use common::agent::{World, model, service, world};
+use common::agent::{World, Written, model, service, world};
 use common::harness::Harness;
 use hearth_testmodel::{Reply, ScriptedModel};
 use serde_json::{Value, json};
@@ -112,7 +112,250 @@ async fn stopping_a_subagent_cancels_a_remote_runner() {
             .iter()
             .any(|(kind, _)| kind == "turn.cancelled")
     );
+    let ended = w.written(&child).await;
+    let ended = ended.iter().find(|e| e.kind == "turn.cancelled").unwrap();
+    assert_eq!(
+        (ended.actor_kind.as_str(), ended.actor_user.as_deref()),
+        ("system", None),
+        "no person stopped this turn, so none is named: {ended:?}"
+    );
     remote_model.shutdown().await;
+}
+
+/// The person who started `thread`, from their own first message to it.
+async fn person_of(w: &World, thread: &str) -> String {
+    let first = w.written(thread).await;
+    let first = first.iter().find(|e| e.kind == "user.message").unwrap();
+    assert_eq!(first.actor_kind, "user", "{first:?}");
+    first.actor_user.clone().unwrap()
+}
+
+/// `event` was written by `by`'s agent, for `person`.
+fn assert_written_by_agent(event: &Written, by: &str, person: &str) {
+    assert_eq!(event.actor_kind, "agent", "{event:?}");
+    assert_eq!(event.actor_user.as_deref(), Some(person), "{event:?}");
+    assert_eq!(event.payload["by_thread"], by, "{event:?}");
+}
+
+#[tokio::test]
+async fn a_subagents_task_is_written_by_its_parents_agent() {
+    let w = world(
+        vec![
+            Reply::tool(
+                "s1",
+                "spawn_agent",
+                json!({"task": "count the files", "wait": true}),
+            ),
+            Reply::text("forty"),
+            Reply::text("told"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let parent = w.start("delegate the count", json!({})).await;
+    assert_eq!(w.settled(&parent).await["state"], "idle");
+    let person = person_of(&w, &parent).await;
+    let child = children(&w, &parent).await[0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let written = w.written(&child).await;
+    for kind in ["thread.created", "user.message"] {
+        assert_written_by_agent(
+            written.iter().find(|e| e.kind == kind).unwrap(),
+            &parent,
+            &person,
+        );
+    }
+    // Authority stays the person's: the audit log names them for the child.
+    let audited: Option<String> =
+        w.h.db
+            .connect()
+            .await
+            .query_one(
+                "SELECT actor_user_id::text FROM audit_events
+              WHERE action = 'thread.create' AND detail->>'thread' = $1",
+                &[&child],
+            )
+            .await
+            .unwrap()
+            .get(0);
+    assert_eq!(audited.as_deref(), Some(person.as_str()));
+}
+
+#[tokio::test]
+async fn a_steer_is_written_by_the_parents_agent() {
+    let w = world(
+        vec![
+            Reply::tool(
+                "s1",
+                "spawn_agent",
+                json!({"task": "count the files", "title": "counter", "wait": true}),
+            ),
+            Reply::text("forty"),
+            Reply::tool(
+                "t1",
+                "steer_agent",
+                json!({"id": "counter", "message": "count again"}),
+            )
+            .and_tool(
+                "r1",
+                "agent_result",
+                json!({"id": "counter", "wait_secs": 30}),
+            ),
+            Reply::text("forty-one").expecting("count again"),
+            Reply::text("told"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let parent = w.start("delegate the count", json!({})).await;
+    assert_eq!(w.settled(&parent).await["state"], "idle");
+    let person = person_of(&w, &parent).await;
+    let child = children(&w, &parent).await[0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let written = w.written(&child).await;
+    let steer = written
+        .iter()
+        .find(|e| e.kind == "user.message" && e.payload["text"] == "count again")
+        .unwrap();
+    assert_written_by_agent(steer, &parent, &person);
+}
+
+#[tokio::test]
+async fn a_persons_own_message_to_a_subagent_stays_the_persons() {
+    let w = world(
+        vec![
+            Reply::tool(
+                "s1",
+                "spawn_agent",
+                json!({"task": "count the files", "wait": true}),
+            ),
+            Reply::text("forty"),
+            Reply::text("told"),
+            Reply::text("forty-one").expecting("count them again"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let parent = w.start("delegate the count", json!({})).await;
+    assert_eq!(w.settled(&parent).await["state"], "idle");
+    let person = person_of(&w, &parent).await;
+    let child = children(&w, &parent).await[0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            &format!("/api/v1/threads/{child}/messages"),
+            Some(json!({"text": "count them again"})),
+        )
+        .await;
+    assert!(status.is_success(), "{body}");
+    assert_eq!(w.settled(&child).await["state"], "idle");
+    let written = w.written(&child).await;
+    let own = written
+        .iter()
+        .find(|e| e.kind == "user.message" && e.payload["text"] == "count them again")
+        .unwrap();
+    assert_eq!(own.actor_kind, "user", "{own:?}");
+    assert_eq!(own.actor_user.as_deref(), Some(person.as_str()));
+    assert!(own.payload.get("by_thread").is_none(), "{own:?}");
+}
+
+#[tokio::test]
+async fn stopping_a_waiting_subagent_names_its_parents_agent_and_no_person() {
+    let w = world(
+        vec![
+            Reply::tool(
+                "s1",
+                "spawn_agent",
+                json!({"task": "ship the build", "title": "shipper", "wait": true}),
+            ),
+            Reply::tool("d1", "deploy", json!({"env": "prod"})),
+            Reply::text("shipper waits for you"),
+            Reply::tool("x1", "stop_agent", json!({"id": "shipper"})),
+            Reply::text("stopped it"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let parent = w.start("ship it", json!({})).await;
+    assert_eq!(w.settled(&parent).await["state"], "idle");
+    let person = person_of(&w, &parent).await;
+    let child = children(&w, &parent).await[0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            &format!("/api/v1/threads/{parent}/messages"),
+            Some(json!({"text": "stop it"})),
+        )
+        .await;
+    assert!(status.is_success(), "{body}");
+    assert_eq!(w.settled(&parent).await["state"], "idle");
+    let written = w.written(&child).await;
+    assert_written_by_agent(
+        written
+            .iter()
+            .find(|e| e.kind == "turn.cancel_requested")
+            .unwrap(),
+        &parent,
+        &person,
+    );
+    let ended = written.iter().find(|e| e.kind == "turn.cancelled").unwrap();
+    assert_eq!(
+        (ended.actor_kind.as_str(), ended.actor_user.as_deref()),
+        ("system", None),
+        "{ended:?}"
+    );
+}
+
+#[tokio::test]
+async fn the_journal_refuses_an_agent_event_with_no_person() {
+    let w = world(vec![Reply::text("hello")], Duration::from_secs(30)).await;
+    let thread = w.start("say hello", json!({})).await;
+    assert_eq!(w.settled(&thread).await["state"], "idle");
+    let mut client = w.h.db.connect().await;
+    let tx = client.transaction().await.unwrap();
+    let machine: uuid::Uuid = tx
+        .query_one(
+            "SELECT machine_id FROM threads WHERE id = $1::text::uuid",
+            &[&thread],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    let machine_seq: i64 = tx
+        .query_one(
+            "UPDATE machine_event_counters SET seq = seq + 1 WHERE machine_id = $1 RETURNING seq",
+            &[&machine],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    let refused = tx
+        .execute(
+            "INSERT INTO thread_events (thread_id, seq, machine_id, machine_seq, actor_kind, kind, payload)
+             SELECT id, (SELECT max(seq) + 1 FROM thread_events WHERE thread_id = threads.id),
+                    machine_id, $2, 'agent', 'fixture.no_person', '{}'
+               FROM threads WHERE id = $1::text::uuid",
+            &[&thread, &machine_seq],
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(
+        refused.as_db_error().and_then(|e| e.constraint()),
+        Some("thread_events_actor_person"),
+        "{refused:?}"
+    );
 }
 
 #[tokio::test]

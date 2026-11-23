@@ -54,6 +54,15 @@ pub struct World {
     pub carol: String,
 }
 
+/// One journal event and who wrote it.
+#[derive(Debug)]
+pub struct Written {
+    pub kind: String,
+    pub actor_kind: String,
+    pub actor_user: Option<String>,
+    pub payload: Value,
+}
+
 /// An outside tool standing for anything that leaves the machine.
 pub fn deploy_tool(count: Arc<AtomicUsize>) -> Extra {
     Extra {
@@ -403,6 +412,193 @@ struct Tuning {
     comment_trigger: Option<(hearth_control::config::GithubCommentTrigger, Vec<u8>)>,
     integration_factory: Option<String>,
     desktop_driver: Option<String>,
+    research: Option<hearth_control::research::Research>,
+    comparison: bool,
+    owned_snp: Option<hearth_control::owned_snp::Routes>,
+    sentinel: Option<hearth_control::sentinel::Sentinel>,
+    chatgpt_plan: Option<hearth_control::chatgpt_plan::Plans>,
+    extra_models: Vec<ModelConfig>,
+    live_key: Option<std::path::PathBuf>,
+}
+
+pub async fn world_chatgpt_plan(plans: hearth_control::chatgpt_plan::Plans) -> World {
+    build(
+        vec![],
+        vec![],
+        Duration::from_secs(30),
+        ModelKind::OpenaiCompatible,
+        false,
+        None,
+        Tuning {
+            comparison: true,
+            chatgpt_plan: Some(plans),
+            ..Tuning::default()
+        },
+    )
+    .await
+}
+
+pub async fn world_live_plan(
+    plans: hearth_control::chatgpt_plan::Plans,
+    sentinel: hearth_control::sentinel::Sentinel,
+    models: Vec<ModelConfig>,
+) -> World {
+    build(
+        vec![
+            Reply::tool(
+                "plan-call",
+                "compare_model_perspectives",
+                json!({
+                    "question":"Give a benefit and limitation of locally stored research notes",
+                    "context":"Synthetic note: the research is stored locally.",
+                    "providers":["plan-a","plan-b"], "inspect":true,
+                    "reputationSubject":"tool:research:synthetic-test:v1"
+                }),
+            )
+            .with_usage(hearth_testmodel::Usage {
+                input_tokens: 10,
+                output_tokens: 5,
+                ..Default::default()
+            }),
+            Reply::text("Comparison complete.").with_usage(hearth_testmodel::Usage {
+                input_tokens: 10,
+                output_tokens: 5,
+                ..Default::default()
+            }),
+        ],
+        vec![],
+        Duration::from_secs(180),
+        ModelKind::OpenaiCompatible,
+        false,
+        None,
+        Tuning {
+            comparison: true,
+            sentinel: Some(sentinel),
+            chatgpt_plan: Some(plans),
+            extra_models: models,
+            ..Tuning::default()
+        },
+    )
+    .await
+}
+
+/// [`world`] whose threads are offered the research tools, run against
+/// `research` (`[research]`).
+pub async fn world_researched(
+    chat: Vec<Reply>,
+    lease: Duration,
+    research: hearth_control::research::Research,
+) -> World {
+    build(
+        chat,
+        vec![],
+        lease,
+        ModelKind::OpenaiCompatible,
+        false,
+        None,
+        Tuning {
+            research: Some(research),
+            ..Tuning::default()
+        },
+    )
+    .await
+}
+
+pub async fn world_owned_snp(
+    chat: Vec<Reply>,
+    small: Vec<Reply>,
+    routes: hearth_control::owned_snp::Routes,
+) -> World {
+    build(
+        chat,
+        small,
+        Duration::from_secs(30),
+        ModelKind::OpenaiCompatible,
+        false,
+        None,
+        Tuning {
+            comparison: true,
+            owned_snp: Some(routes),
+            ..Tuning::default()
+        },
+    )
+    .await
+}
+
+pub async fn world_researched_with_models(
+    chat: Vec<Reply>,
+    small: Vec<Reply>,
+    lease: Duration,
+    research: hearth_control::research::Research,
+    sentinel: Option<hearth_control::sentinel::Sentinel>,
+) -> World {
+    build(
+        chat,
+        small,
+        lease,
+        ModelKind::OpenaiCompatible,
+        false,
+        None,
+        Tuning {
+            research: Some(research),
+            comparison: true,
+            sentinel,
+            ..Tuning::default()
+        },
+    )
+    .await
+}
+
+pub async fn world_researched_with_external_models(
+    chat: Vec<Reply>,
+    lease: Duration,
+    research: hearth_control::research::Research,
+    extra_models: Vec<ModelConfig>,
+    sentinel: Option<hearth_control::sentinel::Sentinel>,
+) -> World {
+    build(
+        chat,
+        vec![],
+        lease,
+        ModelKind::OpenaiCompatible,
+        false,
+        None,
+        Tuning {
+            research: Some(research),
+            comparison: true,
+            sentinel,
+            extra_models,
+            ..Tuning::default()
+        },
+    )
+    .await
+}
+
+pub async fn world_live_comparison(
+    base_url: &str,
+    key: std::path::PathBuf,
+    sentinel: hearth_control::sentinel::Sentinel,
+) -> World {
+    let real = RealModels {
+        base_url,
+        chat: "codex_a",
+        small: "codex_b",
+    };
+    build(
+        vec![],
+        vec![],
+        Duration::from_secs(180),
+        ModelKind::OpenaiCompatible,
+        false,
+        Some(real),
+        Tuning {
+            comparison: true,
+            sentinel: Some(sentinel),
+            live_key: Some(key),
+            ..Tuning::default()
+        },
+    )
+    .await
 }
 
 /// Where [`world_tooled`] puts the scripted servers, under the sshd's
@@ -428,6 +624,13 @@ async fn build(
         comment_trigger,
         integration_factory,
         desktop_driver,
+        research,
+        comparison,
+        owned_snp,
+        sentinel,
+        chatgpt_plan,
+        extra_models,
+        live_key,
     } = tuning;
     let chat = ScriptedModel::start(chat).await.unwrap();
     let compressor = ScriptedModel::start(small).await.unwrap();
@@ -439,6 +642,18 @@ async fn build(
         None => vec![model_of("chat", &chat, kind), model("small", &compressor)],
     };
     let mut configs = configs;
+    configs.extend(extra_models);
+    if let Some(key) = live_key {
+        for model in &mut configs {
+            model.key_file = Some(key.clone());
+            model.input_usd_per_mtok = 1.0;
+            model.output_usd_per_mtok = 1.0;
+            model.cache_read_usd_per_mtok = 1.0;
+            model.cache_write_usd_per_mtok = 1.0;
+            model.context_window_tokens = Some(1_000_000);
+            model.timeout_secs = 150;
+        }
+    }
     if let Some(window) = window {
         configs[0].context_window_tokens = Some(window);
     }
@@ -502,6 +717,18 @@ async fn build(
             }
             if let Some((settings, secret)) = comment_trigger {
                 threads = threads.with_comment_trigger(settings, secret);
+            }
+            if let Some(research) = research {
+                threads = threads.with_research(research);
+            }
+            if comparison {
+                threads = threads.with_comparison(sentinel);
+            }
+            if let Some(routes) = owned_snp {
+                threads = threads.with_owned_snp(routes).unwrap();
+            }
+            if let Some(plans) = chatgpt_plan {
+                threads = threads.with_chatgpt_plan(plans);
             }
             *parts = Some((sshd, key));
             threads
@@ -651,6 +878,27 @@ impl World {
             .unwrap()
             .iter()
             .map(|r| (r.get(0), r.get(1)))
+            .collect()
+    }
+
+    /// The thread's journal with who wrote each event.
+    pub async fn written(&self, id: &str) -> Vec<Written> {
+        let client = self.h.db.connect().await;
+        client
+            .query(
+                "SELECT kind, actor_kind, actor_user::text, payload FROM thread_events
+                  WHERE thread_id = $1::text::uuid ORDER BY seq",
+                &[&id],
+            )
+            .await
+            .unwrap()
+            .iter()
+            .map(|r| Written {
+                kind: r.get(0),
+                actor_kind: r.get(1),
+                actor_user: r.get(2),
+                payload: r.get(3),
+            })
             .collect()
     }
 

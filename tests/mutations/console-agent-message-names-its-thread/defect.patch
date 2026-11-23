@@ -1,0 +1,12 @@
+diff --git a/web/console/src/threads.ts b/web/console/src/threads.ts
+--- a/web/console/src/threads.ts
++++ b/web/console/src/threads.ts
+@@ -219,7 +219,7 @@
+           text: str(p.text),
+           at: e.at_unix,
+           // Another thread's agent wrote it, for the same person.
+-          ...(e.actor_kind === "agent" ? { byThread: str(p.by_thread) } : {}),
++          ...({}),
+         });
+         break;
+       case "provider.session.started": {

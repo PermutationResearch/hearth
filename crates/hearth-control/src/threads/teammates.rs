@@ -850,8 +850,16 @@ impl Threads {
             .ok_or_else(|| Error::NotFound(format!("@{}'s home machine was deleted", m.handle)))?;
         let (team, machine): (String, String) = (names.get(0), names.get(1));
         let mut preamble = preamble(&*client, m).await?;
+        let mut asked_by_agent: Option<Uuid> = None;
         if let Some(ask) = ask {
             preamble.push_str(&source_context(&*client, ask).await?);
+            asked_by_agent = client
+                .query_opt(
+                    "SELECT source_thread FROM teammate_asks WHERE id = $1 AND via = 'agent'",
+                    &[&ask],
+                )
+                .await?
+                .and_then(|row| row.get(0));
         }
         drop(client);
         self.create_from_provider(
@@ -865,6 +873,7 @@ impl Threads {
                 teammate: Some(m.id),
                 teammate_ask: ask,
                 preamble: Some(preamble),
+                asked_by_agent,
                 ..Origin::default()
             },
             Some(provider),

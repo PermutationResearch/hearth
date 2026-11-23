@@ -124,6 +124,11 @@ pub trait HttpCodec: Send + Sync + 'static {
         HttpResponseMode::Buffered
     }
 
+    /// Some streaming-only routes omit Content-Type even for an event stream.
+    fn require_sse(&self) -> bool {
+        false
+    }
+
     /// Decodes one complete SSE record. Empty vectors represent keepalives or
     /// provider records that do not change the neutral response.
     fn decode_sse(
@@ -390,10 +395,16 @@ async fn dispatch<C: HttpCodec>(
         })?;
     let status = response.status;
     if (200..300).contains(&status) {
+        let content_type = response
+            .header("content-type")
+            .unwrap_or("")
+            .to_ascii_lowercase();
         let is_sse = response
             .header("content-type")
             .is_some_and(|value| value.to_ascii_lowercase().contains("text/event-stream"));
-        if inner.codec.response_mode() == HttpResponseMode::ServerSentEvents && is_sse {
+        if inner.codec.response_mode() == HttpResponseMode::ServerSentEvents
+            && (is_sse || inner.codec.require_sse())
+        {
             return read_streaming_response(
                 inner,
                 attempt,
@@ -412,8 +423,14 @@ async fn dispatch<C: HttpCodec>(
                 ))
             })?;
         let response = inner.codec.decode(&bytes).map_err(|error| {
+            let body_kind = if bytes.starts_with(b"data:") || bytes.starts_with(b"event:") {
+                "event stream"
+            } else if bytes.first() == Some(&b'<') {
+                "HTML"
+            } else if bytes.is_empty() { "empty" } else { "other" };
+            let media = if content_type.contains("json") { "json" } else if content_type.contains("text/html") { "html" } else if content_type.contains("text/event-stream") { "event-stream" } else if content_type.is_empty() { "missing" } else { "other" };
             TransportError::ambiguous(format!(
-                "provider accepted the request but the response was unreadable: {error}"
+                "provider accepted the request but the response was unreadable ({media} content type, {body_kind} body): {error}"
             ))
         })?;
         if let Some(journal) = &inner.journal {

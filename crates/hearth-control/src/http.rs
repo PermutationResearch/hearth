@@ -181,6 +181,18 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         .route("/auth/token", post(token::<R, P>))
         .route("/auth/logout", post(logout::<R, P>))
         .route("/api/v1/me", get(me::<R, P>))
+        .route(
+            "/api/v1/me/chatgpt-plan",
+            get(chatgpt_plan_status::<R, P>).delete(chatgpt_plan_disconnect::<R, P>),
+        )
+        .route(
+            "/api/v1/me/chatgpt-plan/start",
+            post(chatgpt_plan_start::<R, P>),
+        )
+        .route(
+            "/api/v1/me/chatgpt-plan/finish",
+            post(chatgpt_plan_finish::<R, P>),
+        )
         .route("/api/v1/usage", get(usage::<R, P>))
         .route(
             "/api/v1/teams",
@@ -197,6 +209,14 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
         .route("/api/v1/hosts", get(host_overview::<R, P>))
         .route("/api/v1/hosts/capacity", get(host_capacities::<R, P>))
         .route("/api/v1/teams/{team}/billing", get(team_billing::<R, P>))
+        .route(
+            "/api/v1/teams/{team}/gateway-budgets",
+            get(gateway_budgets::<R, P>).put(set_gateway_budget::<R, P>),
+        )
+        .route(
+            "/api/v1/teams/{team}/gateway-budgets/unpriced-baseline",
+            post(baseline_unpriced_usage::<R, P>),
+        )
         .route("/api/v1/billing", get(all_billing::<R, P>))
         .route("/api/v1/redaction", get(redaction_overview::<R, P>))
         .route(
@@ -2172,6 +2192,152 @@ async fn team_billing<R: HostRpc, P: IdentityProvider>(
     let who = principal(&app, &headers).await?;
     let month = month_of(&q)?;
     Ok(Json(app.control.team_statement(&who, &team, month).await?))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SetGatewayBudget {
+    person_id: Option<uuid::Uuid>,
+    limit_micros: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChatgptPlanStart {
+    redirect_uri: String,
+}
+
+async fn chatgpt_plan_status<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    Ok(Json(app.threads.chatgpt_plan_status(&who)?))
+}
+
+async fn chatgpt_plan_disconnect<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let revoked = app.threads.chatgpt_plan_disconnect(&who).await?;
+    Ok(Json(
+        json!({"connected": false, "remote_revocation_confirmed": revoked}),
+    ))
+}
+
+async fn chatgpt_plan_start<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Json(req): Json<ChatgptPlanStart>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let (attempt, url) = app.threads.chatgpt_plan_start(&who, &req.redirect_uri)?;
+    Ok(Json(json!({"attempt": attempt, "authorize_url": url})))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChatgptPlanFinish {
+    attempt: uuid::Uuid,
+    callback: String,
+}
+
+async fn chatgpt_plan_finish<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Json(req): Json<ChatgptPlanFinish>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    app.threads
+        .chatgpt_plan_finish(&who, req.attempt, &req.callback)
+        .await?;
+    Ok(Json(json!({"connected": true})))
+}
+
+async fn set_gateway_budget<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+    Json(req): Json<SetGatewayBudget>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let client = app.control.pool.get().await.map_err(Error::from)?;
+    let team = crate::registry::team_by_slug(&*client, &team)
+        .await?
+        .ok_or_else(|| Error::NotFound("team not found".into()))?;
+    drop(client);
+    crate::gateway_accounting::GatewayAccounting::new(
+        app.control.pool.clone(),
+        "gateway-budget-api",
+    )?
+    .set_limit(&who, team.id, req.person_id, req.limit_micros)
+    .await?;
+    Ok(Json(
+        json!({"person_id":req.person_id,"limit_micros":req.limit_micros}),
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UnpricedBaselineRequest {
+    acknowledge_completed_unpriced_usage: bool,
+}
+
+async fn baseline_unpriced_usage<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+    Json(req): Json<UnpricedBaselineRequest>,
+) -> ApiResult<Json<Value>> {
+    if !req.acknowledge_completed_unpriced_usage {
+        return Err(Error::Invalid(
+            "acknowledgement of completed unpriced usage is required".into(),
+        )
+        .into());
+    }
+    let who = principal(&app, &headers).await?;
+    let client = app.control.pool.get().await.map_err(Error::from)?;
+    let team = crate::registry::team_by_slug(&*client, &team)
+        .await?
+        .ok_or_else(|| Error::NotFound("team not found".into()))?;
+    drop(client);
+    let (cutoff, count) = crate::gateway_accounting::GatewayAccounting::new(
+        app.control.pool.clone(),
+        "gateway-budget-api",
+    )?
+    .baseline_unpriced_usage(&who, team.id)
+    .await?;
+    Ok(Json(json!({"cutoff":cutoff,"unpriced_calls":count})))
+}
+
+async fn gateway_budgets<R: HostRpc, P: IdentityProvider>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path(team): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let user = who
+        .user_id()
+        .ok_or_else(|| Error::Denied("only a team owner may view gateway budgets".into()))?;
+    let client = app.control.pool.get().await.map_err(Error::from)?;
+    let team = crate::registry::team_by_slug(&*client, &team)
+        .await?
+        .ok_or_else(|| Error::NotFound("team not found".into()))?;
+    if crate::registry::team_role(&*client, team.id, user).await? != Some(TeamRole::Owner) {
+        return Err(Error::Denied("only a team owner may view gateway budgets".into()).into());
+    }
+    let rows = client.query("SELECT person_id,limit_micros,month::text FROM gateway_budgets WHERE team_id=$1 AND month=(date_trunc('month',clock_timestamp() AT TIME ZONE 'UTC'))::date ORDER BY subject", &[&team.id]).await.map_err(Error::from)?;
+    let baseline = client
+        .query_opt(
+            "SELECT cutoff::text,unpriced_calls FROM gateway_unpriced_baselines WHERE team_id=$1",
+            &[&team.id],
+        )
+        .await
+        .map_err(Error::from)?;
+    Ok(Json(
+        json!({"budgets": rows.iter().map(|r| json!({"person_id":r.get::<_,Option<uuid::Uuid>>(0),"limit_micros":r.get::<_,i64>(1),"month":r.get::<_,String>(2)})).collect::<Vec<_>>(), "unpriced_baseline": baseline.map(|r| json!({"cutoff":r.get::<_,String>(0),"unpriced_calls":r.get::<_,i64>(1)}))}),
+    ))
 }
 
 async fn all_billing<R: HostRpc, P: IdentityProvider>(

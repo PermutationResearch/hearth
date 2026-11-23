@@ -32,7 +32,7 @@ pub use local::{LocalHttpConfig, LocalHttpModel};
 #[cfg(all(feature = "native-http", not(target_arch = "wasm32")))]
 pub use native::ReqwestTransport;
 pub use openai::{OpenAiCompatibleConfig, OpenAiCompatibleModel};
-pub use responses::{OpenAiResponsesConfig, OpenAiResponsesModel};
+pub use responses::{OpenAiResponsesConfig, OpenAiResponsesModel, ResponsesMode};
 pub use transport::{
     HttpChunkFuture, HttpDispatchBoundary, HttpDispatchError, HttpDispatchFuture, HttpRequest,
     HttpResponse, StreamingHttpBody, StreamingHttpTransport,
