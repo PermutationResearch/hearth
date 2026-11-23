@@ -65,6 +65,28 @@ chats, cleaning worktrees, or selecting source for a build/deployment. Keep
 unfinished experiments separate from the integrated primary checkout; verify
 and commit completed source rather than leaving it solely in a shared old tree.
 
+## Cloud Agent
+
+The Cloud Agent image has Rust 1.99.1, Node 24.22.2, and PostgreSQL 16.
+Postgres is started on boot. Login shells export this from
+`/etc/profile.d/hearth-dev.sh`:
+
+```bash
+export HEARTH_TEST_DATABASE_URL='host=/var/run/postgresql dbname=postgres'
+```
+
+The `ubuntu` role can create databases. Tool tests that start a guest sshd
+need `/usr/sbin/sshd`.
+
+Host tests use `FakeSys` and need no root, KVM, or ZFS: `cargo test -p hearth-host`.
+Control-plane tests need the database URL above, for example
+`cargo test -p hearth-control --test service`. From `web/console`, `npm test`,
+`npm run typecheck`, and `npm run build` are the console checks. `cargo fmt --all -- --check`
+is the formatting check.
+
+Firecracker, ZFS, and Dex are not installed. Smoke scripts and `scripts/dev-stack.sh`
+need a host that has them.
+
 ## Enforcement
 
 A note can be ignored; a failing check cannot. When you fix a bug, add the
