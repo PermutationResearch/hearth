@@ -69,15 +69,6 @@ async fn journal_tool_result(
 ) -> Uuid {
     let thread = Uuid::new_v4();
     let client = w.db.connect().await;
-    // The counter holds the last machine_seq used, as `insert_event` keeps it.
-    client
-        .execute(
-            "INSERT INTO machine_event_counters (machine_id, seq) VALUES ($1, 0)
-             ON CONFLICT (machine_id) DO NOTHING",
-            &[&machine],
-        )
-        .await
-        .unwrap();
     client
         .execute(
             "INSERT INTO threads (id, team_id, machine_id, started_by, title, model, profile_digest, repo_id)
@@ -98,9 +89,12 @@ async fn journal_tool_result(
             }),
         ),
     ] {
+        // The counter holds the last machine_seq used, as `insert_event` keeps it.
         let machine_seq: i64 = client
             .query_one(
-                "UPDATE machine_event_counters SET seq = seq + 1 WHERE machine_id = $1 RETURNING seq",
+                "INSERT INTO machine_event_counters (machine_id, seq) VALUES ($1, 1)
+                 ON CONFLICT (machine_id) DO UPDATE SET seq = machine_event_counters.seq + 1
+                 RETURNING seq",
                 &[&machine],
             )
             .await
