@@ -1,0 +1,112 @@
+[
+  {
+    "actor_kind": "user",
+    "kind": "thread.created",
+    "payload": {
+      "mode": "auto"
+    },
+    "seq": 1
+  },
+  {
+    "actor_kind": "user",
+    "kind": "user.message",
+    "payload": {},
+    "seq": 2
+  },
+  {
+    "actor_kind": "system",
+    "kind": "turn.started",
+    "payload": {},
+    "seq": 3
+  },
+  {
+    "actor_kind": "system",
+    "kind": "context.request",
+    "payload": {},
+    "seq": 4
+  },
+  {
+    "actor_kind": "system",
+    "kind": "assistant.message",
+    "payload": {
+      "tool_calls": [
+        {
+          "arguments": "{\"path\":\"held.txt\"}",
+          "id": "r1",
+          "name": "read_file"
+        }
+      ]
+    },
+    "seq": 5
+  },
+  {
+    "actor_kind": "system",
+    "kind": "tool.started",
+    "payload": {
+      "admitted_by": "no_change",
+      "arguments": {
+        "path": "held.txt"
+      },
+      "call_id": "r1",
+      "class": "inside",
+      "replay": "safe",
+      "tool": "read_file"
+    },
+    "seq": 6
+  },
+  {
+    "actor_kind": "system",
+    "kind": "turn.resumed",
+    "payload": {
+      "reason": "the previous run lease expired"
+    },
+    "seq": 7
+  },
+  {
+    "actor_kind": "system",
+    "kind": "tool.denied",
+    "payload": {
+      "call_id": "r1",
+      "rule": {
+        "command": null,
+        "decision": "deny",
+        "id": 1,
+        "reason": "the read must stop",
+        "tool": "read_file"
+      },
+      "tool": "read_file"
+    },
+    "seq": 8
+  },
+  {
+    "actor_kind": "system",
+    "kind": "tool.result",
+    "payload": {
+      "call_id": "r1",
+      "denied": true,
+      "rule": 1,
+      "tool": "read_file"
+    },
+    "seq": 9
+  },
+  {
+    "actor_kind": "system",
+    "kind": "context.request",
+    "payload": {},
+    "seq": 10
+  },
+  {
+    "actor_kind": "system",
+    "kind": "assistant.message",
+    "payload": {
+      "tool_calls": []
+    },
+    "seq": 11
+  },
+  {
+    "actor_kind": "system",
+    "kind": "turn.completed",
+    "payload": {},
+    "seq": 12
+  }
+]

@@ -366,6 +366,7 @@ async fn only_instance_admins_set_quotas_and_capacity() {
     let admin = Principal::User {
         id: common::insert_user(&w.db.pool, "root@test").await,
         instance_admin: true,
+        via: hearth_control::principal::Via::Internal,
     };
     w.control
         .set_team_quota(&admin, "acme", quota)

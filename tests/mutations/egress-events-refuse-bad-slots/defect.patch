@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-egress/src/slots.rs b/crates/hearth-egress/src/slots.rs
+index 71373c5d..19c66c3b 100644
+--- a/crates/hearth-egress/src/slots.rs
++++ b/crates/hearth-egress/src/slots.rs
+@@ -47,7 +47,7 @@ enum Wire {
+ /// `{"up":N}` or `{"down":N}` with `N` a machine slot, or `{"reload":true}`.
+ #[must_use]
+ pub fn parse_event(line: &str) -> Option<Event> {
+-    let machine = |slot: u16| (1..=MAX_SLOT).contains(&slot);
++    let machine = |_slot: u16| true;
+     match serde_json::from_str::<Wire>(line.trim()).ok()? {
+         Wire::Up(slot) => machine(slot).then_some(Event::Up(slot)),
+         Wire::Down(slot) => machine(slot).then_some(Event::Down(slot)),

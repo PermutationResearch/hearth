@@ -84,6 +84,10 @@ impl Publications {
             Err(error) => Err(error),
         }
     }
+    /// Publish a review into a project. A person's decision: a CLI token, which an agent
+    /// on the person's computer can hold, is refused and pointed at the review page,
+    /// and the caller names the manifest hash it showed, which must be the review's
+    /// (docs/decisions/decisions-need-a-browser.md).
     pub async fn import(
         self: &Arc<Self>,
         who: &Principal,
@@ -91,7 +95,28 @@ impl Publications {
         review: Uuid,
         id: Uuid,
         project: &str,
+        shown_manifest_sha256: &str,
     ) -> Result<Publication> {
+        if who.is_token() {
+            return Err(Error::BrowserRequired(format!(
+                "Importing a Heartbox review needs a browser: a CLI token cannot do this. \
+                 Approve it on its review page in the console: /heartboxes/{session}/reviews/{review}"
+            )));
+        }
+        // The lookup checks the person may see this Heartbox before anything else is said.
+        let manifest = self.store.review_manifest(who, session, review).await?;
+        if shown_manifest_sha256.is_empty() {
+            return Err(Error::Invalid(
+                "an import names the manifest hash of the review it was shown (manifest_sha256)"
+                    .into(),
+            ));
+        }
+        if manifest != shown_manifest_sha256 {
+            return Err(Error::Conflict(format!(
+                "this review's manifest hash is {manifest}, not the {shown_manifest_sha256} \
+                 you were shown; reload the review before importing it"
+            )));
+        }
         self.accepting()?;
         self.host()?;
         self.reap().await?;
@@ -676,6 +701,7 @@ fn owner(p: &Publication) -> Principal {
     Principal::User {
         id: p.owner_id,
         instance_admin: false,
+        via: crate::principal::Via::Internal,
     }
 }
 async fn join(handles: Vec<JoinHandle<()>>) -> Result<()> {

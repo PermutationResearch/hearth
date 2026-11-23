@@ -123,6 +123,14 @@ async fn receipts_held(
         .collect())
 }
 
+/// The journal heads observed for a redaction component, including empty threads.
+async fn journal_heads(client: &impl GenericClient, chain: &[Uuid]) -> Result<Vec<(Uuid, i64)>> {
+    Ok(client.query(
+        "SELECT ids.id, coalesce(max(e.seq), 0) FROM unnest($1::uuid[]) AS ids(id) LEFT JOIN thread_events e ON e.thread_id=ids.id GROUP BY ids.id ORDER BY ids.id",
+        &[&chain],
+    ).await?.iter().map(|row| (row.get(0), row.get(1))).collect())
+}
+
 /// A journal event as read for the scan.
 struct Event {
     thread: Uuid,
@@ -154,14 +162,27 @@ pub(crate) async fn redact_chain(
         report.busy.extend(waiting);
         return Ok(chain);
     }
+    // Capture heads before the receipt check as well as the scan: even a
+    // fully receipted chain can gain a new event while receipts are read.
+    let scanned_heads = journal_heads(&*client, &chain).await?;
     let held = receipts_held(&*client, profile, &chain).await?;
     if held.iter().all(|(_, all, fresh)| all == fresh) {
+        let tx = client.transaction().await?;
+        lock_ancestries(&tx, &chain).await?;
+        let waiting = busy(&tx, &chain).await?;
+        if !waiting.is_empty() || journal_heads(&tx, &chain).await? != scanned_heads {
+            report.busy.extend(chain.iter().copied());
+            return Ok(chain);
+        }
         for (table, _, fresh) in held {
             report.table(&table).skipped += fresh;
         }
+        tx.commit().await?;
         return Ok(chain);
     }
 
+    // New events during this scan require deferral after locking, so the
+    // redaction run revisits the whole chain.
     // The journal is read and scanned outside the transaction.
     let mut local = Report::default();
     let mut events = Vec::new();
@@ -213,6 +234,10 @@ pub(crate) async fn redact_chain(
         return Ok(chain);
     }
     lock_ancestries(&tx, &chain).await?;
+    if journal_heads(&tx, &chain).await? != scanned_heads {
+        report.busy.extend(chain.iter().copied());
+        return Ok(chain);
+    }
     let waiting = busy(&tx, &chain).await?;
     if !waiting.is_empty() {
         report.busy.extend(waiting);

@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/evals.rs b/crates/hearth-control/src/threads/evals.rs
+index 715bfafe..8f1b508b 100644
+--- a/crates/hearth-control/src/threads/evals.rs
++++ b/crates/hearth-control/src/threads/evals.rs
+@@ -606,7 +606,7 @@ impl Threads {
+     /// not count here.
+     fn eval_specs(&self) -> Vec<tools::Spec> {
+         let mut specs = self.specs();
+-        specs.retain(|s| !tools::router::ROUTER_ONLY.contains(&s.name));
++        specs.retain(|_| true);
+         specs
+     }
+ 

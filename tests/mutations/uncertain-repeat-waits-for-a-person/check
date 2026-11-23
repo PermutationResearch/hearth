@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Guard: a call identical to an earlier uncertain one waits for a person, even on a thread in auto
+# Runs in the Lima VM through scripts/lima-dev.sh (which syncs this tree first),
+# with the release profile and opt-level 0 for hearth-control that the other
+# VM verification runs use, so they share one build cache on the VM's disk.
+# A run that executes zero tests is refused, so a filter typo cannot pass.
+set -uo pipefail
+out=$(bash scripts/lima-dev.sh cargo test --release --locked --offline -j 1 \
+  --config profile.release.package.hearth-control.opt-level=0 -p hearth-control --test thread_tools -- --exact an_uncertain_call_issued_again_later_waits_for_a_person_even_in_auto --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

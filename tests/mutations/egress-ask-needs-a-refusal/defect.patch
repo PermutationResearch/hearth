@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/service/egress.rs b/crates/hearth-control/src/service/egress.rs
+index a5dd572d..8f377116 100644
+--- a/crates/hearth-control/src/service/egress.rs
++++ b/crates/hearth-control/src/service/egress.rs
+@@ -587,7 +587,7 @@ impl<R: HostRpc> Control<R> {
+             )
+             .await?
+             .get(0);
+-        if !refused {
++        if !refused && name.is_empty() {
+             return Err(Error::NotFound(format!(
+                 "{} was not refused {name}",
+                 record.name

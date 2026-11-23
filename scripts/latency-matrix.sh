@@ -4,7 +4,13 @@
 # samples (samples.csv) plus a median/p95 table (latency_matrix.py).
 #
 #   scripts/latency-matrix.sh --kernel vmlinux --rootfs-squashfs ubuntu.squashfs \
-#     --iterations 20 --out /tmp/latency
+#     --iterations 20 --out /tmp/latency --commit <sha>
+#
+# `--commit` is the source identity the table belongs to. It is required in
+# practice for a synced VM copy, which has no .git: without it the recorded
+# commit is `unknown`. `phases.csv` beside `samples.csv` holds the host's
+# create/start phase stamps (appliance session, VMM spawn, SSH ready) and the
+# guest's own uptime at the first command.
 #
 # Add --trace to see every command as it runs. A step that fails prints its
 # line and command; a missing prerequisite exits 2 and names the file or tool.
@@ -29,13 +35,14 @@
 # change those numbers.
 set -euo pipefail
 
-ITER=20 WARMUP=2 OUT="" OPS="" KERNEL="" SQUASH="" DRY_RUN=no DOCTOR=no
+ITER=20 WARMUP=2 OUT="" OPS="" KERNEL="" SQUASH="" DRY_RUN=no DOCTOR=no COMMIT=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --iterations) ITER="$2"; shift 2 ;;
     --warmup) WARMUP="$2"; shift 2 ;;
     --out) OUT="$2"; shift 2 ;;
     --ops) OPS="$2"; shift 2 ;;
+    --commit) COMMIT="$2"; shift 2 ;;
     --dry-run) DRY_RUN=yes; shift ;;
     --doctor) DOCTOR=yes; shift ;;
     --trace) set -x; shift ;;
@@ -49,6 +56,9 @@ while [ $# -gt 0 ]; do
       'ssh_cert_first_command   running machine: certificate fetch + command' \
       'tool_roundtrip           person message -> tool.result journaled (scripted model)' \
       'checkpoint               host RPC: a ZFS snapshot of the disk' \
+      'cache_fsync_4k           guest: median of 200 4 KiB write+fsync, ms' \
+      'cache_fsync_1m           guest: median of 200 1 MiB write+fsync, ms' \
+      'cache_write              guest: 128 MiB sequential write + fsync, ms' \
       'restore                  HTTP restore to a published checkpoint (runs alone)' \
       'thread_open_sse          SSE connect -> first stored event'; exit 0 ;;
     *) sed -n '2,9p' "$0"; exit 2 ;;
@@ -107,11 +117,11 @@ plan() { # what the selected operations would run; no host needed
   echo "rootfs: $SQUASH"
   echo "iterations: $ITER (warm-up $WARMUP discarded)"
   case " $OPS " in *" cold_start "*|*" machine_create "*|*" machine_start "*)
-    echo "cold_start:       hearth machine create acme/lat-cold-N --image ubuntu --mem-mib 512"
+    echo "cold_start:       POST .../teams/acme/machines (in a browser session) --image ubuntu --mem-mib 512"
     echo "                  hearth machine start acme/lat-cold-N   (waits for SSH)"
     echo "                  hearth machine stop + delete            (untimed cleanup)" ;; esac
   case " $OPS " in *" wake "*|*" ssh_cert_first_command "*)
-    echo "wake:             hearth machine stop acme/lat"
+    echo "wake:             POST .../machines/lat/stop (in a browser session)"
     echo "                  ssh -F \$ALICE/hearth/ssh_config lat.acme.hearth true" ;; esac
   case " $OPS " in *" tool_roundtrip "*|*" thread_open_sse "*)
     echo "tool_roundtrip:   hearth thread new acme/lat \"call N\" --attach   (scripted model)"
@@ -191,6 +201,37 @@ record() { # record <op> <iteration> <ms> <ok> <note>
   local note="${5//\"/}"; note="${note//,/;}"
   printf '%s,%s,%s,%s,%s,"%s"\n' "$SYSTEM" "$1" "$2" "$3" "$4" "$note" >> "$SAMPLES"
 }
+# Phase stamps from the host's own `create`/`start` timeline
+# (`host/timings.rs`, read with the read-only `timings` RPC op). One row per
+# iteration, empty cells where a phase did not happen (a start without an
+# appliance session) and `ok=false` where the start failed.
+PHASES="$OUT/phases.csv"
+printf 'system,kind,iteration,request_ms,appliance_start_ms,appliance_end_ms,vmm_spawned_ms,ssh_ready_ms,ok,guest_uptime_ms\n' > "$PHASES"
+host_timings() { # host_timings <host machine name>
+  printf '{"op":"timings","name":"%s"}' "$1" | sudo $E2E_HH rpc 2>/dev/null || true
+}
+guest_uptime_ms() { # guest_uptime_ms <machine>: the guest's own boot time at the command
+  local value
+  value=$(XDG_CONFIG_HOME="$ALICE" ssh -F "$CFG" -o BatchMode=yes -o ConnectTimeout=20 \
+    "$1.acme.hearth" "cut -d' ' -f1 /proc/uptime" 2>/dev/null) || return 0
+  awk -v s="$value" 'BEGIN{ if (s=="") exit; printf "%.0f", s*1000 }'
+}
+record_phases() { # record_phases <cold|wake> <iteration> <rpc json> [guest uptime ms]
+  local kind=$1 iteration=$2 json=$3 uptime=${4:-}
+  if [ -n "$json" ] && jq -e '.ok == true and (.result.start != null)' >/dev/null 2>&1 <<<"$json"; then
+    jq -r --arg kind "$kind" --argjson i "$iteration" --arg up "$uptime" '
+      .result.start as $s | ($s.marks_ms // {}) as $m |
+      ["hearth", $kind, ($i|tostring),
+       ($m.request // "" | tostring),
+       ($m.appliance_start // "" | tostring),
+       ($m.appliance_end // "" | tostring),
+       ($m.vmm_spawned // "" | tostring),
+       ($m.ssh_ready // "" | tostring),
+       (($s.ok // false) | tostring), $up] | @csv
+    ' <<<"$json" >> "$PHASES" 2>/dev/null && return
+  fi
+  printf 'hearth,%s,%s,,,,,,,false,%s\n' "$kind" "$iteration" "$uptime" >> "$PHASES"
+}
 until_true() { # until_true <seconds> <command...>
   local deadline=$((SECONDS + $1)); shift
   until "$@"; do
@@ -202,19 +243,40 @@ wanted() { case " $OPS " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 
 # --- the environment this matrix belongs to ----------------------------------
 disclose() {
-  local model kernel zfs fc
+  local model kernel zfs fc commit dirty harness part impl
   model=$(awk -F: '/model name/{gsub(/^ +/,"",$2); print $2; exit}' /proc/cpuinfo 2>/dev/null)
-  # aarch64's /proc/cpuinfo has no model name.
+  # aarch64's /proc/cpuinfo has no model name: record the vendor and part
+  # numbers instead of the architecture alone.
   [ -n "$model" ] || model=$(lscpu 2>/dev/null | awk -F: '/Model name/{gsub(/^ +/,"",$2); print $2; exit}')
-  [ -n "$model" ] || model=$(uname -m)
+  if [ -z "$model" ] || [ "$model" = "-" ]; then
+    impl=$(awk -F: '/CPU implementer/{gsub(/^ +/,"",$2); print $2; exit}' /proc/cpuinfo 2>/dev/null)
+    part=$(awk -F: '/CPU part/{gsub(/^ +/,"",$2); print $2; exit}' /proc/cpuinfo 2>/dev/null)
+    model="$(lscpu 2>/dev/null | awk -F: '/Vendor ID/{gsub(/^ +/,"",$2); print $2; exit}') ${impl:+implementer=$impl }${part:+part=$part }($(uname -m))"
+  fi
   kernel=$(uname -r)
   zfs=$("$ZFS_BIN" version 2>/dev/null | head -1 || echo "zfs: unknown")
   fc=$(firecracker --version 2>/dev/null | head -1 || echo "firecracker: unknown")
+  # The VM copy of this tree has no .git (scripts/lima-dev.sh sync does not
+  # send it), so the measured source must be named by the runner; --commit
+  # is that name. Falling back to git is for a run in a real checkout.
+  commit="$COMMIT"
+  if git -C "$(dirname "$0")/.." rev-parse --git-dir >/dev/null 2>&1; then
+    [ -n "$commit" ] || commit=$(git -C "$(dirname "$0")/.." rev-parse --short HEAD)
+    dirty="$(git -C "$(dirname "$0")/.." status --porcelain | wc -l | tr -d ' ') changed file(s)"
+  else
+    # scripts/lima-dev.sh sync does not copy .git: a synced tree must name
+    # its source through --commit, and cannot claim a clean working tree.
+    [ -n "$commit" ] || commit="${HEARTH_COMMIT:-unknown}"
+    dirty="unknown (no .git in this copy; --commit names the source)"
+  fi
+  harness=$(sha256sum "$0" 2>/dev/null | cut -d' ' -f1 || shasum -a 256 "$0" 2>/dev/null | cut -d' ' -f1 || echo unknown)
   cat > "$OUT/environment.txt" <<EOF
-commit: $(git -C "$(dirname "$0")/.." rev-parse --short HEAD 2>/dev/null || echo "${HEARTH_BUILD:-unknown}")
+commit: $commit
+dirty: $dirty
+harness: $harness
 date: $(date -Is)
 cpu: $model
-cpus: $(nproc)  memory: $(free -g | awk '/^Mem:/{print $2}') GiB
+cpus: $(nproc)  memory: $(awk '/MemTotal/{printf "%.0f", $2/1024}' /proc/meminfo) MiB
 kernel: $kernel
 $zfs
 $fc
@@ -284,7 +346,7 @@ if wanted cold_start || wanted machine_create || wanted machine_start; then
   for i in $(seq 1 $((ITER + WARMUP))); do
     name="lat-cold-$i"
     a=$(now_us)
-    as_alice machine create "acme/$name" --image ubuntu --mem-mib 512 >/dev/null
+    e2e_in_browser "$ALICE" machine create "acme/$name" --image ubuntu --mem-mib 512 >/dev/null
     b=$(now_us)
     as_alice machine start "acme/$name" >/dev/null
     c=$(now_us)
@@ -292,14 +354,16 @@ if wanted cold_start || wanted machine_create || wanted machine_start; then
       record machine_create "$i" "$(elapsed_ms "$a" "$b")" 1 "ZFS clone of the image"
       record machine_start "$i" "$(elapsed_ms "$b" "$c")" 1 "Firecracker boot to SSH"
       record cold_start "$i" "$(elapsed_ms "$a" "$c")" 1 "create + start"
+      host_id=$(as_alice machine show "acme/$name" | jq -r .id | tr -d - | cut -c1-12)
+      record_phases cold "$i" "$(host_timings "m-$host_id")" "$(guest_uptime_ms "$name")"
     fi
-    as_alice machine stop "acme/$name" >/dev/null 2>&1 || true
-    as_alice machine delete "acme/$name" >/dev/null 2>&1 || true
+    e2e_in_browser "$ALICE" machine stop "acme/$name" >/dev/null 2>&1 || true
+    e2e_in_browser "$ALICE" machine delete "acme/$name" >/dev/null 2>&1 || true
   done
 fi
 
 # --- the long-lived machine for the remaining operations ----------------------
-as_alice machine create "acme/$MACHINE" --image ubuntu --mem-mib 512 >/dev/null
+e2e_in_browser "$ALICE" machine create "acme/$MACHINE" --image ubuntu --mem-mib 512 >/dev/null
 as_alice machine start "acme/$MACHINE" >/dev/null
 # The host knows it as m-<first 12 hex of its id> (hearth-control host_machine_name).
 HOST_MACHINE="m-$(as_alice machine show "acme/$MACHINE" | jq -r .id | tr -d - | cut -c1-12)"
@@ -308,9 +372,61 @@ HOST_MACHINE="m-$(as_alice machine show "acme/$MACHINE" | jq -r .id | tr -d - | 
 ssh_once() { XDG_CONFIG_HOME="$ALICE" ssh -F "$CFG" -o BatchMode=yes -o ConnectTimeout=180 \
   -o StrictHostKeyChecking=accept-new "$MACHINE.acme.hearth" true; }
 
+# --- drive-cache measurements (Unsafe vs Writeback) ---------------------------
+# Taken in the guest, so the host's block cache mode is the only variable. A
+# row is the guest's own median over 200 flushes (or one 128 MiB write), not
+# an SSH round trip.
+guest_metric() { # guest_metric <script> [args...]
+  local script=$1; shift
+  XDG_CONFIG_HOME="$ALICE" ssh -F "$CFG" -o BatchMode=yes -o ConnectTimeout=60 \
+    "$MACHINE.acme.hearth" python3 - "$@" <<<"$script" 2>/dev/null
+}
+fsync_script='import os, statistics, sys, time
+size=int(sys.argv[1]); n=int(sys.argv[2]); samples=[]
+for _ in range(n):
+    fd=os.open("/tmp/hearth-fsync", os.O_WRONLY|os.O_CREAT|os.O_TRUNC, 0o600)
+    os.write(fd, b"x"*size)
+    t=time.perf_counter(); os.fsync(fd); samples.append((time.perf_counter()-t)*1000)
+    os.close(fd)
+os.unlink("/tmp/hearth-fsync")
+print("%.3f" % statistics.median(samples))'
+write_script='import os, sys, time
+size=int(sys.argv[1]); chunk=b"x"*(1<<20)
+fd=os.open("/tmp/hearth-write", os.O_WRONLY|os.O_CREAT|os.O_TRUNC, 0o600)
+t=time.perf_counter()
+for _ in range(size//len(chunk)): os.write(fd, chunk)
+os.fsync(fd); ms=(time.perf_counter()-t)*1000
+os.close(fd); os.unlink("/tmp/hearth-write")
+print("%.3f" % ms)'
+if wanted cache_fsync_4k || wanted cache_fsync_1m || wanted cache_write; then
+  for i in $(seq 1 $((ITER + WARMUP))); do
+    if wanted cache_fsync_4k; then
+      v=$(guest_metric "$fsync_script" 4096 200) || v=""
+      if [ "$i" -gt "$WARMUP" ]; then
+        if [ -n "$v" ]; then record cache_fsync_4k "$i" "$v" 1 "median of 200 write+fsync, 4 KiB"
+        else record cache_fsync_4k "$i" 0 0 "the guest did not answer"; fi
+      fi
+    fi
+    if wanted cache_fsync_1m; then
+      v=$(guest_metric "$fsync_script" 1048576 200) || v=""
+      if [ "$i" -gt "$WARMUP" ]; then
+        if [ -n "$v" ]; then record cache_fsync_1m "$i" "$v" 1 "median of 200 write+fsync, 1 MiB"
+        else record cache_fsync_1m "$i" 0 0 "the guest did not answer"; fi
+      fi
+    fi
+    if wanted cache_write; then
+      v=$(guest_metric "$write_script" 134217728) || v=""
+      if [ "$i" -gt "$WARMUP" ]; then
+        if [ -n "$v" ]; then record cache_write "$i" "$v" 1 "134217728 bytes written and fsynced"
+        else record cache_write "$i" 0 0 "the guest did not answer"; fi
+      fi
+    fi
+  done
+fi
+
 if wanted wake; then
   for i in $(seq 1 $((ITER + WARMUP))); do
-    as_alice machine stop "acme/$MACHINE" >/dev/null 2>&1 || true
+    e2e_in_browser "$ALICE" machine stop "acme/$MACHINE" >/dev/null 2>&1 || true
     until_true 120 test "$(machine_state)" = stopped || {
       record wake "$i" 0 0 "the machine did not stop"; continue; }
     a=$(now_us)
@@ -318,6 +434,7 @@ if wanted wake; then
     else b=$(now_us); ok=0 note=$(tail -1 "$WORK/ssh.err"); fi
     if [ "$i" -gt "$WARMUP" ]; then
       record wake "$i" "$(elapsed_ms "$a" "$b")" "$ok" "$note"
+      record_phases wake "$i" "$(host_timings "$HOST_MACHINE")" "$(guest_uptime_ms "$MACHINE")"
     fi
   done
   [ "$(machine_state)" = running ] || as_alice machine start "acme/$MACHINE" >/dev/null
@@ -407,11 +524,12 @@ if [ "$WANT_RESTORE" = yes ]; then
   if [ -z "$CP" ]; then
     record restore 0 0 0 "no published checkpoint: the turn did not publish one"
   else
-    as_alice machine stop "acme/$MACHINE" >/dev/null 2>&1 || true
+    e2e_in_browser "$ALICE" machine stop "acme/$MACHINE" >/dev/null 2>&1 || true
     for i in $(seq 1 "$ITER"); do
       a=$(now_us)
       body=$(curl -sS -o "$WORK/restore.json" -w '%{http_code}' -X POST \
-        -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+        -b "$ALICE/browser-cookies" -H "Origin: $E2E_SERVER" -H "X-Hearth-CSRF: $(cat "$ALICE/browser-csrf")" \
+        -H 'Content-Type: application/json' \
         --data "{\"checkpoint\":\"$CP\"}" \
         "$E2E_SERVER/api/v1/teams/acme/machines/$MACHINE/restore" || true)
       b=$(now_us)

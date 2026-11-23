@@ -1,0 +1,14 @@
+diff --git a/crates/hearth-control/src/service/egress.rs b/crates/hearth-control/src/service/egress.rs
+index b16328a..4683355 100644
+--- a/crates/hearth-control/src/service/egress.rs
++++ b/crates/hearth-control/src/service/egress.rs
+@@ -319,8 +319,7 @@ impl<R: HostRpc> Control<R> {
+                 )
+                 .await?;
+             rows += inserted;
+-            if inserted == 1
+-                && let Some(reason) = &row.denied
++            if let Some(reason) = &row.denied
+             {
+                 denials.add(owner, &row.host, reason);
+             }

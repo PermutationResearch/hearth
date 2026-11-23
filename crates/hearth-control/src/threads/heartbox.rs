@@ -93,6 +93,7 @@ impl Threads {
         let who = Principal::User {
             id: request.user,
             instance_admin: false,
+            via: crate::principal::Via::Internal,
         };
         let ticket = tokio::select! {
             result=timeout_at(deadline,access.open(&who,&request.team,machine)) => {

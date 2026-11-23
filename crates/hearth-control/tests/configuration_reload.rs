@@ -337,6 +337,7 @@ async fn a_new_runner_reads_the_recorded_tool_selection() {
             &hearth_control::principal::Principal::User {
                 id: person,
                 instance_admin: false,
+                via: hearth_control::principal::Via::Internal,
             },
             sid.parse().unwrap(),
             "continue after restart",
@@ -394,6 +395,7 @@ async fn an_inherited_selection_drops_a_tool_the_operator_turned_off() {
             &hearth_control::principal::Principal::User {
                 id: person,
                 instance_admin: false,
+                via: hearth_control::principal::Via::Internal,
             },
             id.parse().unwrap(),
             ReloadConfiguration {

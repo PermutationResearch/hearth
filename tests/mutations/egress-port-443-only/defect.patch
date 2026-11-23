@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-egress/src/proxy.rs b/crates/hearth-egress/src/proxy.rs
+index 9e4c858..5a3512d 100644
+--- a/crates/hearth-egress/src/proxy.rs
++++ b/crates/hearth-egress/src/proxy.rs
+@@ -522,7 +522,7 @@ impl<R: Resolve + 'static> Proxy<R> {
+         out.host = host;
+         out.port = port;
+ 
+-        let allowed_port = if plain { PLAIN_PORT } else { CONNECT_PORT };
++        let allowed_port = if plain { PLAIN_PORT } else { port };
+         if port != allowed_port {
+             let denied = Denied::Port;
+             let _ = refuse(stream, denied.status(), &denied.explanation(&out.host)).await;

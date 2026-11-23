@@ -9,11 +9,12 @@ use crate::tools::try_in_clone;
 impl Threads {
     pub(super) async fn try_in_clone(
         &self,
+        permit: &tools::Permit,
         thread: &Thread,
-        call_id: &str,
         arguments: &Value,
         cancelled: &mut watch::Receiver<Option<Principal>>,
     ) -> Result<Outcome> {
+        let call_id = permit.call().as_str();
         let (command, timeout) = match try_in_clone::arguments(arguments) {
             Ok(parsed) => parsed,
             Err(why) => return Ok(Outcome::error(why)),
@@ -44,7 +45,7 @@ impl Threads {
         };
         let ran = self
             .run_in_trial(
-                thread, &starter, &trial, call_id, &command, timeout, cancelled,
+                permit, thread, &starter, &trial, &command, timeout, cancelled,
             )
             .await;
         // The copy goes whatever happened in it. One already gone (its
@@ -90,16 +91,16 @@ impl Threads {
     #[allow(clippy::too_many_arguments)]
     async fn run_in_trial(
         &self,
+        permit: &tools::Permit,
         thread: &Thread,
         starter: &Principal,
         trial: &str,
-        call_id: &str,
         command: &str,
         timeout: u64,
         cancelled: &watch::Receiver<Option<Principal>>,
     ) -> std::result::Result<(Outcome, std::result::Result<String, String>), Outcome> {
         let reached = self
-            .reach_machine(thread, starter, Some(trial), call_id, cancelled)
+            .reach_machine(thread, starter, Some(trial), permit.call(), cancelled)
             .await
             .map_err(|err| tools::runner_failed(&err.to_string()))?;
         let mut session = match reached {
@@ -112,6 +113,7 @@ impl Threads {
             }
         };
         let result = tools::run_machine_tool_with(
+            permit,
             &self.inner.tool_setup,
             &session.key,
             &session.target,
@@ -125,6 +127,7 @@ impl Threads {
             Err("the call was cancelled".to_owned())
         } else {
             let probe = tools::run_pinned_bash(
+                permit,
                 &session.key,
                 &session.target,
                 &thread.workdir,

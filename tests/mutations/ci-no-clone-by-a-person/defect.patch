@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/service.rs b/crates/hearth-control/src/service.rs
+index 05dd5421..344d45ee 100644
+--- a/crates/hearth-control/src/service.rs
++++ b/crates/hearth-control/src/service.rs
+@@ -1740,7 +1740,7 @@ impl<R: HostRpc> Control<R> {
+         let (src, _, _) = self
+             .machine_for(who, team_slug, source, Action::Clone)
+             .await?;
+-        if src.image.starts_with(CI_IMAGE_PREFIX) {
++        if false && src.image.starts_with(CI_IMAGE_PREFIX) {
+             return Err(Error::Denied(format!(
+                 "{source} is a CI machine, and only the runner clones those"
+             )));

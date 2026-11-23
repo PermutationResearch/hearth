@@ -187,6 +187,7 @@ impl World {
         Principal::User {
             id,
             instance_admin: false,
+            via: hearth_control::principal::Via::Internal,
         }
     }
 

@@ -117,9 +117,30 @@ pub(crate) fn program(argv: &[String]) -> bool {
     let name = argv[0].as_str();
     let args = &argv[1..];
     let any = |bad: &[&str]| args.iter().any(|a| bad.contains(&a.as_str()));
+    // A refused option, however it is spelled. getopt_long accepts any
+    // unambiguous prefix of a long option (`sort --out=F` is `--output=F`,
+    // `--compress=sh` is `--compress-program=sh`), so a long option is
+    // refused when the argument, up to `=`, is a prefix of it, as well as
+    // when it starts with it. Short options keep their plain prefix match
+    // (`-o`, `-oout`).
     let prefixed = |prefixes: &[&str]| {
+        args.iter().any(|a| {
+            let option = a.split('=').next().unwrap_or(a);
+            prefixes.iter().any(|p| {
+                a.starts_with(p)
+                    || (p.starts_with("--")
+                        && option.starts_with("--")
+                        && option.len() > 2
+                        && p.starts_with(option))
+            })
+        })
+    };
+    // A refused short flag, alone or grouped with others: getopt reads
+    // `-Do out` as `-D -o out`. A flag letter inside another flag's attached
+    // value (`rg -g*.gz`) is refused too, which only makes the call wait.
+    let grouped = |flag: char| {
         args.iter()
-            .any(|a| prefixes.iter().any(|p| a.starts_with(p)))
+            .any(|a| a.starts_with('-') && !a.starts_with("--") && a[1..].contains(flag))
     };
     match name {
         n if ANY_ARGUMENTS.contains(&n) => true,
@@ -129,9 +150,9 @@ pub(crate) fn program(argv: &[String]) -> bool {
             "-fprintf",
         ]),
         // `--pre` and `--hostname-bin` run programs; `-z` runs decompressors.
-        "rg" => !any(&["-z", "--search-zip"]) && !prefixed(&["--pre", "--hostname-bin"]),
-        // `-o` and `--output` write.
-        "base64" => !prefixed(&["-o", "--output"]),
+        "rg" => !grouped('z') && !any(&["--search-zip"]) && !prefixed(&["--pre", "--hostname-bin"]),
+        // `-o`, alone or among short flags, and `--output` write.
+        "base64" => !grouped('o') && !prefixed(&["--output"]),
         // Only `sed -n <line>p` or `sed -n <from>,<to>p`, with at most one file.
         "sed" => {
             args.len() <= 3
@@ -140,12 +161,7 @@ pub(crate) fn program(argv: &[String]) -> bool {
         }
         // `-o`, alone or among short flags, writes; `--compress-program`
         // runs a program.
-        "sort" => {
-            !prefixed(&["--output", "--compress-program"])
-                && !args
-                    .iter()
-                    .any(|a| a.starts_with('-') && !a.starts_with("--") && a.contains('o'))
-        }
+        "sort" => !prefixed(&["--output", "--compress-program"]) && !grouped('o'),
         // `-C` writes a compiled magic file; `-m` and `-f` read files they name.
         "file" => !args.iter().any(|a| {
             let option = a.split('=').next().unwrap_or(a);

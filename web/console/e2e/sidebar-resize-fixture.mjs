@@ -1,0 +1,58 @@
+// Built-console check of the desktop sidebar and mobile drawer; API data is mocked.
+import { chromium, expect } from '@playwright/test';
+import { me, machine, thread } from './harness-fixture-data.mjs';
+const base = process.env.HEARTH_UI_SMOKE_URL ?? 'http://127.0.0.1:5197';
+const browser = await chromium.launch({executablePath:process.env.HEARTH_CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless:true});
+try {
+  const context = await browser.newContext({viewport:{width:1440,height:900}});
+  const page = await context.newPage();
+  await page.route('**/api/v1/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/events')) return route.fulfill({contentType:'text/event-stream',body:''});
+    let body = [];
+    if (path === '/api/v1/me') body = me;
+    else if (path === '/api/v1/me/notifications') body = {unread:0,items:[]};
+    else if (path === '/api/v1/ui-profiles') body = {profiles:[]};
+    else if (path === '/api/v1/me/ui-preferences') body = {profile_id:'hearth',revision:null};
+    else if (path === '/api/v1/wallets') body = {available:false,wallets:[]};
+    else if (path === '/api/v1/payment-services') body = {available:false,services:[]};
+    else if (path === '/api/v1/models') body = {models:['chat'],default:'chat'};
+    else if (path === '/api/v1/teams/acme/threads' || path === '/api/v1/teams/acme/machines/dev/threads') body = [thread];
+    else if (path === '/api/v1/threads/th1') body = thread;
+    else if (path === '/api/v1/teams/acme/machines/dev') body = machine;
+    else if (path === '/api/v1/teams/acme/machines/dev/providers') body = [{id:'builtin',display_name:'Built-in',availability:{state:'available'}}];
+    return route.fulfill({contentType:'application/json',body:JSON.stringify(body)});
+  });
+  await page.goto(`${base}/threads/th1`);
+  const sidebar = page.getByRole('complementary',{name:'Sidebar'});
+  const handle = page.getByRole('separator',{name:'Resize sidebar'});
+  await expect(sidebar).toBeVisible();
+  const before = (await sidebar.boundingBox()).width;
+  let edge = await handle.boundingBox();
+  await page.mouse.move(edge.x + edge.width / 2, 200);
+  await page.mouse.down();
+  await page.mouse.move(edge.x - 60, 200, {steps:10});
+  expect((await sidebar.boundingBox()).width).toBeLessThan(before - 45);
+  await page.mouse.up();
+  const narrowed = (await sidebar.boundingBox()).width;
+  await page.reload();
+  await expect.poll(async () => Math.round((await sidebar.boundingBox()).width)).toBe(Math.round(narrowed));
+  edge = await handle.boundingBox();
+  await page.mouse.move(edge.x + edge.width / 2, 200);
+  await page.mouse.down();
+  await page.mouse.move(35, 200, {steps:12});
+  await page.mouse.up();
+  await expect(sidebar).toBeHidden();
+  await page.getByRole('button',{name:'Open sidebar'}).click();
+  await expect.poll(async () => Math.round((await sidebar.boundingBox()).width)).toBe(Math.round(narrowed));
+  await handle.focus();
+  await page.keyboard.press('Home');
+  await expect(sidebar).toBeHidden();
+  await expect(page.getByRole('button',{name:'Open sidebar'})).toBeFocused();
+  await page.setViewportSize({width:390,height:844});
+  await expect(page.getByRole('separator',{name:'Resize sidebar'})).toHaveCount(0);
+  await page.getByRole('button',{name:'Menu',exact:true}).click();
+  await expect(sidebar).toBeVisible();
+  console.log('PASS sidebar drag, remembered width, collapse, keyboard and mobile drawer');
+  await context.close();
+} finally { await browser.close(); }

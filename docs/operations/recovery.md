@@ -29,6 +29,33 @@ Install the scripts in `/usr/local/lib/hearth/` and the units from
 These are what the schedules above allow, not measurements of a real
 outage. Disks are crash-consistent at each snapshot, as after a power loss.
 
+## Interrupted machine creation
+
+A machine stuck in `creating` retains its name and capacity reservation while
+Hearth cannot establish what happened on its host. The machine page identifies
+the host and its native machine name when host resources remain. Do not retry
+create under that identity, delete the registry row, remove the state directory,
+or destroy a dataset merely to clear the reservation: the original create or
+clone may still be running, and an incomplete disk may contain data.
+
+1. On the named host, check `hearth-host machine show <native-name>` and inspect
+   the host service logs. Use the host's configured `--root` and `--pool` when
+   they differ from the defaults. Check the exact machine state directory and
+   `<pool>/machines/<native-name>` dataset, including any active VMM, mounts and
+   jail resources. A failed inventory is uncertainty, not evidence of absence.
+2. If `show` returns a valid machine, let control-plane creation reconciliation
+   adopt it. If the host is unavailable, restore host connectivity and wait for
+   another sweep. Confirm the machine page leaves `creating`.
+3. If resources exist but the machine cannot be inspected, preserve them and
+   escalate to the host operator for resource-specific diagnosis and data
+   recovery. `machine reconcile` handles interrupted launches of a recorded
+   machine; it is not a general partial-create cleanup command.
+4. Once a qualified operator has resolved the underlying resources, let the
+   control-plane reconciler recheck the exact identity. It releases an absent
+   reservation only after the host proves absence and durably fences the name
+   against delayed create or clone requests. Never substitute a manual database
+   delete for that proof.
+
 ## Local snapshots
 
 ```bash

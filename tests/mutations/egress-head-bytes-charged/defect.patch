@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-egress/src/proxy.rs b/crates/hearth-egress/src/proxy.rs
+index 9e4c858..a22bb26 100644
+--- a/crates/hearth-egress/src/proxy.rs
++++ b/crates/hearth-egress/src/proxy.rs
+@@ -295,7 +295,6 @@ async fn exchange_heads(
+     let response = read_head(origin).await?;
+     let mut answered = response.text.into_bytes();
+     answered.extend_from_slice(&response.rest);
+-    limits.charge(answered.len() as u64);
+     Ok((forwarded, answered))
+ }
+ 

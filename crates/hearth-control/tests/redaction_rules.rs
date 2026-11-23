@@ -283,6 +283,7 @@ async fn only_an_instance_admin_manages_profiles() {
     let member = Principal::User {
         id: Uuid::new_v4(),
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     };
     assert!(matches!(
         profiles::create_default(&mut client, &member).await,

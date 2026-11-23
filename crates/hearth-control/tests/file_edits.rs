@@ -47,6 +47,7 @@ async fn concurrent_edits_never_silently_overwrite_each_other() {
         editors.spawn(async move {
             let (_keep, mut cancel) = watch::channel(false);
             let outcome = hearth_control::tools::run_machine_tool(
+                &common::permit(),
                 &key,
                 &target,
                 &workdir,
@@ -115,7 +116,16 @@ async fn writes_and_edits_record_the_file_before_and_after() {
         let (key, target, workdir) = (key.clone(), target.clone(), workdir.clone());
         async move {
             let (_keep, mut cancel) = watch::channel(false);
-            tools::run_machine_tool(&key, &target, &workdir, tool, &args, &mut cancel).await
+            tools::run_machine_tool(
+                &common::permit(),
+                &key,
+                &target,
+                &workdir,
+                tool,
+                &args,
+                &mut cancel,
+            )
+            .await
         }
     };
     let on_disk = |name: &str| sha256_hex(&std::fs::read(work.join(name)).unwrap());

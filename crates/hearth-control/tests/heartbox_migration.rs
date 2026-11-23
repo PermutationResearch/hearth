@@ -76,6 +76,7 @@ impl Fixture {
         let who = Principal::User {
             id: user,
             instance_admin: false,
+            via: hearth_control::principal::Via::Internal,
         };
         let store = FleetStore::new(db.pool.clone());
         let run = store

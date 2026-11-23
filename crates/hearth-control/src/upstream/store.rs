@@ -98,6 +98,7 @@ impl UpstreamStore {
     /// Grant standing authority to sync `thread`'s repository. Only the
     /// thread's own starter, with current edit access to its machine, can.
     pub async fn create_grant(&self, who: &Principal, thread: Uuid, new: NewGrant) -> Result<Uuid> {
+        who.require_recent_sign_in("Granting upstream access")?;
         let user = person(who)?;
         let url = UpstreamUrl::parse(&new.upstream_url, &self.hosts)?;
         let upstream_ref = UpstreamRef::parse(&new.upstream_ref)?;

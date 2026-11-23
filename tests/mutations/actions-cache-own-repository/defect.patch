@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-actions/src/ledger.rs b/crates/hearth-actions/src/ledger.rs
+index 52346824..bd1d802f 100644
+--- a/crates/hearth-actions/src/ledger.rs
++++ b/crates/hearth-actions/src/ledger.rs
+@@ -715,7 +715,7 @@ fn pushed_ref(job: &Job, result: &str) -> Option<String> {
+     }
+     let (path, git_ref) = job.workflow_ref.split_once('@')?;
+     let own = format!("{}/{}/", job.owner, job.repository);
+-    (!job.owner.is_empty() && !job.repository.is_empty() && path.starts_with(&own))
++    (!job.owner.is_empty() && !job.repository.is_empty() && (path.starts_with(&own) || !own.is_empty()))
+         .then(|| git_ref.to_owned())
+ }
+ 

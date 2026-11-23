@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-egress/src/dns.rs b/crates/hearth-egress/src/dns.rs
+--- a/crates/hearth-egress/src/dns.rs
++++ b/crates/hearth-egress/src/dns.rs
+@@ -214,7 +214,7 @@
+     ) -> Self {
+         Self {
+             upstream,
+-            allowlist: allowlist.into(),
++            allowlist: SharedAllowlist::from((*allowlist.into().current()).clone()),
+             ledger,
+             limits: limits.into(),
+             udp_in_flight: Arc::new(Semaphore::new(UDP_IN_FLIGHT)),

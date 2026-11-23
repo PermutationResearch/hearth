@@ -22,6 +22,77 @@ use tokio::time::Instant;
 use uuid::Uuid;
 #[path = "worker_scripts.rs"]
 mod scripts;
+/// The size `private_bundle` accepts when the bundle is received.
+const BRANCH_BUNDLE_BYTES: u64 = 67_108_864;
+
+/// A branch written to a bundle by [`export_branch_script`].
+pub struct ExportedBranch {
+    pub head: String,
+    pub bundle_sha256: String,
+}
+
+/// A fixed script that writes the committed work of the worktree at `workdir` to
+/// `stage/branch.bundle`, without using the repository's config or hooks.
+pub fn export_branch_script(
+    workdir: &str,
+    branch: &str,
+    base: &str,
+    stage: &str,
+) -> Result<String> {
+    if !branch.starts_with("hearth/agent-") || branch.contains(['\n', '\r', '\0']) {
+        return Err(Error::Invalid(format!(
+            "{branch} is not a subagent's branch"
+        )));
+    }
+    Ok(format!(
+        "{}\nWD={}\nREF={}\nBASE={}\nDIR={}\nLIMIT={BRANCH_BUNDLE_BYTES}\n{}\n{}",
+        scripts::ENV,
+        quote(workdir),
+        quote(&format!("refs/heads/{branch}")),
+        quote(base),
+        quote(stage),
+        scripts::VIEW,
+        scripts::EXPORT_BRANCH,
+    ))
+}
+
+/// What [`export_branch_script`] reported, with its refusals in a person's words.
+pub fn parse_exported_branch(
+    result: &super::integration::CommandResult,
+    branch: &str,
+) -> Result<ExportedBranch> {
+    match result.status {
+        Some(0) => {}
+        Some(24) => return Err(Error::Conflict(format!("its worktree is not on {branch}"))),
+        Some(25) => {
+            return Err(Error::Conflict(format!(
+                "{branch} has uncommitted changes; commit them or discard them first"
+            )));
+        }
+        Some(26) => return Err(Error::Conflict(format!("{branch} has no commits to land"))),
+        Some(27) => {
+            return Err(Error::Conflict(format!(
+                "{branch} no longer starts from where it was made"
+            )));
+        }
+        Some(28) => return Err(Error::Conflict(format!("{branch} is too large to land"))),
+        status => {
+            return Err(Error::Host(format!(
+                "could not export {branch} (status {status:?})"
+            )));
+        }
+    }
+    let text = String::from_utf8_lossy(&result.stdout);
+    let mut fields = text.split_whitespace();
+    match (fields.next(), fields.next(), fields.next()) {
+        (Some(head), Some(sha), None) => Ok(ExportedBranch {
+            head: head.to_owned(),
+            bundle_sha256: sha.to_owned(),
+        }),
+        _ => Err(Error::Host("invalid branch export evidence".into())),
+    }
+}
+
 /// Configuration-free Git environment shared by standalone artifact inspection.
 pub(crate) fn workspace_environment() -> &'static str {
     scripts::ENV

@@ -22,6 +22,7 @@ fn who(f: &Fixture) -> hearth_control::principal::Principal {
     hearth_control::principal::Principal::User {
         id: f.person,
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     }
 }
 

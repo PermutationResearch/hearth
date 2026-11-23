@@ -79,6 +79,7 @@ impl Fixture {
         let who = Principal::User {
             id: user,
             instance_admin: false,
+            via: hearth_control::principal::Via::Internal,
         };
         let store = FleetStore::new(db.pool.clone());
         let run = store
@@ -1079,6 +1080,7 @@ async fn a_review_needs_current_editor_access_not_just_team_membership() {
     let member = Principal::User {
         id: viewer,
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     };
     assert!(
         f.store
@@ -1098,4 +1100,48 @@ async fn a_review_needs_current_editor_access_not_just_team_membership() {
         f.store.claim_reviewed(f.run, 30).await.unwrap().is_none(),
         "a refused decision releases nothing"
     );
+}
+
+#[tokio::test]
+async fn a_cli_token_may_reject_a_landing_but_not_approve_one() {
+    let f = Fixture::new().await;
+    f.task("token", &["src"], &[]).await;
+    let a = f.claim().await;
+    f.submit(&a).await;
+    f.store.await_review(&a).await.unwrap();
+    // The same person, through a bearer token an agent on their computer can hold
+    // (docs/decisions/decisions-need-a-browser.md).
+    let token = Principal::User {
+        id: f.who.user_id().unwrap(),
+        instance_admin: false,
+        via: hearth_control::principal::Via::Token,
+    };
+    let refused = f
+        .store
+        .decide_review(&token, a.id, true, None)
+        .await
+        .unwrap_err();
+    assert!(
+        refused.to_string().contains("needs a browser"),
+        "a token must not approve a landing: {refused}"
+    );
+    assert!(
+        f.store.claim_reviewed(f.run, 30).await.unwrap().is_none(),
+        "a refused approval releases nothing"
+    );
+    // Rejecting only takes authority away, so a token may.
+    f.store
+        .decide_review(&token, a.id, false, Some("not this one"))
+        .await
+        .unwrap();
+    let c = f.db.connect().await;
+    let decision: String = c
+        .query_one(
+            "SELECT decision FROM fleet_reviews WHERE attempt_id=$1",
+            &[&a.id],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(decision, "rejected");
 }

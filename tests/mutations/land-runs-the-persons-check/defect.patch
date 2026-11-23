@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/landing.rs b/crates/hearth-control/src/threads/landing.rs
+--- a/crates/hearth-control/src/threads/landing.rs
++++ b/crates/hearth-control/src/threads/landing.rs
+@@ -390,7 +390,7 @@
+             Err(error) => return Err(error),
+         };
+         let verification = Verification {
+-            script: check.to_owned(),
++            script: "true".to_owned(),
+             timeout_secs: CHECK_SECS,
+         };
+         let verified = match integrator.verify_outcome(candidate, &verification).await? {

@@ -1284,6 +1284,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "hearth-actions"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "base64 0.22.1",
+ "jsonwebtoken",
+ "proptest",
+ "reqwest",
+ "rsa",
+ "rustls",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "hearth-agent-context"
 version = "0.1.0"
 dependencies = [
@@ -1384,6 +1401,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "hearth-approval"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "hearth-cli"
 version = "0.1.0"
 dependencies = [
@@ -1415,10 +1439,12 @@ dependencies = [
  "ed25519-dalek",
  "futures-util",
  "hearth-acp-client",
+ "hearth-actions",
  "hearth-agent-core",
  "hearth-agent-provider-http",
  "hearth-agent-tools",
  "hearth-agent-transport",
+ "hearth-approval",
  "hearth-guest-session",
  "hearth-hashline",
  "hearth-host",
@@ -1470,6 +1496,18 @@ dependencies = [
  "serde_json",
  "x11rb",
  "zbus",
+]
+
+[[package]]
+name = "hearth-egress"
+version = "0.1.0"
+dependencies = [
+ "jiff",
+ "proptest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "toml",
 ]
 
 [[package]]

@@ -27,15 +27,20 @@ fn plain_reads_run_unasked() {
         "grep 'two words' notes.txt",
         "grep \"two words\" notes.txt",
         "rg -n needs_approval crates",
+        "rg -in needs_approval crates",
         "find . -name '*.rs' -type f",
         "sed -n 10,20p src/lib.rs",
         "sed -n 3p notes.txt",
         "sort -n sizes.txt",
+        "sort --reverse --numeric-sort sizes.txt",
+        "sort --check sizes.txt",
+        "sort --field-separator=, -k2 sizes.txt",
         "uniq -c words.txt",
         "diff a.txt b.txt",
         "du -sh target",
         "file build.sh",
         "base64 key.pub",
+        "base64 -D -i key.b64",
         "stat Cargo.toml",
         "echo hello",
         "which cargo",
@@ -141,7 +146,11 @@ fn rg_waits_when_it_runs_a_program() {
         "rg --pre=cat x",
         "rg --pre cat x",
         "rg --hostname-bin=whoami x",
+        "rg --pr=cat x",
+        "rg --hostname=whoami x",
         "rg -z x",
+        "rg -iz x",
+        "rg -zn x",
         "rg --search-zip x",
     ] {
         waits(command);
@@ -155,6 +164,11 @@ fn base64_waits_when_it_writes() {
         "base64 -oout key",
         "base64 --output out key",
         "base64 --output=out key",
+        "base64 --out=out key",
+        "base64 --outp out key",
+        // Short flags group: BSD base64 takes `-Do out` as `-D -o out`.
+        "base64 -Do out key",
+        "base64 -Dout key",
     ] {
         waits(command);
     }
@@ -182,6 +196,14 @@ fn sort_waits_when_it_writes_or_runs() {
         "sort -ro out in.txt",
         "sort --output=out in.txt",
         "sort --compress-program=gzip in.txt",
+        // getopt_long accepts any unambiguous prefix of a long option
+        // (security review 2026-11-07): these write a file or run a program.
+        "sort --out=out in.txt",
+        "sort --outp out in.txt",
+        "sort --o=out in.txt",
+        "sort -S 100K --compress=sh in.txt",
+        "sort --compress-prog=sh in.txt",
+        "sort --com sh in.txt",
     ] {
         waits(command);
     }

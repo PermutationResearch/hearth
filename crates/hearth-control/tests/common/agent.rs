@@ -203,6 +203,79 @@ pub async fn world_previewed(chat: Vec<Reply>, lease: Duration) -> World {
     .await
 }
 
+/// Where [`world_hosted`] publishes apps: `<name>.apps.localhost`.
+pub const HOSTING_DOMAIN: &str = "apps.localhost";
+
+/// [`world`] whose threads are offered `publish_port`.
+pub async fn world_hosted(chat: Vec<Reply>, lease: Duration) -> World {
+    build(
+        chat,
+        vec![],
+        lease,
+        ModelKind::OpenaiCompatible,
+        false,
+        None,
+        Tuning {
+            hosting: Some(
+                hearth_control::hosting::HostingSite::new(HOSTING_DOMAIN, super::harness::ORIGIN)
+                    .unwrap(),
+            ),
+            ..Tuning::default()
+        },
+    )
+    .await
+}
+
+/// [`world_hosted`] whose apps may open `per_minute` new connections a minute.
+pub async fn world_hosted_budgeted(
+    chat: Vec<Reply>,
+    lease: Duration,
+    per_minute: std::num::NonZeroU32,
+) -> World {
+    build(
+        chat,
+        vec![],
+        lease,
+        ModelKind::OpenaiCompatible,
+        false,
+        None,
+        Tuning {
+            hosting: Some(
+                hearth_control::hosting::HostingSite::new(HOSTING_DOMAIN, super::harness::ORIGIN)
+                    .unwrap()
+                    .with_new_connections_per_minute(per_minute),
+            ),
+            ..Tuning::default()
+        },
+    )
+    .await
+}
+
+/// [`world`] that takes pull request comments for repository 5, as `hearth-bot`.
+pub async fn world_commented(chat: Vec<Reply>, lease: Duration, secret: &[u8]) -> World {
+    build(
+        chat,
+        vec![],
+        lease,
+        ModelKind::OpenaiCompatible,
+        false,
+        None,
+        Tuning {
+            comment_trigger: Some((
+                hearth_control::config::GithubCommentTrigger {
+                    team: "acme".into(),
+                    repository_id: 5,
+                    bot_login: "hearth-bot".into(),
+                    secret_file: "/unused".into(),
+                },
+                secret.to_vec(),
+            )),
+            ..Tuning::default()
+        },
+    )
+    .await
+}
+
 /// [`world`] whose operator configured an integration factory
 /// (`[tools] integration_factory`), so threads are offered `integration_run`.
 pub async fn world_integrated(chat: Vec<Reply>, lease: Duration) -> World {
@@ -326,6 +399,8 @@ struct Tuning {
     detached: bool,
     renderer: Option<hearth_control::renders::Renderer>,
     previews: Option<hearth_control::previews::Site>,
+    hosting: Option<hearth_control::hosting::HostingSite>,
+    comment_trigger: Option<(hearth_control::config::GithubCommentTrigger, Vec<u8>)>,
     integration_factory: Option<String>,
     desktop_driver: Option<String>,
 }
@@ -349,6 +424,8 @@ async fn build(
         detached,
         renderer,
         previews,
+        hosting,
+        comment_trigger,
         integration_factory,
         desktop_driver,
     } = tuning;
@@ -419,6 +496,12 @@ async fn build(
             }
             if let Some(site) = previews {
                 threads = threads.with_previews(site);
+            }
+            if let Some(site) = hosting {
+                threads = threads.with_hosting(site);
+            }
+            if let Some((settings, secret)) = comment_trigger {
+                threads = threads.with_comment_trigger(settings, secret);
             }
             *parts = Some((sshd, key));
             threads
@@ -501,15 +584,7 @@ impl World {
         uri: &str,
         body: Option<Value>,
     ) -> (StatusCode, Value) {
-        let (status, value, _) = self
-            .h
-            .send(
-                method,
-                uri,
-                &[("authorization", &format!("Bearer {token}"))],
-                body,
-            )
-            .await;
+        let (status, value, _) = self.h.call(method, uri, Some(token), body).await;
         (status, value)
     }
 
@@ -583,6 +658,73 @@ impl World {
         self.events(id).await.into_iter().map(|(k, _)| k).collect()
     }
 
+    /// With `HEARTH_APPROVAL_JOURNALS` set to a directory, write the thread's
+    /// journal there as `<name>.json`, for the approval trace check
+    /// (`scripts/approval-conform.sh`, `docs/formal/traces/harness/`). Rows keep
+    /// their seq, kind and writer; payloads keep only the fields the check reads,
+    /// never outputs or texts. Without the variable it does nothing.
+    pub async fn export_journal(&self, id: &str, name: &str) {
+        const KEPT: [&str; 19] = [
+            "call_id",
+            "tool",
+            "arguments",
+            "class",
+            "mode",
+            "rule",
+            "repeats_uncertain",
+            "replay",
+            "admitted_by",
+            "attempt",
+            "state",
+            "denied",
+            "reconciliation_required",
+            "session",
+            "found",
+            "error",
+            "reason",
+            "requires_workspace_migration",
+            "requires_verify_review",
+        ];
+        let Some(dir) = std::env::var_os("HEARTH_APPROVAL_JOURNALS") else {
+            return;
+        };
+        let client = self.h.db.connect().await;
+        let rows: Vec<Value> = client
+            .query(
+                "SELECT seq, kind, actor_kind, payload FROM thread_events
+                  WHERE thread_id = $1::text::uuid ORDER BY seq",
+                &[&id],
+            )
+            .await
+            .unwrap()
+            .iter()
+            .map(|r| {
+                let kind: String = r.get(1);
+                let payload: Value = r.get(3);
+                let kept = if kind == "assistant.message" {
+                    let calls: Vec<Value> = payload["tool_calls"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(|c| json!({"id": c["id"], "name": c["name"], "arguments": c["arguments"]}))
+                        .collect();
+                    json!({"tool_calls": calls})
+                } else {
+                    let fields: serde_json::Map<String, Value> = KEPT
+                        .iter()
+                        .filter(|key| !payload[**key].is_null())
+                        .map(|key| ((*key).to_owned(), payload[*key].clone()))
+                        .collect();
+                    Value::Object(fields)
+                };
+                json!({"seq": r.get::<_, i64>(0), "kind": kind, "actor_kind": r.get::<_, String>(2), "payload": kept})
+            })
+            .collect();
+        let path = std::path::Path::new(&dir).join(format!("{name}.json"));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(&path, serde_json::to_string_pretty(&rows).unwrap() + "\n").unwrap();
+    }
+
     pub async fn calls(&self, id: &str) -> Vec<Value> {
         self.call(
             &self.alice,
@@ -617,6 +759,35 @@ impl World {
         )
         .await
         .0
+    }
+
+    /// Add an approval rule to `team` as `token`; a `bash` rule's `command`
+    /// is its words, space-separated. Returns the rule's id.
+    pub async fn add_rule(
+        &self,
+        token: &str,
+        team: &str,
+        decision: &str,
+        tool: &str,
+        command: Option<&str>,
+        reason: &str,
+    ) -> i64 {
+        let mut body = json!({"decision": decision, "tool": tool, "reason": reason});
+        if let Some(command) = command {
+            body["command"] = json!(command.split(' ').collect::<Vec<_>>());
+        }
+        let (status, listing) = self
+            .call(
+                token,
+                "POST",
+                &format!("/api/v1/teams/{team}/approval-rules"),
+                Some(body),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{listing}");
+        listing["rules"].as_array().unwrap().last().unwrap()["id"]
+            .as_i64()
+            .unwrap()
     }
 
     pub async fn results(&self, id: &str) -> Vec<Value> {

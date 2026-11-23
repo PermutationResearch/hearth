@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "generated_day": "2026-11-02",
+  "tenant_pseudonym": "5F0C2A9B7D1E4C8A9F3B6D2E1A0C4B8D",
+  "hearth_version": "0.1.0",
+  "commit": "66e8730e5942",
+  "events": [
+    {
+      "operation": "thread_open",
+      "duration_bucket": 4,
+      "outcome": "ok",
+      "host": { "arch": "aarch64", "vcpus_bucket": 2, "mem_mib_bucket": 2 }
+    }
+  ]
+}

@@ -4,7 +4,11 @@ import { accountResponse } from "./account/response";
 import { machinePath, pollEvery } from "./queryPaths";
 import type { Answer } from "./questions";
 import type {
+  HostingRoute,
   MachinePreview,
+  EgressAllowOutcome,
+  EgressAllowOverview,
+  MachineOutbound,
   AuditFilter,
   AuditPage,
   Certificate,
@@ -140,6 +144,78 @@ export function usePreviews(team: string, name: string) {
   });
 }
 
+/** A machine's recent outbound requests: refusals, or everything when `all`
+ * (docs/plans/guest-egress.md). */
+export function useOutbound(team: string, name: string, all: boolean) {
+  return useQuery({
+    queryKey: keys.outbound(team, name, all),
+    queryFn: () => api.get<MachineOutbound>(`${machinePath(team, name)}/egress${all ? "?all=true" : ""}`),
+    refetchInterval: 60_000,
+  });
+}
+
+/** Ask for a name this machine was refused; an instance admin decides. */
+export function useAskToAllow(team: string, name: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (host: string) => api.post(`${machinePath(team, name)}/egress/allow-requests`, { name: host }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["outbound", team, name] }),
+  });
+}
+
+/** Open questions about refused names, and the names allowed so far: instance
+ * admins only, the server's rule. */
+export function useEgressAllow(enabled: boolean) {
+  return useQuery({
+    queryKey: keys.egressAllow,
+    queryFn: () => api.get<EgressAllowOverview>("/api/v1/egress/allow-requests"),
+    enabled,
+    refetchInterval: 60_000,
+  });
+}
+
+export function useDecideAllow() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (decision: { id: string; allow: boolean }) =>
+      api.post<EgressAllowOutcome>(`/api/v1/egress/allow-requests/${p(decision.id)}`, { allow: decision.allow }),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.egressAllow }),
+  });
+}
+
+export function useRemoveAllowed() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (name: { host_id: string; name: string }) =>
+      api.del<EgressAllowOutcome>(`/api/v1/egress/hosts/${p(name.host_id)}/allowed/${p(name.name)}`),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.egressAllow }),
+  });
+}
+
+/** A machine's published apps (docs/plans/permanent-hosting.md). */
+export function useRoutes(team: string, name: string) {
+  return useQuery({
+    queryKey: keys.routes(team, name),
+    queryFn: async () => (await api.get<{ routes: HostingRoute[] }>(`${machinePath(team, name)}/routes`)).routes,
+    refetchInterval: 60_000,
+  });
+}
+
+/** A new capability for a link app. The answer is the only place it is ever shown. */
+export function useMintRouteLink(team: string, name: string) {
+  return useMutation({
+    mutationFn: (id: string) => api.post<{ url: string }>(`${machinePath(team, name)}/routes/${p(id)}/links`, {}),
+  });
+}
+
+export function useRevokeRoute(team: string, name: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.del(`${machinePath(team, name)}/routes/${p(id)}`),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.routes(team, name) }),
+  });
+}
+
 export function useRevokePreview(team: string, name: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -191,16 +267,16 @@ export function useGrantActions(team: string, name: string) {
   };
 }
 
-export function useSignOut() {
+export function useSignOut(onSignedOut?: () => void) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => api.post("/auth/web/logout"),
-    onSuccess: async () => {
+    mutationFn: () => api.signOut(async () => {
       // Cancel before clearing: a late private response must not repopulate
       // data that history navigation or a different session could reuse.
       await qc.cancelQueries();
+      onSignedOut?.();
       qc.clear();
-    },
+    }),
   });
 }
 
@@ -545,6 +621,15 @@ export function useRemoveWorktree(team: string, machine: string) {
   return useMutation({
     mutationFn: ({ id, force }: { id: number; force: boolean }) =>
       api.post(`${machinePath(team, machine)}/worktrees/${id}/remove`, { force }),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.worktrees(team, machine) }),
+  });
+}
+
+export function useLandWorktree(team: string, machine: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, check }: { id: number; check: string }) =>
+      api.post(`${machinePath(team, machine)}/worktrees/${id}/land`, { check }),
     onSettled: () => qc.invalidateQueries({ queryKey: keys.worktrees(team, machine) }),
   });
 }

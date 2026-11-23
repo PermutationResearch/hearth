@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/mod.rs b/crates/hearth-control/src/threads/mod.rs
+--- a/crates/hearth-control/src/threads/mod.rs
++++ b/crates/hearth-control/src/threads/mod.rs
+@@ -2429,7 +2429,7 @@
+             .query_one(
+                 "SELECT EXISTS (SELECT 1 FROM worktree_landings
+                                  WHERE (child_thread = $1 OR parent_thread = $1)
+-                                   AND (state = 'publishing'
++                                   AND (false
+                                         OR (state = 'reserved'
+                                             AND reserved_until > clock_timestamp())))",
+                 &[&id],

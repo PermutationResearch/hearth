@@ -57,9 +57,15 @@ pub struct Config {
     /// Optional disposable execution; project bindings belong to the installation.
     #[serde(default)]
     pub fleet: Option<crate::fleet::runtime::FleetConfig>,
+    /// Optional GitHub Actions runner. Omitted means no session and no machines.
+    #[serde(default)]
+    pub github_actions: Option<crate::ci::Settings>,
     /// Optional upstream sync: the allowlist of public upstream hosts.
     #[serde(default)]
     pub upstream: Option<crate::upstream::Settings>,
+    /// Optional GitHub issue-label trigger. Omitted means no webhook receiver.
+    #[serde(default)]
+    pub github_issue_trigger: Option<crate::github_issue_trigger::Settings>,
     /// Fixed protocol helper and operator-owned paid data catalog.
     #[serde(default)]
     pub payments: Option<crate::commerce::PaymentsConfig>,
@@ -181,6 +187,54 @@ pub struct Config {
     /// not offered.
     #[serde(default)]
     pub preview: Option<PreviewConfig>,
+    /// Where `publish_port` apps are served (`docs/plans/permanent-hosting.md`).
+    /// Omitted: the tool is not offered and no published host answers.
+    #[serde(default)]
+    pub hosting: Option<HostingConfig>,
+    #[serde(default)]
+    pub watchdog: Option<WatchdogConfig>,
+    #[serde(default)]
+    pub github_comment_trigger: Option<GithubCommentTrigger>,
+}
+
+/// Pull request comments reaching subscribed threads (`docs/plans/router-workers.md`,
+/// slice 4b). Omitted: no listener and no new rows.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct GithubCommentTrigger {
+    /// Only this team's threads hear this repository's comments.
+    pub team: String,
+    pub repository_id: i64,
+    /// The account Hearth posts as, whose own comments wake nothing.
+    pub bot_login: String,
+    /// The webhook's secret, 16 to 1024 bytes.
+    pub secret_file: std::path::PathBuf,
+}
+
+/// The watchdog (`docs/plans/router-workers.md`). Omitted: it does not run.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct WatchdogConfig {
+    /// How long a running thread may record nothing before it counts as stalled.
+    pub stall_minutes: u32,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct HostingConfig {
+    /// Apps are served at `<name>.<domain>`. Needs wildcard or exact DNS records
+    /// pointing at the edge proxy (`deploy/systemd/hearth-edge.service`).
+    pub domain: String,
+    /// New upstream connections one app may open per minute; an instance gets four
+    /// times this. Past it, visitors get a 503. A WebSocket is one connection, while
+    /// plain requests mostly reuse pooled ones. Each new connection writes permanent
+    /// rows, so raising this raises what an anonymous visitor can write.
+    #[serde(default = "default_new_connections_per_minute")]
+    pub new_connections_per_minute: std::num::NonZeroU32,
+}
+
+fn default_new_connections_per_minute() -> std::num::NonZeroU32 {
+    crate::hosting::DEFAULT_NEW_CONNECTIONS_PER_MINUTE
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]

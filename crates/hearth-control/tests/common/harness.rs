@@ -35,6 +35,9 @@ pub struct Harness {
     pub keys: TempDir,
     pub app: Arc<App<FakeRpc, FakeIdp>>,
     pub router: Router,
+    /// Each `login`'s browser session, by its CLI token: `call` acts as the
+    /// person in a browser, and `call_cli` as anything holding their token.
+    pub browsers: std::sync::Mutex<std::collections::HashMap<String, String>>,
 }
 
 impl Harness {
@@ -240,9 +243,25 @@ impl Harness {
             keys,
             app,
             router,
+            browsers: Default::default(),
         }
     }
 
+    /// The headers the browser of the person signed in with `token` sends: their
+    /// session cookie, with the Origin and CSRF header a change of state needs.
+    /// None for a token no `login` issued.
+    pub fn browser_headers(&self, token: &str) -> Option<[(&'static str, String); 3]> {
+        let session = self.browsers.lock().unwrap().get(token).cloned()?;
+        Some([
+            ("cookie", format!("hearth_session={session}")),
+            ("origin", self.app.web.origin.clone()),
+            ("x-hearth-csrf", hearth_control::auth::csrf_token(&session)),
+        ])
+    }
+
+    /// As the person signed in with `token`, in their browser
+    /// (`browser_headers`). A token no `login` issued goes as a bearer, so a
+    /// test can present any string.
     pub async fn call(
         &self,
         method: &str,
@@ -250,9 +269,45 @@ impl Harness {
         token: Option<&str>,
         body: Option<Value>,
     ) -> (StatusCode, Value, Option<String>) {
+        match token.and_then(|t| self.browser_headers(t)) {
+            Some(browser) => {
+                let headers = browser
+                    .each_ref()
+                    .map(|(name, value)| (*name, value.as_str()));
+                self.request(method, uri, &headers, body).await
+            }
+            None => self.call_cli(method, uri, token, body).await,
+        }
+    }
+
+    /// As anything holding this person's CLI token: a bearer, as `hearth` sends.
+    pub async fn call_cli(
+        &self,
+        method: &str,
+        uri: &str,
+        token: Option<&str>,
+        body: Option<Value>,
+    ) -> (StatusCode, Value, Option<String>) {
+        match token {
+            Some(t) => {
+                let bearer = format!("Bearer {t}");
+                self.request(method, uri, &[("authorization", bearer.as_str())], body)
+                    .await
+            }
+            None => self.request(method, uri, &[], body).await,
+        }
+    }
+
+    async fn request(
+        &self,
+        method: &str,
+        uri: &str,
+        headers: &[(&str, &str)],
+        body: Option<Value>,
+    ) -> (StatusCode, Value, Option<String>) {
         let mut req = Request::builder().method(method).uri(uri);
-        if let Some(t) = token {
-            req = req.header(header::AUTHORIZATION, format!("Bearer {t}"));
+        for (name, value) in headers {
+            req = req.header(*name, *value);
         }
         let req = match body {
             Some(b) => req
@@ -284,6 +339,18 @@ impl Harness {
     ) -> (StatusCode, Value, axum::http::HeaderMap) {
         let mut req = Request::builder().method(method).uri(uri);
         for (name, value) in headers {
+            // A `login` token means the person in a browser here too, as in
+            // `call`. `login_cli` gives a token that goes as a real bearer.
+            let browser = (name.eq_ignore_ascii_case("authorization"))
+                .then(|| value.strip_prefix("Bearer "))
+                .flatten()
+                .and_then(|t| self.browser_headers(t));
+            if let Some(browser) = browser {
+                for (name, value) in browser {
+                    req = req.header(name, value);
+                }
+                continue;
+            }
             req = req.header(*name, *value);
         }
         let req = match body {
@@ -401,6 +468,14 @@ impl Harness {
 
     /// The whole flow; returns a session token.
     pub async fn login(&self, subject: &str) -> String {
+        let token = self.login_cli(subject).await;
+        let (browser, _, _) = self.web_login(subject, "/").await;
+        self.browsers.lock().unwrap().insert(token.clone(), browser);
+        token
+    }
+
+    /// A CLI session and nothing else: the token, with no browser behind `call`.
+    pub async fn login_cli(&self, subject: &str) -> String {
         let (_, (status, body, location)) = self
             .sign_in_at_provider(subject, Signer::Provider, None)
             .await;

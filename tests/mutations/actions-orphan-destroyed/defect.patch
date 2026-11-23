@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-actions/src/ledger.rs b/crates/hearth-actions/src/ledger.rs
+index 1e3c7096..24dffb52 100644
+--- a/crates/hearth-actions/src/ledger.rs
++++ b/crates/hearth-actions/src/ledger.rs
+@@ -511,7 +511,7 @@ impl Ledger {
+         present
+             .keys()
+             .filter(|name| {
+-                !self.runners.contains_key(*name)
++                false && !self.runners.contains_key(*name)
+                     && self.seed.as_deref() != Some(name.as_str())
+                     && !self.old_seeds.contains(name)
+             })

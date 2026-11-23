@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-egress/src/guard.rs b/crates/hearth-egress/src/guard.rs
+index 1e82d12..ae80814 100644
+--- a/crates/hearth-egress/src/guard.rs
++++ b/crates/hearth-egress/src/guard.rs
+@@ -170,7 +170,6 @@ fn is_public_v4(addr: Ipv4Addr) -> bool {
+     let [a, b, c, ..] = addr.octets();
+     !(addr.is_loopback()
+         || addr.is_private()
+-        || addr.is_link_local()
+         || addr.is_unspecified()
+         || addr.is_multicast()
+         || addr.is_broadcast()

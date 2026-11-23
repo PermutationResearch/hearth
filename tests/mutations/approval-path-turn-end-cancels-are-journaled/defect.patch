@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/run.rs b/crates/hearth-control/src/threads/run.rs
+--- a/crates/hearth-control/src/threads/run.rs
++++ b/crates/hearth-control/src/threads/run.rs
+@@ -1047,7 +1047,7 @@ impl Threads {
+                     UPDATE thread_tool_calls SET state = 'cancelled', finished_at = clock_timestamp()
+                      WHERE thread_id = $1 AND state IN ('proposed', 'pending_approval', 'approved')
+                      RETURNING call_id, tool, reply_seq, position)
+-                 SELECT call_id, tool FROM cancelled ORDER BY reply_seq, position",
++                 SELECT call_id, tool FROM cancelled WHERE false ORDER BY reply_seq, position",
+                 &[&id],
+             )
+             .await?;

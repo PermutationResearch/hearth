@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-actions/src/ledger.rs b/crates/hearth-actions/src/ledger.rs
+index 0a7c97ca..c04b9145 100644
+--- a/crates/hearth-actions/src/ledger.rs
++++ b/crates/hearth-actions/src/ledger.rs
+@@ -407,7 +407,7 @@ impl Ledger {
+         }
+ 
+         // Only runners nothing is waiting for can cover a new offer.
+-        let free = unbound.saturating_sub(waiting_for_runner);
++        let free = available.len();
+         if free > 0 && !available.is_empty() {
+             commands.push(Command::Acquire(available.into_iter().take(free).collect()));
+         }

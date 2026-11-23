@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Guard: GitHub confirms the run before its disk is kept.
+# Runs in the Lima VM through scripts/lima-dev.sh (which syncs this tree first).
+# HEARTH_ACTIONS_CARGO names another cargo instead.
+# A run that executes zero tests is refused, so a filter typo cannot pass.
+set -uo pipefail
+read -r -a cargo <<<"${HEARTH_ACTIONS_CARGO:-bash scripts/lima-dev.sh cargo}"
+out=$("${cargo[@]}" test --locked -j 1 \
+  -p hearth-actions --test driver a_run_github_says_was_no_such_push_never_becomes_the_seed -- --exact 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

@@ -86,3 +86,55 @@ is the formatting check.
 
 Firecracker, ZFS, and Dex are not installed. Smoke scripts and `scripts/dev-stack.sh`
 need a host that has them.
+
+## Enforcement
+
+A note can be ignored; a failing check cannot. When you fix a bug, add the
+strongest check that would have caught it:
+
+1. **A type**, when the bad state can be made unrepresentable within Rust.
+2. **A repo check**, when the mistake is visible in source: a clippy
+   `disallowed-methods` entry, or a `scripts/*_guard.py` for anything clippy
+   cannot see (Nix, shell, SQL, or more than one crate).
+3. **A test with a red proof**, for behaviour. Most bugs end here, and that is
+   a correct outcome. Do not write a rule that would not have caught the bug.
+
+- **Prove every rule.** Replay the original defect through `tests/mutations` and
+  watch the rule go red. A rule that has never failed is not coverage.
+- **Keep commit-time guards fast.** Check-only, no compilation, no fixers. Record
+  existing debt in a baseline file, as `scripts/ledger-column-guard.baseline`
+  does, so the guard fails on new debt only.
+- **Scope compiler rules by crate or module.** List methods in `clippy.toml` and
+  deny them where they apply, as `crates/hearth-control/src/lib.rs` does. Prefer
+  a crate boundary or `pub(in path)` when the rule is about who may call what.
+- **A rule nothing runs is not enforced.** Name the hook or gate that runs it, and
+  say so plainly if there is none. Commit hooks live in `.git/hooks`, so a new
+  clone has none until they are installed; `scripts/check-git-hooks.sh` shows
+  whether this checkout has them. Clippy and `scripts/gate-*.sh` do not run from
+  the hooks, so run the gate for the area you changed.
+
+### Formal models
+
+- One TLA+ spec per stateful protocol in `docs/formal/`, with its own
+  `scripts/gate-<area>.sh` and red proofs. Stateless logic such as a matcher gets
+  property tests and fuzzing instead.
+- A TLC pass is about the model. Each action's mapping to Rust is checked by hand
+  until a drift check exists, and that check belongs in the gate, not in a skill.
+- TLC at a version pinned by hash is the only result that counts. Any other
+  checker is advisory. If they disagree, TLC stands until the disagreement is
+  explained.
+
+## Lessons
+
+Durable lessons with their evidence. Add one only after a real mistake.
+
+- **A limit is enforced only where the request path takes it.** The egress
+  draft created its per-machine tunnel semaphore and unit-tested it, but no
+  request ever acquired it, so the 64-tunnel limit did nothing
+  (`docs/decisions/guest-egress.md`, 2026-11-03). Test a limit through the
+  seam a request goes through, and give it a red proof that removes the
+  acquire (`tests/mutations/egress-tunnel-limit`).
+- **Slice gates live in `scripts/gate-<area>.sh`, decisions in
+  `docs/decisions/<area>.md`.** A gate prints PASS or FAIL per step and
+  replays its area's red proofs. A decision log is append-only and dated.
+  Start with `scripts/gate-egress.sh` and `docs/decisions/guest-egress.md`.

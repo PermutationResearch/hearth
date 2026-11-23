@@ -88,6 +88,21 @@ expect() { # expect <description> <expected> <actual>
   if [ "$2" = "$3" ]; then pass "$1"; else fail "$1: expected [$2], got [$3]"; fi
 }
 field() { hh machine show "$1" | jq -r "$2"; }
+clock_matches_host() { # clock_matches_host <machine> <description>
+  # Read between two host readings, so a slow login cannot look like clock skew.
+  local before guest after
+  before=$(date -u +%s)
+  guest=$(on "$1" 'date -u +%s') || guest=""
+  after=$(date -u +%s)
+  case "$guest" in
+    "" | *[!0-9]*) fail "$2: the guest gave no time: [$guest]"; return 0 ;;
+  esac
+  if [ "$guest" -ge $((before - 2)) ] && [ "$guest" -le $((after + 2)) ]; then
+    pass "$2"
+  else
+    fail "$2: guest $guest, host between $before and $after"
+  fi
+}
 on() {
   local m="$1" command; shift
   if [ "$#" = 1 ]; then command="$1"; else printf -v command '%q ' "$@"; fi
@@ -250,6 +265,7 @@ hh machine create alpha --image ubuntu --vcpus 2 --mem-mib 512 --user-ca "$CERTS
 ip_before=$(field alpha .guest_ip)
 start alpha
 expect "hostname is the machine name" alpha "$(hostname_of alpha)"
+clock_matches_host alpha "the guest's clock matches the host's at boot"
 on alpha 'echo persisted > /home/alice/marker && sync'
 
 echo "== certificate login"
@@ -263,6 +279,7 @@ expect "stop is clean" "stopped alpha" "$(hh machine stop alpha)"
 expect "state after stop" stopped "$(field alpha .power.state)"
 start alpha
 expect "address unchanged" "$ip_before" "$(field alpha .guest_ip)"
+clock_matches_host alpha "the guest's clock matches the host's after stop and start"
 expect "marker survived stop/start" persisted "$(on alpha cat /home/alice/marker)"
 hh machine stop alpha >/dev/null
 
@@ -320,6 +337,16 @@ if [ -n "$NIX_KERNEL$NIX_EXT4" ]; then
   expect "NixOS accepts its cert" nix1 "$(cert_ssh nix1 for-nix1 'cat /proc/sys/kernel/hostname')"
   expect "NixOS refuses another principal" refused "$(cert_ssh nix1 for-other true && echo accepted || echo refused)"
   expect "it is NixOS" yes "$(on nix1 'test -e /etc/NIXOS && nixos-version >/dev/null && echo yes')"
+  clock_matches_host nix1 "the NixOS guest's clock matches the host's at boot"
+  expect "timesyncd does not run" inactive "$(on nix1 'systemctl is-active systemd-timesyncd || true')"
+  # Firecracker's PL031 exists on aarch64 only; x86_64 has no such line to expect.
+  if [ "$(uname -m)" = aarch64 ]; then
+    if grep -q 'rtc-pl031 .*setting system clock' "$HEARTH_ROOT/machines/nix1/serial.log"; then
+      pass "the kernel set the clock from the PL031"
+    else
+      fail "no rtc-pl031 line in nix1's serial log"
+    fi
+  fi
   expect "fleet Python/Git tools run as the admitted person" ok "$(on nix1 python3 -c 'import os, pwd, subprocess; assert os.getuid() == 2000 and pwd.getpwuid(os.getuid()).pw_name == "alice"; subprocess.run(["git", "--version"], check=True, stdout=subprocess.DEVNULL); print("ok")')"
   expect "NixOS vsock accepts its cert" nix1 "$(cert_ssh nix1 for-nix1 'cat /proc/sys/kernel/hostname' vsock)"
   expect "NixOS vsock refuses another principal" refused "$(cert_ssh nix1 for-other true vsock && echo accepted || echo refused)"
@@ -335,6 +362,7 @@ if [ -n "$NIX_KERNEL$NIX_EXT4" ]; then
   expect "NixOS stop is clean" "stopped nix1" "$(hh machine stop nix1)"
   start nix1
   expect "NixOS marker survived stop/start" nix-persisted "$(on nix1 cat /home/alice/marker)"
+  clock_matches_host nix1 "the NixOS guest's clock matches the host's after stop and start"
   hh machine stop nix1 >/dev/null
   hh machine clone nix1 nix2 --user-ca "$CERTS/ca.pub"
   start nix2

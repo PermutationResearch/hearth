@@ -68,6 +68,18 @@ beforeEach(() => vi.unstubAllGlobals());
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("thread fleet panel", () => {
+  it("makes an uncertain worker result visible without offering an automatic retry", async () => {
+    serve([stoppedRun()]); show(false);
+    expect(await screen.findByText("Worker outcome is unknown. Inspect the attempt and its evidence before requesting new work.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /retry/i })).toBeNull();
+  });
+
+  it("separately flags uncertain worker cleanup", async () => {
+    serve([stoppedRun({ state: "submitted", cleanup_state: "uncertain" })]); show(false);
+    expect(await screen.findByText("Worker cleanup is uncertain. Inspect the worker before taking further action.")).toBeTruthy();
+    expect(screen.queryByText("Worker outcome is unknown. Inspect the attempt and its evidence before requesting new work.")).toBeNull();
+  });
+
   it("renders real task, attempt, worker, proposal, verification and cleanup evidence", async () => {
     serve([activeRun()]); show(false);
     const panel = await screen.findByRole("region", { name: "Fleet work" });

@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/preview_proxy.rs b/crates/hearth-control/src/preview_proxy.rs
+index bc210fcf..0b16c7db 100644
+--- a/crates/hearth-control/src/preview_proxy.rs
++++ b/crates/hearth-control/src/preview_proxy.rs
+@@ -1094,7 +1094,7 @@ fn scrub_published_cookies(headers: &mut HeaderMap) {
+             }
+             let attributes: Vec<&str> = parts
+                 .map(str::trim)
+-                .filter(|a| !a.to_ascii_lowercase().starts_with("domain"))
++                .filter(|_| true)
+                 .collect();
+             let mut out = pair.to_owned();
+             for attribute in attributes {

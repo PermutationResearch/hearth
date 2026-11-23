@@ -31,9 +31,38 @@
           inherit system;
           modules = [ self.nixosModules.guest ];
         };
+
+      # The CI image: the guest, plus GitHub's runner and the job gate. The gate's
+      # source is outside this flake's directory, in the same repository.
+      ciSystem =
+        system:
+        nixpkgs.lib.nixosSystem {
+          inherit system;
+          modules = [
+            self.nixosModules.guest
+            self.nixosModules.ciRunner
+            { hearth.ciRunner.gateSource = self.sourceInfo.outPath + "/crates/hearth-ci-gate"; }
+          ];
+        };
+
+      rootfsOf =
+        pkgs: toplevel:
+        pkgs.callPackage "${nixpkgs}/nixos/lib/make-ext4-fs.nix" {
+          storePaths = [ toplevel ];
+          volumeLabel = "nixos";
+          populateImageCommands = ''
+            mkdir -p ./files/sbin ./files/etc ./files/nix/var/nix/profiles
+            # The kernel runs /sbin/init when no init= is given.
+            ln -s ${toplevel}/init ./files/sbin/init
+            ln -s ${toplevel} ./files/nix/var/nix/profiles/system-1-link
+            ln -s system-1-link ./files/nix/var/nix/profiles/system
+            touch ./files/etc/NIXOS
+          '';
+        };
     in
     {
       nixosModules.guest = ./guest.nix;
+      nixosModules.ciRunner = ./ci-runner.nix;
 
       # What the guest module must produce, checked by evaluation alone:
       # `nix eval .#evalChecks.aarch64-linux --json` prints {"checked":…,"failures":[],"ok":true}.
@@ -41,8 +70,50 @@
         system:
         let
           config = (guestSystem system).config;
+          ci = (ciSystem system).config;
+          ciRegister = ci.systemd.services."hearth-ci-register@".serviceConfig;
+          ciRunner = ci.systemd.services.hearth-ci-runner;
           timer = config.systemd.timers.fstrim.timerConfig;
+          net = config.systemd.services.hearth-net;
+          has = nixpkgs.lib.hasInfix;
+          before = first: second: text:
+            let
+              split = nixpkgs.lib.splitString second text;
+            in
+            builtins.length split > 1 && has first (builtins.head split);
           checks = {
+            "guest: egress setup runs only when the kernel command line asks" =
+              has "*\" hearth.egress=1 \"*" net.script
+              && before "*) exit 0 ;;" "ip route replace default" net.script
+              && before "*) exit 0 ;;" "/run/hearth/egress.env" net.script;
+            "guest: the resolver is registered with resolvconf, after its boot update" =
+              has "resolvconf -a eth0" net.script
+              && builtins.elem "resolvconf.service" net.after
+              && builtins.elem config.networking.resolvconf.package net.path;
+            "guest: no proxy is baked into the image" =
+              !(config.environment.sessionVariables ? http_proxy)
+              && !(config.environment.sessionVariables ? https_proxy);
+            "guest: login shells take the proxy only from a checked file" =
+              has "/run/hearth/egress.env" config.environment.extraInit
+              && has "http://172.30.*:3128)" config.environment.extraInit;
+            "guest: timesyncd is off, because NTP has no route out" =
+              !config.services.timesyncd.enable && config.networking.timeServers == [ ];
+            "guest: the plain image has no runner in it" =
+              !(config.systemd.services ? hearth-ci-runner)
+              && !(config.systemd.sockets ? hearth-ci-register);
+            "ci: the registration arrives on vsock, one connection per instance" =
+              ci.systemd.sockets.hearth-ci-register.socketConfig.ListenStream == "vsock::7701"
+              && ci.systemd.sockets.hearth-ci-register.socketConfig.Accept
+              && ciRegister.StandardInput == "socket";
+            "ci: the runner is not root and cannot gain privileges" =
+              ciRunner.serviceConfig.User == "runner" && ciRunner.serviceConfig.NoNewPrivileges;
+            "ci: the registration file goes as soon as the runner is up" =
+              has "rm -f /run/hearth-ci/runner.env" ciRunner.serviceConfig.ExecStartPost;
+            "ci: the machine powers off when the runner ends, and it never restarts" =
+              has "poweroff" ciRunner.serviceConfig.ExecStopPost
+              && ciRunner.serviceConfig.Restart == "no";
+            "ci: nothing starts the runner but the registration" =
+              ciRunner.wantedBy == [ ];
             "guest: the root disk is trimmed daily, catching up after a stop" =
               config.services.fstrim.enable
               && config.services.fstrim.interval == "daily"
@@ -66,18 +137,8 @@
         rec {
           # No partition table: hearth-host writes this straight onto a zvol
           # and grows it with resize2fs.
-          rootfs = pkgs.callPackage "${nixpkgs}/nixos/lib/make-ext4-fs.nix" {
-            storePaths = [ toplevel ];
-            volumeLabel = "nixos";
-            populateImageCommands = ''
-              mkdir -p ./files/sbin ./files/etc ./files/nix/var/nix/profiles
-              # The kernel runs /sbin/init when no init= is given.
-              ln -s ${toplevel}/init ./files/sbin/init
-              ln -s ${toplevel} ./files/nix/var/nix/profiles/system-1-link
-              ln -s system-1-link ./files/nix/var/nix/profiles/system
-              touch ./files/etc/NIXOS
-            '';
-          };
+          rootfs = rootfsOf pkgs toplevel;
+          ci-rootfs = rootfsOf pkgs (ciSystem system).config.system.build.toplevel;
           kernel = pkgs.fetchurl ciKernel.${system};
           default = rootfs;
         }

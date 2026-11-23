@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Guard: a refusal for a stale sign-in sends the person to sign in again
+# (docs/decisions/decisions-need-a-browser.md).
+# Runs in the Lima VM through scripts/lima-dev.sh (which syncs this tree first).
+# A run that executes zero tests is refused, so a filter typo cannot pass.
+set -uo pipefail
+out=$(bash scripts/lima-dev.sh npm test -- --run tests/api.test.ts -t 'sends a person to sign in again when a decision needs a recent sign-in' 2>&1)
+status=$?
+# Vitest colours its output even into a pipe; match the plain text.
+out=$(printf '%s\n' "$out" | perl -pe 's/\e\[[0-9;]*m//g')
+printf '%s\n' "$out"
+grep -Eq 'Tests +[0-9]*[1-9][0-9]* (passed|failed)' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

@@ -145,6 +145,11 @@ async fn a_call_that_finished_while_no_control_plane_ran_is_collected() {
     assert_eq!(found[0]["found"], "ended");
     assert_eq!(w.chat.requests().len(), 2, "the model got the result");
     assert!(w.papercut("uncertain").await.is_none());
+    w.export_journal(
+        &id,
+        "a_call_that_finished_while_no_control_plane_ran_is_collected",
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -212,6 +217,8 @@ async fn a_call_killed_while_no_control_plane_ran_is_uncertain() {
         1,
         "recovery does not ask the model to continue uncertain work"
     );
+    w.export_journal(&id, "a_call_killed_while_no_control_plane_ran_is_uncertain")
+        .await;
 }
 
 #[tokio::test]
@@ -253,6 +260,11 @@ async fn a_call_the_machine_has_no_record_of_is_uncertain_and_not_launched() {
         found[0]["reason"],
         "the machine has no record of the command"
     );
+    w.export_journal(
+        &id,
+        "a_call_the_machine_has_no_record_of_is_uncertain_and_not_launched",
+    )
+    .await;
 }
 
 #[tokio::test]

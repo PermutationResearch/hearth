@@ -7,6 +7,9 @@
   control,
   broken,
   discarding,
+  nftablesHost,
+  edge,
+  classed,
 }:
 let
   has = sub: s: lib.hasInfix sub s;
@@ -99,6 +102,56 @@ let
       && has "HEARTH_BLOCK_DISCARD=0\n" hostEnv
       && has "HEARTH_BLOCK_DISCARD=1\n" discarding.environment.etc."hearth/host.env".text
       && failedAssertions discarding == [ ];
+    "host: egress writes its config root-only and runs its unit only with it" =
+      let
+        unit = host.systemd.services.hearth-egress;
+        file = host.environment.etc."hearth/egress.toml";
+      in
+      file.mode == "0600"
+      && has "/bin/hearth-egress /etc/hearth/egress.toml" unit.serviceConfig.ExecStart
+      && unit.unitConfig.ConditionPathExists == "/etc/hearth/egress.toml"
+      && unit.serviceConfig.CapabilityBoundingSet == [ "CAP_NET_BIND_SERVICE" ]
+      && unit.serviceConfig.NoNewPrivileges;
+    "edge: a certificate needs the control plane's yes" =
+      lib.hasInfix "ask http://127.0.0.1:8080/api/internal/tls/ask" edge.services.caddy.globalConfig
+      && lib.hasInfix "on_demand" edge.services.caddy.extraConfig;
+    "host: an egress class reaches the config, apart from the ordinary list" =
+      let
+        text = classed.environment.etc."hearth/egress.toml".text;
+      in
+      lib.hasInfix "[[egress.class]]" text
+      && lib.hasInfix "*.blob.core.windows.net" text
+      && !(lib.hasInfix "blob.core" (builtins.head (lib.splitString "[[egress.class]]" text)));
+    "host: egress allowlist reaches the config" =
+      let
+        text = host.environment.etc."hearth/egress.toml".text;
+      in
+      has "crates.io" text
+      && has "*.github.com" text
+      && has "allow = [\"crates.io\",\"*.github.com\"]" text
+      && !(has "state_dir" text)
+      && !(has "resolver" text);
+    "host: the firewall lets a guest reach its proxy and DNS on the TAPs only" =
+      let
+        tap =
+          host.networking.firewall.interfaces."hth+" or {
+            allowedTCPPorts = [ ];
+            allowedUDPPorts = [ ];
+          };
+      in
+      tap.allowedTCPPorts == [ 53 3128 ]
+      && tap.allowedUDPPorts == [ 53 ]
+      && !(lib.elem 3128 host.networking.firewall.allowedTCPPorts)
+      && !(lib.elem 53 host.networking.firewall.allowedUDPPorts);
+    "host on the nftables firewall: the same, in its own syntax" =
+      has ''iifname "hth*" tcp dport { 53, 3128 } accept'' nftablesHost.networking.firewall.extraInputRules
+      && has ''iifname "hth*" udp dport 53 accept'' nftablesHost.networking.firewall.extraInputRules
+      && !(nftablesHost.networking.firewall.interfaces ? "hth+");
+    "host without egress: the firewall opens nothing for guests" =
+      !(broken.networking.firewall.interfaces ? "hth+");
+    "host without egress: no unit and no config" =
+      !(broken.systemd.services ? hearth-egress)
+      && !(broken.environment.etc ? "hearth/egress.toml");
     "broken host: refused for missing hostId and control plane key" =
       let
         messages = failedAssertions broken;

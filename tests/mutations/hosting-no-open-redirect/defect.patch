@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/preview_proxy.rs b/crates/hearth-control/src/preview_proxy.rs
+index bc210fcf..9faf77d9 100644
+--- a/crates/hearth-control/src/preview_proxy.rs
++++ b/crates/hearth-control/src/preview_proxy.rs
+@@ -298,7 +298,7 @@ fn enter_link(uri: &Uri, secret: &str) -> Response {
+         })
+         .unwrap_or_default();
+     // `//evil.com/` would be another site to a browser.
+-    let mut location = format!("/{}", uri.path().trim_start_matches(['/', '\\']));
++    let mut location = uri.path().to_owned();
+     if !kept.is_empty() {
+         location.push('?');
+         location.push_str(

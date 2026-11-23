@@ -76,7 +76,7 @@ state_of() { as "$ALICE" thread show "$1" | jq -r .state; }
 e2e_login "$ALICE" alice@example.test >/dev/null
 as "$ALICE" team create acme Acme >/dev/null
 as "$ALICE" config ssh >/dev/null
-as "$ALICE" machine create acme/dev --image ubuntu --mem-mib 512 >/dev/null
+e2e_in_browser "$ALICE" machine create acme/dev --image ubuntu --mem-mib 512 >/dev/null
 
 # --- a thread, idle -----------------------------------------------------------------
 as "$ALICE" thread new acme/dev "get ready" --attach > "$WORK/t.out" 2> "$WORK/t.err" || true

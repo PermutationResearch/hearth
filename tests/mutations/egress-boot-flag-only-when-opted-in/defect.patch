@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-host/src/host.rs b/crates/hearth-host/src/host.rs
+index d5e2f7f..b1d93d8 100644
+--- a/crates/hearth-host/src/host.rs
++++ b/crates/hearth-host/src/host.rs
+@@ -130,7 +130,7 @@ impl<S: Sys> Host<S> {
+ 
+     /// What a guest's kernel command line says about egress.
+     pub(crate) fn guest_egress(&self) -> firecracker::GuestEgress {
+-        if self.egress.is_some() {
++        if true {
+             firecracker::GuestEgress::On
+         } else {
+             firecracker::GuestEgress::Off

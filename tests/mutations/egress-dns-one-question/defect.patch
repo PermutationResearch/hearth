@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-egress/src/dns.rs b/crates/hearth-egress/src/dns.rs
+--- a/crates/hearth-egress/src/dns.rs
++++ b/crates/hearth-egress/src/dns.rs
+@@ -81,7 +81,7 @@
+     let header = message.get(..12)?;
+     let id = u16::from_be_bytes([header[0], header[1]]);
+     let flags = u16::from_be_bytes([header[2], header[3]]);
+-    if flags & QR != 0 || flags & OPCODE != 0 || header[4..10] != [0, 1, 0, 0, 0, 0] {
++    if flags & QR != 0 || flags & OPCODE != 0 || header[5] == 0 {
+         return None;
+     }
+     let mut at = 12;

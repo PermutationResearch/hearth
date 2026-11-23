@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Guard: the control plane's typed steps and the row's trigger allow the same transitions
+# Runs in the Lima VM through scripts/lima-dev.sh (which syncs this tree first).
+# A run that executes zero tests is refused, so a filter typo cannot pass.
+set -uo pipefail
+out=$(bash scripts/lima-dev.sh cargo test --locked --offline -j 1 -p hearth-control --test approval_path -- --exact the_typed_path_allows_exactly_the_steps_the_rows_trigger_does --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

@@ -47,6 +47,7 @@ async fn fixture() -> Fixture {
     let who = Principal::User {
         id: f.person,
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     };
     accounting
         .set_limit(&who, f.team, None, 1000000)

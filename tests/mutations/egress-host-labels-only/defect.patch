@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-egress/src/allowlist.rs b/crates/hearth-egress/src/allowlist.rs
+--- a/crates/hearth-egress/src/allowlist.rs
++++ b/crates/hearth-egress/src/allowlist.rs
+@@ -64,7 +64,7 @@
+                 && label.len() <= LABEL_MAX
+                 && label
+                     .bytes()
+-                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
++                    .all(|b| b != 0)
+         });
+     valid.then(|| name.to_ascii_lowercase())
+ }

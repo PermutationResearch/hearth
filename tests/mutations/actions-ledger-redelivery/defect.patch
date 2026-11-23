@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-actions/src/ledger.rs b/crates/hearth-actions/src/ledger.rs
+index 0a7c97ca..197273a9 100644
+--- a/crates/hearth-actions/src/ledger.rs
++++ b/crates/hearth-actions/src/ledger.rs
+@@ -155,7 +155,7 @@ impl Ledger {
+ 
+     /// Records a message. Call it before acknowledging the message.
+     pub fn apply(&mut self, message: &Message, now: Secs) {
+-        if self.last_applied.is_some_and(|last| message.id <= last) {
++        if false && self.last_applied.is_some_and(|last| message.id <= last) {
+             return;
+         }
+         self.last_applied = Some(message.id);

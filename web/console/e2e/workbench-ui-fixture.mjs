@@ -56,7 +56,18 @@ try {
       await expect(composer).toBeVisible();
       await composer.fill('Keep my draft');
       await expect(composer).toHaveValue('Keep my draft');
-      await page.getByRole('button', {name: 'Changes', exact: true}).click();
+      const panel = page.getByRole('complementary', {name: 'Side panel', exact: true});
+      if (!(await panel.isVisible())) {
+        const desktopTrigger = page.getByRole('button', {name: 'Side panel', exact: true});
+        if (await desktopTrigger.isVisible()) {
+          await desktopTrigger.click();
+        } else {
+          await page.getByRole('button', {name: 'Session details', exact: true}).click();
+          const details = page.getByRole('region', {name: 'Session details', exact: true});
+          await details.getByRole('button', {name: /^Side panel(?: \(\d+\))?…$/}).click();
+        }
+      }
+      await panel.getByRole('tab', {name: 'Files', exact: true}).click();
       await page.getByRole('button', {name: 'Review feedback', exact: true}).click();
       await page.getByRole('button', {name: 'Project specs', exact: true}).click();
       await expect(page.getByText('Only verified candidates publish.', {exact: true})).toBeVisible();
@@ -69,8 +80,8 @@ try {
       await page.getByRole('checkbox').check();
       await page.getByRole('button', {name: 'Add feedback to message', exact: true}).click();
       await page.screenshot({path: `${out}/${name}-review.png`, fullPage: true});
-      await page.getByRole('button', {name: 'Close the changes', exact: true}).click();
-      await expect(page.getByRole('complementary', {name: 'What this thread changed', exact: true})).not.toBeVisible();
+      await panel.getByRole('button', {name: 'Close the side panel', exact: true}).click();
+      await expect(panel).not.toBeVisible();
       await expect(composer).toHaveValue('Keep my draft\n\nCaptured review context');
       expect(posts).toEqual(['/api/v1/threads/th1/review/comments', '/api/v1/threads/th1/review/context']);
       expect(errors).toEqual([]);

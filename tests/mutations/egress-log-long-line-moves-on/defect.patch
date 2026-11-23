@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-host/src/host/egress_log.rs b/crates/hearth-host/src/host/egress_log.rs
+index 769d68ba..d0ea74c1 100644
+--- a/crates/hearth-host/src/host/egress_log.rs
++++ b/crates/hearth-host/src/host/egress_log.rs
+@@ -204,7 +204,7 @@ pub fn read_log(dir: &Path, file: Option<&str>, from: u64) -> Result<EgressLog>
+     // would stop the log here for good: it is passed over.
+     let full = chunk.len() == MAX_CHUNK;
+     let next = from
+-        + if complete == 0 && full {
++        + if complete == usize::MAX && full {
+             chunk.len()
+         } else {
+             complete

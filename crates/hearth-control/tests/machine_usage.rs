@@ -321,3 +321,312 @@ async fn the_hosts_build_is_kept_and_compared_with_this_control_plane() {
     };
     assert_eq!(dev.host_build, expected);
 }
+
+#[tokio::test]
+async fn reconcile_running_machine_after_vmm_crash() {
+    let w = World::new().await;
+    let name = running(&w).await;
+    w.control.rpc().crash(&name);
+    w.control.reconcile_running_machines().await.unwrap();
+    let m = w
+        .control
+        .show_machine(&w.alice, "acme", "dev")
+        .await
+        .unwrap();
+    assert_eq!(m.state, "stopped");
+    assert_eq!(m.last_stop.as_deref(), Some("crashed"));
+}
+
+#[tokio::test]
+async fn reconcile_does_not_infer_a_crash_from_an_unreachable_host() {
+    let w = World::new().await;
+    running(&w).await;
+    w.control.rpc().fail_next("host unavailable");
+    w.control.reconcile_running_machines().await.unwrap();
+    assert_eq!(
+        w.control
+            .show_machine(&w.alice, "acme", "dev")
+            .await
+            .unwrap()
+            .state,
+        "running"
+    );
+}
+
+#[tokio::test]
+async fn reconcile_finds_a_running_vmm_behind_stopped_cache() {
+    let w = World::new().await;
+    let machine = w
+        .control
+        .create_machine(&w.alice, "acme", &dev())
+        .await
+        .unwrap();
+    w.control
+        .rpc()
+        .host()
+        .start(&machine.host_machine_name)
+        .unwrap();
+    assert_eq!(
+        w.control
+            .show_machine(&w.alice, "acme", "dev")
+            .await
+            .unwrap()
+            .state,
+        "stopped"
+    );
+    w.control.reconcile_running_machines().await.unwrap();
+    assert_eq!(
+        w.control
+            .show_machine(&w.alice, "acme", "dev")
+            .await
+            .unwrap()
+            .state,
+        "running"
+    );
+}
+
+#[tokio::test]
+async fn reconcile_repairs_a_quiescent_incomplete_launch() {
+    let w = World::new().await;
+    let machine = w
+        .control
+        .create_machine(&w.alice, "acme", &dev())
+        .await
+        .unwrap();
+    let marker = w
+        .control
+        .rpc()
+        .host()
+        .layout()
+        .machine_dir(&machine.host_machine_name)
+        .join("launch-incomplete");
+    std::fs::write(&marker, b"interrupted launch\n").unwrap();
+    w.control.reconcile_running_machines().await.unwrap();
+    assert!(
+        !marker.exists(),
+        "the maintenance pass should clear a quiescent launch marker"
+    );
+}
+
+#[tokio::test]
+async fn reconcile_keeps_launch_marker_when_disk_is_mounted() {
+    let w = World::new().await;
+    let machine = w
+        .control
+        .create_machine(&w.alice, "acme", &dev())
+        .await
+        .unwrap();
+    let marker = {
+        let host = w.control.rpc().host();
+        let marker = host
+            .layout()
+            .machine_dir(&machine.host_machine_name)
+            .join("launch-incomplete");
+        std::fs::write(&marker, b"interrupted launch\n").unwrap();
+        host.sys().set_output(
+            "findmnt --noheadings --output TARGET --source",
+            "/other/mount\n",
+        );
+        marker
+    };
+    w.control.reconcile_running_machines().await.unwrap();
+    assert!(marker.exists(), "a mounted disk must retain launch intent");
+}
+
+#[tokio::test]
+async fn reconcile_keeps_a_stopped_cache_when_host_is_unreachable() {
+    let w = World::new().await;
+    w.control
+        .create_machine(&w.alice, "acme", &dev())
+        .await
+        .unwrap();
+    w.control.rpc().fail_next("host unavailable");
+    w.control.reconcile_running_machines().await.unwrap();
+    assert_eq!(
+        w.control
+            .show_machine(&w.alice, "acme", "dev")
+            .await
+            .unwrap()
+            .state,
+        "stopped"
+    );
+}
+
+struct SlowShow {
+    host: FakeRpc,
+    blocked: std::sync::Mutex<Option<String>>,
+}
+impl hearth_control::hostrpc::HostRpc for SlowShow {
+    async fn call(
+        &self,
+        host: &hearth_control::registry::Host,
+        request: &Value,
+    ) -> hearth_control::Result<Value> {
+        let blocked = self.blocked.lock().unwrap().clone();
+        if request["op"] == "show" && request["name"].as_str() == blocked.as_deref() {
+            return std::future::pending().await;
+        }
+        self.host.call(host, request).await
+    }
+}
+
+#[tokio::test]
+async fn a_slow_host_observation_cannot_block_the_other_machine_indefinitely() {
+    let w = World::new().await;
+    let c = Control::new(
+        w.db.pool.clone(),
+        SlowShow {
+            host: FakeRpc::new(),
+            blocked: std::sync::Mutex::new(None),
+        },
+    );
+    let first = c.create_machine(&w.alice, "acme", &dev()).await.unwrap();
+    let mut second_spec = dev();
+    second_spec.name = "second".into();
+    let second = c
+        .create_machine(&w.alice, "acme", &second_spec)
+        .await
+        .unwrap();
+    c.rpc()
+        .host
+        .host()
+        .start(&second.host_machine_name)
+        .unwrap();
+    *c.rpc().blocked.lock().unwrap() = Some(first.host_machine_name);
+    tokio::time::timeout(
+        std::time::Duration::from_secs(8),
+        c.reconcile_running_machines(),
+    )
+    .await
+    .expect("slow host must not hold the pass forever")
+    .unwrap();
+    assert_eq!(
+        c.show_machine(&w.alice, "acme", "second")
+            .await
+            .unwrap()
+            .state,
+        "running"
+    );
+}
+
+#[tokio::test]
+async fn launch_recovery_reports_obstruction_and_retries_only_when_quiescent() {
+    let w = World::new().await;
+    let machine = w
+        .control
+        .create_machine(&w.alice, "acme", &dev())
+        .await
+        .unwrap();
+    let marker = {
+        let host = w.control.rpc().host();
+        let marker = host
+            .layout()
+            .machine_dir(&machine.host_machine_name)
+            .join("launch-incomplete");
+        std::fs::write(&marker, b"interrupted launch\n").unwrap();
+        host.sys().set_output(
+            "findmnt --noheadings --output TARGET --source",
+            "/other/mount\n",
+        );
+        marker
+    };
+    w.control
+        .grant(
+            &w.alice,
+            "acme",
+            "dev",
+            w.bob_id,
+            hearth_control::authz::MachineRole::Viewer,
+        )
+        .await
+        .unwrap();
+    assert!(
+        w.control
+            .launch_recovery(&w.bob, "acme", "dev")
+            .await
+            .is_ok()
+    );
+    assert!(
+        w.control
+            .retry_launch_recovery(&w.bob, "acme", "dev")
+            .await
+            .is_err()
+    );
+    assert_eq!(
+        w.control
+            .launch_recovery(&w.alice, "acme", "dev")
+            .await
+            .unwrap()["incomplete"],
+        true
+    );
+    let status = w
+        .control
+        .launch_recovery(&w.alice, "acme", "dev")
+        .await
+        .unwrap();
+    assert!(
+        status["reason"].as_str().unwrap_or("").contains("mounted"),
+        "{status}"
+    );
+    let error = w
+        .control
+        .retry_launch_recovery(&w.alice, "acme", "dev")
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("mounted"), "{error}");
+    assert!(marker.exists());
+    w.control
+        .rpc()
+        .host()
+        .sys()
+        .set_output("findmnt --noheadings --output TARGET --source", "");
+    let repaired = w
+        .control
+        .retry_launch_recovery(&w.alice, "acme", "dev")
+        .await
+        .unwrap();
+    assert_eq!(repaired.state, "stopped");
+    assert!(!marker.exists());
+}
+
+#[tokio::test]
+async fn a_slow_creation_observation_does_not_hold_the_pass_forever() {
+    let w = World::new().await;
+    let c = Control::new(
+        w.db.pool.clone(),
+        SlowShow {
+            host: FakeRpc::new(),
+            blocked: std::sync::Mutex::new(None),
+        },
+    );
+    let first = c.create_machine(&w.alice, "acme", &dev()).await.unwrap();
+    let mut second_spec = dev();
+    second_spec.name = "second".into();
+    let second = c
+        .create_machine(&w.alice, "acme", &second_spec)
+        .await
+        .unwrap();
+    w.db.connect()
+        .await
+        .execute(
+            "UPDATE machines SET state='creating' WHERE id=ANY($1)",
+            &[&vec![first.id, second.id]],
+        )
+        .await
+        .unwrap();
+    *c.rpc().blocked.lock().unwrap() = Some(first.host_machine_name);
+    tokio::time::timeout(
+        std::time::Duration::from_secs(8),
+        c.reconcile_creating_machines(),
+    )
+    .await
+    .expect("slow host must not hold creation recovery forever")
+    .unwrap();
+    assert_eq!(
+        c.show_machine(&w.alice, "acme", "second")
+            .await
+            .unwrap()
+            .state,
+        "stopped"
+    );
+}

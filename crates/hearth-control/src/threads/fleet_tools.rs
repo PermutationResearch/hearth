@@ -82,6 +82,7 @@ impl Threads {
         let who = Principal::User {
             id: thread.started_by,
             instance_admin: false,
+            via: crate::principal::Via::Internal,
         };
         {
             let mut client = self.inner.pool.get().await?;

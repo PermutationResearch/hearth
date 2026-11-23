@@ -12,6 +12,7 @@ import unittest
 ROOT = Path(__file__).resolve().parent.parent
 GUARD = ROOT / "scripts" / "eval_verdict_guard.py"
 HOOK = ROOT / ".githooks" / "pre-push"
+APPROVAL_HOOK = ROOT / "scripts" / "approval-conform-pre-push.sh"
 OLD = "sha256:" + "a" * 64
 NEW = "sha256:" + "b" * 64
 THIRD = "sha256:" + "c" * 64
@@ -142,6 +143,7 @@ class Repo:
         self.git("init", "-q", "-b", "main")
         (self.root / "scripts").mkdir()
         shutil.copy(GUARD, self.root / "scripts" / GUARD.name)
+        shutil.copy(APPROVAL_HOOK, self.root / "scripts" / APPROVAL_HOOK.name)
         (self.root / ".githooks").mkdir()
         shutil.copy(HOOK, self.root / ".githooks" / HOOK.name)
         self.commit({})

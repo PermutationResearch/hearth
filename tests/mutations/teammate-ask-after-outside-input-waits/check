@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Guard: a teammate asked by a thread that read outside input (a Router woken by
+# a comment) starts in ask, even when the teammate is auto.
+# Runs in the Lima VM through scripts/lima-dev.sh (which syncs this tree first).
+# A run that executes zero tests is refused, so a filter typo cannot pass.
+set -uo pipefail
+out=$(bash scripts/lima-dev.sh cargo test --release --locked --offline -j 1 \
+  --config profile.release.package.hearth-control.opt-level=0 -p hearth-control --test router -- --exact a_teammate_asked_by_a_router_that_read_a_comment_waits_for_a_person --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

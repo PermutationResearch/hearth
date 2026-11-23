@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Guard: a generation that lost its lease cannot record a result
+# Patches the model, not Hearth's code. scripts/tlc.sh exits 0 only when TLC checked
+# at least one state and found nothing wrong.
+set -uo pipefail
+bash scripts/tlc.sh docs/formal/ApprovalFlow.tla docs/formal/ApprovalFlow_small.cfg

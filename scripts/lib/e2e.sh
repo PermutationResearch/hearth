@@ -7,6 +7,9 @@
 #   e2e_start_dex "alice:<uuid>" "bob:<uuid>" ...  users get password $E2E_PASSWORD
 #   e2e_start_control <admin uuid> [hearth_host_bin]
 #   e2e_login <xdg dir> <email>                    leaves a session in <xdg dir>
+#   e2e_in_browser <xdg dir> <command...>          what a token may not do, as that person's browser
+#   e2e_browser <xdg dir> <method> <path> [json]   the same for any route; prints the reply
+#   e2e_refused_in_browser <xdg dir> <command...>  true only if the browser gets a plain 403
 #   e2e_sub <uuid>                                 Dex's `sub` for a password user
 #   e2e_setup_host <kernel> <rootfs.squashfs>      own pool + state root + image;
 #                                                  sets E2E_HH (the hearth-host command)
@@ -22,6 +25,7 @@ E2E_PIDS=()
 E2E_DB="hearth_e2e_$$"
 E2E_SERVER=http://127.0.0.1:8080
 DEX="${DEX:-$HOME/dex/bin/dex}"
+E2E_DEX_URL="${E2E_DEX_URL:-http://127.0.0.1:5556}"
 TARGET="${CARGO_TARGET_DIR:-$HOME/hearth-target}"
 HC="$TARGET/release/hearth-control"
 HEARTH="$TARGET/release/hearth"
@@ -338,7 +342,7 @@ e2e_seed_team() {
   e2e_login "$WORK/alice" alice@example.test >/dev/null
   e2e_login "$WORK/bob" bob@example.test >/dev/null
   XDG_CONFIG_HOME="$WORK/alice" "$HEARTH" team create acme Acme >/dev/null
-  XDG_CONFIG_HOME="$WORK/alice" "$HEARTH" team add acme bob@example.test --role member >/dev/null
+  e2e_in_browser "$WORK/alice" team add acme bob@example.test --role member >/dev/null
 }
 
 e2e_wait_http() { # e2e_wait_http <url> [expected status]
@@ -426,14 +430,140 @@ EOF
 e2e_login() { # e2e_login <xdg dir> <email>; curl plays the browser
   local xdg="$1" email="$2" jar="$1/cookies" page action final pid
   mkdir -p "$xdg"
+  printf '%s' "$email" > "$xdg/email"
   XDG_CONFIG_HOME="$xdg" "$HEARTH" login --server "$E2E_SERVER" --no-browser > "$xdg/login.out" 2> "$xdg/login.err" &
   pid=$!
   for _ in $(seq 1 50); do grep -q "$E2E_SERVER/auth/login" "$xdg/login.err" && break; sleep 0.1; done
   page=$(curl -sS -L -c "$jar" -b "$jar" "$(grep -o "$E2E_SERVER/auth/login[^ ]*" "$xdg/login.err" | head -1)")
   action=$(printf '%s' "$page" | grep -o 'action="[^"]*"' | head -1 | sed 's/^action="//; s/"$//; s/&amp;/\&/g')
   final=$(curl -sS -L -c "$jar" -b "$jar" -o "$xdg/final.txt" -w '%{url_effective}' \
-    --data-urlencode "login=$email" --data-urlencode "password=$E2E_PASSWORD" "http://127.0.0.1:5556$action")
+    --data-urlencode "login=$email" --data-urlencode "password=$E2E_PASSWORD" "$E2E_DEX_URL$action")
   E2E_LOGIN_FORM="$action"
   E2E_LOGIN_FINAL="$final"
   wait "$pid"
+}
+
+# A person's token may not decide, widen authority, or create, stop or delete a
+# machine (docs/decisions/decisions-need-a-browser.md). These play that person's
+# browser, as the console does: session cookie, Origin and CSRF header. The person
+# is the one e2e_login last signed in with that <xdg dir>.
+e2e_browser_login() { # e2e_browser_login <xdg dir>
+  local xdg="$1" jar="$1/browser-cookies" email page action csrf
+  email=$(cat "$xdg/email") || return 1
+  rm -f "$jar" "$xdg/browser-csrf"
+  page=$(curl -sS -L -c "$jar" -b "$jar" "$E2E_SERVER/auth/web/login?return_to=/") || return 1
+  action=$(printf '%s' "$page" | grep -o 'action="[^"]*"' | head -1 | sed 's/^action="//; s/"$//; s/&amp;/\&/g')
+  [ -n "$action" ] || { echo "e2e_browser_login: no sign-in form for $email" >&2; return 1; }
+  curl -sS -L -c "$jar" -b "$jar" -o /dev/null \
+    --data-urlencode "login=$email" --data-urlencode "password=$E2E_PASSWORD" "$E2E_DEX_URL$action" || return 1
+  csrf=$(curl -sS -f -b "$jar" "$E2E_SERVER/api/v1/csrf" | jq -r .csrf) || return 1
+  [ -n "$csrf" ] && [ "$csrf" != null ] || { echo "e2e_browser_login: $email has no web session" >&2; return 1; }
+  printf '%s' "$csrf" > "$xdg/browser-csrf"
+}
+
+e2e_browser_request() { # e2e_browser_request <xdg dir> <method> <path> [json]: leaves browser-reply, browser-status
+  local xdg="$1" method="$2" path="$3" body="${4:-}" attempt code
+  local -a data=()
+  [ -z "$body" ] || data=(-H 'Content-Type: application/json' --data "$body")
+  for attempt in 1 2; do
+    [ -s "$xdg/browser-csrf" ] || e2e_browser_login "$xdg" || return 1
+    code=$(curl -sS -o "$xdg/browser-reply" -w '%{http_code}' -X "$method" -b "$xdg/browser-cookies" \
+      -H "Origin: $E2E_SERVER" -H "X-Hearth-CSRF: $(cat "$xdg/browser-csrf")" \
+      ${data[@]+"${data[@]}"} "$E2E_SERVER$path") || return 1
+    printf '%s' "$code" > "$xdg/browser-status"
+    # The console sends a person to sign in again for these, and they retry.
+    if [ "$attempt" = 1 ] && { [ "$code" = 401 ] || { [ "$code" = 403 ] && \
+      [ "$(jq -r '.code // empty' "$xdg/browser-reply" 2>/dev/null)" = recent_sign_in_required ]; }; }; then
+      rm -f "$xdg/browser-csrf"
+      continue
+    fi
+    return 0
+  done
+}
+
+e2e_browser() { # e2e_browser <xdg dir> <method> <path> [json]: prints the reply; fails unless 2xx
+  local xdg="$1" code
+  e2e_browser_request "$@" || return 1
+  code=$(cat "$xdg/browser-status")
+  case "$code" in
+    2??) cat "$xdg/browser-reply" ;;
+    *) echo "browser $2 $3: $code $(cat "$xdg/browser-reply")" >&2; return 1 ;;
+  esac
+}
+
+e2e_browser_status() { # e2e_browser_status <xdg dir> <method> <path> [json]: prints the status
+  e2e_browser_request "$@" || return 1
+  cat "$1/browser-status"
+}
+
+e2e_in_browser_path() { # the /api/v1/teams/<team>/machines/<machine> of <team>/<machine>
+  case "$1" in
+    */*) printf '/api/v1/teams/%s/machines/%s' "${1%%/*}" "${1#*/}" ;;
+    *) echo "e2e_in_browser: expected <team>/<machine>, got $1" >&2; return 1 ;;
+  esac
+}
+
+e2e_in_browser() { # e2e_in_browser <xdg dir> <the hearth command the token may not run>
+  local xdg="$1" what="${2:-} ${3:-}" base reply
+  shift 3 || { echo "e2e_in_browser: expected <xdg dir> <noun> <verb> ..." >&2; return 2; }
+  case "$what" in
+    "machine create")
+      local ref="${1:-}" body
+      base=$(e2e_in_browser_path "$ref") || return 2
+      shift
+      body=$(jq -nc --arg name "${ref#*/}" '{name: $name}')
+      while [ $# -gt 0 ]; do
+        case "$1" in
+          --image) body=$(jq -c --arg v "$2" '.image = $v' <<<"$body") ;;
+          --mem-mib) body=$(jq -c --argjson v "$2" '.mem_mib = $v' <<<"$body") ;;
+          --vcpus) body=$(jq -c --argjson v "$2" '.vcpus = $v' <<<"$body") ;;
+          --disk-gib) body=$(jq -c --argjson v "$2" '.disk_gib = $v' <<<"$body") ;;
+          *) echo "e2e_in_browser: machine create: unknown $1" >&2; return 2 ;;
+        esac
+        shift 2
+      done
+      e2e_browser "$xdg" POST "${base%/*}" "$body" ;;
+    "machine stop")
+      base=$(e2e_in_browser_path "${1:-}") || return 2
+      e2e_browser "$xdg" POST "$base/stop" '{}' ;;
+    "machine delete")
+      base=$(e2e_in_browser_path "${1:-}") || return 2
+      e2e_browser "$xdg" DELETE "$base" ;;
+    "machine share")
+      [ "${3:-}" = --role ] && [ -n "${4:-}" ] || { echo "e2e_in_browser: machine share <ref> <email> --role <role>" >&2; return 2; }
+      base=$(e2e_in_browser_path "$1") || return 2
+      e2e_browser "$xdg" PUT "$base/grants/$2" "$(jq -nc --arg role "$4" '{role: $role}')" ;;
+    "team add")
+      [ "${3:-}" = --role ] && [ -n "${4:-}" ] || { echo "e2e_in_browser: team add <team> <email> --role <role>" >&2; return 2; }
+      e2e_browser "$xdg" POST "/api/v1/teams/$1/members" \
+        "$(jq -nc --arg email "$2" --arg role "$4" '{email: $email, role: $role}')" ;;
+    "thread approve")
+      [ $# -eq 2 ] || { echo "e2e_in_browser: thread approve <thread> <call>" >&2; return 2; }
+      e2e_browser "$xdg" POST "/api/v1/threads/$1/tool-calls/$2/approve" ;;
+    "routine add")
+      [ $# -eq 6 ] && [ "$5" = --mode ] || { echo "e2e_in_browser: routine add <ref> <name> <schedule> <task> --mode <mode>" >&2; return 2; }
+      base=$(e2e_in_browser_path "$1") || return 2
+      reply=$(e2e_browser "$xdg" POST "$base/routines" "$(jq -nc --arg name "$2" --arg schedule "$3" \
+        --arg message "$4" --arg mode "$6" '{name: $name, schedule: $schedule, message: $message, mode: $mode}')") || return 1
+      jq -r .id <<<"$reply" ;;
+    "routine pause")
+      e2e_browser "$xdg" PATCH "/api/v1/routines/$1" '{"enabled":false}' ;;
+    "routine run")
+      reply=$(e2e_browser "$xdg" POST "/api/v1/routines/$1/run") || return 1
+      jq -r .thread <<<"$reply" ;;
+    *)
+      echo "e2e_in_browser: no browser path for: $what" >&2
+      return 2 ;;
+  esac
+}
+
+# A refusal that says why: failing to sign in, or a typo here, must not read as
+# the person being refused, and the gate these moved past must not be the reason.
+e2e_refused_in_browser() { # e2e_refused_in_browser <xdg dir> <command...>
+  local xdg="$1" got
+  rm -f "$xdg/browser-status"
+  e2e_in_browser "$@" >/dev/null 2>&1
+  got=$?
+  [ "$got" = 1 ] && [ "$(cat "$xdg/browser-status" 2>/dev/null)" = 403 ] &&
+    ! grep -qE '"code":"(browser_required|recent_sign_in_required)"' "$xdg/browser-reply"
 }
