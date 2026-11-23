@@ -456,6 +456,11 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("../migrations/0086_app_ingest.sql"),
     },
     Migration {
+        version: 87,
+        name: "improvement_fleet_attribution",
+        sql: include_str!("../migrations/0087_improvement_fleet_attribution.sql"),
+    },
+    Migration {
         version: 89,
         name: "egress_requests",
         sql: include_str!("../migrations/0089_egress_requests.sql"),

@@ -531,6 +531,105 @@ pub fn user(id: Uuid) -> Principal {
     }
 }
 
+/// Seed the durable rows that a successfully published Fleet worker leaves.
+/// This is a database fixture, not a test of the Fleet publication protocol.
+/// `worker` must be an existing thread of `machine` started by `user`; it
+/// becomes the child of a new coordinator thread. Returns the Fleet run.
+pub async fn published_fleet(
+    db: &TestDb,
+    team: Uuid,
+    machine: Uuid,
+    user: Uuid,
+    worker: Uuid,
+    repo: &str,
+    target_ref: &str,
+) -> Uuid {
+    fleet_fixture(
+        db, team, machine, user, worker, repo, target_ref, true, true,
+    )
+    .await
+}
+
+/// Like [`published_fleet`], but the integration is verified, not published.
+pub async fn unpublished_fleet(
+    db: &TestDb,
+    team: Uuid,
+    machine: Uuid,
+    user: Uuid,
+    worker: Uuid,
+    repo: &str,
+    target_ref: &str,
+) -> Uuid {
+    fleet_fixture(
+        db, team, machine, user, worker, repo, target_ref, false, true,
+    )
+    .await
+}
+
+/// Like [`published_fleet`], but the candidate's artifact digest disagrees
+/// with the attempt's receipt.
+pub async fn malformed_fleet(
+    db: &TestDb,
+    team: Uuid,
+    machine: Uuid,
+    user: Uuid,
+    worker: Uuid,
+    repo: &str,
+    target_ref: &str,
+) -> Uuid {
+    fleet_fixture(
+        db, team, machine, user, worker, repo, target_ref, true, false,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn fleet_fixture(
+    db: &TestDb,
+    team: Uuid,
+    machine: Uuid,
+    user: Uuid,
+    worker: Uuid,
+    repo: &str,
+    target_ref: &str,
+    published: bool,
+    valid: bool,
+) -> Uuid {
+    let c = db.connect().await;
+    let coordinator = Uuid::new_v4();
+    let run = Uuid::new_v4();
+    let item = Uuid::new_v4();
+    let holder = Uuid::new_v4();
+    let integration = Uuid::new_v4();
+    c.execute("INSERT INTO threads (id,team_id,machine_id,started_by,title,model,profile_digest) VALUES ($1,$2,$3,$4,'coordinator','model','profile')", &[&coordinator,&team,&machine,&user]).await.unwrap();
+    c.execute(
+        "UPDATE threads SET parent_thread_id = $2, depth = 1 WHERE id = $1",
+        &[&worker, &coordinator],
+    )
+    .await
+    .unwrap();
+    let task: i64 = c.query_one("INSERT INTO machine_tasks (machine_id,team_id,title,created_by_user) VALUES ($1,$2,'task',$3) RETURNING id", &[&machine,&team,&user]).await.unwrap().get(0);
+    c.execute("INSERT INTO fleet_runs (id,coordinator,team_id,machine_id,started_by,repo,target_ref,verify,max_parallel,max_attempts,timeout_secs) VALUES ($1,$2,$3,$4,$5,$6,$7,'[\"true\"]'::jsonb,1,1,60)", &[&run,&coordinator,&team,&machine,&user,&repo,&target_ref]).await.unwrap();
+    c.execute(
+        "INSERT INTO fleet_items (id,run_id,task_id,paths) VALUES ($1,$2,$3,ARRAY['*'])",
+        &[&item, &run, &task],
+    )
+    .await
+    .unwrap();
+    let receipt = serde_json::json!({"attempt":worker,"epoch":1,"manifest_sha256":"d".repeat(64),"bundle_sha256":"e".repeat(64)});
+    c.execute("INSERT INTO fleet_attempts (id,item_id,epoch,holder,worker_thread,lease_expires_at,state,base_head,proposal_head,receipt) VALUES ($1,$2,1,$3,$1,now(),'integrated',repeat('a',40),repeat('b',40),$4)", &[&worker,&item,&holder,&receipt]).await.unwrap();
+    c.execute(
+        "UPDATE fleet_items SET active_attempt=$2,state='integrated' WHERE id=$1",
+        &[&item, &worker],
+    )
+    .await
+    .unwrap();
+    let state = if published { "published" } else { "verified" };
+    let verification = serde_json::json!({"status":0,"candidate":{"commit":"c".repeat(40),"parent":"a".repeat(40),"proposal":{"attempt":worker,"epoch":1,"base":"a".repeat(40),"head":"b".repeat(40)},"manifest_sha256":if valid { "d".repeat(64) } else { "f".repeat(64) },"bundle_sha256":"e".repeat(64)}});
+    c.execute("INSERT INTO fleet_integrations (id,attempt_id,operation_id,generation,expected_head,candidate_head,state,verification,published_at) VALUES ($1,$2,$3,1,repeat('a',40),repeat('c',40),$4,$5,CASE WHEN $4='published' THEN now() ELSE NULL END)", &[&integration,&worker,&Uuid::new_v4(),&state,&verification]).await.unwrap();
+    run
+}
+
 /// A team `acme` with an enrolled host and four people:
 /// alice and bob are members, dave is a team admin, carol is not in the team.
 pub struct World {

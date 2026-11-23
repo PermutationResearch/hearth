@@ -72,6 +72,7 @@ mod goals;
 mod heartbox;
 mod history_search;
 mod hosting;
+mod improvement_observer;
 pub(crate) mod journal;
 mod landing;
 mod loops;
@@ -294,8 +295,9 @@ pub struct Thread {
     /// (docs/plans/in-machine-desktop.md, choice 2).
     #[serde(skip)]
     pub starter_owns_machine: bool,
-    /// The repository this thread is verified to work on, for the improvement
-    /// loop's attribution; `None` means unassociated, never guessed.
+    /// A published Fleet worker's configured checkout association, for the
+    /// improvement loop's attribution; `None` means unassociated, never
+    /// guessed. It does not verify a remote repository identity.
     pub repo_id: Option<Uuid>,
 }
 
