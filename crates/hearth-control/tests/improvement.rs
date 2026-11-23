@@ -69,9 +69,10 @@ async fn journal_tool_result(
 ) -> Uuid {
     let thread = Uuid::new_v4();
     let client = w.db.connect().await;
+    // The counter holds the last machine_seq used, as `insert_event` keeps it.
     client
         .execute(
-            "INSERT INTO machine_event_counters (machine_id, seq) VALUES ($1, 1)
+            "INSERT INTO machine_event_counters (machine_id, seq) VALUES ($1, 0)
              ON CONFLICT (machine_id) DO NOTHING",
             &[&machine],
         )
@@ -86,15 +87,6 @@ async fn journal_tool_result(
         .await
         .unwrap();
     // turn.started (seq 1), then tool.result (seq 2).
-    let mseq: i64 = client
-        .query_one(
-            "SELECT seq FROM machine_event_counters WHERE machine_id = $1 FOR UPDATE",
-            &[&machine],
-        )
-        .await
-        .unwrap()
-        .get(0);
-    let mut machine_seq = mseq;
     for (seq, kind, payload) in [
         (1_i64, "turn.started", json!({})),
         (
@@ -106,6 +98,14 @@ async fn journal_tool_result(
             }),
         ),
     ] {
+        let machine_seq: i64 = client
+            .query_one(
+                "UPDATE machine_event_counters SET seq = seq + 1 WHERE machine_id = $1 RETURNING seq",
+                &[&machine],
+            )
+            .await
+            .unwrap()
+            .get(0);
         client
             .execute(
                 "INSERT INTO thread_events (thread_id, seq, at, actor_kind, actor_user, kind, payload, machine_id, machine_seq)
@@ -114,16 +114,6 @@ async fn journal_tool_result(
             )
             .await
             .unwrap();
-        if seq == 1 {
-            machine_seq += 1;
-            client
-                .execute(
-                    "UPDATE machine_event_counters SET seq = seq + 1 WHERE machine_id = $1",
-                    &[&machine],
-                )
-                .await
-                .unwrap();
-        }
     }
     thread
 }
@@ -435,7 +425,9 @@ async fn weekly_report_returns_attributed_signals() {
     .await;
     bind_fleet(&w, machine, verified, repo).await;
     let machine2 = owned_machine(&w, &w.alice).await;
-    let aborted = journal_tool_result(
+    // Another machine's thread is not bound: one label anchors one machine,
+    // path and ref. An abort is not an error either way.
+    journal_tool_result(
         &w,
         machine2,
         repo,
@@ -444,7 +436,6 @@ async fn weekly_report_returns_attributed_signals() {
         "2026-10-05T00:00:00Z",
     )
     .await;
-    bind_fleet(&w, machine2, aborted, repo).await;
 
     // A member reads the report for the team's repository.
     let report = w
