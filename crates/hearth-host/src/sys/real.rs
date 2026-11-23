@@ -1,5 +1,5 @@
 use std::fs::{self, File};
-use std::io::Read;
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::os::unix::process::CommandExt;
 use std::path::Path;
@@ -177,6 +177,35 @@ impl Sys for RealSys {
                 bail!("{program} exceeded its overall command deadline");
             }
             std::thread::sleep(remaining.min(Duration::from_millis(10)));
+        }
+    }
+
+    fn send_ctrl_alt_del(&self, api_socket: &Path, timeout: Duration) -> Result<()> {
+        const BODY: &str = r#"{"action_type":"SendCtrlAltDel"}"#;
+        let deadline = Instant::now() + timeout;
+        let left = || {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                bail!("no time left for SendCtrlAltDel");
+            }
+            Ok(left)
+        };
+        let mut stream = crate::vsock::open(api_socket)
+            .map_err(|e| Error::msg(format!("{}: {e}", api_socket.display())))?;
+        stream.set_write_timeout(Some(left()?))?;
+        write!(
+            stream,
+            "PUT /actions HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n\
+             Content-Length: {}\r\nConnection: close\r\n\r\n{BODY}",
+            BODY.len()
+        )?;
+        // Firecracker answers an accepted action with 204 No Content.
+        stream.set_read_timeout(Some(left()?))?;
+        let mut status = String::new();
+        BufReader::new(stream.take(256)).read_line(&mut status)?;
+        match status.split_whitespace().nth(1) {
+            Some("204") => Ok(()),
+            _ => bail!("Firecracker refused SendCtrlAltDel: {}", status.trim()),
         }
     }
 

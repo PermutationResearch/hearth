@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use common::TempDir;
 use hearth_host::Result;
+use hearth_host::firecracker::GuestShutdown;
 use hearth_host::host::{CreateRequest, Host, HostConfig, RootfsSource, StopOutcome};
 use hearth_host::sys::{FakeSys, Output, RealSys, Sys};
 
@@ -86,7 +87,9 @@ fn stop_deadline_includes_the_authenticated_guest_command() {
         },
         sys,
     )
-    .unsafe_direct_development();
+    .unsafe_direct_development()
+    // This test is about the SSH request; pin it on every architecture.
+    .with_guest_shutdown(GuestShutdown::Poweroff);
     let kernel = tmp.0.join("kernel");
     std::fs::write(&kernel, "fixture").unwrap();
     host.image_import(

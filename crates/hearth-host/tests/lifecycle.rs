@@ -1,7 +1,7 @@
 mod common;
 
 use common::{TempDir, clone, create, first_start, host_with_image};
-use hearth_host::firecracker::BlockDiscard;
+use hearth_host::firecracker::{BlockDiscard, GuestShutdown};
 use hearth_host::host::{CreateRequest, Resize, RootfsSource, StopOutcome};
 use hearth_host::model::{Power, StopKind};
 use hearth_host::names;
@@ -253,12 +253,12 @@ fn the_written_vm_config_follows_the_hosts_discard_setting() {
 }
 
 #[test]
-fn stop_kills_a_guest_that_ignores_poweroff() {
+fn stop_kills_a_guest_that_ignores_the_shutdown_request() {
     let tmp = TempDir::new();
     let host = host_with_image(&tmp);
     create(&host, "alpha");
     host.start("alpha").unwrap();
-    host.sys().set_guest_ignores_poweroff(true);
+    host.sys().set_guest_ignores_shutdown(true);
     assert_eq!(host.stop("alpha").unwrap(), StopOutcome::Forced);
     assert_eq!(
         host.show("alpha").unwrap().power,
@@ -271,6 +271,54 @@ fn stop_kills_a_guest_that_ignores_poweroff() {
             .calls()
             .iter()
             .any(|c| c.starts_with("kill -KILL"))
+    );
+}
+
+#[test]
+fn ctrl_alt_del_stops_a_guest_whose_poweroff_leaves_the_vmm_running() {
+    // Firecracker on x86_64: a guest poweroff halts the vCPUs and the VMM
+    // runs on; the guest's ctrl-alt-del reboot resets the CPU and ends it.
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp).with_guest_shutdown(GuestShutdown::CtrlAltDel);
+    create(&host, "alpha");
+    host.start("alpha").unwrap();
+    host.sys().set_vmm_exits_only_on(GuestShutdown::CtrlAltDel);
+    host.sys().clear_calls();
+    let outcome = host.stop("alpha").unwrap();
+    let calls = host.sys().calls();
+    assert_eq!(outcome, StopOutcome::Clean, "calls: {calls:?}");
+    assert!(
+        calls
+            .iter()
+            .any(|c| c.starts_with("firecracker-action SendCtrlAltDel ")
+                && c.ends_with("/machines/alpha/api.sock")),
+        "the action goes to alpha's API socket: {calls:?}"
+    );
+    assert!(
+        !calls.iter().any(|c| c.starts_with("kill")),
+        "a clean stop sends no signal: {calls:?}"
+    );
+}
+
+#[test]
+fn a_default_host_stops_its_own_architectures_guest_cleanly() {
+    // The request that ends Firecracker on each architecture, as measured.
+    let exits_on = if cfg!(target_arch = "x86_64") {
+        GuestShutdown::CtrlAltDel
+    } else {
+        GuestShutdown::Poweroff
+    };
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp);
+    create(&host, "alpha");
+    host.start("alpha").unwrap();
+    host.sys().set_vmm_exits_only_on(exits_on);
+    let outcome = host.stop("alpha").unwrap();
+    assert_eq!(
+        outcome,
+        StopOutcome::Clean,
+        "calls: {:?}",
+        host.sys().calls()
     );
 }
 

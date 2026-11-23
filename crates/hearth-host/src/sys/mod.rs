@@ -154,6 +154,17 @@ pub trait Sys {
     /// and authenticated execution. No output is retained by this seam.
     fn run_bounded(&self, program: &str, args: &[&str], timeout: Duration) -> Result<Output>;
 
+    /// Send Firecracker's `SendCtrlAltDel` action to the VMM whose API socket
+    /// is `api_socket`, writing the request and reading the answer within
+    /// `timeout` in all.
+    ///
+    /// # Errors
+    ///
+    /// The socket cannot be reached, or Firecracker does not accept the action.
+    fn send_ctrl_alt_del(&self, _api_socket: &Path, _timeout: Duration) -> Result<()> {
+        crate::bail!("Firecracker API actions are unsupported by this host adapter")
+    }
+
     fn wait_for_path(&self, path: &Path, timeout: Duration) -> Result<()>;
 
     fn wait_for_tcp(&self, addr: SocketAddr, timeout: Duration) -> Result<()>;

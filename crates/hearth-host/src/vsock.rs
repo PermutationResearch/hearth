@@ -63,7 +63,7 @@ pub fn connect(socket: &Path, port: u32) -> Result<UnixStream> {
 /// Connect to the Unix socket at `path`. One too long for a socket address
 /// is reached through its directory, opened first, as
 /// `/proc/self/fd/<n>/<file>`.
-fn open(path: &Path) -> std::io::Result<UnixStream> {
+pub(crate) fn open(path: &Path) -> std::io::Result<UnixStream> {
     if path.as_os_str().len() <= SOCKET_PATH_MAX {
         return UnixStream::connect(path);
     }

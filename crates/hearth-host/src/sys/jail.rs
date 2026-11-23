@@ -7,6 +7,7 @@ use std::os::unix::fs::{FileTypeExt, MetadataExt};
 use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 use super::{RealSys, Sys};
 use crate::jail::{JailConfig, JailedLaunch};
@@ -59,6 +60,31 @@ pub(super) fn validate(sys: &RealSys, config: &JailConfig, firecracker: &Path) -
     Ok(())
 }
 
+/// How long a jail's cgroup may stay populated once it is checked. A killed
+/// VMM's leader turns zombie, so it reads as exited, while its last thread is
+/// still being torn down: on a nested x86_64 host the cgroup emptied 40-70 ms
+/// later (docs/verification/real-stack-gate-2026-11-23).
+const CGROUP_DRAIN: Duration = Duration::from_secs(5);
+const CGROUP_DRAIN_POLL: Duration = Duration::from_millis(10);
+
+/// Whether the cgroup with this `cgroup.events` file is empty, or empties
+/// within `timeout`. A missing file is a cgroup that no longer exists.
+fn drained(events: &Path, timeout: Duration) -> Result<bool> {
+    let deadline = Instant::now() + timeout;
+    loop {
+        match fs::read_to_string(events) {
+            Ok(text) if text.lines().any(|line| line.trim() == "populated 0") => return Ok(true),
+            Ok(_) => {}
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(true),
+            Err(err) => return Err(err.into()),
+        }
+        if Instant::now() >= deadline {
+            return Ok(false);
+        }
+        std::thread::sleep(CGROUP_DRAIN_POLL);
+    }
+}
+
 pub(super) fn quiescent(config: &JailConfig, firecracker: &Path, id: &str) -> Result<()> {
     trusted_path(&config.base, true)?;
     let entry = config.entry(firecracker, id)?;
@@ -81,12 +107,8 @@ pub(super) fn quiescent(config: &JailConfig, firecracker: &Path, id: &str) -> Re
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
         Err(err) => return Err(err.into()),
     }
-    let events = config.cgroup(id)?.join("cgroup.events");
-    match fs::read_to_string(events) {
-        Ok(text) if text.lines().any(|line| line.trim() == "populated 0") => {}
-        Ok(_) => bail!("jail {id} still has cgroup processes; reconciliation required"),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
-        Err(err) => return Err(err.into()),
+    if !drained(&config.cgroup(id)?.join("cgroup.events"), CGROUP_DRAIN)? {
+        bail!("jail {id} still has cgroup processes; reconciliation required");
     }
     // Do not recursively traverse an unexpected host mount during cleanup.
     for line in fs::read_to_string("/proc/self/mountinfo")?.lines() {
@@ -241,4 +263,77 @@ fn static_elf(path: &Path) -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    struct Fixture(PathBuf);
+    impl Fixture {
+        fn new() -> Self {
+            static NEXT: AtomicU64 = AtomicU64::new(0);
+            let path = std::env::temp_dir().join(format!(
+                "hearth-jail-drain-{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
+            fs::create_dir(&path).expect("fresh fixture directory");
+            Self(path)
+        }
+
+        /// Replace `cgroup.events` in one rename, as the kernel's file never
+        /// reads half-written.
+        fn write_events(&self, populated: u8) -> PathBuf {
+            let events = self.0.join("cgroup.events");
+            let staged = self.0.join("cgroup.events.new");
+            fs::write(&staged, format!("populated {populated}\nfrozen 0\n"))
+                .expect("staged events file");
+            fs::rename(&staged, &events).expect("events file replaced");
+            events
+        }
+    }
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn a_cgroup_whose_last_thread_leaves_after_the_check_starts_is_drained() {
+        let fixture = Fixture::new();
+        let events = fixture.write_events(1);
+        let late_exit = std::thread::scope(|scope| {
+            let exiting = scope.spawn(|| {
+                std::thread::sleep(Duration::from_millis(50));
+                fixture.write_events(0);
+            });
+            let drained = drained(&events, Duration::from_secs(5));
+            exiting.join().expect("the exiting thread finishes");
+            drained
+        });
+        assert!(
+            late_exit.expect("events file readable"),
+            "a cgroup that empties 50 ms after the check starts must count as drained"
+        );
+    }
+
+    #[test]
+    fn a_cgroup_still_populated_at_the_deadline_is_not_drained() {
+        let fixture = Fixture::new();
+        let events = fixture.write_events(1);
+        let started = Instant::now();
+        let drained = drained(&events, Duration::from_millis(100)).expect("events file readable");
+        assert!(
+            !drained,
+            "a cgroup that never empties must not count as drained"
+        );
+        assert!(
+            started.elapsed() >= Duration::from_millis(100),
+            "the check gave up after {:?}, before its deadline",
+            started.elapsed()
+        );
+    }
 }
