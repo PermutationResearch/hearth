@@ -40,6 +40,7 @@ mkdir -p "$dir/$rel"
 printf 'hearth-worktree=%s\n' "$dir/${rel%/}"
 printf 'hearth-worktree-repo=%s\n' "$top"
 printf 'hearth-worktree-root=%s\n' "$dir"
+printf 'hearth-worktree-target=%s\n' "$(git -C "$top" symbolic-ref -q HEAD || true)"
 printf 'hearth-worktree-base=%s\n' "$(git -C "$dir" merge-base HEAD "$(git -C "$top" rev-parse HEAD)")"
 "#;
 
@@ -105,6 +106,8 @@ pub(super) struct Worktree {
     pub(super) root: String,
     pub(super) branch: String,
     pub(super) base: String,
+    /// The branch the parent was on, where this work lands. `None` on a detached HEAD.
+    pub(super) target_ref: Option<String>,
 }
 
 impl Threads {
@@ -415,8 +418,8 @@ impl Threads {
             lock(&tx, parent.id).await?;
             tx
                 .execute(
-                    "INSERT INTO machine_worktrees (machine_id, team_id, thread_id, repo, path, branch, base)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7)",
+                    "INSERT INTO machine_worktrees (machine_id, team_id, thread_id, repo, path, branch, base, target_ref)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
                     &[
                         &parent.machine_id,
                         &parent.team_id,
@@ -425,6 +428,7 @@ impl Threads {
                         &tree.root,
                         &tree.branch,
                         &tree.base,
+                        &tree.target_ref,
                     ],
                 )
                 .await?;
@@ -532,6 +536,7 @@ impl Threads {
                     root,
                     branch: format!("hearth/agent-{key}"),
                     base,
+                    target_ref: field("-target").filter(|r| r.starts_with("refs/heads/")),
                 }))
             }
             _ => Ok(Err(Outcome::error(format!(

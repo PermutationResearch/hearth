@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Guard: a re-read repeats no audit row and no papercut sighting.
+# Runs in the Lima VM through scripts/lima-dev.sh (which syncs this tree first).
+# HEARTH_EGRESS_CARGO names another cargo instead; these tests need no Linux host.
+# A run that executes zero tests is refused, so a filter typo cannot pass.
+set -uo pipefail
+read -r -a cargo <<<"${HEARTH_EGRESS_CARGO:-bash scripts/lima-dev.sh cargo}"
+out=$("${cargo[@]}" test --locked --offline -j 1 \
+  -p hearth-control --test egress_ingest a_re_read_stores_nothing_twice_and_repeats_no_event -- --exact --include-ignored 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

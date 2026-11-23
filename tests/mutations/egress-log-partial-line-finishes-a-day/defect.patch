@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-host/src/host/egress_log.rs b/crates/hearth-host/src/host/egress_log.rs
+index 769d68ba..1c1254a4 100644
+--- a/crates/hearth-host/src/host/egress_log.rs
++++ b/crates/hearth-host/src/host/egress_log.rs
+@@ -212,7 +212,7 @@ pub fn read_log(dir: &Path, file: Option<&str>, from: u64) -> Result<EgressLog>
+     // Reading to the end of an older file finishes it, even with a partial last
+     // line: nothing writes to a day once a newer one exists, so that line was
+     // cut by a crash and will never end.
+-    let reached_end = from + chunk.len() as u64 == length;
++    let reached_end = next == length;
+     let next_file = reached_end
+         .then(|| files.get(position + 1).cloned())
+         .flatten();

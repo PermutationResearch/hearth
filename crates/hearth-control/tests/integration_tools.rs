@@ -100,6 +100,7 @@ fn valid_arguments() -> Value {
 async fn run(setup: &ToolSetup, transport: &Transport, arguments: Value) -> tools::Outcome {
     let (_keep, mut cancel) = watch::channel(false);
     tools::run_machine_tool_with(
+        &common::permit(),
         setup,
         transport,
         &target(),
@@ -221,6 +222,7 @@ async fn approved_tool_call_uses_the_person_bound_transport_with_quoted_data() {
     let input = json!({"query":"O'Reilly & $(echo data)\0"});
     let (_keep, mut cancel) = watch::channel(false);
     let outcome = tools::run_machine_tool_with(
+        &common::permit(),
         &configured,
         &transport,
         &target(),
@@ -317,6 +319,7 @@ async fn cancellation_already_requested_never_dispatches() {
     let transport = Transport::default();
     let (_keep, mut cancel) = watch::channel(true);
     let outcome = tools::run_machine_tool_with(
+        &common::permit(),
         &setup(),
         &transport,
         &target(),

@@ -66,6 +66,8 @@ pub enum Action {
     StartTask,
     RefreshChanges,
     RemoveWorktree,
+    /// Merge a subagent's branch into its parent's (docs/plans/agent-workflow.md).
+    LandWorktree,
     CreateRoutine,
     UpdateRoutine,
     RemoveRoutine,
@@ -76,6 +78,8 @@ pub enum Action {
     AskTeammate,
     /// Host capacity, cordoning and team quotas: instance-level.
     ManageCapacity,
+    /// Decide which names a host's guests may reach (operator-only, E-11).
+    ManageEgress,
     /// Restore a thread's memory log from its journal: the local admin only.
     RepairMemory,
     /// Give a team an image a host materialized (a template), or record
@@ -85,6 +89,9 @@ pub enum Action {
     /// Add or remove the team's curated notes (docs/plans/notes.md), which
     /// every new thread of the team starts with.
     ManageNotes,
+    /// Register a repository or associate a thread with one, for the
+    /// improvement loop's attribution (docs/plans/self-improvement.md).
+    ManageImprovement,
     /// Write a draft of a team skill (docs/plans/skills.md): any member may.
     DraftSkill,
     /// Publish or retire a team skill version, which every new thread of the
@@ -100,7 +107,7 @@ pub enum Action {
 }
 
 impl Action {
-    pub const ALL: [Action; 46] = [
+    pub const ALL: [Action; 49] = [
         Action::CreateTeam,
         Action::EnrollHost,
         Action::ViewTeam,
@@ -131,6 +138,7 @@ impl Action {
         Action::StartTask,
         Action::RefreshChanges,
         Action::RemoveWorktree,
+        Action::LandWorktree,
         Action::CreateRoutine,
         Action::UpdateRoutine,
         Action::RemoveRoutine,
@@ -140,9 +148,11 @@ impl Action {
         Action::RemoveTeammate,
         Action::AskTeammate,
         Action::ManageCapacity,
+        Action::ManageEgress,
         Action::RepairMemory,
         Action::ManageTemplates,
         Action::ManageNotes,
+        Action::ManageImprovement,
         Action::DraftSkill,
         Action::ManageSkills,
         Action::ManageApprovalRules,
@@ -181,6 +191,7 @@ impl Action {
             Action::StartTask => "task.start",
             Action::RefreshChanges => "thread.changes",
             Action::RemoveWorktree => "worktree.remove",
+            Action::LandWorktree => "worktree.land",
             Action::CreateRoutine => "routine.create",
             Action::UpdateRoutine => "routine.update",
             Action::RemoveRoutine => "routine.remove",
@@ -190,9 +201,11 @@ impl Action {
             Action::RemoveTeammate => "teammate.remove",
             Action::AskTeammate => "teammate.ask",
             Action::ManageCapacity => "instance.capacity",
+            Action::ManageEgress => "instance.egress",
             Action::RepairMemory => "thread.memory_repair",
             Action::ManageTemplates => "image.template",
             Action::ManageNotes => "team.notes",
+            Action::ManageImprovement => "improvement.manage",
             Action::DraftSkill => "skill.draft",
             Action::ManageSkills => "skill.manage",
             Action::ManageApprovalRules => "team.rules",
@@ -225,6 +238,7 @@ pub fn authorize(subject: &Subject, action: Action) -> Decision {
         Action::CreateTeam
         | Action::EnrollHost
         | Action::ManageCapacity
+        | Action::ManageEgress
         | Action::ManageTemplates => subject.local_admin || subject.instance_admin,
         // A repair the operator runs on the host, against the journal.
         Action::RepairMemory => subject.local_admin,
@@ -234,6 +248,7 @@ pub fn authorize(subject: &Subject, action: Action) -> Decision {
         Action::ViewAudit
         | Action::ResolvePapercut
         | Action::ManageNotes
+        | Action::ManageImprovement
         | Action::ManageSkills
         | Action::ManageApprovalRules => team_admin(subject),
         Action::DraftSkill => subject.team_role.is_some(),
@@ -263,6 +278,7 @@ pub fn authorize(subject: &Subject, action: Action) -> Decision {
         | Action::StartTask
         | Action::RefreshChanges
         | Action::RemoveWorktree
+        | Action::LandWorktree
         | Action::CreateRoutine
         | Action::UpdateRoutine
         | Action::RemoveRoutine

@@ -73,6 +73,7 @@ impl<R: HostRpc> Control<R> {
         who: &Principal,
         req: RegisterWarfareKey,
     ) -> Result<WarfareKey> {
+        who.require_recent_sign_in("Registering a key")?;
         let user = person(who)?;
         let name = req.device_name.trim();
         if name.is_empty() || name.chars().count() > 100 || name.chars().any(char::is_control) {

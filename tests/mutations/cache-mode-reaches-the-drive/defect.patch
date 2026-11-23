@@ -1,0 +1,11 @@
+--- a/crates/hearth-host/src/firecracker.rs
++++ b/crates/hearth-host/src/firecracker.rs
+@@ -84,7 +84,7 @@
+     });
+     // Stated explicitly, so a Firecracker default change cannot move the
+     // durability semantics without this file changing too.
+-    drive["cache_type"] = json!(cache.as_str());
++    drive["cache_type"] = json!("Unsafe");
+     if discard == BlockDiscard::On {
+         // Discard needs the Sync engine, which is Firecracker's default.
+         drive["discard"] = json!(true);

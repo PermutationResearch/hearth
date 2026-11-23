@@ -235,6 +235,7 @@ impl Machine {
         let (_keep, mut cancel) = watch::channel(false);
         let workdir = self.work.to_str().unwrap();
         tools::run_machine_tool_with(
+            &common::permit(),
             setup,
             &self.key,
             &self.target,

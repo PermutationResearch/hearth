@@ -83,7 +83,8 @@ export function RunControls({ run }: { run: RedactionRun }) {
             Pause
           </button>
         )}
-        {run.state === "paused" && (
+        {run.state === "paused" && (run.shards.uncertain ?? 0) > 0 && <p>Some batches are uncertain and require reconciliation before continuing.</p>}
+        {run.state === "paused" && (run.shards.uncertain ?? 0) === 0 && (
           <button
             type="button"
             className="secondary small"

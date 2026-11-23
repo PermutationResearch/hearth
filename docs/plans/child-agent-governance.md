@@ -141,7 +141,7 @@ PG16 and `HEARTH_TEST_DATABASE_ROLE=hearth_app`:
 
 Not run: the whole `hearth-control` suite, anything on Linux, `scripts/lima-dev.sh`,
 the console in a browser, a real model, and an upgrade from a database that has
-migrations 79 to 94 from other branches. A binary that does not know migration 95
+migrations 79 to 96 from other branches. A binary that does not know migration 97
 refuses a database that has applied it, so roll this out together with its binary.
 
 ### Slice 2: a report is a claim

@@ -185,6 +185,33 @@ impl GuestOs {
     }
 }
 
+/// Where a guest records its proxy when the host proxies its egress. The
+/// NixOS image's `hearth-net` writes it, as root, only when the kernel
+/// command line carries [`crate::firecracker::EGRESS_BOOT_ARG`].
+pub const EGRESS_ENV: &str = "/run/hearth/egress.env";
+
+/// Bash that sets the array `egress` to the proxy variables when `path` is a
+/// regular file whose first line is exactly a Hearth machine's proxy address,
+/// `http://172.30.<n>.<n>:3128`. Anything else leaves `egress` empty, and the
+/// command runs with no proxy, as on a host without egress.
+///
+/// Agent commands start from `env -i`, so this is the only way the proxy
+/// reaches them; a variable set in the image would not.
+pub fn egress_env(path: &str) -> String {
+    format!(
+        r##"egress=()
+if [ -f {path} ] && [ ! -L {path} ]; then
+    proxy=
+    IFS= read -r proxy < {path} || true
+    if [[ "$proxy" =~ ^http://172\.30\.[0-9]{{1,3}}\.[0-9]{{1,3}}:3128$ ]]; then
+        egress=("http_proxy=$proxy" "https_proxy=$proxy" "HTTP_PROXY=$proxy" "HTTPS_PROXY=$proxy" \
+            "no_proxy=localhost,127.0.0.1" "NO_PROXY=localhost,127.0.0.1")
+    fi
+fi
+"##
+    )
+}
+
 /// `-p` prevents Bash from importing functions or reading BASH_ENV before the
 /// dispatcher can apply no_new_privs. SHELL names the actual Bash, not this file.
 fn login_dispatcher(os: GuestOs) -> String {
@@ -192,14 +219,15 @@ fn login_dispatcher(os: GuestOs) -> String {
     let setpriv = os.setpriv();
     let env = os.env();
     let path = os.path();
+    let egress = egress_env(EGRESS_ENV);
     format!(
         r##"#!{shell} -p
 # Written by hearth-host. No person-controlled startup before admission.
 if [ "${{SSH_ORIGINAL_COMMAND+x}}" = x ] || [[ "${{2-}}" = '# hearth-agent'* ]]; then
     [ -n "${{SSH_ORIGINAL_COMMAND-}}" ] || exit 126
-    exec {setpriv} --no-new-privs -- {env} -i \
+{egress}    exec {setpriv} --no-new-privs -- {env} -i \
         HOME="$HOME" USER="$USER" LOGNAME="$LOGNAME" \
-        SHELL={shell} PATH={path} \
+        SHELL={shell} PATH={path} "${{egress[@]}}" \
         {shell} --noprofile --norc -c "$SSH_ORIGINAL_COMMAND"
     exit 126
 fi

@@ -1,0 +1,12 @@
+diff --git a/scripts/approval_trace.py b/scripts/approval_trace.py
+--- a/scripts/approval_trace.py
++++ b/scripts/approval_trace.py
+@@ -126,7 +126,7 @@ def tool_line(reply, kind, payload, actor=None):
+         payload.get("arguments") is not None and payload["arguments"] != proposed
+     ):
+         raise Contradicts(f"reply {reply.number}: {kind} is not for the call {call_id} that was proposed")
+-    cls = payload.get("class")
++    cls = payload.get("class") if kind == "tool.pending" else None
+     if cls == "inside":
+         reply.narrow(c, {"read", "write"}, f"is classed inside in {kind}")
+     elif cls == "outside":

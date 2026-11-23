@@ -1,0 +1,249 @@
+[
+  {
+    "actor_kind": "user",
+    "kind": "thread.created",
+    "payload": {
+      "mode": "auto"
+    },
+    "seq": 1
+  },
+  {
+    "actor_kind": "user",
+    "kind": "user.message",
+    "payload": {},
+    "seq": 2
+  },
+  {
+    "actor_kind": "system",
+    "kind": "turn.started",
+    "payload": {},
+    "seq": 3
+  },
+  {
+    "actor_kind": "system",
+    "kind": "context.request",
+    "payload": {},
+    "seq": 4
+  },
+  {
+    "actor_kind": "system",
+    "kind": "assistant.message",
+    "payload": {
+      "tool_calls": [
+        {
+          "arguments": "{\"command\":\"echo ran >> runs.log; [ -e released ] || sleep 3006\",\"timeout_secs\":600}",
+          "id": "u1",
+          "name": "bash"
+        }
+      ]
+    },
+    "seq": 5
+  },
+  {
+    "actor_kind": "system",
+    "kind": "tool.started",
+    "payload": {
+      "admitted_by": "auto",
+      "arguments": {
+        "command": "echo ran >> runs.log; [ -e released ] || sleep 3006",
+        "timeout_secs": 600
+      },
+      "call_id": "u1",
+      "class": "inside",
+      "replay": "never",
+      "tool": "bash"
+    },
+    "seq": 6
+  },
+  {
+    "actor_kind": "system",
+    "kind": "turn.resumed",
+    "payload": {
+      "reason": "the previous run lease expired"
+    },
+    "seq": 7
+  },
+  {
+    "actor_kind": "system",
+    "kind": "tool.result",
+    "payload": {
+      "call_id": "u1",
+      "reconciliation_required": true,
+      "state": "uncertain",
+      "tool": "bash"
+    },
+    "seq": 8
+  },
+  {
+    "actor_kind": "system",
+    "kind": "changes.snapshot",
+    "payload": {},
+    "seq": 9
+  },
+  {
+    "actor_kind": "system",
+    "kind": "turn.failed",
+    "payload": {
+      "error": "Remote effects require reconciliation before continuing. Inspect the machine's state before starting another turn."
+    },
+    "seq": 10
+  },
+  {
+    "actor_kind": "user",
+    "kind": "user.message",
+    "payload": {},
+    "seq": 11
+  },
+  {
+    "actor_kind": "system",
+    "kind": "turn.started",
+    "payload": {},
+    "seq": 12
+  },
+  {
+    "actor_kind": "system",
+    "kind": "context.request",
+    "payload": {},
+    "seq": 13
+  },
+  {
+    "actor_kind": "system",
+    "kind": "assistant.message",
+    "payload": {
+      "tool_calls": [
+        {
+          "arguments": "{\"command\":\"echo ran >> runs.log; [ -e released ] || sleep 3006\",\"timeout_secs\":600}",
+          "id": "u2",
+          "name": "bash"
+        }
+      ]
+    },
+    "seq": 14
+  },
+  {
+    "actor_kind": "system",
+    "kind": "tool.pending",
+    "payload": {
+      "arguments": {
+        "command": "echo ran >> runs.log; [ -e released ] || sleep 3006",
+        "timeout_secs": 600
+      },
+      "call_id": "u2",
+      "class": "inside",
+      "mode": "auto",
+      "repeats_uncertain": true,
+      "tool": "bash"
+    },
+    "seq": 15
+  },
+  {
+    "actor_kind": "user",
+    "kind": "tool.approved",
+    "payload": {
+      "call_id": "u2",
+      "session": "web",
+      "tool": "bash"
+    },
+    "seq": 16
+  },
+  {
+    "actor_kind": "system",
+    "kind": "tool.started",
+    "payload": {
+      "admitted_by": "person",
+      "arguments": {
+        "command": "echo ran >> runs.log; [ -e released ] || sleep 3006",
+        "timeout_secs": 600
+      },
+      "call_id": "u2",
+      "class": "inside",
+      "replay": "never",
+      "tool": "bash"
+    },
+    "seq": 17
+  },
+  {
+    "actor_kind": "system",
+    "kind": "tool.result",
+    "payload": {
+      "call_id": "u2",
+      "reconciliation_required": false,
+      "state": "done",
+      "tool": "bash"
+    },
+    "seq": 18
+  },
+  {
+    "actor_kind": "system",
+    "kind": "context.request",
+    "payload": {},
+    "seq": 19
+  },
+  {
+    "actor_kind": "system",
+    "kind": "assistant.message",
+    "payload": {
+      "tool_calls": [
+        {
+          "arguments": "{\"command\":\"echo ran >> runs.log; [ -e released ] || sleep 3006\",\"timeout_secs\":600}",
+          "id": "u3",
+          "name": "bash"
+        }
+      ]
+    },
+    "seq": 20
+  },
+  {
+    "actor_kind": "system",
+    "kind": "tool.started",
+    "payload": {
+      "admitted_by": "auto",
+      "arguments": {
+        "command": "echo ran >> runs.log; [ -e released ] || sleep 3006",
+        "timeout_secs": 600
+      },
+      "call_id": "u3",
+      "class": "inside",
+      "replay": "never",
+      "tool": "bash"
+    },
+    "seq": 21
+  },
+  {
+    "actor_kind": "system",
+    "kind": "tool.result",
+    "payload": {
+      "call_id": "u3",
+      "reconciliation_required": false,
+      "state": "done",
+      "tool": "bash"
+    },
+    "seq": 22
+  },
+  {
+    "actor_kind": "system",
+    "kind": "context.request",
+    "payload": {},
+    "seq": 23
+  },
+  {
+    "actor_kind": "system",
+    "kind": "changes.snapshot",
+    "payload": {},
+    "seq": 24
+  },
+  {
+    "actor_kind": "system",
+    "kind": "assistant.message",
+    "payload": {
+      "tool_calls": []
+    },
+    "seq": 25
+  },
+  {
+    "actor_kind": "system",
+    "kind": "turn.completed",
+    "payload": {},
+    "seq": 26
+  }
+]

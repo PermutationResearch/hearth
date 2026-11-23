@@ -1,0 +1,14 @@
+diff --git a/crates/hearth-control/src/service/egress.rs b/crates/hearth-control/src/service/egress.rs
+index a5dd572d..4d6e8589 100644
+--- a/crates/hearth-control/src/service/egress.rs
++++ b/crates/hearth-control/src/service/egress.rs
+@@ -786,7 +786,8 @@ impl<R: HostRpc> Control<R> {
+         .await?;
+         tx.commit().await?;
+         drop(client);
+-        let applied = self.push_approved(host).await;
++        let applied = false;
++        let _ = host;
+         Ok(AllowOutcome {
+             state: "removed".into(),
+             applied,

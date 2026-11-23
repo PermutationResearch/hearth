@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-egress/src/proxy.rs b/crates/hearth-egress/src/proxy.rs
+index 9e4c858..1d6f315 100644
+--- a/crates/hearth-egress/src/proxy.rs
++++ b/crates/hearth-egress/src/proxy.rs
+@@ -541,7 +541,7 @@ impl<R: Resolve + 'static> Proxy<R> {
+ 
+         // Held until the exchange ends. Taken before the lookup, so a request
+         // waiting on DNS counts against the machine's tunnels too.
+-        let Some(_tunnel) = self.limits.try_tunnel() else {
++        let Some(_tunnel) = Some(()) else {
+             let denied = Denied::Tunnels;
+             let _ = refuse(stream, denied.status(), &denied.explanation(&out.host)).await;
+             out.status = denied.status();

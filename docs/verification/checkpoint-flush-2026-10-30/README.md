@@ -78,9 +78,12 @@ before the runs above.
 ## Not covered here
 
 - Scheduled snapshots, replication and the backup snapshot of running
-  machines take no flush either. They are documented as "as after a power
-  loss", and a host power loss also drops the page cache, so they match that
-  wording; they still miss writes the guest was told were finished.
+  machines took no flush at the time of this record. **Updated 2026-11-01:**
+  `scripts/lib/flush-devices.sh` is now sourced by `hearth-snapshots.sh`,
+  `hearth-replicate.sh` and `hearth-backup.sh`, which flush every machine
+  volume before their recursive snapshot. The snapshots are still
+  crash-consistent at the filesystem level; they now also hold writes the
+  guest was told were finished.
 - With `Unsafe`, a host crash loses writes a guest synced. `Writeback` would
   make each guest flush an `fsync` on the device; that changes every
   machine's write performance and is not done here.

@@ -151,6 +151,7 @@ async fn a_real_model_runs_a_suite_end_to_end() {
             .unwrap()
             .get(0),
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     };
     let (threads, control) = (&h.app.threads, &h.app.control);
     let mut recorded = Vec::new();

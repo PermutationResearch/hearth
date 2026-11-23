@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Guard: e2e refused needs a refusal (scripts/lib/e2e.sh)
+# Needs no VM, Postgres or privilege: a stub stands in for the control plane.
+set -uo pipefail
+python3 scripts/test_e2e_browser.py BrowserHelper.test_success_failure_and_typos_do_not_count_as_refused 2>&1

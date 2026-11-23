@@ -113,7 +113,14 @@ impl<S: Sys> Host<S> {
     /// live writer. The global host lock fences every supported lifecycle path.
     pub fn reconcile_launch(&self, name: &str) -> Result<Machine> {
         let _lock = self.lock()?;
-        let mut machine = self.load(name)?;
+        let machine = self.load(name)?;
+        self.reconcile_launch_locked(machine)
+    }
+
+    /// The caller holds the host lock. Reuse the same proof for an explicit
+    /// reconcile and for stopping a machine whose launch was interrupted.
+    pub(super) fn reconcile_launch_locked(&self, mut machine: Machine) -> Result<Machine> {
+        let name = &machine.name;
         let marker = self.layout.machine_dir(name).join("launch-incomplete");
         let metadata = fs::symlink_metadata(&marker)?;
         if !metadata.is_file() || metadata.file_type().is_symlink() {

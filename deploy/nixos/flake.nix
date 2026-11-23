@@ -58,6 +58,13 @@
             controlPlaneKeys = [ "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIControlPlaneKeyForEvaluation0000 hearth-control" ];
             controlPlaneAddresses = [ "10.77.0.1" ];
             arcMaxMiB = 8192;
+            egress = {
+              enable = true;
+              allow = [
+                "crates.io"
+                "*.github.com"
+              ];
+            };
             replication = {
               enable = true;
               target = "backup/hearth";
@@ -116,6 +123,7 @@
           host = import ./host.nix { inherit scriptsSrc; };
           control = import ./control.nix { inherit scriptsSrc; };
           network = ./network.nix;
+          edge = ./edge.nix;
           default = {
             imports = [
               host
@@ -142,6 +150,40 @@
               {
                 imports = [ hostModule ];
                 services.hearth.host.firecracker = pkgs.writeShellScriptBin "firecracker-1.17.0" "exit 1";
+              }
+            )).config;
+          nftablesHost =
+            (example system (
+              { ... }:
+              {
+                imports = [ hostModule ];
+                networking.nftables.enable = true;
+              }
+            )).config;
+          edge =
+            (example system (
+              { ... }:
+              {
+                imports = [ hostModule ./edge.nix ];
+                services.hearth.edge.enable = true;
+              }
+            )).config;
+          classed =
+            (example system (
+              { ... }:
+              {
+                imports = [ hostModule ];
+                services.hearth.host.egress = {
+                  enable = true;
+                  allow = [ "crates.io" ];
+                  classes = [
+                    {
+                      name = "ci";
+                      images = [ "ci-*" ];
+                      allow = [ "github.com" "*.blob.core.windows.net" ];
+                    }
+                  ];
+                };
               }
             )).config;
           # Missing hostId and control plane key: must be refused.

@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-actions/src/ledger.rs b/crates/hearth-actions/src/ledger.rs
+index 1e3c7096..148cbc98 100644
+--- a/crates/hearth-actions/src/ledger.rs
++++ b/crates/hearth-actions/src/ledger.rs
+@@ -216,7 +216,7 @@ impl Ledger {
+             JobEvent::Available(job) | JobEvent::Assigned(job) => job.request_id,
+             JobEvent::Started { job, .. } | JobEvent::Completed { job, .. } => job.request_id,
+         };
+-        if self.done.contains_key(&request) {
++        if false && self.done.contains_key(&request) {
+             return;
+         }
+         match event {

@@ -1,0 +1,12 @@
+diff --git a/docs/formal/ApprovalFlow.tla b/docs/formal/ApprovalFlow.tla
+--- a/docs/formal/ApprovalFlow.tla
++++ b/docs/formal/ApprovalFlow.tla
+@@ -118,7 +118,7 @@
+ Free(g) == busy[g] = 0
+ 
+ \* Between calls, a live owner with nothing stopping it (run.rs:143, calls.rs:60,63,88).
+-Ready(g) == Owner(g) /\ Free(g) /\ ~cancelReq /\ access /\ ~Reconcile
++Ready(g) == Owner(g) /\ Free(g) /\ ~cancelReq /\ access
+ 
+ Claim ==
+     /\ gen < MaxGens

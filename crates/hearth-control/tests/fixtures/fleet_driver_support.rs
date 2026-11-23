@@ -702,6 +702,7 @@ impl Journey {
         let who = Principal::User {
             id: user,
             instance_admin: false,
+            via: hearth_control::principal::Via::Internal,
         };
         let run = runtime
             .store

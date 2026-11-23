@@ -932,8 +932,8 @@ describe("home", () => {
     show("/");
     expect(await screen.findByRole("heading", { name: "What should your agents work on?" })).toBeTruthy();
     await userEvent.click(await screen.findByRole("button", { name: "Machine: dev" }));
-    expect(screen.queryByRole("option", { name: "watched" }), "only machines you steer").toBeNull();
-    await userEvent.click(screen.getByRole("option", { name: "ci" }));
+    expect(screen.queryByRole("option", { name: /^watched\b/ }), "only machines you steer").toBeNull();
+    await userEvent.click(screen.getByRole("option", { name: /^ci\b/ }));
     await userEvent.click(screen.getByRole("button", { name: "Model: chat" }));
     await userEvent.click(screen.getByRole("option", { name: "small" }));
     await userEvent.type(screen.getByRole("textbox", { name: "Task" }), "run the nightly report{Enter}");
@@ -1057,6 +1057,68 @@ describe("changes and worktrees", () => {
     await waitFor(() => expect(calls).toBe(2));
     const bodies = requests.filter((r) => r.url.endsWith("/worktrees/7/remove")).map((r) => r.body);
     expect(bodies).toEqual([{ force: false }, { force: true }]);
+  });
+
+  it("lands a worktree only with a check the person confirmed", async () => {
+    let landed = 0;
+    const tree = {
+      id: 7,
+      thread: "c1",
+      thread_title: "brancher",
+      thread_state: "idle",
+      repo: "/root/repo",
+      path: "/root/.hearth/worktrees/abc",
+      branch: "hearth/agent-abc",
+      base: "fedcba0987654321",
+      created_at_unix: 1_800_000_000,
+      uncommitted: 0,
+      commits: 1,
+      checked_at_unix: 1_800_000_000,
+      target_ref: "refs/heads/main",
+      root_check: "cargo test",
+      landing: null,
+    };
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/teams/acme/machines/dev": () => ({ body: machineAs("editor") }),
+      "GET /api/v1/teams/acme/machines/dev/threads": () => ({ body: [] }),
+      "GET /api/v1/teams/acme/machines/dev/tasks": () => ({ body: [] }),
+      "GET /api/v1/teams/acme/machines/dev/worktrees": () => ({ body: [tree] }),
+      "POST /api/v1/teams/acme/machines/dev/worktrees/7/land": () => {
+        landed += 1;
+        return { body: { state: "published", commit: "abc" } };
+      },
+    });
+    show("/machines/acme/dev/threads");
+    const list = (await screen.findByRole("heading", { name: "Worktrees" })).closest("section") as HTMLElement;
+    await userEvent.click(within(list).getByRole("button", { name: "Land…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Land hearth/agent-abc" });
+    const check = within(dialog).getByRole("textbox", { name: "Check to run first" }) as HTMLTextAreaElement;
+    expect(check.value, "the root thread's check is offered").toBe("cargo test");
+    await userEvent.clear(check);
+    expect((within(dialog).getByRole("button", { name: "Land" }) as HTMLButtonElement).disabled, "no check, no landing").toBe(true);
+    expect(landed).toBe(0);
+    await userEvent.type(check, "make check");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Land" }));
+    await waitFor(() => expect(landed).toBe(1));
+    const bodies = requests.filter((r) => r.url.endsWith("/worktrees/7/land")).map((r) => r.body);
+    expect(bodies).toEqual([{ check: "make check" }]);
+  });
+
+  it("offers no landing for a worktree with no recorded branch", async () => {
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/teams/acme/machines/dev": () => ({ body: machineAs("editor") }),
+      "GET /api/v1/teams/acme/machines/dev/threads": () => ({ body: [] }),
+      "GET /api/v1/teams/acme/machines/dev/tasks": () => ({ body: [] }),
+      "GET /api/v1/teams/acme/machines/dev/worktrees": () => ({
+        body: [{ id: 7, thread: "c1", thread_title: "old", thread_state: "idle", repo: "/r", path: "/w/a", branch: "hearth/agent-a", base: "fedcba", created_at_unix: 1, uncommitted: null, commits: null, checked_at_unix: null, target_ref: null }],
+      }),
+    });
+    show("/machines/acme/dev/threads");
+    const list = (await screen.findByRole("heading", { name: "Worktrees" })).closest("section") as HTMLElement;
+    expect(within(list).queryByRole("button", { name: "Land…" })).toBeNull();
+    expect(within(list).getByRole("button", { name: "Remove…" })).toBeTruthy();
   });
 
   it("starts a thread from the machine page in ask mode unless auto is chosen", async () => {
@@ -1321,7 +1383,9 @@ describe("loops", () => {
     expect(within(first).getByText("Running")).toBeTruthy();
     expect(within(first).getByText("Work from PLAN.md."), "the prompt's first line").toBeTruthy();
     expect(within(first).getByText("cargo test")).toBeTruthy();
-    expect(within(first).getByText(/3 of 10 iterations · 42,000 of 100,000 tokens, 58,000 left · started by Alice/)).toBeTruthy();
+    const tokenUsage = `${(42000).toLocaleString()} of ${(100000).toLocaleString()} tokens, ${(58000).toLocaleString()} left`;
+    const loopSummary = `3 of 10 iterations · ${tokenUsage} · started by Alice`.replace(/\s+/g, " ");
+    expect(within(first).getByText(loopSummary, { exact: false })).toBeTruthy();
     expect(within(first).getByRole("link", { name: "its thread" }).getAttribute("href")).toBe("/threads/t3");
     expect(within(second).getByText("Passed")).toBeTruthy();
     expect(within(second).getByText("Why: the exit check passed")).toBeTruthy();
@@ -1334,7 +1398,7 @@ describe("loops", () => {
     expect(within(rows[0]).getByRole("link", { name: "Iteration 1" }).getAttribute("href")).toBe("/threads/t1");
     expect(within(rows[0]).getByText("exit 1")).toBeTruthy();
     expect(within(rows[0]).getByText("2 tests failed")).toBeTruthy();
-    expect(within(rows[0]).getByText("20,000")).toBeTruthy();
+    expect(within(rows[0]).getByText((20_000).toLocaleString().replace(/\s+/g, " "))).toBeTruthy();
     expect(within(rows[1]).getByText("did not finish")).toBeTruthy();
     expect(within(rows[1]).getByText("Failed"), "how the thread ended").toBeTruthy();
     expect(within(rows[1]).queryByText("Output"), "no output, no disclosure").toBeNull();
@@ -1557,6 +1621,18 @@ describe("teammates", () => {
     await waitFor(() => expect(requests.some((r) => r.url.endsWith("/asks/9/cancel"))).toBe(true));
     const work = screen.getByRole("heading", { name: "Recent work" }).closest("section") as HTMLElement;
     expect(within(work).getByText(/routine nightly/)).toBeTruthy();
+  });
+
+  it("shows an uncertain teammate ask for reconciliation", async () => {
+    const m = mateDetail();
+    const uncertain = { ...m.asks[0], state: "uncertain", detail: "start outcome is uncertain; reconciliation required" };
+    serve({
+      "GET /api/v1/me": () => ({ body: me("member") }),
+      "GET /api/v1/teams/acme/teammates/reviewer": () => ({ body: { ...m, asks: [uncertain] } }),
+      "GET /api/v1/teams/acme/machines/dev": () => ({ body: machineAs("editor") }),
+    });
+    show("/teammates/acme/reviewer");
+    expect(await screen.findByText(/start outcome is uncertain; reconciliation required/)).toBeTruthy();
   });
 
   it.each(["editor", "owner"] as const)("limits shared verification editing and revalidation as %s", async (role) => {

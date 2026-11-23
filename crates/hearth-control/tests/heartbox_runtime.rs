@@ -239,6 +239,7 @@ impl Fixture {
             who: Principal::User {
                 id: user,
                 instance_admin: false,
+                via: hearth_control::principal::Via::Internal,
             },
             admin,
             token: alice,
@@ -270,6 +271,7 @@ impl Fixture {
             keys,
             app,
             router,
+            ..
         } = self.h;
         drop(router);
         drop(app);

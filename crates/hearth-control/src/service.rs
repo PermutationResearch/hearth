@@ -28,7 +28,10 @@ use crate::{Error, Result};
 
 mod approval_rules;
 mod billing;
+pub mod ci;
+pub mod egress;
 mod heartbox;
+mod improvement;
 mod notes;
 mod skills;
 pub mod task_evidence;
@@ -42,6 +45,33 @@ pub use usage::{
 };
 
 pub(crate) use templates::TemplateHost;
+
+/// Images only the GitHub Actions runner may use (`service/ci.rs`).
+pub const CI_IMAGE_PREFIX: &str = "ci-";
+/// A checked-out creation connection is discarded rather than recycled: it
+/// may hold a session advisory lock even if its future was cancelled.
+struct CreationClient(Option<deadpool_postgres::Object>);
+
+impl std::ops::Deref for CreationClient {
+    type Target = deadpool_postgres::ClientWrapper;
+    fn deref(&self) -> &Self::Target {
+        self.0.as_deref().expect("creation client is present")
+    }
+}
+
+impl std::ops::DerefMut for CreationClient {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        self.0.as_deref_mut().expect("creation client is present")
+    }
+}
+
+impl Drop for CreationClient {
+    fn drop(&mut self) {
+        if let Some(client) = self.0.take() {
+            drop(deadpool_postgres::Object::take(client));
+        }
+    }
+}
 
 pub struct Control<R: HostRpc> {
     pub(crate) pool: Pool,
@@ -242,6 +272,17 @@ impl TunnelTicket {
                 .await;
         }
     }
+}
+
+/// Who a tunnel is opened for, which decides what happens to a stopped machine.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TunnelFor {
+    /// A person asking in their own name: a stopped machine is started.
+    Person,
+    /// Anonymous traffic to a published app. Nobody decided to start anything: this
+    /// would undo the owner's stop, and a failed start quarantines the machine's
+    /// accounts, locking everyone out until the owner reprovisions.
+    PublishedApp,
 }
 
 impl Drop for TunnelTicket {
@@ -651,6 +692,7 @@ impl<R: HostRpc> Control<R> {
         user: Uuid,
         role: TeamRole,
     ) -> Result<()> {
+        who.require_recent_sign_in("Adding a team member")?;
         let team = self.visible_team(who, team_slug).await?;
         let target = Target {
             team: Some(team.id),
@@ -733,6 +775,7 @@ impl<R: HostRpc> Control<R> {
         user: Uuid,
         role: TeamRole,
     ) -> Result<()> {
+        who.require_recent_sign_in("Changing a member's role")?;
         self.change_membership(who, team_slug, user, Some(role))
             .await
     }
@@ -1241,6 +1284,7 @@ impl<R: HostRpc> Control<R> {
     /// so it never interleaves with a placement for that team. A quota
     /// below what the team already holds blocks growth only.
     pub async fn set_team_quota(&self, who: &Principal, slug: &str, quota: Quota) -> Result<Value> {
+        who.require_browser("Changing a team's quota")?;
         for (what, v) in [
             ("max_machines", quota.max_machines),
             ("max_vcpus", quota.max_vcpus),
@@ -1307,6 +1351,15 @@ impl<R: HostRpc> Control<R> {
         team_slug: &str,
         req: &NewMachine,
     ) -> Result<Machine> {
+        who.require_browser("Creating a machine")?;
+        // An image under this prefix carries the CI egress class, whose list
+        // reaches hosts no agent machine should. Only the runner creates these.
+        if req.image.starts_with(CI_IMAGE_PREFIX) {
+            return Err(Error::Denied(format!(
+                "image {} is for CI machines only",
+                req.image
+            )));
+        }
         self.create_machine_from(who, team_slug, req, None, None)
             .await
     }
@@ -1350,8 +1403,8 @@ impl<R: HostRpc> Control<R> {
         }
         let req = &spec;
 
-        let mut client = self.pool.get().await?;
         let id = reserved_id.unwrap_or_else(Uuid::new_v4);
+        let mut client = self.creation_client(id).await?;
         let host_name = host_machine_name(id);
         let host = self
             .place_and_reserve(
@@ -1435,6 +1488,7 @@ impl<R: HostRpc> Control<R> {
         team: &str,
         name: &str,
     ) -> Result<Machine> {
+        who.require_browser("Reprovisioning accounts")?;
         self.start_accounts(who, team, name, true).await
     }
 
@@ -1452,6 +1506,19 @@ impl<R: HostRpc> Control<R> {
         };
         let (machine, host, target) = self.machine_for(who, team, name, action).await?;
         self.require_heartbox_machine_current(machine.id).await?;
+        if who.is_token() {
+            // A token wakes a stopped machine it can already reach, and nothing
+            // more: a stolen one can spend compute, not interrupt work.
+            match machine.state.as_str() {
+                "running" => return Ok(machine),
+                "stopped" => self.require_token_start_budget(who).await?,
+                state => {
+                    return Err(Error::Conflict(format!(
+                        "a CLI token can only start a stopped machine; this one is {state}"
+                    )));
+                }
+            }
+        }
         if reprovision && machine.state != "stopped" {
             return Err(Error::Conflict(
                 "stop the machine before reprovisioning its accounts".into(),
@@ -1506,6 +1573,19 @@ impl<R: HostRpc> Control<R> {
                 }
             };
             if shown.pointer("/power/state").and_then(Value::as_str) != Some("stopped") {
+                if shown.pointer("/power/state").and_then(Value::as_str) == Some("running") {
+                    self.write_back(&tx, machine.id, &shown).await?;
+                    self.audit_in(
+                        &tx,
+                        who,
+                        action,
+                        Outcome::Failed,
+                        target,
+                        json!({"accounts_reprovision": true, "error": "host reports running"}),
+                    )
+                    .await?;
+                    tx.commit().await?;
+                }
                 return Err(Error::Conflict(
                     "the host must confirm the machine is stopped before reprovisioning".into(),
                 ));
@@ -1546,7 +1626,30 @@ impl<R: HostRpc> Control<R> {
         Ok(started)
     }
 
+    /// How many machines one person's tokens may start in an hour, from the
+    /// audit log so that a restart cannot reset it.
+    async fn require_token_start_budget(&self, who: &Principal) -> Result<()> {
+        let client = self.pool.get().await?;
+        let started: i64 = client
+            .query_one(
+                "SELECT count(*) FROM audit_events
+                  WHERE actor_user_id = $1 AND action = $2 AND outcome = 'ok'
+                    AND detail->>'session' = 'cli'
+                    AND at > clock_timestamp() - interval '1 hour'",
+                &[&who.user_id(), &Action::Start.name()],
+            )
+            .await?
+            .get(0);
+        if started >= TOKEN_STARTS_PER_HOUR {
+            return Err(Error::TooMany(format!(
+                "a CLI token may start {TOKEN_STARTS_PER_HOUR} machines an hour; try later or use the console"
+            )));
+        }
+        Ok(())
+    }
+
     pub async fn stop_machine(&self, who: &Principal, team: &str, name: &str) -> Result<Machine> {
+        who.require_browser("Stopping a machine")?;
         let (machine, host, target) = self.machine_for(who, team, name, Action::Stop).await?;
         self.stop_admitted_machine(who, &machine, &host, target, json!({}))
             .await
@@ -1617,6 +1720,7 @@ impl<R: HostRpc> Control<R> {
         name: &str,
         resize: MachineResize,
     ) -> Result<Machine> {
+        who.require_browser("Resizing a machine")?;
         if resize.vcpus.is_none() && resize.mem_mib.is_none() && resize.disk_gib.is_none() {
             return Err(Error::Invalid("nothing to resize".into()));
         }
@@ -1723,14 +1827,35 @@ impl<R: HostRpc> Control<R> {
         source: &str,
         new_name: &str,
     ) -> Result<Machine> {
+        who.require_browser("Cloning a machine")?;
+        // A clone keeps its source's image, and so its egress class, and a seed's disk.
+        let (src, _, _) = self
+            .machine_for(who, team_slug, source, Action::Clone)
+            .await?;
+        if src.image.starts_with(CI_IMAGE_PREFIX) {
+            return Err(Error::Denied(format!(
+                "{source} is a CI machine, and only the runner clones those"
+            )));
+        }
+        self.clone_admitted(who, team_slug, source, new_name).await
+    }
+
+    /// [`Control::clone_machine`], past the check for CI images.
+    pub(crate) async fn clone_admitted(
+        &self,
+        who: &Principal,
+        team_slug: &str,
+        source: &str,
+        new_name: &str,
+    ) -> Result<Machine> {
         validate_label("machine", new_name)?;
         // The clone's host is the source's; placement checks it has room.
         let (src, _, src_target) = self
             .machine_for(who, team_slug, source, Action::Clone)
             .await?;
         let team = self.visible_team(who, team_slug).await?;
-        let mut client = self.pool.get().await?;
         let id = Uuid::new_v4();
+        let mut client = self.creation_client(id).await?;
         let host_name = host_machine_name(id);
         let spec = NewMachine {
             name: new_name.to_string(),
@@ -1799,6 +1924,7 @@ impl<R: HostRpc> Control<R> {
     }
 
     pub async fn delete_machine(&self, who: &Principal, team: &str, name: &str) -> Result<()> {
+        who.require_browser("Deleting a machine")?;
         let (machine, host, target) = self.machine_for(who, team, name, Action::Delete).await?;
         // Its trial copies go first: each is a clone of its disk.
         self.remove_trials_of(who, &machine).await?;
@@ -1816,27 +1942,52 @@ impl<R: HostRpc> Control<R> {
         mut detail: Value,
     ) -> Result<()> {
         let heartbox = self.require_heartbox_delete(machine.id).await?;
-        // Recovery probes first: a lost delete reply must not replay a mutation.
+        let mut client = self.pool.get().await?;
+        let tx = client.transaction().await?;
+        tx.execute(
+            "SELECT pg_advisory_xact_lock($1)",
+            &[&machine_lock_key(machine.id)],
+        )
+        .await?;
+        // Heartbox has its own ownership and absence protocol.
         let exists = !heartbox || self.heartbox_live_view(host, machine).await?.is_some();
         if exists
             && let Err(error) = self
                 .rpc
                 .call(
                     host,
-                    &json!({"op": "delete", "name": machine.host_machine_name}),
+                    &json!({"op":"delete", "name":machine.host_machine_name}),
                 )
                 .await
         {
-            detail["error"] = json!(error.message());
-            self.audit(who, Action::Delete, Outcome::Failed, target, detail)
-                .await?;
-            return Err(error);
+            // A lost reply cannot prove deletion. For ordinary machines,
+            // the host may instead prove absence and durably fence the
+            // name; partial resources or an unreachable host keep the row.
+            let fenced = if heartbox {
+                false
+            } else {
+                matches!(
+                    self.rpc
+                        .call(
+                            host,
+                            &json!({"op":"retire_absent_machine", "name":machine.host_machine_name})
+                        )
+                        .await,
+                    Ok(Value::Bool(true))
+                )
+            };
+            if !fenced {
+                detail["error"] = json!(error.message());
+                self.audit_in(&tx, who, Action::Delete, Outcome::Failed, target, detail)
+                    .await?;
+                tx.commit().await?;
+                return Err(error);
+            }
+            detail["host_delete_reply"] = json!("unconfirmed; fenced absence proved");
         }
         if heartbox {
             self.verify_heartbox_absent(host, machine).await?;
         }
-        let mut client = self.pool.get().await?;
-        let tx = client.transaction().await?;
         tx.execute("DELETE FROM machines WHERE id = $1", &[&machine.id])
             .await?;
         self.audit_in(&tx, who, Action::Delete, Outcome::Ok, target, detail)
@@ -2023,6 +2174,35 @@ impl<R: HostRpc> Control<R> {
     where
         R: 'static,
     {
+        self.tunnel_for(who, team, name, TunnelFor::Person).await
+    }
+
+    /// [`Self::open_tunnel`] for a visitor to a published app, carried as `owner`, the
+    /// route's owner. A machine that is not running stays that way and this is a
+    /// `Conflict`: see [`TunnelFor::PublishedApp`].
+    pub async fn open_app_tunnel(
+        &self,
+        owner: &Principal,
+        team: &str,
+        name: &str,
+    ) -> Result<TunnelTicket>
+    where
+        R: 'static,
+    {
+        self.tunnel_for(owner, team, name, TunnelFor::PublishedApp)
+            .await
+    }
+
+    async fn tunnel_for(
+        &self,
+        who: &Principal,
+        team: &str,
+        name: &str,
+        purpose: TunnelFor,
+    ) -> Result<TunnelTicket>
+    where
+        R: 'static,
+    {
         let (machine, host, target) = self.machine_for(who, team, name, Action::Ssh).await?;
         self.require_heartbox_machine_current(machine.id).await?;
         let lock = self.activity.lock_for(machine.id);
@@ -2103,6 +2283,9 @@ impl<R: HostRpc> Control<R> {
                     "{team}/{name} is still being created"
                 )));
             }
+            _ if purpose == TunnelFor::PublishedApp => {
+                return Err(Error::Conflict(format!("{team}/{name} is not running")));
+            }
             _ => {
                 let (request, owners) = self.start_request_in(&guard, &current, false).await?;
                 let result = self.rpc.call(&host, &request).await.and_then(|reply| {
@@ -2180,17 +2363,392 @@ impl<R: HostRpc> Control<R> {
                 &[&machine.id],
             )
             .await?;
-        self.audit_in(
-            &guard,
-            who,
-            Action::Ssh,
-            Outcome::Ok,
-            target,
-            json!({"tunnel": "open"}),
-        )
-        .await?;
+        // The chain names the owner, so it says when the owner did not ask for this.
+        let detail = match purpose {
+            TunnelFor::Person => json!({"tunnel": "open"}),
+            TunnelFor::PublishedApp => json!({"tunnel": "open", "for": "published_app"}),
+        };
+        self.audit_in(&guard, who, Action::Ssh, Outcome::Ok, target, detail)
+            .await?;
         guard.commit().await?;
         Ok(ticket)
+    }
+
+    /// Observe launch intent without modifying it. Host show may refresh power.
+    pub async fn launch_recovery(&self, who: &Principal, team: &str, name: &str) -> Result<Value> {
+        let (machine, host, _) = self
+            .machine_for(who, team, name, Action::ViewMachine)
+            .await?;
+        let view = self
+            .rpc
+            .call(
+                &host,
+                &json!({"op":"show", "name":machine.host_machine_name}),
+            )
+            .await?;
+        let incomplete = view
+            .get("launch_incomplete")
+            .and_then(Value::as_bool)
+            .ok_or_else(|| Error::Host("host does not report launch recovery status".into()))?;
+        let running = match view.pointer("/power/state").and_then(Value::as_str) {
+            Some("running") => true,
+            Some("stopped") => false,
+            _ => return Err(Error::Host("host did not report valid power state".into())),
+        };
+        let reason = view.get("launch_recovery_reason").and_then(Value::as_str);
+        Ok(json!({"incomplete":incomplete, "running":running, "reason":reason}))
+    }
+
+    /// Explicit retry never stops a VMM: the host proves quiescence itself.
+    pub async fn retry_launch_recovery(
+        &self,
+        who: &Principal,
+        team: &str,
+        name: &str,
+    ) -> Result<Machine> {
+        let (machine, host, target) = self.machine_for(who, team, name, Action::Stop).await?;
+        let mut client = self.pool.get().await?;
+        let tx = client.transaction().await?;
+        tx.execute(
+            "SELECT pg_advisory_xact_lock($1)",
+            &[&machine_lock_key(machine.id)],
+        )
+        .await?;
+        let view = match self
+            .rpc
+            .call(
+                &host,
+                &json!({"op":"reconcile_launch", "name":machine.host_machine_name}),
+            )
+            .await
+        {
+            Ok(view) if view.pointer("/power/state").and_then(Value::as_str) == Some("stopped") => {
+                view
+            }
+            result => {
+                let error = match result {
+                    Err(error) => error,
+                    Ok(_) => Error::Host("host did not confirm a stopped machine".into()),
+                };
+                self.audit_in(
+                    &tx,
+                    who,
+                    Action::Stop,
+                    Outcome::Failed,
+                    target,
+                    json!({"reason":"launch_recovery", "error":error.message()}),
+                )
+                .await?;
+                tx.commit().await?;
+                return Err(error);
+            }
+        };
+        let repaired = self
+            .finish_in(
+                &tx,
+                who,
+                Action::Stop,
+                target,
+                machine.id,
+                &view,
+                json!({"reason":"launch_recovery"}),
+            )
+            .await?;
+        tx.commit().await?;
+        Ok(repaired)
+    }
+
+    /// List only current machine owners to a person allowed to view it.
+    pub async fn machine_owner_contacts(
+        &self,
+        who: &Principal,
+        team: &str,
+        name: &str,
+    ) -> Result<Vec<Value>> {
+        let (machine, _, _) = self
+            .machine_for(who, team, name, Action::ViewMachine)
+            .await?;
+        let client = self.pool.get().await?;
+        let rows = client.query("SELECT u.email,u.display_name FROM machine_grants g JOIN users u ON u.id=g.user_id JOIN team_members tm ON tm.user_id=g.user_id AND tm.team_id=$2 WHERE g.machine_id=$1 AND g.role='owner' ORDER BY lower(u.email)", &[&machine.id, &machine.team_id]).await?;
+        Ok(rows.iter().map(|row| json!({"email":row.get::<_, Option<String>>(0), "display_name":row.get::<_, Option<String>>(1)})).collect())
+    }
+
+    /// Diagnose an unresolved creation without deleting its resources. Host
+    /// show may refresh power. An in-flight creator retains the same lock, so
+    /// its resources are not described as abandoned while it is running.
+    pub async fn creation_recovery(
+        &self,
+        who: &Principal,
+        team: &str,
+        name: &str,
+    ) -> Result<Value> {
+        let (machine, host, _) = self
+            .machine_for(who, team, name, Action::ViewMachine)
+            .await?;
+        let response = |status: &str| json!({"status":status, "host":host.name, "host_machine_name":machine.host_machine_name});
+        if machine.state != "creating" {
+            return Ok(response("resolved"));
+        }
+        let mut client = self.pool.get().await?;
+        let tx = client.transaction().await?;
+        let locked: bool = tx
+            .query_one(
+                "SELECT pg_try_advisory_xact_lock($1)",
+                &[&machine_lock_key(machine.id)],
+            )
+            .await?
+            .get(0);
+        if !locked {
+            return Ok(response("in_progress"));
+        }
+        if tx
+            .query_opt(
+                "SELECT 1 FROM machines WHERE id=$1 AND state='creating'",
+                &[&machine.id],
+            )
+            .await?
+            .is_none()
+        {
+            return Ok(response("resolved"));
+        }
+        match self
+            .rpc
+            .call(
+                &host,
+                &json!({"op":"show", "name":machine.host_machine_name}),
+            )
+            .await
+        {
+            Ok(view)
+                if view.get("name").and_then(Value::as_str)
+                    == Some(machine.host_machine_name.as_str())
+                    && matches!(
+                        view.pointer("/power/state").and_then(Value::as_str),
+                        Some("running" | "stopped")
+                    ) =>
+            {
+                Ok(response("recovering"))
+            }
+            Ok(_) => Ok(response("host_unavailable")),
+            Err(_) => match self
+                .rpc
+                .call(
+                    &host,
+                    &json!({"op":"resource_presence", "name":machine.host_machine_name}),
+                )
+                .await
+            {
+                Ok(Value::Bool(true)) => Ok(response("resource_present")),
+                Ok(Value::Bool(false)) => Ok(response("recovering")),
+                _ => Ok(response("host_unavailable")),
+            },
+        }
+    }
+
+    /// Bound maintenance observations independently of the longer timeout
+    /// used for interactive operations such as guest boot.
+    async fn reconciliation_call(&self, host: &Host, request: &Value) -> Result<Value> {
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            self.rpc.call(host, request),
+        )
+        .await
+        .map_err(|_| Error::Host(format!("reconciliation timed out on {}", host.name)))?
+    }
+
+    /// Recover ordinary reservations without replaying create or clone. A
+    /// host-side fence is required before releasing an absent identity: an
+    /// earlier timed-out RPC may still reach the host later.
+    pub async fn reconcile_creating_machines(&self) -> Result<Vec<Uuid>> {
+        let mut client = self.pool.get().await?;
+        let sql = format!("SELECT {MACHINE_COLUMNS} FROM machines m WHERE m.state='creating'
+                AND NOT EXISTS (SELECT 1 FROM heartbox_sessions h WHERE h.resource_id=m.id)
+                AND NOT EXISTS (SELECT 1 FROM fleet_environments e WHERE e.attempt_id=m.id AND e.backend='heartbox')");
+        let candidates: Vec<Machine> = client
+            .query(&sql, &[])
+            .await?
+            .iter()
+            .map(Machine::from_row)
+            .collect();
+        let mut resolved = Vec::new();
+        for candidate in candidates {
+            let tx = client.transaction().await?;
+            let locked: bool = tx
+                .query_one(
+                    "SELECT pg_try_advisory_xact_lock($1)",
+                    &[&machine_lock_key(candidate.id)],
+                )
+                .await?
+                .get(0);
+            if !locked {
+                continue;
+            }
+            if tx
+                .query_opt(
+                    "SELECT 1 FROM machines WHERE id=$1 AND state='creating'",
+                    &[&candidate.id],
+                )
+                .await?
+                .is_none()
+            {
+                continue;
+            }
+            let Some(host) = registry::host_by_id(&tx, candidate.host_id).await? else {
+                continue;
+            };
+            let shown = self
+                .reconciliation_call(
+                    &host,
+                    &json!({"op":"show", "name":candidate.host_machine_name}),
+                )
+                .await;
+            let outcome = match shown {
+                Ok(view) => {
+                    if view.get("name").and_then(Value::as_str)
+                        != Some(candidate.host_machine_name.as_str())
+                        || !matches!(
+                            view.pointer("/power/state").and_then(Value::as_str),
+                            Some("running" | "stopped")
+                        )
+                    {
+                        continue;
+                    }
+                    self.write_back(&tx, candidate.id, &view).await?;
+                    "adopted"
+                }
+                Err(_) => {
+                    let retired = self.reconciliation_call(&host, &json!({"op":"retire_absent_machine", "name":candidate.host_machine_name})).await;
+                    if !matches!(retired, Ok(Value::Bool(true))) {
+                        continue;
+                    }
+                    tx.execute(
+                        "DELETE FROM machines WHERE id=$1 AND state='creating'",
+                        &[&candidate.id],
+                    )
+                    .await?;
+                    "retired_absent"
+                }
+            };
+            self.audit_in(
+                &tx,
+                &Principal::System,
+                if candidate.cloned_from.is_some() {
+                    Action::Clone
+                } else {
+                    Action::CreateMachine
+                },
+                Outcome::Ok,
+                Target {
+                    team: Some(candidate.team_id),
+                    machine: Some(candidate.id),
+                    host: Some(host.id),
+                },
+                json!({"reconciliation": outcome}),
+            )
+            .await?;
+            tx.commit().await?;
+            resolved.push(candidate.id);
+        }
+        Ok(resolved)
+    }
+
+    /// Refresh cached power from an authenticated host view. A stopped host
+    /// with an incomplete launch is repaired only by the host's existing
+    /// quiescence-checked reconcile operation. The historical method name is
+    /// retained for callers; both running and stopped caches are examined.
+    pub async fn reconcile_running_machines(&self) -> Result<Vec<Uuid>> {
+        let mut client = self.pool.get().await?;
+        let candidates: Vec<Machine> = client
+            .query(
+                &format!(
+                    "SELECT {MACHINE_COLUMNS} FROM machines WHERE state IN ('running','stopped')"
+                ),
+                &[],
+            )
+            .await?
+            .iter()
+            .map(Machine::from_row)
+            .collect();
+        let mut changed = Vec::new();
+        for candidate in candidates {
+            let tx = client.transaction().await?;
+            let locked: bool = tx
+                .query_one(
+                    "SELECT pg_try_advisory_xact_lock($1)",
+                    &[&machine_lock_key(candidate.id)],
+                )
+                .await?
+                .get(0);
+            if !locked {
+                continue;
+            }
+            let Some(row) = tx
+                .query_opt(
+                    "SELECT state FROM machines WHERE id=$1 AND state IN ('running','stopped')",
+                    &[&candidate.id],
+                )
+                .await?
+            else {
+                continue;
+            };
+            let cached: String = row.get(0);
+            let Some(host) = registry::host_by_id(&tx, candidate.host_id).await? else {
+                continue;
+            };
+            let mut view = match self
+                .reconciliation_call(
+                    &host,
+                    &json!({"op":"show", "name":candidate.host_machine_name}),
+                )
+                .await
+            {
+                Ok(view) => view,
+                Err(error) => {
+                    eprintln!(
+                        "hearth-control: machine reconciliation on {}: {error}",
+                        host.name
+                    );
+                    continue;
+                }
+            };
+            let mut repaired = false;
+            if view.pointer("/power/state").and_then(Value::as_str) == Some("stopped")
+                && view.get("launch_incomplete").and_then(Value::as_bool) == Some(true)
+            {
+                match self
+                    .reconciliation_call(
+                        &host,
+                        &json!({"op":"reconcile_launch", "name":candidate.host_machine_name}),
+                    )
+                    .await
+                {
+                    Ok(reconciled)
+                        if reconciled.pointer("/power/state").and_then(Value::as_str)
+                            == Some("stopped") =>
+                    {
+                        view = reconciled;
+                        repaired = true;
+                    }
+                    Ok(_) => eprintln!(
+                        "hearth-control: invalid launch reconciliation reply on {}",
+                        host.name
+                    ),
+                    Err(error) => eprintln!(
+                        "hearth-control: launch reconciliation on {}: {error}",
+                        host.name
+                    ),
+                }
+            }
+            let observed = view.pointer("/power/state").and_then(Value::as_str);
+            if matches!(observed, Some("running" | "stopped"))
+                && (observed != Some(cached.as_str()) || repaired)
+            {
+                self.write_back(&tx, candidate.id, &view).await?;
+                tx.commit().await?;
+                changed.push(candidate.id);
+            }
+        }
+        Ok(changed)
     }
 
     /// Stop running machines that nobody is using: no open tunnel, no tool
@@ -2598,6 +3156,7 @@ impl<R: HostRpc> Control<R> {
         user: Uuid,
         role: MachineRole,
     ) -> Result<()> {
+        who.require_recent_sign_in("Sharing a machine")?;
         let (m, _, target) = self
             .machine_for(who, team_slug, machine, Action::Share)
             .await?;
@@ -2787,7 +3346,9 @@ impl<R: HostRpc> Control<R> {
             Principal::LocalAdmin => subject.local_admin = true,
             // No roles at all: authorize() denies System everything.
             Principal::System => {}
-            Principal::User { id, instance_admin } => {
+            Principal::User {
+                id, instance_admin, ..
+            } => {
                 subject.instance_admin = *instance_admin;
                 if let Some(team) = target.team {
                     subject.team_role = registry::team_role(client, team, *id).await?;
@@ -3340,13 +3901,25 @@ impl<R: HostRpc> Control<R> {
         Ok(())
     }
 
+    /// A dedicated session keeps the creation lock across the committed
+    /// reservation and host RPC. Detaching it ensures cancellation closes the
+    /// connection (and releases the session lock) instead of returning a
+    /// locked session to the pool.
+    async fn creation_client(&self, id: Uuid) -> Result<CreationClient> {
+        let client = CreationClient(Some(self.pool.get().await?));
+        client
+            .execute("SELECT pg_advisory_lock($1)", &[&machine_lock_key(id)])
+            .await?;
+        Ok(client)
+    }
+
     /// Choose the host (a clone's is its source's), check the team's quota
     /// and the host's capacity, and record the machine, all in one
     /// transaction under the team and host locks ([`placement`]).
     #[allow(clippy::too_many_arguments)]
     async fn place_and_reserve(
         &self,
-        client: &mut deadpool_postgres::Object,
+        client: &mut deadpool_postgres::ClientWrapper,
         who: &Principal,
         id: Uuid,
         team: &Team,
@@ -3556,6 +4129,9 @@ impl<R: HostRpc> Control<R> {
         .await
     }
 }
+
+/// What a stolen token can spend on machine starts (docs/decisions/decisions-need-a-browser.md).
+const TOKEN_STARTS_PER_HOUR: i64 = 30;
 
 /// `m-` plus 12 hex digits of the machine id.
 pub fn host_machine_name(id: Uuid) -> String {

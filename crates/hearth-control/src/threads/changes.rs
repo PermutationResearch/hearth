@@ -249,9 +249,17 @@ impl Threads {
             .query(
                 "SELECT w.id, w.thread_id, t.title, t.state, w.repo, w.path, w.branch, w.base,
                         extract(epoch FROM w.created_at)::bigint, s.payload,
-                        extract(epoch FROM s.at)::bigint
+                        extract(epoch FROM s.at)::bigint, w.target_ref,
+                        CASE WHEN g.id IS NOT NULL THEN g.verify ELSE p.verify END,
+                        l.state, l.landed_commit, l.reason
                    FROM machine_worktrees w
                    JOIN threads t ON t.id = w.thread_id
+                   LEFT JOIN threads p ON p.id = t.parent_thread_id
+                   LEFT JOIN threads g ON g.id = p.parent_thread_id
+                   LEFT JOIN LATERAL (
+                        SELECT state, landed_commit, reason FROM worktree_landings wl
+                         WHERE wl.worktree_id = w.id
+                         ORDER BY wl.created_at DESC LIMIT 1) l ON true
                    LEFT JOIN LATERAL (
                         SELECT payload, at FROM thread_events e
                          WHERE e.thread_id = w.thread_id AND e.kind = 'changes.snapshot'
@@ -281,6 +289,14 @@ impl Threads {
                     "status_truncated": snapshot.as_ref().map(|s| s["status_truncated"].as_bool().unwrap_or_else(|| s["status"].as_array().is_some_and(|v| v.len() >= STATUS_LINES))),
                     "commits_truncated": snapshot.as_ref().map(|s| s["commits_truncated"].as_bool().unwrap_or_else(|| s["commits"].as_array().is_some_and(|v| v.len() >= COMMITS))),
                     "checked_at_unix": r.get::<_, Option<i64>>(10),
+                    "target_ref": r.get::<_, Option<String>>(11),
+                    // The root thread's own check, offered for the person to confirm.
+                    "root_check": r.get::<_, Option<String>>(12),
+                    "landing": r.get::<_, Option<String>>(13).map(|state| json!({
+                        "state": state,
+                        "commit": r.get::<_, Option<String>>(14),
+                        "reason": r.get::<_, Option<String>>(15),
+                    })),
                 })
             })
             .collect())
@@ -334,6 +350,22 @@ impl Threads {
             ) {
                 return Err(Error::Conflict(format!(
                     "its thread is still working; stop it before removing {branch}"
+                )));
+            }
+            let landing: bool = tx
+                .query_one(
+                    "SELECT EXISTS (SELECT 1 FROM worktree_landings
+                                     WHERE worktree_id = $1
+                                       AND (state = 'publishing'
+                                            OR (state = 'reserved'
+                                                AND reserved_until > clock_timestamp())))",
+                    &[&id],
+                )
+                .await?
+                .get(0);
+            if landing {
+                return Err(Error::Conflict(format!(
+                    "{branch} is being landed; try again when that finishes"
                 )));
             }
             let reserved = tx

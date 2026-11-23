@@ -54,6 +54,29 @@ impl PublicationStore {
     pub fn new(pool: Pool) -> Self {
         Self { pool }
     }
+    /// The manifest hash of a review this person may see. A review never changes once
+    /// stored, so this is the hash an import of it will publish.
+    pub async fn review_manifest(
+        &self,
+        who: &Principal,
+        session: Uuid,
+        review: Uuid,
+    ) -> Result<String> {
+        HeartboxStore::new(self.pool.clone())
+            .get(who, session)
+            .await?;
+        Ok(self
+            .pool
+            .get()
+            .await?
+            .query_opt(
+                "SELECT manifest_sha256 FROM heartbox_reviews WHERE id=$1 AND session_id=$2",
+                &[&review, &session],
+            )
+            .await?
+            .ok_or_else(|| Error::NotFound("Heartbox review not found".into()))?
+            .get(0))
+    }
     pub async fn admit_import(
         &self,
         who: &Principal,

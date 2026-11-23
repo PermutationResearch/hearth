@@ -160,6 +160,9 @@ async fn file<R: HostRpc, P: IdentityProvider>(
 struct Import {
     id: Uuid,
     project: String,
+    /// The manifest hash the review page showed. Required: an import names what it publishes.
+    #[serde(default)]
+    manifest_sha256: String,
 }
 async fn import<R: HostRpc, P: IdentityProvider>(
     State(app): Shared<R, P>,
@@ -170,7 +173,7 @@ async fn import<R: HostRpc, P: IdentityProvider>(
     let who = principal(&app, &headers).await?;
     encoded(
         publications(&app)?
-            .import(&who, session, review, q.id, &q.project)
+            .import(&who, session, review, q.id, &q.project, &q.manifest_sha256)
             .await?,
         StatusCode::ACCEPTED,
     )

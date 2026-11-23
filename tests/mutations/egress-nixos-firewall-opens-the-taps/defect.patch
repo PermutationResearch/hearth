@@ -1,0 +1,13 @@
+diff --git a/deploy/nixos/host.nix b/deploy/nixos/host.nix
+index b39be433..55fda92a 100644
+--- a/deploy/nixos/host.nix
++++ b/deploy/nixos/host.nix
+@@ -349,7 +349,7 @@ in
+         }
+       else
+         {
+-          interfaces."hth+" = {
++          interfaces."other+" = {
+             allowedTCPPorts = [ 53 3128 ];
+             allowedUDPPorts = [ 53 ];
+           };

@@ -1,6 +1,6 @@
-diff --git a/crates/hearth-control/migrations/0095_agent_journal_author.sql b/crates/hearth-control/migrations/0095_agent_journal_author.sql
---- a/crates/hearth-control/migrations/0095_agent_journal_author.sql
-+++ b/crates/hearth-control/migrations/0095_agent_journal_author.sql
+diff --git a/crates/hearth-control/migrations/0097_agent_journal_author.sql b/crates/hearth-control/migrations/0097_agent_journal_author.sql
+--- a/crates/hearth-control/migrations/0097_agent_journal_author.sql
++++ b/crates/hearth-control/migrations/0097_agent_journal_author.sql
 @@ -20,4 +20,4 @@
  $$;
  

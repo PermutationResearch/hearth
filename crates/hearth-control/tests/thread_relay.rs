@@ -25,6 +25,7 @@ async fn alice(w: &common::agent::World) -> Principal {
     Principal::User {
         id,
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     }
 }
 

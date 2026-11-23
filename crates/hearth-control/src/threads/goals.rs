@@ -182,6 +182,7 @@ impl Run {
         Principal::User {
             id: self.started_by,
             instance_admin: false,
+            via: crate::principal::Via::Internal,
         }
     }
 
@@ -370,8 +371,13 @@ impl Threads {
         if new.review_tokens <= 0 {
             return Err(Error::Invalid("review_tokens must be positive".into()));
         }
-        let mode = new.mode.unwrap_or_else(|| "auto".into());
+        let mode = who
+            .mode_for_token(new.mode)?
+            .unwrap_or_else(|| "auto".into());
         check_mode(&mode)?;
+        if mode == "auto" {
+            who.require_recent_sign_in("Auto mode on a goal run")?;
+        }
         if let Some(name) = &new.model
             && self.inner.models.get(name).is_none()
         {

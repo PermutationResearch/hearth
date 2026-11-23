@@ -50,6 +50,38 @@ export function useMachine(team: string, name: string) {
   });
 }
 
+/** Read-only diagnostics for an unresolved machine creation. */
+export function useCreationRecovery(team: string, name: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["creation-recovery", team, name],
+    queryFn: () => api.get<{ status: string; host: string; host_machine_name: string }>(`${machinePath(team, name)}/creation-recovery`),
+    enabled,
+    retry: false,
+    refetchInterval: 15_000,
+  });
+}
+
+/** Contact details for current owners, visible to people who can view the machine. */
+export function useMachineOwners(team: string, name: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["machine-owners", team, name],
+    queryFn: () => api.get<{ email: string | null; display_name: string | null }[]>(`${machinePath(team, name)}/owners`),
+    enabled,
+    retry: false,
+  });
+}
+
+/** Host launch intent, for the explicit recovery control. */
+export function useLaunchRecovery(team: string, name: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["launch-recovery", team, name],
+    queryFn: () => api.get<{ incomplete: boolean; running: boolean; reason?: string | null }>(`${machinePath(team, name)}/launch-recovery`),
+    enabled,
+    retry: false,
+    refetchInterval: 15_000,
+  });
+}
+
 /** Mutations on one machine; each refreshes what it may have changed. */
 export function useMachineActions(team: string, name: string) {
   const qc = useQueryClient();
@@ -58,6 +90,7 @@ export function useMachineActions(team: string, name: string) {
       qc.invalidateQueries({ queryKey: keys.machines(team) }),
       qc.invalidateQueries({ queryKey: keys.machine(team, name) }),
       qc.invalidateQueries({ queryKey: keys.accounts(team, name) }),
+      qc.invalidateQueries({ queryKey: ["launch-recovery", team, name] }),
       qc.invalidateQueries({ queryKey: keys.audit(team, name) }),
       qc.invalidateQueries({ queryKey: ["audit-log", team] }),
     ]);
@@ -67,6 +100,7 @@ export function useMachineActions(team: string, name: string) {
     start: one((_: void) => api.post<MachineRecord>(`${path}/start`)),
     reprovisionAccounts: one((_: void) => api.act<MachineRecord>(`${path}/accounts/reprovision`)),
     stop: one((_: void) => api.post<MachineRecord>(`${path}/stop`)),
+    reconcileLaunch: one((_: void) => api.post<MachineRecord>(`${path}/launch-recovery`)),
     resize: one((body: { vcpus?: number; mem_mib?: number; disk_gib?: number }) =>
       api.post<MachineRecord>(`${path}/resize`, body),
     ),

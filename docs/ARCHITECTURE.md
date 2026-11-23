@@ -69,6 +69,40 @@ AHP is the client/control-plane protocol. ACP is the internal adapter protocol. 
 
 Private networking connects clients, control plane and hosts; it does not replace application authorization. A shared machine has several person accounts rather than a team account. Browser/CLI views consume Hearth's authorized journal projections, never unauthenticated guest declarations of progress or success.
 
+## Scaling and derived-data boundaries
+
+These constraints govern permissible uses; they do not establish that the
+components are implemented or qualified.
+
+- **Cache:** Use for derived views such as the OptChat fixed-byte window, tool
+  schemas loaded on demand and render snapshots. Never use a cache as the
+  journal or as the source of truth for uncertain outcomes.
+- **Queue:** Background work such as routines, compaction and other
+  non-authoritative jobs may use a queue only if a crash leaves each job either
+  unstarted or marked uncertain. An uncertain job must never be silently rerun.
+- **Load balancing and additional servers:** Stateless console and API front
+  ends may be load-balanced once there is more than one control-plane instance.
+  The journal remains a single transactional source of authority.
+- **CDN:** Static console assets and sanitized render snapshots may be served
+  through a CDN. Do not use it for authoritative data or live thread state.
+
+See [interrupted background work](operations/queue-recovery.md) for the
+recovery behavior and its current operational limits.
+
+## First-release developer workspace target
+
+This section describes the agreed first-release target, not an implemented or qualified capability. It does not remove existing controls from the built-in agent or other control-plane-managed execution.
+
+A developer supplies a supported Linux host and selects a persistent isolated machine per workspace. Existing agent commands run under the developer's guest identity; several sessions may share a workspace. The CLI is the first-release interface. The built-in agent and web console are not release dependencies.
+
+For developer-launched commands, the developer signs in using each agent's own flow and manages credentials in the workspace. Workspace persistence includes credential files. Existing gateway credential rules continue to apply to control-plane-managed model calls. Processes running as the same guest user can access that user's files; backup and credential guidance must state the implications.
+
+The workspace needs normal outbound access for agent services, repositories and package registries. The host must enforce workspace separation and deny unintended host access while retaining only explicitly permitted management paths. The current no-default-route guest behavior does not satisfy this target. Document and qualify the actual rules on the supported host.
+
+Client disconnect must not stop a running session. After an agent process crash, preserve the workspace and flag the session unless the developer opted that session into a qualified, version-pinned agent-native resume path. Establish the outcome of interrupted actions when a reliable check exists; otherwise keep the outcome uncertain and ask the developer. Following host or workspace-machine restart, flag prior sessions for developer attention; do not automatically resume them in the first release.
+
+A diagram or contract change is not implementation or qualification. Real jailed Firecracker, ZFS, appliance, isolation and persistence checks on the named physical host remain required. Persistence does not itself protect against host or disk loss; built-in automatic backups and exact live-process restoration are not first-release promises.
+
 ## Agent configuration boundary
 
 Agent configuration reload uses an explicit, versioned successor between turns;
@@ -228,6 +262,8 @@ There are two kinds of red proof:
 | The host reads no partition table a guest writes; a guest's deleted blocks can return to the pool; every guest boots with its own random seed; a host keeps guest memory off disk. | `VOLUME_OPTIONS`, `VOLBLOCKSIZE`, `clone_volume` and `create_volume` in [`host.rs`](../crates/hearth-host/src/host.rs); `BlockDiscard` and `vm_config` in [`firecracker.rs`](../crates/hearth-host/src/firecracker.rs); `remove_random_seed` in [`filesystem/worker.rs`](../crates/hearth-host/src/filesystem/worker.rs); `catch_up_volume` at start in `host.rs`; the guest's daily `fstrim` in [`images/nixos/guest.nix`](../images/nixos/guest.nix); the swap and `arcMaxMiB` assertions and `HEARTH_BLOCK_DISCARD` in [`host.nix`](../deploy/nixos/host.nix) | Replays [volumes-hide-partitions-from-the-host](../tests/mutations/volumes-hide-partitions-from-the-host/), [clones-carry-volume-options](../tests/mutations/clones-carry-volume-options/), [images-pin-their-block-size](../tests/mutations/images-pin-their-block-size/), [guest-gets-an-entropy-device](../tests/mutations/guest-gets-an-entropy-device/), [discard-only-when-turned-on](../tests/mutations/discard-only-when-turned-on/), [host-discard-reaches-the-vm-config](../tests/mutations/host-discard-reaches-the-vm-config/), [personalization-drops-the-random-seed](../tests/mutations/personalization-drops-the-random-seed/), [random-seed-removal-follows-no-symlink](../tests/mutations/random-seed-removal-follows-no-symlink/), [nixos-host-refuses-swap](../tests/mutations/nixos-host-refuses-swap/), [nixos-host-bounds-the-arc](../tests/mutations/nixos-host-bounds-the-arc/), [nixos-discard-follows-firecracker](../tests/mutations/nixos-discard-follows-firecracker/), [old-volumes-catch-up-before-boot](../tests/mutations/old-volumes-catch-up-before-boot/), [nixos-unbounded-arc-only-warns](../tests/mutations/nixos-unbounded-arc-only-warns/), [guest-trims-daily](../tests/mutations/guest-trims-daily/); all caught 2026-10-30 on macOS. | The [nested Linux trial](verification/host-storage-2026-10-30/README.md) shows real ZFS accepting the options, the catch-up booting, and a guest delete returning space only with discard on; not a physical host. An older image volume is not caught up. udev's `blkid` and host LVM still scan zvols. |
 | The host relays a guest connection only to the guest's SSH port, over the vsock path it names. | [`vsock.rs`](../crates/hearth-host/src/vsock.rs) | Recorded: [vsock-long-names](verification/vsock-long-names-2026-10-21/README.md). README only: [nixos-durable-vsock](verification/nixos-durable-vsock-2026-10-20/README.md) (port, handshake). | Booting with the vsock device under the jailer is not yet proven. |
 | A commit cannot add a column to a guarded table, register a migration wrongly, or widen the secret-scan allowlist unnoticed. | [`ledger_column_guard.py`](../scripts/ledger_column_guard.py), [`migration_number_guard.py`](../scripts/migration_number_guard.py), [`.gitleaks.toml`](../.gitleaks.toml) | Replays [ledger-guard-refuses-new-columns](../tests/mutations/ledger-guard-refuses-new-columns/), [migration-guard-refuses-unlisted-files](../tests/mutations/migration-guard-refuses-unlisted-files/), [gitleaks-test-key-allowlist-stays-narrow](../tests/mutations/gitleaks-test-key-allowlist-stays-narrow/). | They run only where the hooks are installed: Hearth installs none automatically. |
+
+**Replay status at `66e8730` (2026-11-01):** there are 310 immediate replay directories in `tests/mutations`; `console-question-replaces-approval` fails `git apply --check` because its `ThreadView.tsx` context no longer applies. This count is inventory, not evidence that replays ran. The following paragraph retains the historical `fc2631f` snapshot.
 
 **Known stale proofs** (as of `fc2631f`):
 

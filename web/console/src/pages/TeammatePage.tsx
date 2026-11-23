@@ -37,6 +37,7 @@ function Loaded({ team, m }: { team: string; m: TeammateDetail }) {
   const [removing, setRemoving] = useState(false);
   const waiting = m.asks.filter((a) => a.state === "queued" || a.state === "starting");
   const missed = m.asks.filter((a) => a.state === "failed" || a.state === "cancelled").slice(0, 10);
+  const uncertain = m.asks.filter((a) => a.state === "uncertain");
   return (
     <>
       <div className="page-head">
@@ -70,6 +71,18 @@ function Loaded({ team, m }: { team: string; m: TeammateDetail }) {
               <WaitingAsk key={a.id} team={team} handle={m.handle} a={a} steer={steer} />
             ))}
           </ul>
+        )}
+        {uncertain.length > 0 && (
+          <>
+            <h3>Needs reconciliation</h3>
+            <ul className="task-list">
+              {uncertain.map((a) => (
+                <li key={a.id} className="small">
+                  {firstLine(a.message)} <span className="dim">· {a.detail ?? "Start outcome is uncertain."}</span>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
         {missed.length > 0 && (
           <>

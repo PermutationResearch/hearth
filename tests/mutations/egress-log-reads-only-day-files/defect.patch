@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-host/src/host/egress_log.rs b/crates/hearth-host/src/host/egress_log.rs
+index 12c7d02..f2cdb99 100644
+--- a/crates/hearth-host/src/host/egress_log.rs
++++ b/crates/hearth-host/src/host/egress_log.rs
+@@ -68,7 +68,7 @@ fn day_files(dir: &Path) -> Result<Vec<String>> {
+         let Ok(name) = entry.file_name().into_string() else {
+             continue;
+         };
+-        if name.starts_with(PREFIX) && name.ends_with(SUFFIX) && entry.file_type()?.is_file() {
++        if name.starts_with(PREFIX) && name.ends_with(SUFFIX) {
+             files.push(name);
+         }
+     }

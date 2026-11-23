@@ -152,8 +152,8 @@ wait_machine() { # wait_machine <state> <seconds>
 }
 machine_state() { as "$ALICE" machine show acme/dev | jq -r .state; }
 
-as "$ALICE" machine create acme/dev --image ubuntu --mem-mib 512 > /dev/null
-as "$ALICE" machine share acme/dev bob@example.test --role editor > /dev/null
+e2e_in_browser "$ALICE" machine create acme/dev --image ubuntu --mem-mib 512 > /dev/null
+e2e_in_browser "$ALICE" machine share acme/dev bob@example.test --role editor > /dev/null
 check "a new machine is stopped" test "$(machine_state)" = stopped
 
 # --- 1. auto: the agent wakes the machine and works in it ---------------------------------
@@ -177,8 +177,9 @@ wait_machine stopped 30 || true
 check "while the thread waits, the machine idle-stops" test "$(machine_state)" = stopped
 as "$BOB" thread calls "$T2" > "$WORK/t2.calls"
 check "bob sees the pending call" grep -q "c4 .*pending_approval" "$WORK/t2.calls"
-check "another editor cannot approve as the starter" bash -c "! XDG_CONFIG_HOME='$BOB' '$HEARTH' thread approve '$T2' c4 2>/dev/null"
-as "$ALICE" thread approve "$T2" c4 --attach > "$WORK/t2.approve.out"
+check "another editor cannot approve as the starter" e2e_refused_in_browser "$BOB" thread approve "$T2" c4
+e2e_in_browser "$ALICE" thread approve "$T2" c4 > /dev/null
+as "$ALICE" thread attach "$T2" > "$WORK/t2.approve.out"
 check "the approved edit ran and the next call waits" grep -q "waiting for a decision: hearth thread approve $T2 c5" "$WORK/t2.approve.out"
 check "the approved call woke the machine" test "$(machine_state)" = running
 check "another editor cannot deny as the starter" bash -c "! XDG_CONFIG_HOME='$BOB' '$HEARTH' thread deny '$T2' c5 2>/dev/null"
@@ -232,7 +233,7 @@ T6=$(as "$ALICE" thread new acme/dev "tidy up" --mode ask)
 # c15 attempts SSH. The guest person keeps exactly their existing permissions.
 for call in c13 c14; do
   until_true 60 call_waits "$T6" "$call" || { dump "$T6"; exit 1; }
-  as "$ALICE" thread approve "$T6" "$call" > /dev/null
+  e2e_in_browser "$ALICE" thread approve "$T6" "$call" > /dev/null
 done
 until_true 60 call_waits "$T6" c15 || { dump "$T6"; exit 1; }
 host_name=$(as "$ALICE" machine show acme/dev | jq -r .host_machine_name)
@@ -240,7 +241,7 @@ FAULT_TAP=$(sudo $E2E_HH machine show "$host_name" | jq -er .tap)
 FAULT_IFINDEX=$(sudo ip -j link show dev "$FAULT_TAP" | jq -er '.[0].ifindex')
 sudo ip link set dev "$FAULT_TAP" down
 fault_is_active || { fail "the selected TAP fault was lost before SSH"; exit 1; }
-as "$ALICE" thread approve "$T6" c15 > /dev/null
+e2e_in_browser "$ALICE" thread approve "$T6" c15 > /dev/null
 wait_state "$T6" idle 90 || fail "the disconnected thread did not finish"
 check "the selected TAP stayed down with the same interface through the SSH attempt" fault_is_active
 sudo ip link set dev "$FAULT_TAP" up
@@ -253,7 +254,7 @@ check "an edit that matched twice is a papercut" test "$(jq '[.[] | select(.kind
 check "the lost SSH connection is a papercut ($(jq -r '[.[] | select(.kind == "ssh")][0].occurrences' <<<"$cuts") seen)" \
   test "$(jq '[.[] | select(.kind == "ssh")] | length' <<<"$cuts")" = 1
 check "none came from the papercut tool" test "$(jq '[.[] | select(.kind == "agent")] | length' <<<"$cuts")" = 0
-as "$ALICE" machine stop acme/dev > /dev/null
+e2e_in_browser "$ALICE" machine stop acme/dev > /dev/null
 as "$ALICE" machine start acme/dev > /dev/null
 
 # --- 7. a token budget stops a thread with a clear message ---------------------------------------
@@ -302,8 +303,8 @@ for action in thread.create thread.message tool.approve tool.deny machine.ssh; d
   check "$action is audited" grep -q " $action" <<<"$audit"
 done
 
-as "$ALICE" machine stop acme/dev > /dev/null
-as "$ALICE" machine delete acme/dev > /dev/null
+e2e_in_browser "$ALICE" machine stop acme/dev > /dev/null
+e2e_in_browser "$ALICE" machine delete acme/dev > /dev/null
 
 echo
 if [ "$fails" = 0 ]; then echo "SMOKE PASSED"; else

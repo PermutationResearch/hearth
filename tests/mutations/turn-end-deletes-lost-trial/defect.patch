@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/run.rs b/crates/hearth-control/src/threads/run.rs
+--- a/crates/hearth-control/src/threads/run.rs
++++ b/crates/hearth-control/src/threads/run.rs
+@@ -982,7 +982,7 @@
+             // A pause has nothing running.
+             HashMap::new()
+         } else {
+-            self.notes_for_running_calls(&thread).await?
++            HashMap::<String, String>::new()
+         };
+         let mut client = self.inner.pool.get().await?;
+         let tx = client.transaction().await?;

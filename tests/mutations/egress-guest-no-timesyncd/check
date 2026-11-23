@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Guard: the NixOS guest does not run timesyncd, because NTP has no route out.
+set -uo pipefail
+out=$(cd images/nixos && nix --extra-experimental-features 'nix-command flakes' eval --no-write-lock-file .#evalChecks.aarch64-linux --json 2>&1)
+printf '%s\n' "$out"
+grep -Eq '"checked":[1-9][0-9]*' <<<"$out" || { echo 'check: nothing was checked' >&2; exit 3; }
+grep -q '"ok":true' <<<"$out"

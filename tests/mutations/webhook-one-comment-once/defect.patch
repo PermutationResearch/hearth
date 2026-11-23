@@ -1,0 +1,14 @@
+diff --git a/crates/hearth-control/src/threads/router.rs b/crates/hearth-control/src/threads/router.rs
+index be541b1b..48b3da31 100644
+--- a/crates/hearth-control/src/threads/router.rs
++++ b/crates/hearth-control/src/threads/router.rs
+@@ -365,7 +365,8 @@ impl Threads {
+                 author,
+             } => {
+                 let text = format!("A comment by {author} was posted: {url}");
+-                let delivery = comment.to_string();
++                let delivery = crate::secret::random_token(8)?;
++                let _ = comment;
+                 Ok(self
+                     .deliver(control, &settings.team, &source, &delivery, &text)
+                     .await?

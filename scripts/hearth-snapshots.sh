@@ -17,6 +17,11 @@
 # hearth-backup.sh.
 set -euo pipefail
 
+# The snapshot below is of running machines: flush their device caches first,
+# or it can miss writes the guest was told were finished (same rule as
+# `Host::checkpoint`; see scripts/lib/flush-devices.sh).
+. "$(dirname "$0")/lib/flush-devices.sh"
+
 usage() { sed -n '2,17p' "$0"; exit 2; }
 
 POOL="" CLASS="" KEEP="" TREE=machines
@@ -45,6 +50,7 @@ flock -n 9 || { echo "hearth-snapshots: another run for $root ($CLASS) is in pro
 
 prefix="hearth-auto-$CLASS-"
 name="$prefix$(date -u +%Y%m%dT%H%M%SZ)"
+flush_device_tree "$root"
 zfs snapshot -r "$root@$name"
 
 kept=0 removed=0 stuck=0

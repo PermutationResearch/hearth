@@ -423,9 +423,15 @@ export interface Worktree {
   status_truncated?: boolean | null;
   commits_truncated?: boolean | null;
   checked_at_unix: number | null;
+  /** The branch its parent was on, where this work lands. Null if unknown. */
+  target_ref?: string | null;
+  /** The root thread's own check, offered for the person to confirm. */
+  root_check?: string | null;
+  /** The latest try to land it. */
+  landing?: { state: "reserved" | "publishing" | "published" | "refused" | "lapsed"; commit: string | null; reason: string | null } | null;
 }
 
-export type FiringOutcome = "started" | "skipped_busy" | "skipped_access" | "failed";
+export type FiringOutcome = "started" | "skipped_busy" | "skipped_access" | "failed" | "uncertain";
 
 /** One firing of a routine: the thread it started, or why it did not. */
 export interface RoutineFiring {
@@ -566,7 +572,7 @@ export interface Teammate {
   waiting: number;
 }
 
-export type AskState = "queued" | "starting" | "started" | "cancelled" | "failed";
+export type AskState = "queued" | "starting" | "started" | "cancelled" | "failed" | "uncertain";
 
 export interface TeammateAsk {
   id: number;
@@ -761,7 +767,7 @@ export interface RedactionRun {
   finished_at_unix: number | null;
   /** Where the WAL stood when the run finished. */
   finished_lsn: string | null;
-  shards: { total: number; queued: number; running: number; completed: number; failed: number; cancelled: number };
+  shards: { total: number; queued: number; running: number; completed: number; failed: number; cancelled: number; uncertain?: number };
   /** Threads still left for later. */
   deferred: number;
 }
@@ -771,7 +777,7 @@ export interface RedactionShard {
   idx: number;
   kind: "threads" | "store";
   table_name: string | null;
-  state: "queued" | "running" | "completed" | "failed" | "cancelled";
+  state: "queued" | "running" | "completed" | "failed" | "cancelled" | "uncertain";
   failures: number;
   error: string | null;
   counts: RedactionCounts;
@@ -779,7 +785,7 @@ export interface RedactionShard {
 
 export interface RedactionRunDetail extends RedactionRun {
   shard_list: RedactionShard[];
-  deferred_threads: { thread_id: string; deferred_at_unix: number; swept_at_unix: number | null }[];
+  deferred_threads: { thread_id: string; deferred_at_unix: number; swept_at_unix: number | null; state?: "pending" | "running" | "completed" | "uncertain" }[];
 }
 
 export interface RedactionOverview {
@@ -856,6 +862,71 @@ export type MachinePreview = {
   created_at_unix: number;
   expires_at_unix: number;
 };
+
+/** A guest port published to the internet by `publish_port`
+ * (`GET .../machines/{machine}/routes`). */
+export type HostingRoute = {
+  id: string;
+  name: string;
+  port: number;
+  /** Absent when this Hearth no longer serves published apps. */
+  url: string | null;
+  visibility: "public" | "link";
+  thread_id: string | null;
+  owner: string;
+  created_at_unix: number;
+  expires_at_unix: number | null;
+};
+
+/** One request or DNS lookup a machine made through its host's proxy
+ * (`GET .../machines/{machine}/egress`). */
+export type OutboundRequest = {
+  at_unix: number;
+  kind: "request" | "dns";
+  /** `CONNECT` or an HTTP method; for a lookup, its transport. */
+  method: string;
+  /** The host name asked for or looked up. */
+  host: string;
+  port: number;
+  status: number;
+  bytes_up: number;
+  bytes_down: number;
+  ms: number;
+  /** Why it was refused; absent when it went through. */
+  denied: string | null;
+};
+
+/** A machine's outbound list, and where refused names stand on its host. */
+export type MachineOutbound = {
+  requests: OutboundRequest[];
+  /** `pending`, `allowed` or `refused`, by name; a name never asked about is absent. */
+  allow_states: Record<string, "pending" | "allowed" | "refused">;
+};
+
+/** What an instance admin sees (`GET /api/v1/egress/allow-requests`). */
+export type EgressAllowOverview = {
+  pending: {
+    id: string;
+    name: string;
+    host: string;
+    team: string;
+    /** Absent once the machine is gone. */
+    machine: string | null;
+    requested_by: string | null;
+    requested_at_unix: number;
+  }[];
+  allowed: {
+    host_id: string;
+    host: string;
+    name: string;
+    approved_by: string | null;
+    approved_at_unix: number;
+  }[];
+};
+
+/** A decision or removal; `applied` is false until the host has the new list,
+ * which is sent again every minute. */
+export type EgressAllowOutcome = { state: string; applied: boolean };
 
 export type MachineCheckpoint = {
   id: string;

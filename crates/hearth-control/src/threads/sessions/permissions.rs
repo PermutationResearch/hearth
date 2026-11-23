@@ -174,6 +174,9 @@ impl ProviderSessions {
         permission: Uuid,
         approve: bool,
     ) -> Result<()> {
+        if approve {
+            who.require_browser("Approving a provider permission")?;
+        }
         let publisher = self.live_publisher()?;
         let actor = who
             .user_id()

@@ -4,6 +4,7 @@ import { Dialog } from "../components/Dialog";
 import { ErrorNote } from "../components/ErrorNote";
 import { nameProblem, whole } from "../format";
 import { useAccounts, useMachineActions } from "../queries";
+import { useMachineOwners } from "../machines/queries";
 import type { Machine, MachineAccount } from "../types";
 import { Field } from "../components/Field";
 
@@ -51,8 +52,9 @@ const ACCOUNT_STATUS: Record<MachineAccount["status"], string> = {
 /** Account eligibility and the explicit owner-only unprivileged cutover. */
 export function Accounts({ team, m, owner }: { team: string; m: Machine; owner: boolean }) {
   const accounts = useAccounts(team, m.name, true);
-  const { reprovisionAccounts } = useMachineActions(team, m.name);
+  const { reprovisionAccounts, stop } = useMachineActions(team, m.name);
   const quarantined = accounts.data?.some((a) => a.status === "reprovision_required");
+  const owners = useMachineOwners(team, m.name, !owner && quarantined === true);
   return (
     <section aria-labelledby="accounts" className="card">
       <h2 id="accounts">Accounts</h2>
@@ -65,7 +67,21 @@ export function Accounts({ team, m, owner }: { team: string; m: Machine; owner: 
           re-provision accounts. This rewrites the complete account roster and starts the stopped machine.
         </p>
       </details>
-      {quarantined && <p role="status">Machine access is quarantined until an owner explicitly re-provisions its accounts. A normal start does not clear quarantine.</p>}
+      {quarantined && <p role="status">Machine access is quarantined until an owner explicitly re-provisions its accounts. A normal start does not clear quarantine.{!owner && " Ask a machine owner to restore access."}</p>}
+      {quarantined && !owner && owners.data && owners.data.some((person) => person.email) && (
+        <p>Contact an owner: {owners.data.filter((person) => person.email).map((person, index) => (
+          <span key={person.email}>{index > 0 && ", "}<a href={`mailto:${encodeURIComponent(person.email!)}`}>{person.email}</a></span>
+        ))}</p>
+      )}
+      {quarantined && !owner && (owners.isError || (owners.data && !owners.data.some((person) => person.email))) && (
+        <p>Owner contact details are unavailable. Contact a team administrator for help restoring access.</p>
+      )}
+      {quarantined && owner && m.state === "running" && (
+        <button type="button" className="secondary" disabled={stop.isPending || reprovisionAccounts.isPending} onClick={() => stop.mutate()}>
+          {stop.isPending ? "Stopping…" : "Stop machine"}
+        </button>
+      )}
+      {stop.error && <ErrorNote error={stop.error} what={m.name} />}
       {owner && (
         <>
           {m.state !== "stopped" && <p className="dim">Stop {m.name} before re-provisioning accounts. This action never stops it for you.</p>}
@@ -253,7 +269,7 @@ export function DeleteForm({ team, m, onClose }: { team: string; m: Pick<Machine
       <Field label={`Type ${m.name} to confirm`}>
         <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} className="mono" />
       </Field>
-      {remove.error && <ErrorNote error={remove.error} what={m.name} />}
+      {remove.error && <><ErrorNote error={remove.error} what={m.name} /><p>Deletion was not confirmed. Check the machine and retry deletion when the host is available.</p></>}
       <footer className="dialog-foot">
         <button type="button" className="secondary" onClick={onClose}>
           Cancel

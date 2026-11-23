@@ -42,7 +42,7 @@ pub(super) async fn lock_ancestry(tx: &impl GenericClient, id: Uuid) -> Result<(
 
 /// Local tools may mutate a descendant or parent. Lock both chains together
 /// before validating the caller, rather than holding a leaf while awaiting it.
-pub(super) async fn lock(tx: &impl GenericClient, id: Uuid) -> Result<()> {
+pub(crate) async fn lock(tx: &impl GenericClient, id: Uuid) -> Result<()> {
     let caller = RUN_OWNER.try_with(Clone::clone).ok();
     let mut ids = vec![id];
     if let Some((caller, _)) = &caller {
@@ -93,7 +93,7 @@ impl From<&Principal> for Author {
 /// (migration 0008). One transaction appends to one thread only, or to a
 /// thread and the successor it starts on the same machine (one counter), so
 /// two transactions never wait on each other's counters in opposite orders.
-pub(super) async fn insert_event(
+pub(crate) async fn insert_event(
     client: &impl GenericClient,
     thread: Uuid,
     actor: &Principal,
@@ -364,7 +364,7 @@ pub(super) async fn requested_cancel(
         "SELECT actor_kind, actor_user FROM thread_events WHERE thread_id = $1 AND kind = 'turn.cancel_requested' AND seq > coalesce((SELECT max(seq) FROM thread_events WHERE thread_id = $1 AND kind = ANY($2)), 0) ORDER BY seq DESC LIMIT 1",
         &[&id, &RUN_INPUTS.as_slice()],
     ).await?.map(|row| match (row.get::<_, &str>(0), row.get::<_, Option<Uuid>>(1)) {
-        ("user", Some(id)) => Principal::User { id, instance_admin: false },
+        ("user", Some(id)) => Principal::User { id, instance_admin: false, via: crate::principal::Via::Internal },
         _ => Principal::System,
     }))
 }

@@ -53,6 +53,7 @@ impl<R: HostRpc> Control<R> {
         let who = Principal::User {
             id: request.user,
             instance_admin: false,
+            via: crate::principal::Via::Internal,
         };
         let spec = NewMachine {
             name: heartbox_name(request.id),
@@ -221,6 +222,7 @@ impl<R: HostRpc> Control<R> {
             &Principal::User {
                 id: user,
                 instance_admin: false,
+                via: crate::principal::Via::Internal,
             },
             team,
             &heartbox_name(id),

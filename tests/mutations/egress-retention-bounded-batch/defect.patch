@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/service/egress.rs b/crates/hearth-control/src/service/egress.rs
+index 1772019d..fb9a1ff6 100644
+--- a/crates/hearth-control/src/service/egress.rs
++++ b/crates/hearth-control/src/service/egress.rs
+@@ -54,7 +54,7 @@ const JOURNALED: [&str; 6] = [
+ const KEEP_REQUEST_DAYS: i32 = 30;
+ const KEEP_DNS_DAYS: i32 = 7;
+ /// Rows removed per kind per tick, so a backlog cannot hold a long transaction.
+-const PRUNE_BATCH: i64 = 5000;
++const PRUNE_BATCH: i64 = i64::MAX;
+ /// What the operator edits; a denial's papercut names it.
+ const CONFIG_FILE: &str = "/etc/hearth/egress.toml";
+ /// Approved names per host. The whole list travels in one host request, which

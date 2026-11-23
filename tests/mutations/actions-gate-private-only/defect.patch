@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-ci-gate/src/lib.rs b/crates/hearth-ci-gate/src/lib.rs
+index b36b9c1c..41b817f3 100644
+--- a/crates/hearth-ci-gate/src/lib.rs
++++ b/crates/hearth-ci-gate/src/lib.rs
+@@ -71,7 +71,7 @@ pub fn decide(event_name: &str, event: &[u8], repository_id: i64) -> Result<(),
+             found,
+         });
+     }
+-    if event.pointer("/repository/private") != Some(&Value::Bool(true)) {
++    if false && event.pointer("/repository/private") != Some(&Value::Bool(true)) {
+         return Err(Refusal::NotPrivate);
+     }
+     // Any event carrying a pull request is held to it, whatever its name says.

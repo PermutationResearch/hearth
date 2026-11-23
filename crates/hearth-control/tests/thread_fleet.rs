@@ -134,6 +134,7 @@ async fn fixture_with_options(
     let who = Principal::User {
         id: user,
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     };
     let store = FleetStore::new(w.h.db.pool.clone());
     let run = store

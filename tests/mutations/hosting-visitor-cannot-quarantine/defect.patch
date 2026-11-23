@@ -1,0 +1,14 @@
+diff --git a/crates/hearth-control/src/service.rs b/crates/hearth-control/src/service.rs
+index a28cb7a5..d005b195 100644
+--- a/crates/hearth-control/src/service.rs
++++ b/crates/hearth-control/src/service.rs
+@@ -2239,9 +2239,6 @@ impl<R: HostRpc> Control<R> {
+                     "{team}/{name} is still being created"
+                 )));
+             }
+-            _ if purpose == TunnelFor::PublishedApp => {
+-                return Err(Error::Conflict(format!("{team}/{name} is not running")));
+-            }
+             _ => {
+                 let (request, owners) = self.start_request_in(&guard, &current, false).await?;
+                 let result = self.rpc.call(&host, &request).await.and_then(|reply| {

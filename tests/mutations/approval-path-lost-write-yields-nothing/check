@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Guard: a step whose write changed no row yields no permit
+# Patches crates/hearth-approval, which Kani proves. scripts/gate-approval-path.sh
+# exits 0 only when Kani verified this harness and failed nothing.
+set -uo pipefail
+bash scripts/gate-approval-path.sh --harness no_sequence_of_operations_breaks_the_path

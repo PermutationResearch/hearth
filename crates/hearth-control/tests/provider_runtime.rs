@@ -170,6 +170,7 @@ async fn synthetic_text_is_durable_and_has_no_model_ledger_or_fabricated_usage()
                 &hearth_control::principal::Principal::User {
                     id: starter,
                     instance_admin: false,
+                    via: hearth_control::principal::Via::Internal,
                 },
                 id.parse().unwrap(),
                 0,
@@ -385,6 +386,7 @@ async fn changed_program_cannot_resume_an_existing_permission() {
     let who = hearth_control::principal::Principal::User {
         id: thread["started_by"].as_str().unwrap().parse().unwrap(),
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     };
     let calls = w.calls(&id).await;
     let call = calls[0]["call_id"].as_str().unwrap();

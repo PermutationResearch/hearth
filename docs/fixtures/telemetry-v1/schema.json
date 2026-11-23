@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hearth.sh/contracts/telemetry-v1.json",
+  "title": "Hearth telemetry batch v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_day",
+    "tenant_pseudonym",
+    "hearth_version",
+    "commit",
+    "events"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "generated_day": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "tenant_pseudonym": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32,64}$"
+    },
+    "hearth_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{7,40}$"
+    },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": { "$ref": "#/$defs/event" }
+    }
+  },
+  "$defs": {
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operation", "duration_bucket", "outcome", "host"],
+      "properties": {
+        "operation": {
+          "enum": [
+            "cold_start",
+            "machine_start",
+            "wake",
+            "tool_roundtrip",
+            "checkpoint",
+            "restore",
+            "thread_open",
+            "provider_call"
+          ]
+        },
+        "duration_bucket": { "type": "integer", "minimum": 0, "maximum": 24 },
+        "outcome": { "enum": ["ok", "failed", "uncertain", "denied"] },
+        "host": { "$ref": "#/$defs/host" },
+        "provider_kind": {
+          "enum": [
+            "anthropic",
+            "openai-compatible",
+            "openai-responses",
+            "self-hosted",
+            "unknown"
+          ]
+        },
+        "model_family": {
+          "type": "string",
+          "pattern": "^[a-z0-9._-]{1,64}$"
+        },
+        "tool": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]{1,64}$"
+        },
+        "image_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{12}$"
+        },
+        "phases": { "$ref": "#/$defs/phases" }
+      }
+    },
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["arch", "vcpus_bucket", "mem_mib_bucket"],
+      "properties": {
+        "arch": { "enum": ["aarch64", "x86_64"] },
+        "vcpus_bucket": { "type": "integer", "minimum": 1, "maximum": 6 },
+        "mem_mib_bucket": { "type": "integer", "minimum": 1, "maximum": 8 }
+      }
+    },
+    "phases": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "appliance": { "type": "integer", "minimum": 0, "maximum": 24 },
+        "spawn": { "type": "integer", "minimum": 0, "maximum": 24 },
+        "boot": { "type": "integer", "minimum": 0, "maximum": 24 },
+        "ssh_ready": { "type": "integer", "minimum": 0, "maximum": 24 }
+      }
+    }
+  },
+  "x-forbidden-keys": [
+    "prompt",
+    "prompts",
+    "message",
+    "messages",
+    "text",
+    "content",
+    "body",
+    "arguments",
+    "args",
+    "result",
+    "results",
+    "output",
+    "stdout",
+    "stderr",
+    "path",
+    "paths",
+    "workdir",
+    "file",
+    "files",
+    "email",
+    "user",
+    "users",
+    "team_name",
+    "thread_id",
+    "message_id",
+    "ip",
+    "address",
+    "wallet",
+    "key",
+    "secret",
+    "token",
+    "url",
+    "hostname",
+    "machine_name",
+    "tool_input",
+    "tool_output"
+  ]
+}
