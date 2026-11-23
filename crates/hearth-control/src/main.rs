@@ -714,6 +714,65 @@ async fn serve(config: &Config) -> Result<()> {
         ),
         None => threads,
     };
+    let threads = match &config.research {
+        Some(research) => {
+            threads.with_research(hearth_control::research::Research::from_config(research)?)
+        }
+        None => threads,
+    };
+    let threads = match &config.comparison {
+        Some(comparison) => {
+            let sentinel = comparison
+                .sentinel
+                .as_ref()
+                .map(|s| {
+                    hearth_control::sentinel::Sentinel::from_file(
+                        &s.url,
+                        &s.key_file,
+                        std::time::Duration::from_secs(s.timeout_secs),
+                    )
+                })
+                .transpose()?;
+            let threads = threads.with_comparison(sentinel);
+            let threads = if let Some(plan) = &comparison.chatgpt_plan {
+                for route in &plan.routes {
+                    let model =
+                        config
+                            .models
+                            .iter()
+                            .find(|m| &m.name == route)
+                            .ok_or_else(|| {
+                                Error::Invalid(format!(
+                                    "ChatGPT plan route {route} is not configured"
+                                ))
+                            })?;
+                    if model.kind != hearth_control::models::ModelKind::OpenaiResponses
+                        || model.base_url.trim_end_matches('/') != "https://api.openai.com/v1"
+                        || model.key_file.is_some()
+                    {
+                        return Err(Error::Invalid(format!(
+                            "ChatGPT plan route {route} must use OpenAI Responses without a shared key"
+                        )));
+                    }
+                }
+                let store = hearth_control::chatgpt_plan_store::PlanStore::open(&plan.store_dir)?;
+                threads.with_chatgpt_plan(hearth_control::chatgpt_plan::Plans::new(
+                    store,
+                    plan.account_slot,
+                    plan.host_id,
+                    plan.routes.clone(),
+                )?)
+            } else {
+                threads
+            };
+            if let Some(owned) = &comparison.owned_snp {
+                threads.with_owned_snp(hearth_control::owned_snp::Routes::from_config(owned)?)?
+            } else {
+                threads
+            }
+        }
+        None => threads,
+    };
     let auth = Auth::new(
         pool.clone(),
         oidc,

@@ -495,6 +495,16 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "worktree_landings",
         sql: include_str!("../migrations/0096_worktree_landings.sql"),
     },
+    Migration {
+        version: 98,
+        name: "comparison_accounting",
+        sql: include_str!("../migrations/0098_comparison_accounting.sql"),
+    },
+    Migration {
+        version: 99,
+        name: "unpriced_usage_baseline",
+        sql: include_str!("../migrations/0099_unpriced_usage_baseline.sql"),
+    },
 ];
 
 /// The role a serving control plane can act as (`database_role` in the

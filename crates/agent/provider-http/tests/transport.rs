@@ -119,6 +119,41 @@ impl HttpCodec for BufferedCodec {
 #[derive(Clone, Copy)]
 struct SseCodec;
 
+#[derive(Clone, Copy)]
+struct RequiredSseCodec;
+
+impl HttpCodec for RequiredSseCodec {
+    fn encode(&self, attempt: &ProviderAttempt) -> Result<Vec<u8>, String> {
+        SseCodec.encode(attempt)
+    }
+    fn decode(&self, response: &[u8]) -> Result<ChatResponse, String> {
+        SseCodec.decode(response)
+    }
+    fn response_mode(&self) -> HttpResponseMode {
+        HttpResponseMode::ServerSentEvents
+    }
+    fn require_sse(&self) -> bool {
+        true
+    }
+    fn decode_sse(
+        &self,
+        event: Option<&str>,
+        data: &str,
+    ) -> Result<Vec<ProviderStreamEvent>, String> {
+        SseCodec.decode_sse(event, data)
+    }
+}
+
+#[tokio::test]
+async fn streaming_only_route_accepts_event_stream_without_content_type() {
+    let (response_body, _) = body(vec![Ok(b"data: hello\n\ndata: done\n\n")]);
+    let response = HttpResponse::new(200, None, vec![], response_body);
+    let (transport, _) = FixedTransport::response(response);
+    let mut model =
+        GenericHttpModel::with_transport(config(), RequiredSseCodec, transport).unwrap();
+    assert_eq!(model.call(attempt()).await.unwrap().message, "hello");
+}
+
 impl HttpCodec for SseCodec {
     fn encode(&self, _: &ProviderAttempt) -> Result<Vec<u8>, String> {
         Ok(b"{}".to_vec())
@@ -142,6 +177,20 @@ impl HttpCodec for SseCodec {
 
 fn config() -> GenericHttpConfig {
     GenericHttpConfig::new("https://provider.invalid/v1", Duration::from_secs(3))
+}
+
+#[test]
+fn request_debug_never_contains_credentials_or_prompt() {
+    let request = HttpRequest {
+        endpoint: "https://example.test/?secret=token-value".into(),
+        timeout: Duration::from_secs(1),
+        headers: vec![("authorization".into(), "Bearer token-value".into())],
+        body: b"private prompt".to_vec(),
+    };
+    let debug = format!("{request:?}");
+    assert!(!debug.contains("token-value"));
+    assert!(!debug.contains("private prompt"));
+    assert!(debug.contains("[redacted]"));
 }
 
 #[tokio::test]
