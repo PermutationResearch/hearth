@@ -17,6 +17,7 @@ members = [
   "crates/hearth-egress",
   "crates/hearth-nix-cache",
   "crates/hearth-approval",
+  "crates/hearth-mcp-http",
   # The agent chain, lifted from Company OS; see crates/agent/PROVENANCE.md.
   "crates/agent/core",
   "crates/agent/tools",

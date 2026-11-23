@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/migrations/0087_improvement_fleet_attribution.sql b/crates/hearth-control/migrations/0087_improvement_fleet_attribution.sql
+index 6511c00b..5c326984 100644
+--- a/crates/hearth-control/migrations/0087_improvement_fleet_attribution.sql
++++ b/crates/hearth-control/migrations/0087_improvement_fleet_attribution.sql
+@@ -30,7 +30,7 @@ JOIN threads t ON t.id = a.worker_thread AND t.id = a.id
+ JOIN threads coordinator ON coordinator.id = run.coordinator
+   AND coordinator.team_id = run.team_id AND coordinator.machine_id = run.machine_id
+   AND coordinator.started_by = run.started_by
+-WHERE g.state = 'published' AND g.verification->>'status' = '0'
++WHERE g.state IN ('published', 'verified') AND g.verification->>'status' = '0'
+   AND a.base_head IS NOT NULL AND a.proposal_head IS NOT NULL
+   AND a.receipt->>'attempt' = a.id::text AND a.receipt->>'epoch' = a.epoch::text
+   AND (a.receipt->>'manifest_sha256') ~ '^[0-9a-f]{64}$'

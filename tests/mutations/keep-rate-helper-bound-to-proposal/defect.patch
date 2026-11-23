@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/src/threads/improvement_observer.rs b/crates/hearth-control/src/threads/improvement_observer.rs
+index 91fb96b3..63c5c26a 100644
+--- a/crates/hearth-control/src/threads/improvement_observer.rs
++++ b/crates/hearth-control/src/threads/improvement_observer.rs
+@@ -136,7 +136,7 @@ fn checked_result(bytes: &[u8], evidence: &Evidence) -> Result<Value> {
+         .unwrap_or("");
+     let kept = result.get("kept").and_then(Value::as_i64);
+     let eligible = result.get("eligible_lines").and_then(Value::as_i64);
+-    if origin != evidence.proposal
++    if origin.len() != evidence.proposal.len()
+         || !valid_oid(head)
+         || result.get("method").and_then(Value::as_str) != Some("git-blame-rename-v1")
+         || !matches!((kept, eligible), (Some(k), Some(e)) if e > 0 && k >= 0 && k <= e)

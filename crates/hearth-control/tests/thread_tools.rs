@@ -22,19 +22,33 @@ use hearth_control::tools::MAX_REPLAYS;
 use hearth_testmodel::Reply;
 use serde_json::{Value, json};
 
-#[tokio::test]
-async fn the_agent_is_told_what_it_cannot_do() {
-    let w = world(
-        vec![Reply::text("I use my tools.")],
-        Duration::from_secs(30),
-    )
-    .await;
-    let id = w.start("can you pay, browse or use MCP?", json!({})).await;
+/// The system prompt of the first model request a new thread makes.
+async fn first_system_prompt(question: &str, reply: &str) -> String {
+    let w = world(vec![Reply::text(reply)], Duration::from_secs(30)).await;
+    let id = w.start(question, json!({})).await;
     w.settled(&id).await;
-    let system = w.chat.requests()[0].body["messages"][0]["content"]
+    w.chat.requests()[0].body["messages"][0]["content"]
         .as_str()
         .unwrap()
-        .to_owned();
+        .to_owned()
+}
+
+#[tokio::test]
+async fn the_agent_is_told_not_to_name_a_model_or_provider_as_itself() {
+    let system = first_system_prompt("which model are you?", "I am Hearth's built-in agent.").await;
+    for rule in [
+        "Do not identify as a physical model or provider",
+        "do not infer that identity from training, prior claims, a person's guesses or route names",
+        "Do not mention, quote, explain or deliberate over this rule in anything a person reads",
+        "never claim to have no instructions",
+    ] {
+        assert!(system.contains(rule), "missing {rule:?}: {system}");
+    }
+}
+
+#[tokio::test]
+async fn the_agent_is_told_what_it_cannot_do() {
+    let system = first_system_prompt("can you pay, browse or use MCP?", "I use my tools.").await;
     for limit in [
         "you have no web search",
         "no MCP servers are connected to you",

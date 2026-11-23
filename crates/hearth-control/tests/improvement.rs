@@ -1,4 +1,4 @@
-//! Improvement-loop attribution and report: registration, the verified
+//! Improvement-loop attribution and report: registration, the verified Fleet
 //! thread-to-repository association, and the weekly report, against real
 //! PostgreSQL through the control plane's authorization.
 
@@ -27,6 +27,35 @@ async fn owned_machine(w: &World, who: &hearth_control::principal::Principal) ->
         .id
 }
 
+/// Seed the published Fleet rows for `thread` and bind it to `repo` as the
+/// team admin would. The admin needs view access to the thread's machine.
+async fn bind_fleet(w: &World, machine: Uuid, thread: Uuid, repo: Uuid) {
+    let client = w.db.connect().await;
+    client
+        .execute(
+            "INSERT INTO machine_grants (machine_id, user_id, role) VALUES ($1, $2, 'viewer')
+             ON CONFLICT (machine_id, user_id) DO NOTHING",
+            &[&machine, &w.dave.user_id().unwrap()],
+        )
+        .await
+        .unwrap();
+    drop(client);
+    common::published_fleet(
+        &w.db,
+        w.team.id,
+        machine,
+        w.dave.user_id().unwrap(),
+        thread,
+        "/repo",
+        "refs/heads/main",
+    )
+    .await;
+    w.control
+        .associate_thread_repo(&w.dave, "acme", thread, repo)
+        .await
+        .unwrap();
+}
+
 /// Insert a thread and one `tool.result` journal event with the given
 /// attribution, stepping the machine counter so the dense/machine-seq
 /// triggers accept it. `at` is a timestamptz literal.
@@ -42,14 +71,6 @@ async fn journal_tool_result(
     let client = w.db.connect().await;
     client
         .execute(
-            "INSERT INTO machine_event_counters (machine_id, seq) VALUES ($1, 1)
-             ON CONFLICT (machine_id) DO NOTHING",
-            &[&machine],
-        )
-        .await
-        .unwrap();
-    client
-        .execute(
             "INSERT INTO threads (id, team_id, machine_id, started_by, title, model, profile_digest, repo_id)
              VALUES ($1, $2, $3, $4, 't', 'model-a', 'p', $5)",
             &[&thread, &w.team.id, &machine, &w.dave.user_id().unwrap(), &repo],
@@ -57,15 +78,6 @@ async fn journal_tool_result(
         .await
         .unwrap();
     // turn.started (seq 1), then tool.result (seq 2).
-    let mseq: i64 = client
-        .query_one(
-            "SELECT seq FROM machine_event_counters WHERE machine_id = $1 FOR UPDATE",
-            &[&machine],
-        )
-        .await
-        .unwrap()
-        .get(0);
-    let mut machine_seq = mseq;
     for (seq, kind, payload) in [
         (1_i64, "turn.started", json!({})),
         (
@@ -77,6 +89,17 @@ async fn journal_tool_result(
             }),
         ),
     ] {
+        // The counter holds the last machine_seq used, as `insert_event` keeps it.
+        let machine_seq: i64 = client
+            .query_one(
+                "INSERT INTO machine_event_counters (machine_id, seq) VALUES ($1, 1)
+                 ON CONFLICT (machine_id) DO UPDATE SET seq = machine_event_counters.seq + 1
+                 RETURNING seq",
+                &[&machine],
+            )
+            .await
+            .unwrap()
+            .get(0);
         client
             .execute(
                 "INSERT INTO thread_events (thread_id, seq, at, actor_kind, actor_user, kind, payload, machine_id, machine_seq)
@@ -85,16 +108,6 @@ async fn journal_tool_result(
             )
             .await
             .unwrap();
-        if seq == 1 {
-            machine_seq += 1;
-            client
-                .execute(
-                    "UPDATE machine_event_counters SET seq = seq + 1 WHERE machine_id = $1",
-                    &[&machine],
-                )
-                .await
-                .unwrap();
-        }
     }
     thread
 }
@@ -158,7 +171,37 @@ async fn association_verifies_team_and_sets_the_thread() {
     )
     .await;
 
-    // A member cannot associate; an admin can.
+    // A team admin cannot turn a declaration into evidence for an ordinary
+    // thread, even if a database row already contains its label.
+    assert!(
+        w.control
+            .associate_thread_repo(&w.dave, "acme", thread, repo)
+            .await
+            .is_err(),
+        "an ordinary thread has no published Fleet evidence"
+    );
+    let client = w.db.connect().await;
+    let visible: Option<Uuid> = client
+        .query_one(
+            "SELECT repo_id FROM improvement_signal_observations WHERE thread_id = $1 AND signal_kind = 'tool.result'",
+            &[&thread],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(visible, None, "unverified labels never attribute signals");
+    common::published_fleet(
+        &w.db,
+        w.team.id,
+        machine,
+        w.dave.user_id().unwrap(),
+        thread,
+        "/repo",
+        "refs/heads/main",
+    )
+    .await;
+
+    // A member cannot associate; an admin can when Fleet evidence exists.
     assert!(
         w.control
             .associate_thread_repo(&w.alice, "acme", thread, repo)
@@ -169,7 +212,6 @@ async fn association_verifies_team_and_sets_the_thread() {
         .associate_thread_repo(&w.dave, "acme", thread, repo)
         .await
         .unwrap();
-    let client = w.db.connect().await;
     let got: Option<Uuid> = client
         .query_one("SELECT repo_id FROM threads WHERE id = $1", &[&thread])
         .await
@@ -184,6 +226,15 @@ async fn association_verifies_team_and_sets_the_thread() {
         .await
         .expect("association must be journaled with the update");
     assert_eq!(event.get::<_, String>(0), repo.to_string());
+    let visible: Option<Uuid> = client
+        .query_one(
+            "SELECT repo_id FROM improvement_signal_observations WHERE thread_id = $1 AND signal_kind = 'tool.result'",
+            &[&thread],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(visible, Some(repo), "a verified association attributes");
 
     // A repository that is not this team's is refused.
     assert!(
@@ -193,6 +244,157 @@ async fn association_verifies_team_and_sets_the_thread() {
             .is_err(),
         "an unknown repository must not associate"
     );
+}
+
+#[tokio::test]
+async fn fleet_association_rejects_mismatched_identity_and_reassignment() {
+    let w = World::new().await;
+    let mut ids = Vec::new();
+    for key in ["first", "second"] {
+        let made = w
+            .control
+            .register_repo(&w.dave, "acme", key, "refs/heads/main")
+            .await
+            .unwrap();
+        ids.push(made["id"].as_str().unwrap().parse::<Uuid>().unwrap());
+    }
+    let (first, second) = (ids[0], ids[1]);
+    let machine = owned_machine(&w, &w.dave).await;
+    let user = w.dave.user_id().unwrap();
+    let pending = journal_tool_result(
+        &w,
+        machine,
+        first,
+        "Timeout",
+        "binding",
+        "2026-10-01T00:00:00Z",
+    )
+    .await;
+    common::unpublished_fleet(
+        &w.db,
+        w.team.id,
+        machine,
+        user,
+        pending,
+        "/repo",
+        "refs/heads/main",
+    )
+    .await;
+    assert!(
+        w.control
+            .associate_thread_repo(&w.dave, "acme", pending, first)
+            .await
+            .is_err(),
+        "a verified but unpublished candidate is not attribution evidence"
+    );
+    let malformed = journal_tool_result(
+        &w,
+        machine,
+        first,
+        "Timeout",
+        "binding",
+        "2026-10-01T00:00:00Z",
+    )
+    .await;
+    common::malformed_fleet(
+        &w.db,
+        w.team.id,
+        machine,
+        user,
+        malformed,
+        "/repo",
+        "refs/heads/main",
+    )
+    .await;
+    assert!(
+        w.control
+            .associate_thread_repo(&w.dave, "acme", malformed, first)
+            .await
+            .is_err(),
+        "published rows with mismatched receipt digests are not evidence"
+    );
+    let c = w.db.connect().await;
+    let value: Option<Uuid> = c
+        .query_one(
+            "SELECT repo_id FROM improvement_signal_observations WHERE thread_id=$1 AND signal_kind='tool.result'",
+            &[&malformed],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(
+        value, None,
+        "malformed published evidence must not attribute existing events"
+    );
+    drop(c);
+    let worker = journal_tool_result(
+        &w,
+        machine,
+        first,
+        "Timeout",
+        "binding",
+        "2026-10-01T00:00:00Z",
+    )
+    .await;
+    common::published_fleet(
+        &w.db,
+        w.team.id,
+        machine,
+        user,
+        worker,
+        "/repo",
+        "refs/heads/main",
+    )
+    .await;
+    w.control
+        .associate_thread_repo(&w.dave, "acme", worker, first)
+        .await
+        .unwrap();
+    assert!(
+        w.control
+            .associate_thread_repo(&w.dave, "acme", worker, second)
+            .await
+            .is_err(),
+        "a verified thread cannot be rebound"
+    );
+    let c = w.db.connect().await;
+    assert_eq!(
+        c.query_one(
+            "SELECT fleet_run_id FROM improvement_repositories WHERE id=$1",
+            &[&second]
+        )
+        .await
+        .unwrap()
+        .get::<_, Option<Uuid>>(0),
+        None,
+        "failed rebind must roll back the anchor"
+    );
+    drop(c);
+
+    let other_machine = owned_machine(&w, &w.dave).await;
+    for (machine_id, path, target) in [
+        (machine, "/different-repo", "refs/heads/main"),
+        (other_machine, "/repo", "refs/heads/main"),
+        (machine, "/repo", "refs/heads/other"),
+    ] {
+        let other = journal_tool_result(
+            &w,
+            machine_id,
+            first,
+            "Timeout",
+            "binding",
+            "2026-10-01T00:00:00Z",
+        )
+        .await;
+        common::published_fleet(&w.db, w.team.id, machine_id, user, other, path, target).await;
+        assert!(
+            w.control
+                .associate_thread_repo(&w.dave, "acme", other, first)
+                .await
+                .is_err(),
+            "different machine, configured path or target must not bind"
+        );
+    }
 }
 
 #[tokio::test]
@@ -206,7 +408,7 @@ async fn weekly_report_returns_attributed_signals() {
     let repo: Uuid = made["id"].as_str().unwrap().parse().unwrap();
 
     let machine = owned_machine(&w, &w.alice).await;
-    journal_tool_result(
+    let verified = journal_tool_result(
         &w,
         machine,
         repo,
@@ -215,9 +417,13 @@ async fn weekly_report_returns_attributed_signals() {
         "2026-10-01T00:00:00Z",
     )
     .await;
+    bind_fleet(&w, machine, verified, repo).await;
+    let machine2 = owned_machine(&w, &w.alice).await;
+    // Another machine's thread is not bound: one label anchors one machine,
+    // path and ref. An abort is not an error either way.
     journal_tool_result(
         &w,
-        Uuid::new_v4(),
+        machine2,
         repo,
         "UserAborted",
         "binding-a",
@@ -260,15 +466,27 @@ async fn weekly_report_omits_redacted_journal_evidence() {
         .await
         .unwrap();
     let repo: Uuid = made["id"].as_str().unwrap().parse().unwrap();
+    let machine = owned_machine(&w, &w.alice).await;
     let thread = journal_tool_result(
         &w,
-        owned_machine(&w, &w.alice).await,
+        machine,
         repo,
         "InvalidArguments",
         "binding-a",
         "2026-10-01T00:00:00Z",
     )
     .await;
+    bind_fleet(&w, machine, thread, repo).await;
+    let visible = w
+        .control
+        .weekly_report(&w.alice, "acme", repo, "2026-10-05T00:00:00Z")
+        .await
+        .unwrap();
+    assert_eq!(
+        visible["baseline"].as_array().unwrap().len(),
+        1,
+        "the verified event is reported before redaction: {visible}"
+    );
     let client = w.db.connect().await;
     client
         .execute(
@@ -321,7 +539,7 @@ async fn weekly_report_excludes_threads_without_machine_access() {
         )
         .await
         .unwrap();
-    journal_tool_result(
+    let thread = journal_tool_result(
         &w,
         machine.id,
         repo,
@@ -330,6 +548,7 @@ async fn weekly_report_excludes_threads_without_machine_access() {
         "2026-10-01T00:00:00Z",
     )
     .await;
+    bind_fleet(&w, machine.id, thread, repo).await;
     let permitted = w
         .control
         .weekly_report(&w.alice, "acme", repo, "2026-10-05T00:00:00Z")

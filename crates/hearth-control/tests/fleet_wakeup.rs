@@ -417,6 +417,32 @@ fn autonomous_turn_is_projected_with_system_origin_and_its_response() {
     assert_eq!(projection.no_ops, 0);
 }
 
+#[test]
+fn a_message_only_a_person_wrote_is_projected_with_user_origin() {
+    use hearth_control::ahp_host::project::Projector;
+    use hearth_control::threads::StoredEvent;
+    let origin_of = |actor_kind: &str| {
+        let mut projection = Projector::empty(Uuid::new_v4(), "Child", 1, "/project").unwrap();
+        let action = projection
+            .apply(&StoredEvent {
+                seq: 1,
+                machine_seq: 1,
+                at_unix: 1,
+                actor_kind: actor_kind.into(),
+                actor_user: Some(Uuid::new_v4()),
+                kind: "user.message".into(),
+                payload: json!({"text": "count again"}),
+            })
+            .unwrap()
+            .into_iter()
+            .next()
+            .unwrap();
+        serde_json::to_value(action.action).unwrap()["message"]["origin"]["kind"].clone()
+    };
+    assert_eq!(origin_of("user"), "user");
+    assert_eq!(origin_of("agent"), "systemNotification");
+}
+
 #[tokio::test]
 async fn a_cancelled_fleet_cannot_wake_its_coordinator() {
     let f = Fixture::new(vec![

@@ -456,6 +456,11 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("../migrations/0086_app_ingest.sql"),
     },
     Migration {
+        version: 87,
+        name: "improvement_fleet_attribution",
+        sql: include_str!("../migrations/0087_improvement_fleet_attribution.sql"),
+    },
+    Migration {
         version: 89,
         name: "egress_requests",
         sql: include_str!("../migrations/0089_egress_requests.sql"),
@@ -494,6 +499,21 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 96,
         name: "worktree_landings",
         sql: include_str!("../migrations/0096_worktree_landings.sql"),
+    },
+    Migration {
+        version: 97,
+        name: "agent_journal_author",
+        sql: include_str!("../migrations/0097_agent_journal_author.sql"),
+    },
+    Migration {
+        version: 98,
+        name: "comparison_accounting",
+        sql: include_str!("../migrations/0098_comparison_accounting.sql"),
+    },
+    Migration {
+        version: 99,
+        name: "unpriced_usage_baseline",
+        sql: include_str!("../migrations/0099_unpriced_usage_baseline.sql"),
     },
 ];
 

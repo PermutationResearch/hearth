@@ -65,6 +65,21 @@ describe("timeline", () => {
     ]);
   });
 
+  it("keeps an agent's message apart from a person's", () => {
+    seq = 0;
+    const person = { ...ev("user.message", { text: "count" }), actor_kind: "user" as const, actor_user: "u1" };
+    const agent = {
+      ...ev("user.message", { text: "count again", by_thread: "parent-1" }),
+      actor_kind: "agent" as const,
+      actor_user: "u1",
+    };
+    const users = timeline([person, agent]).filter((item) => item.kind === "user");
+    expect(users.map((item) => (item.kind === "user" ? item.byThread : "not a message"))).toEqual([
+      undefined,
+      "parent-1",
+    ]);
+  });
+
   it("follows each call from the model's request to its result", () => {
     seq = 0;
     const items = timeline([

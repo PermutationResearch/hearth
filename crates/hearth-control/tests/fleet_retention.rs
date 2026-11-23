@@ -659,7 +659,7 @@ async fn diagnostic_manifest_preserves_journal_pointer_without_copying_raw_logs_
         &[&f.scope.machine],
     ).await.unwrap().get(0);
     tx.execute(
-        "INSERT INTO thread_events(thread_id,seq,machine_id,machine_seq,actor_kind,kind,payload) VALUES($1,1,$2,$3,'agent','fixture.secret','{\"raw\":\"fixture-private-log\"}')",
+        "INSERT INTO thread_events(thread_id,seq,machine_id,machine_seq,actor_kind,kind,payload) VALUES($1,1,$2,$3,'system','fixture.secret','{\"raw\":\"fixture-private-log\"}')",
         &[&worker, &f.scope.machine, &machine_seq],
     ).await.unwrap();
     tx.commit().await.unwrap();

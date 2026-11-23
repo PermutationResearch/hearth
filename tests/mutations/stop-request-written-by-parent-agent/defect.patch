@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/agents.rs b/crates/hearth-control/src/threads/agents.rs
+--- a/crates/hearth-control/src/threads/agents.rs
++++ b/crates/hearth-control/src/threads/agents.rs
+@@ -241,7 +241,7 @@
+                 let event = insert_event_by(
+                     &tx,
+                     child.id,
+-                    thread.as_agent(),
++                    Author::Person(thread.started_by),
+                     "turn.cancel_requested",
+                     json!({}),
+                 )

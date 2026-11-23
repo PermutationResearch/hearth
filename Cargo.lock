@@ -1448,6 +1448,7 @@ dependencies = [
  "hearth-guest-session",
  "hearth-hashline",
  "hearth-host",
+ "hearth-mcp-http",
  "hearth-optchat",
  "hearth-pact",
  "hearth-provider-registry",
@@ -1540,6 +1541,20 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+]
+
+[[package]]
+name = "hearth-mcp-http"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "hearth-agent-tools",
+ "reqwest",
+ "rustls",
+ "serde_json",
+ "thiserror 1.0.69",
+ "tokio",
+ "url",
 ]
 
 [[package]]

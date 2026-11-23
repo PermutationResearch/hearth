@@ -5,6 +5,67 @@ use hearth_control::db::{MIGRATIONS, Migration, migrate, migrate_with};
 use uuid::Uuid;
 
 #[tokio::test]
+async fn comparison_migration_preserves_existing_gateway_budgets() {
+    let before: Vec<Migration> = MIGRATIONS
+        .iter()
+        .filter(|m| m.version < 98)
+        .map(|m| Migration {
+            version: m.version,
+            name: m.name,
+            sql: m.sql,
+        })
+        .collect();
+    let db = TestDb::with_migrations(&before).await;
+    let mut client = db.connect().await;
+    let team = Uuid::new_v4();
+    client
+        .execute(
+            "INSERT INTO teams(id,slug,name) VALUES($1,'comparison-upgrade','Comparison upgrade')",
+            &[&team],
+        )
+        .await
+        .unwrap();
+    client
+        .execute(
+            "INSERT INTO gateway_budgets(team_id,person_id,limit_micros) VALUES($1,NULL,12345)",
+            &[&team],
+        )
+        .await
+        .unwrap();
+    assert_eq!(migrate(&mut client).await.unwrap(), vec![98, 99]);
+    let limit: i64 = client
+        .query_one(
+            "SELECT limit_micros FROM gateway_budgets WHERE team_id=$1 AND person_id IS NULL",
+            &[&team],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(limit, 12345);
+    let baselines: i64 = client
+        .query_one("SELECT count(*) FROM gateway_unpriced_baselines", &[])
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(
+        baselines, 0,
+        "migration must not establish a baseline without owner consent"
+    );
+    let exists: bool = client
+        .query_one(
+            "SELECT to_regclass('comparison_reservations') IS NOT NULL",
+            &[],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert!(
+        exists,
+        "comparison reservation table must exist after upgrade"
+    );
+}
+
+#[tokio::test]
 async fn migrating_twice_changes_nothing() {
     let db = TestDb::new().await;
     let mut client = db.connect().await;

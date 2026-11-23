@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/mod.rs b/crates/hearth-control/src/threads/mod.rs
+--- a/crates/hearth-control/src/threads/mod.rs
++++ b/crates/hearth-control/src/threads/mod.rs
+@@ -2399,7 +2399,7 @@
+         }
+         self.start_turn(
+             id,
+-            who.into(),
++            Author::Agent { person: who.user_id().unwrap(), thread: id },
+             text,
+             turn_id,
+             audit_thread.map(|t| (who, t)),
