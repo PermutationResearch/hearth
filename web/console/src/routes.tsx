@@ -9,6 +9,8 @@ import { MachineDetail } from "./pages/MachineDetail";
 import { MachineTasks } from "./pages/MachineTasks";
 import { MachineThreads } from "./pages/MachineThreads";
 import { MachinesList } from "./pages/MachinesList";
+import { DecidePage } from "./pages/DecidePage";
+import { HeartboxReviewPage } from "./pages/HeartboxReviewPage";
 import { NotFound } from "./pages/NotFound";
 import { MyNotes, TeamNotes } from "./pages/Notes";
 import { TeamSkills } from "./pages/Skills";
@@ -64,6 +66,8 @@ export const routes: RouteObject[] = [
         ),
       },
       { path: "threads/:id", element: <ThreadView /> },
+      { path: "decide/:token", element: <DecidePage /> },
+      { path: "heartboxes/:session/reviews/:review", element: <HeartboxReviewPage /> },
       { path: "chat", element: <Chat /> },
       { path: "chat/:id", element: <ThreadView /> },
       { path: "usage", element: <UsagePage /> },

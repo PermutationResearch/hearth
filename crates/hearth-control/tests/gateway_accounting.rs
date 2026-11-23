@@ -183,6 +183,7 @@ impl Fixture {
         Principal::User {
             id: self.person,
             instance_admin: false,
+            via: hearth_control::principal::Via::Internal,
         }
     }
     async fn scope(&self) -> AccountingScope {

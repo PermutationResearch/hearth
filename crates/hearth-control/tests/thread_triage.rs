@@ -580,6 +580,7 @@ async fn a_real_turn_finishes_while_triage_is_unavailable_and_is_scanned_later()
         app,
         router,
         keys,
+        ..
     } = h;
     drop(router);
     drop(app);

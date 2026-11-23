@@ -44,6 +44,7 @@ impl Fixture {
         let who = Principal::User {
             id: row.get(0),
             instance_admin: false,
+            via: hearth_control::principal::Via::Internal,
         };
         let scope = Scope {
             team: row.get(1),

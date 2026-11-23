@@ -1,0 +1,12 @@
+--- a/crates/hearth-control/src/threads/mod.rs
++++ b/crates/hearth-control/src/threads/mod.rs
+@@ -1679,9 +1679,6 @@
+         let thread = thread.expect("at least one setting was requested");
+         if let Some(mode) = mode {
+             check_mode(mode)?;
+-            if mode == "auto" && thread.mode != "auto" {
+-                who.require_recent_sign_in("Switching a thread to auto")?;
+-            }
+         }
+         if budget.flatten().is_some_and(|value| value <= 0) {
+             return Err(Error::Invalid("token_budget must be positive".into()));

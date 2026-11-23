@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Guard: e2e browser sends the csrf header (scripts/lib/e2e.sh)
+# Needs no VM, Postgres or privilege: a stub stands in for the control plane.
+set -uo pipefail
+python3 scripts/test_e2e_browser.py BrowserHelper.test_each_command_makes_the_request_the_console_would 2>&1

@@ -1549,6 +1549,7 @@ impl Threads {
         let who = Principal::User {
             id: run.started_by,
             instance_admin: false,
+            via: crate::principal::Via::Internal,
         };
         let mut rebuilt: HashMap<i64, (Thread, Rebuilt)> = HashMap::new();
         let mut made = 0;

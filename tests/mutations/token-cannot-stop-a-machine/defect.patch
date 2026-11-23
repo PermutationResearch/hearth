@@ -1,0 +1,10 @@
+--- a/crates/hearth-control/src/service.rs
++++ b/crates/hearth-control/src/service.rs
+@@ -1638,7 +1638,6 @@
+     }
+ 
+     pub async fn stop_machine(&self, who: &Principal, team: &str, name: &str) -> Result<Machine> {
+-        who.require_browser("Stopping a machine")?;
+         let (machine, host, target) = self.machine_for(who, team, name, Action::Stop).await?;
+         self.stop_admitted_machine(who, &machine, &host, target, json!({}))
+             .await

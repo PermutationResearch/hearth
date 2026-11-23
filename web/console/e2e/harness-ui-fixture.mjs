@@ -5,7 +5,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 const base = process.env.HEARTH_UI_SMOKE_URL ?? 'http://127.0.0.1:5197';
 const out = process.env.HEARTH_UI_SMOKE_OUT ?? '/private/tmp/hearth-universal-ui-smoke';
 const browser = await chromium.launch({ executablePath: process.env.HEARTH_CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true });
-import { thread, machine, me, events } from './harness-fixture-data.mjs';
+import { thread, machine, me, events, openSessionPanel } from './harness-fixture-data.mjs';
 const results = [];
 await mkdir(out, { recursive: true });
 try {
@@ -39,9 +39,9 @@ try {
       const composer = page.getByRole('textbox', { name: 'Message', exact: true });
       await expect(composer).toBeVisible();
       await composer.fill('Keep this draft across layouts');
-      await page.getByRole('button', { name: 'Appearance', exact: true }).click();
       for (const profile of ['hearth', 'chatgpt-style', 'claude-style', 'workbench']) {
-        const picker = page.getByRole('combobox', { name: 'Interface', exact: true });
+        const appearance = await openSessionPanel(page, 'appearance');
+        const picker = appearance.getByRole('combobox', { name: 'Interface', exact: true });
         await expect(picker).toBeEnabled();
         await picker.selectOption(profile);
         await expect(page.locator(`[data-interface="${profile}"]`)).toBeVisible();
@@ -60,7 +60,9 @@ try {
         await expect(page.getByRole('region', { name: 'Hearth session controls' })).toBeVisible();
         const controls = page.getByRole('region', { name: 'Hearth session controls' });
         expect((await controls.boundingBox()).height, `${name}/${profile} compact controls height`).toBeLessThanOrEqual(64);
-        await expect(page.getByRole('button', { name: 'Wallet', exact: true })).toBeVisible();
+        const wallet = await openSessionPanel(page, 'wallet');
+        await expect(wallet).toBeVisible();
+        await wallet.getByRole('button', { name: 'Close wallet panel', exact: true }).click();
         await expect(page.getByRole('button', { name: 'Payments', exact: true })).not.toBeVisible();
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         expect(overflow, `${name}/${profile} sideways overflow`).toBeLessThanOrEqual(1);

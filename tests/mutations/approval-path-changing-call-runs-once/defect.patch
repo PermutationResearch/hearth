@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-approval/src/replay.rs b/crates/hearth-approval/src/replay.rs
+--- a/crates/hearth-approval/src/replay.rs
++++ b/crates/hearth-approval/src/replay.rs
+@@ -73,7 +73,7 @@
+ /// [`interrupted`], for a class already read from the journal.
+ pub(crate) fn interrupted_as(recorded: Replay, now: Option<Replay>, replayed: i64) -> Interrupted {
+     match (recorded, now) {
+-        (Replay::Safe, Some(Replay::Safe)) if replayed < MAX_REPLAYS => {
++        (_, Some(Replay::Safe)) if replayed < MAX_REPLAYS => {
+             Interrupted::RunAgain(Attempt(replayed + 1))
+         }
+         (Replay::Safe, Some(Replay::Safe)) => Interrupted::GiveUp,

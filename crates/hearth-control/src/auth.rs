@@ -21,7 +21,7 @@ use uuid::Uuid;
 use crate::config::AdminRef;
 use crate::db::GenericClient;
 use crate::oidc::{Identity, Oidc};
-use crate::principal::Principal;
+use crate::principal::{Principal, Via};
 use crate::secret::{constant_time_eq, is_pkce_value, pkce_challenge, random_token, sha256_hex};
 use crate::{Error, Result};
 
@@ -83,6 +83,9 @@ pub struct Me {
     pub instance_admin: bool,
     /// The identity provider the person signed in through.
     pub issuer: String,
+    /// How this request reached us: what a token may not decide.
+    #[serde(skip)]
+    pub via: Via,
 }
 
 impl<P: IdentityProvider> Auth<P> {
@@ -313,7 +316,8 @@ impl<P: IdentityProvider> Auth<P> {
         let client = self.pool.get().await?;
         let row = client
             .query_opt(
-                "SELECT u.id, CASE WHEN u.email_verified THEN u.email END, u.display_name, u.oidc_issuer, u.oidc_subject
+                "SELECT u.id, CASE WHEN u.email_verified THEN u.email END, u.display_name, u.oidc_issuer, u.oidc_subject,
+                        extract(epoch FROM clock_timestamp() - s.created_at)::bigint
                  FROM sessions s JOIN users u ON u.id = s.user_id
                  WHERE s.token_sha256 = $1 AND s.kind = $2
                    AND s.revoked_at IS NULL AND s.expires_at > clock_timestamp()",
@@ -329,6 +333,12 @@ impl<P: IdentityProvider> Auth<P> {
             instance_admin: issuer.trim_end_matches('/') == self.issuer
                 && self.admins.iter().any(|a| a.subject == subject),
             issuer,
+            via: match kind {
+                SessionKind::Cli => Via::Token,
+                SessionKind::Web => Via::Browser {
+                    session_age_secs: row.get(5),
+                },
+            },
         })
     }
 
@@ -387,6 +397,7 @@ impl<P: IdentityProvider> Auth<P> {
             id,
             instance_admin: issuer.trim_end_matches('/') == self.issuer
                 && self.admins.iter().any(|a| a.subject == subject),
+            via: crate::principal::Via::Internal,
         }
     }
 
@@ -467,6 +478,7 @@ impl<P: IdentityProvider> Auth<P> {
                 actor: &Principal::User {
                     id: user,
                     instance_admin: false,
+                    via: crate::principal::Via::Internal,
                 },
                 action: "session.revoke",
                 outcome: crate::audit::Outcome::Ok,
@@ -558,6 +570,7 @@ impl Me {
         Principal::User {
             id: self.id,
             instance_admin: self.instance_admin,
+            via: self.via,
         }
     }
 }

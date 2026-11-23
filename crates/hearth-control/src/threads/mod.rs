@@ -61,6 +61,7 @@ mod calls;
 mod changes;
 mod compaction;
 mod configuration;
+mod decision_links;
 mod eval;
 mod evals;
 mod evaluation_grants;
@@ -81,6 +82,7 @@ mod person_commands;
 mod previews;
 mod progress;
 mod providers;
+pub use decision_links::DecisionKind;
 mod questions;
 mod recovery;
 mod redaction;
@@ -174,6 +176,8 @@ const VERIFY_TIMEOUT: Duration = Duration::from_secs(600);
 const MEMORY_TOOL_CHARS: usize = 2000;
 const RECONCILIATION: &str = "Remote effects require reconciliation before continuing. Inspect the machine's state before starting another turn.";
 const UNCERTAIN: &str = "The control plane stopped while this call was running, so its result is \
+unknown and it was not run again. Check the machine's state before relying on it.";
+const RUN_ENDED: &str = "This turn ended before this call's result was recorded, so its result is \
 unknown and it was not run again. Check the machine's state before relying on it.";
 const REPLAY_LIMIT: &str = "The control plane stopped while this call was running, and again each \
 time it was run again, so it was not run again. It only reads, so nothing needs reconciling.";
@@ -382,6 +386,7 @@ impl Thread {
         Principal::User {
             id: self.started_by,
             instance_admin: false,
+            via: crate::principal::Via::Internal,
         }
     }
 
@@ -1060,6 +1065,10 @@ impl Threads {
         origin: Origin,
         provider: Option<&str>,
     ) -> Result<Thread> {
+        let new = NewThread {
+            mode: who.mode_for_token(new.mode)?,
+            ..new
+        };
         let user = who
             .user_id()
             .ok_or_else(|| Error::Denied("only people start threads".into()))?;
@@ -1673,6 +1682,9 @@ impl Threads {
         let thread = thread.expect("at least one setting was requested");
         if let Some(mode) = mode {
             check_mode(mode)?;
+            if mode == "auto" && thread.mode != "auto" {
+                who.require_recent_sign_in("Switching a thread to auto")?;
+            }
         }
         if budget.flatten().is_some_and(|value| value <= 0) {
             return Err(Error::Invalid("token_budget must be positive".into()));
@@ -1757,6 +1769,9 @@ impl Threads {
         call_id: &str,
         approve: bool,
     ) -> Result<()> {
+        if approve {
+            who.require_browser("Approving a tool call")?;
+        }
         let action = if approve {
             Action::ApproveTool
         } else {
@@ -1783,11 +1798,14 @@ impl Threads {
             .ok_or_else(|| Error::NotFound(format!("no tool call {call_id} in this thread")))?;
         let call_state: String = call.get(0);
         let tool: String = call.get(1);
-        if call_state != "pending_approval" || state != "waiting_approval" {
-            return Err(Error::Conflict(format!(
-                "tool call {call_id} is not waiting for a decision (it is {call_state})"
-            )));
-        }
+        let pending = match calls::pending(call_id, &call_state) {
+            Some(pending) if state == "waiting_approval" => pending,
+            _ => {
+                return Err(Error::Conflict(format!(
+                    "tool call {call_id} is not waiting for a decision (it is {call_state})"
+                )));
+            }
+        };
         // A question is answered (Threads::answer) or declined, never approved:
         // an approved `ask` would run with nothing to return.
         if approve && tool == "ask" {
@@ -1795,13 +1813,13 @@ impl Threads {
                 "tool call {call_id} is a question; answer it or decline it"
             )));
         }
-        let decided = if approve { "approved" } else { "denied" };
-        tx.execute(
-            "UPDATE thread_tool_calls SET state = $3, decided_by = $4, decided_at = clock_timestamp()
-              WHERE thread_id = $1 AND call_id = $2",
-            &[&id, &call_id, &decided, &user],
-        )
-        .await?;
+        // The decision is one step of the call, by this person. An approved
+        // call starts when the run picks it up again (`execute`).
+        if approve {
+            calls::record(&tx, id, call_id, pending.approve(), Some(user)).await?;
+        } else {
+            calls::record(&tx, id, call_id, pending.deny(), Some(user)).await?;
+        }
         let mut events = vec![
             insert_event(
                 &tx,
@@ -1812,7 +1830,7 @@ impl Threads {
                 } else {
                     "tool.denied"
                 },
-                json!({"call_id": call_id, "tool": tool}),
+                json!({"call_id": call_id, "tool": tool, "session": who.session_kind()}),
             )
             .await?,
         ];

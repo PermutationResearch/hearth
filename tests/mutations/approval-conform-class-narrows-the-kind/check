@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Guard: an outside call started on a policy, never held, fails: tool.started names its class
+# Patches the trace check, not Hearth's code. Runs one known journal through
+# scripts/approval-conform.sh (TLC on the Mac, no VM).
+set -uo pipefail
+out=$(bash scripts/approval-conform.sh docs/formal/traces/bad-outside-call-on-a-policy.json 2>&1)
+status=$?
+printf '%s\n' "$out"
+((status == 1)) || { echo "check: bad-outside-call-on-a-policy.json was not rejected (exit $status)" >&2; exit 1; }

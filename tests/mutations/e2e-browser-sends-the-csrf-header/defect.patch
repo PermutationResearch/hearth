@@ -1,0 +1,11 @@
+--- a/scripts/lib/e2e.sh
++++ b/scripts/lib/e2e.sh
+@@ -468,7 +468,7 @@
+   for attempt in 1 2; do
+     [ -s "$xdg/browser-csrf" ] || e2e_browser_login "$xdg" || return 1
+     code=$(curl -sS -o "$xdg/browser-reply" -w '%{http_code}' -X "$method" -b "$xdg/browser-cookies" \
+-      -H "Origin: $E2E_SERVER" -H "X-Hearth-CSRF: $(cat "$xdg/browser-csrf")" \
++      -H "Origin: $E2E_SERVER" \
+       ${data[@]+"${data[@]}"} "$E2E_SERVER$path") || return 1
+     printf '%s' "$code" > "$xdg/browser-status"
+     # The console sends a person to sign in again for these, and they retry.

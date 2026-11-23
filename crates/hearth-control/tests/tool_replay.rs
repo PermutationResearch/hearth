@@ -110,16 +110,24 @@ fn a_tool_that_changes_something_never_runs_again_whatever_it_declares() {
     assert_eq!(outside.replay_on_restart(), Replay::Never);
 }
 
+/// Which replay recovery decided on, when it decided to run the call again.
+fn replay_number(decided: Interrupted) -> Option<i64> {
+    match decided {
+        Interrupted::RunAgain(attempt) => Some(attempt.number()),
+        _ => None,
+    }
+}
+
 #[test]
 fn a_safe_call_runs_again_up_to_the_limit_then_is_given_up() {
     let safe = Some(Replay::Safe);
     assert_eq!(
-        tools::interrupted(Some("safe"), safe, 0),
-        Interrupted::RunAgain(1)
+        replay_number(tools::interrupted(Some("safe"), safe, 0)),
+        Some(1)
     );
     assert_eq!(
-        tools::interrupted(Some("safe"), safe, MAX_REPLAYS - 1),
-        Interrupted::RunAgain(MAX_REPLAYS)
+        replay_number(tools::interrupted(Some("safe"), safe, MAX_REPLAYS - 1)),
+        Some(MAX_REPLAYS)
     );
     assert_eq!(
         tools::interrupted(Some("safe"), safe, MAX_REPLAYS),

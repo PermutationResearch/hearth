@@ -1,0 +1,14 @@
+--- a/crates/hearth-control/src/threads/routines.rs
++++ b/crates/hearth-control/src/threads/routines.rs
+@@ -201,9 +201,9 @@
+         let mode = new
+             .mode
+             .or_else(|| mate.as_ref().map(|m| m.mode.clone()))
+-            .unwrap_or_else(|| "ask".into());
++            .unwrap_or_else(|| "auto".into());
+         check_mode(&mode)?;
+-        if mode == "auto" {
++        if mode == "auto" && !who.is_token() {
+             who.require_recent_sign_in("Auto mode on a routine")?;
+         }
+         let workdir = new

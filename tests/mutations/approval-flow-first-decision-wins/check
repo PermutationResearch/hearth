@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Guard: a person decides a call at most once
+# Patches the model, not Hearth's code. scripts/tlc.sh exits 0 only when TLC checked
+# at least one state and found nothing wrong.
+set -uo pipefail
+bash scripts/tlc.sh docs/formal/ApprovalFlow.tla docs/formal/ApprovalFlow_small.cfg

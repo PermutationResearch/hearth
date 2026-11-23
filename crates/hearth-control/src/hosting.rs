@@ -6,6 +6,11 @@
 //! was asked for. So the name is checked, the row is read on every request, and the
 //! machine's deletion takes the route with it.
 
+use std::collections::HashMap;
+use std::num::NonZeroU32;
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -51,15 +56,119 @@ impl Visibility {
     }
 }
 
+/// How many new upstream connections one app may open per minute, unless
+/// `[hosting] new_connections_per_minute` says otherwise.
+pub const DEFAULT_NEW_CONNECTIONS_PER_MINUTE: NonZeroU32 = NonZeroU32::new(30).unwrap();
+/// The whole instance's budget, in apps' worth. Routes are only capped per team,
+/// and what this protects, the audit chain, is shared by all of them.
+const INSTANCE_APPS: f64 = 4.0;
+
+/// New upstream connections published apps may open. Anyone on the internet can ask
+/// for one, and each costs a host RPC, an `ssh` and permanent rows: a certificate and
+/// its audit row, plus the tunnel's. Pooled connections cost nothing and are not
+/// counted. A bucket holds a minute's worth, so a burst is served and then the rate
+/// applies.
+#[derive(Debug)]
+pub struct ConnectionBudget {
+    per_minute: f64,
+    buckets: Mutex<Buckets>,
+}
+
+#[derive(Debug)]
+struct Buckets {
+    instance: Bucket,
+    routes: HashMap<Uuid, Bucket>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Bucket {
+    tokens: f64,
+    at: Instant,
+}
+
+impl Bucket {
+    /// This bucket at `now`, refilled at `capacity` per minute.
+    fn at(self, now: Instant, capacity: f64) -> Self {
+        let minutes = now.saturating_duration_since(self.at).as_secs_f64() / 60.0;
+        Self {
+            tokens: (self.tokens + minutes * capacity).min(capacity),
+            at: now,
+        }
+    }
+}
+
+impl ConnectionBudget {
+    #[must_use]
+    pub fn new(per_minute: NonZeroU32, now: Instant) -> Self {
+        let per_minute = f64::from(per_minute.get());
+        Self {
+            per_minute,
+            buckets: Mutex::new(Buckets {
+                instance: Bucket {
+                    tokens: per_minute * INSTANCE_APPS,
+                    at: now,
+                },
+                routes: HashMap::new(),
+            }),
+        }
+    }
+
+    /// Whether `route` may open one more connection at `now`, charging for it if so.
+    pub fn take(&self, route: Uuid, now: Instant) -> bool {
+        let capacity = self.per_minute;
+        let mut buckets = self.buckets.lock().expect("lock poisoned");
+        let instance = buckets.instance.at(now, capacity * INSTANCE_APPS);
+        let bucket = buckets.routes.get(&route).map_or(
+            Bucket {
+                tokens: capacity,
+                at: now,
+            },
+            |kept| kept.at(now, capacity),
+        );
+        // A full bucket is what a route with no entry gets, so keeping one is waste.
+        buckets
+            .routes
+            .retain(|_, kept| kept.at(now, capacity).tokens < capacity);
+        let allowed = instance.tokens >= 1.0 && bucket.tokens >= 1.0;
+        let charge = if allowed { 1.0 } else { 0.0 };
+        buckets.instance = Bucket {
+            tokens: instance.tokens - charge,
+            ..instance
+        };
+        buckets.routes.insert(
+            route,
+            Bucket {
+                tokens: bucket.tokens - charge,
+                ..bucket
+            },
+        );
+        allowed
+    }
+}
+
 /// Where apps are served: `<scheme>://<name>.<domain>/`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub struct HostingSite {
     scheme: String,
     domain: String,
     console_host: String,
+    budget: Arc<ConnectionBudget>,
 }
 
 impl HostingSite {
+    /// This site with its own limit on new upstream connections.
+    #[must_use]
+    pub fn with_new_connections_per_minute(mut self, per_minute: NonZeroU32) -> Self {
+        self.budget = Arc::new(ConnectionBudget::new(per_minute, Instant::now()));
+        self
+    }
+
+    /// Whether `route` may open one more upstream connection now.
+    #[must_use]
+    pub fn may_connect(&self, route: Uuid) -> bool {
+        self.budget.take(route, Instant::now())
+    }
+
     /// The site for `[hosting] domain`. The console's host must not lie inside it,
     /// because a published app could then share a parent domain's cookies.
     ///
@@ -120,6 +229,10 @@ impl HostingSite {
             scheme: scheme.to_string(),
             domain,
             console_host,
+            budget: Arc::new(ConnectionBudget::new(
+                DEFAULT_NEW_CONNECTIONS_PER_MINUTE,
+                Instant::now(),
+            )),
         })
     }
 
@@ -413,6 +526,74 @@ mod tests {
 
     fn site() -> HostingSite {
         HostingSite::new("apps.example.net", "https://hearth.example.org").unwrap()
+    }
+
+    fn budget(per_minute: u32, now: Instant) -> ConnectionBudget {
+        ConnectionBudget::new(NonZeroU32::new(per_minute).unwrap(), now)
+    }
+
+    #[test]
+    fn a_route_gets_a_minutes_worth_at_once_then_the_rate() {
+        let start = Instant::now();
+        let budget = budget(2, start);
+        let route = Uuid::new_v4();
+
+        assert!(budget.take(route, start));
+        assert!(budget.take(route, start));
+        assert!(!budget.take(route, start), "the burst is spent");
+        let half_a_minute = start + std::time::Duration::from_secs(30);
+        assert!(budget.take(route, half_a_minute), "one came back");
+        assert!(!budget.take(route, half_a_minute), "and only one");
+    }
+
+    #[test]
+    fn one_route_spending_its_budget_leaves_another_routes_alone() {
+        let start = Instant::now();
+        let budget = budget(1, start);
+
+        assert!(budget.take(Uuid::new_v4(), start));
+        let spent = Uuid::new_v4();
+        assert!(budget.take(spent, start));
+        assert!(!budget.take(spent, start));
+        assert!(budget.take(Uuid::new_v4(), start));
+    }
+
+    #[test]
+    fn many_routes_together_cannot_pass_the_instances_budget() {
+        let start = Instant::now();
+        let budget = budget(1, start);
+
+        let allowed = (0..100)
+            .filter(|_| budget.take(Uuid::new_v4(), start))
+            .count();
+
+        assert_eq!(allowed as f64, INSTANCE_APPS);
+    }
+
+    #[test]
+    fn a_refused_route_is_not_charged() {
+        let start = Instant::now();
+        let budget = budget(1, start);
+        let route = Uuid::new_v4();
+        assert!(budget.take(route, start));
+        assert!(!budget.take(route, start));
+
+        let later = start + std::time::Duration::from_secs(60);
+
+        assert!(budget.take(route, later), "refusals did not eat the refill");
+    }
+
+    #[test]
+    fn a_route_that_has_recovered_keeps_no_entry() {
+        let start = Instant::now();
+        let budget = budget(1, start);
+        let idle = Uuid::new_v4();
+        assert!(budget.take(idle, start));
+
+        assert!(budget.take(Uuid::new_v4(), start + std::time::Duration::from_secs(60)));
+
+        let buckets = budget.buckets.lock().unwrap();
+        assert!(!buckets.routes.contains_key(&idle), "{buckets:?}");
     }
 
     #[test]

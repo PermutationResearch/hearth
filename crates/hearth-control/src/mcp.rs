@@ -24,6 +24,7 @@ use crate::authz::Action;
 use crate::hosting::{self, Visibility};
 use crate::hostrpc::HostRpc;
 use crate::http::{ApiError, App, principal};
+use crate::preview_proxy::may_mint_link;
 use crate::principal::Principal;
 use crate::terminal::{self, SessionKey};
 use crate::{Error, Result};
@@ -205,15 +206,18 @@ async fn facts<R: HostRpc + 'static, P: IdentityProvider + 'static>(
         state: shown.state,
         image: shown.image,
         last_checkpoint,
-        live_url: live_url(app, who, shown.id).await?,
+        live_url: live_url(app, who, team, machine, shown.id).await?,
     })
 }
 
 /// A short-lived capability for this person to a `link` app on this machine, if
-/// there is one. The secret is in this answer only (MC-3).
+/// there is one and they may have one: the card leaves it out for anyone else. The
+/// secret is in this answer only (MC-3).
 async fn live_url<R: HostRpc + 'static, P: IdentityProvider + 'static>(
     app: &Arc<App<R, P>>,
     who: &Principal,
+    team: &str,
+    machine_name: &str,
     machine: uuid::Uuid,
 ) -> Result<Option<String>> {
     let (Some(site), Some(person)) = (app.threads.hosting_site(), who.user_id()) else {
@@ -227,6 +231,12 @@ async fn live_url<R: HostRpc + 'static, P: IdentityProvider + 'static>(
     let base = site.url(&route.name);
     if route.visibility == Visibility::Public {
         return Ok(Some(base));
+    }
+    match may_mint_link(app, who, team, machine_name, route).await {
+        Ok(()) => {}
+        // Conflict: a quarantined machine, where the rest of the card still helps.
+        Err(Error::Denied(_) | Error::Conflict(_)) => return Ok(None),
+        Err(err) => return Err(err),
     }
     let secret = hosting::mint_link(&client, route.id, Some(person), LINK_MINUTES).await?;
     Ok(Some(format!("{base}?{}={secret}", hosting::LINK_PARAM)))

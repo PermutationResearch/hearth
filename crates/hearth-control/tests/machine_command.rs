@@ -5,10 +5,16 @@ use std::time::Duration;
 
 use hearth_control::Result;
 use hearth_control::sshexec::{Output, SshTarget};
-use hearth_control::tools::{MachineCommand, run_machine_tool};
+use hearth_control::tools::{MachineCommand, Permit, run_machine_tool};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use tokio::sync::watch;
+
+/// These tests run a tool directly, with no thread or call behind it: the
+/// test stands for the person, as a person's own command does.
+fn permit() -> Permit {
+    Permit::persons_own("test".to_owned())
+}
 
 struct Transport {
     replies: Mutex<VecDeque<Output>>,
@@ -58,6 +64,7 @@ async fn read_file_uses_the_admitted_transport_without_opening_an_ssh_connection
     }]);
     let (_send, mut cancel) = watch::channel(false);
     let outcome = run_machine_tool(
+        &permit(),
         &transport,
         &target(),
         "/workspace",
@@ -87,6 +94,7 @@ async fn write_file_preserves_binary_utf8_input_and_reports_the_transport_receip
     }]);
     let (_send, mut cancel) = watch::channel(false);
     let outcome = run_machine_tool(
+        &permit(),
         &transport,
         &target(),
         "/workspace",
@@ -112,6 +120,7 @@ async fn an_interrupted_transport_cannot_report_a_successful_write() {
     }]);
     let (_send, mut cancel) = watch::channel(false);
     let outcome = run_machine_tool(
+        &permit(),
         &transport,
         &target(),
         "/workspace",
@@ -156,6 +165,7 @@ async fn incomplete_helper_results_cannot_be_accepted_as_success() {
             }]);
             let (_send, mut cancel) = watch::channel(false);
             let outcome = run_machine_tool(
+                &permit(),
                 &transport,
                 &target(),
                 "/workspace",
@@ -199,8 +209,16 @@ async fn a_debug_session_finishes_by_killing_its_own_group() {
             ..Output::default()
         }]);
         let (_send, mut cancel) = watch::channel(false);
-        let outcome =
-            run_machine_tool(&transport, &target(), "/workspace", name, args, &mut cancel).await;
+        let outcome = run_machine_tool(
+            &permit(),
+            &transport,
+            &target(),
+            "/workspace",
+            name,
+            args,
+            &mut cancel,
+        )
+        .await;
         assert_eq!(
             !outcome.is_error, finished,
             "{name} ending with {status:?}: {}",
@@ -218,6 +236,7 @@ async fn successful_helper_result_is_accepted() {
     }]);
     let (_send, mut cancel) = watch::channel(false);
     let outcome = run_machine_tool(
+        &permit(),
         &transport,
         &target(),
         "/workspace",
@@ -238,6 +257,7 @@ async fn cancelled_debugger_reports_uncertain_effects() {
     }]);
     let (_send, mut cancel) = watch::channel(false);
     let outcome = run_machine_tool(
+        &permit(),
         &transport,
         &target(),
         "/workspace",
@@ -275,6 +295,7 @@ async fn rename_requires_reconciliation_when_a_successful_write_has_no_receipt()
     ]);
     let (_send, mut cancel) = watch::channel(false);
     let outcome = run_machine_tool(
+        &permit(),
         &transport,
         &target(),
         "/workspace",
@@ -303,6 +324,7 @@ async fn unverified_write_hashes_require_reconciliation() {
         }]);
         let (_send, mut cancel) = watch::channel(false);
         let outcome = run_machine_tool(
+            &permit(),
             &transport,
             &target(),
             "/workspace",

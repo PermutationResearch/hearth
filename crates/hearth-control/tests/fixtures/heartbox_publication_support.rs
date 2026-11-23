@@ -283,6 +283,7 @@ impl Fixture {
             keys,
             app,
             router,
+            ..
         } = self.h;
         drop(router);
         drop(app);

@@ -1,0 +1,11 @@
+--- a/crates/hearth-control/src/audit.rs
++++ b/crates/hearth-control/src/audit.rs
+@@ -48,7 +48,7 @@
+     };
+     let mut detail = event.detail;
+     if let (Some(session), Some(fields)) = (event.actor.session_kind(), detail.as_object_mut()) {
+-        fields.insert("session".into(), session.into());
++        let _ = (session, fields);
+     }
+     client
+         .execute(

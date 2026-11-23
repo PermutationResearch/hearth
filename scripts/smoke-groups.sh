@@ -87,7 +87,7 @@ state_of() { as "$ALICE" thread show "$1" | jq -r .state; }
 is_state() { [ "$(state_of "$1")" = "$2" ]; }
 requests() { wc -l < "$WORK/requests.jsonl"; }
 
-as "$ALICE" machine create acme/dev --image ubuntu --mem-mib 1024 > /dev/null
+e2e_in_browser "$ALICE" machine create acme/dev --image ubuntu --mem-mib 1024 > /dev/null
 as "$ALICE" teammate add acme/dev reviewer --name Reviewer --brief 'You review what you are handed.' > /dev/null
 
 # --- a message addressed to @reviewer -------------------------------------------------------------
@@ -105,7 +105,7 @@ check "alice's inbox says the reviewer finished" bash -c "XDG_CONFIG_HOME='$ALIC
 U=$(as "$ALICE" thread new acme/dev 'get a second opinion')
 check "the ask waits for a person (outside)" until_true 60 is_state "$U" waiting_approval
 check "alice's inbox says it waits for her" bash -c "XDG_CONFIG_HOME='$ALICE' '$HEARTH' inbox | grep -q 'approval *\"get a second opinion\" waits for your decision'"
-as "$ALICE" thread approve "$U" a1 > /dev/null
+e2e_in_browser "$ALICE" thread approve "$U" a1 > /dev/null
 check "the agent got the reviewer's answer and finished" until_true 90 is_state "$U" idle
 check "its tool result carries the answer" bash -c "psql -h /var/run/postgresql -d '$E2E_DB' -tAc \"SELECT payload->>'output' FROM thread_events WHERE thread_id = '$U' AND kind = 'tool.result'\" | grep -q 'Second opinion: agreed'"
 check "the ask is the agent's, from that thread, as alice" test "$(sql "SELECT a.via || ' ' || (a.source_thread = '$U')::text || ' ' || u.email FROM teammate_asks a JOIN users u ON u.id = a.asked_by WHERE a.via = 'agent'")" = "agent true alice@example.test"
@@ -124,8 +124,8 @@ audit=$(as "$ALICE" team audit acme --limit 500)
 check "teammate.ask is audited for all three asks" test "$(grep -c ' teammate.ask' <<<"$audit")" -ge 3
 check "every model call has a ledger row" test "$(sql "SELECT count(*) FROM model_calls")" = "$(requests)"
 
-as "$ALICE" machine stop acme/dev > /dev/null
-as "$ALICE" machine delete acme/dev > /dev/null
+e2e_in_browser "$ALICE" machine stop acme/dev > /dev/null
+e2e_in_browser "$ALICE" machine delete acme/dev > /dev/null
 echo
 echo "screenshots: $(find "$OUT/screens" -name '*.png' 2>/dev/null | wc -l) in $OUT/screens"
 if [ "$fails" = 0 ]; then echo "SMOKE PASSED"; else

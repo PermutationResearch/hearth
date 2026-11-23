@@ -174,3 +174,38 @@ What this does not cover:
 | Slice 4b through a real GitHub webhook | Not run: signed bodies in tests only |
 | Watchdog's nudge reaching a model on a really stalled thread | Not run: a held turn refuses the message |
 | Slice 3 in a real MCP client | Not run |
+| Published-app guards, `fix/published-app-guards`, natively | `hosting` 12, `mcp` 6, `previews` 8, `tunnel` 7, `ci` 6, `router` 8, `multi_instance` 5, `people_accounts` 20, `guest_route` 2, `web_auth` 10, `audit_atomicity` 5, library 127 passed. Strict clippy on `hearth-control` passed; a seeded `eq_op` failed it. 4 new red proofs caught natively, not replayed on Linux. `terminal` 2 fail with `No such file or directory`, and fail the same way at 5766560a. The other test files and Linux were not run |
+
+## Published apps and anonymous visitors, 2026-11-04
+
+A read-only review of #13 at 5766560a found three defects where published apps meet
+code written for signed-in people. All three are fixed on `fix/published-app-guards`.
+
+- **A visit no longer starts a machine.** It used to, as the route's owner. That undid
+  the owner's stop, and a failed start quarantined the machine's accounts until the
+  owner reprovisioned. A visitor to a machine that is not running now gets a 503 with
+  `Retry-After`.
+
+  **This changes what an app does: one whose machine stopped for idleness stays down
+  until a person starts it.** While visits keep coming, the machine stays up, as before.
+  Waking for visitors would have to answer what a failed start does to the accounts, so
+  it is the owner's call and is not built here. Signed-in previews still wake.
+- **New upstream connections have a budget.** 30 a minute per app and 120 per instance
+  by default, with a minute's worth available at once. `[hosting]
+  new_connections_per_minute` sets the per-app figure, and the instance gets four times
+  it. Past it, a visitor gets the same 503, before anything calls the host or writes.
+  Pooled requests are not counted; a WebSocket is one connection.
+
+  **This bounds the rows, it does not make them few.** Each connection writes three
+  permanent rows, so at the defaults sustained abuse can still write about 130,000 a day
+  per app and 520,000 per instance. The numbers are a judgement, not a measurement.
+  Sharing one certificate per app within its validity would remove most of these rows
+  and has not been tried. The budget is per process, so several instances each get
+  their own. Certificates now carry `published=` and the tunnel's audit row says
+  `"for": "published_app"`, because the chain names the owner, who did not ask.
+- **MCP's status card follows the page's rule for links.** It minted a link capability
+  for anyone who may view the machine. Now only the route's owner, or someone who may
+  log in, gets one; the card still shows for everyone else, without the link. A viewer's
+  call writes a denied audit row, as the checkpoint check beside it already does. The
+  tool is still annotated read-only although a permitted call writes a row in
+  `hosting_links`, and minting still writes no audit row.

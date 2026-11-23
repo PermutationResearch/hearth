@@ -1,0 +1,12 @@
+--- a/crates/hearth-control/src/threads/mod.rs
++++ b/crates/hearth-control/src/threads/mod.rs
+@@ -1766,9 +1766,6 @@
+         call_id: &str,
+         approve: bool,
+     ) -> Result<()> {
+-        if approve {
+-            who.require_browser("Approving a tool call")?;
+-        }
+         let action = if approve {
+             Action::ApproveTool
+         } else {

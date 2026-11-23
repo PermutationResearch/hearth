@@ -97,6 +97,7 @@ async fn retention_route_requires_the_initiators_explicit_discard_decision() {
     let who = hearth_control::principal::Principal::User {
         id: user,
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     };
     store
         .enqueue(&who, id, task, vec!["src/a".into()])

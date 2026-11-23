@@ -1,0 +1,11 @@
+--- a/crates/hearth-control/src/service.rs
++++ b/crates/hearth-control/src/service.rs
+@@ -1499,7 +1499,7 @@
+             // A token wakes a stopped machine it can already reach, and nothing
+             // more: a stolen one can spend compute, not interrupt work.
+             match machine.state.as_str() {
+-                "running" => return Ok(machine),
++                "running" => {}
+                 "stopped" => self.require_token_start_budget(who).await?,
+                 state => {
+                     return Err(Error::Conflict(format!(

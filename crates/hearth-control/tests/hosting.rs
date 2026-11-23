@@ -5,11 +5,12 @@ mod common;
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
+use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use axum::http::{StatusCode, header};
-use common::agent::{HOSTING_DOMAIN, World, world_hosted};
+use common::agent::{HOSTING_DOMAIN, World, world_hosted, world_hosted_budgeted};
 use hearth_testmodel::Reply;
 use serde_json::{Value, json};
 
@@ -70,7 +71,21 @@ async fn published(port: u16, name: &str, visibility: &str) -> (World, String) {
     let w = world_hosted(replies, Duration::from_secs(30)).await;
     let id = w.start("publish it", json!({"mode": "auto"})).await;
     approve(&w, &id, "p0").await;
+    start_dev(&w).await;
     (w, id)
+}
+
+/// A visit does not start a machine, and these threads never needed theirs running.
+async fn start_dev(w: &World) {
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            "/api/v1/teams/acme/machines/dev/start",
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
 }
 
 /// A person answers for the call, as `Class::Outside` needs in every mode.
@@ -349,5 +364,152 @@ async fn a_name_is_taken_while_its_row_exists() {
     assert!(
         second["output"].as_str().unwrap().contains("taken"),
         "{second}"
+    );
+}
+
+async fn stop_dev(w: &World) {
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            "/api/v1/teams/acme/machines/dev/stop",
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+}
+
+async fn count(w: &World, query: &str) -> i64 {
+    let client = w.h.db.connect().await;
+    client.query_one(query, &[]).await.unwrap().get(0)
+}
+
+#[tokio::test]
+async fn a_visitor_does_not_start_a_stopped_machine() {
+    let guest = Guest::start();
+    let (w, _) = published(guest.port, "app", "public").await;
+    stop_dev(&w).await;
+
+    let (status, _, headers) = fetch(&w, "app", "/", None).await;
+
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert!(headers.contains_key(header::RETRY_AFTER), "{headers:?}");
+    assert_eq!(guest.heads.lock().unwrap().len(), 0, "nothing reached it");
+    let (_, shown) = w
+        .call(&w.alice, "GET", "/api/v1/teams/acme/machines/dev", None)
+        .await;
+    assert_eq!(shown["state"], "stopped", "{shown}");
+    assert_eq!(
+        count(
+            &w,
+            "SELECT count(*) FROM audit_events
+              WHERE action = 'machine.start' AND detail->>'reason' = 'wake'"
+        )
+        .await,
+        0,
+        "and the chain records no wake"
+    );
+}
+
+#[tokio::test]
+async fn a_visitor_cannot_lock_a_machines_accounts_with_a_failed_start() {
+    let guest = Guest::start();
+    let (w, _) = published(guest.port, "app", "public").await;
+    stop_dev(&w).await;
+    w.h.app.control.rpc().fail_on_op("start", "out of capacity");
+
+    let (status, _, _) = fetch(&w, "app", "/", None).await;
+
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(
+        count(
+            &w,
+            "SELECT count(*) FROM machine_accounts WHERE reprovision_required"
+        )
+        .await,
+        0
+    );
+}
+
+#[tokio::test]
+async fn an_app_past_its_connection_budget_writes_nothing_more() {
+    let guest = Guest::start();
+    let replies = vec![publish(guest.port, "app", "public"), Reply::text("done")];
+    let w = world_hosted_budgeted(
+        replies,
+        Duration::from_secs(30),
+        NonZeroU32::new(2).unwrap(),
+    )
+    .await;
+    let id = w.start("publish it", json!({"mode": "auto"})).await;
+    approve(&w, &id, "p0").await;
+    start_dev(&w).await;
+    let host = host("app");
+    // An upgrade request never takes a pooled connection, so each one asks for a new one.
+    let headers = [
+        ("host", host.as_str()),
+        ("connection", "upgrade"),
+        ("upgrade", "x"),
+    ];
+
+    for _ in 0..2 {
+        assert_eq!(
+            w.h.send("GET", "/", &headers, None).await.0,
+            StatusCode::OK,
+            "inside the budget"
+        );
+    }
+    let written = "SELECT (SELECT count(*) FROM ssh_certificates WHERE key_id LIKE '%published=%')
+                        + (SELECT count(*) FROM audit_events WHERE action = 'machine.ssh')";
+    let before = count(&w, written).await;
+    let (status, _, refused) = w.h.send("GET", "/", &headers, None).await;
+
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert!(refused.contains_key(header::RETRY_AFTER), "{refused:?}");
+    assert_eq!(count(&w, written).await, before, "no row for a refusal");
+    assert_eq!(guest.heads.lock().unwrap().len(), 2, "and no request sent");
+}
+
+/// An MCP request as a client sends it: the person's token as a bearer. MCP
+/// never takes a cookie, and `w.call` acts as the person in a browser.
+async fn mcp(w: &World, token: &str, body: Value) -> (StatusCode, Value) {
+    let (status, value, _) = w.h.call_cli("POST", "/mcp", Some(token), Some(body)).await;
+    (status, value)
+}
+
+#[tokio::test]
+async fn the_status_card_gives_a_link_only_to_who_the_page_would() {
+    let guest = Guest::start();
+    let (w, _) = published(guest.port, "demo", "link").await;
+    let status = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+        "name": "machine.status",
+        "arguments": {"team": "acme", "machine": "dev"},
+    }});
+    let links = "SELECT count(*) FROM hosting_links";
+
+    let (code, owner) = mcp(&w, &w.alice, status.clone()).await;
+    assert_eq!(code, StatusCode::OK, "{owner}");
+    assert!(owner.to_string().contains("?k="), "the owner: {owner}");
+    let minted = count(&w, links).await;
+    assert_eq!(minted, 1);
+
+    // bob has a viewer grant; carol is a team admin with none.
+    for (who, token) in [("viewer", &w.bob), ("team admin", &w.carol)] {
+        let (code, card) = mcp(&w, token, status.clone()).await;
+        assert_eq!(code, StatusCode::OK, "{who}: {card}");
+        assert!(
+            card.to_string().contains("Machine dev"),
+            "{who} still gets the card: {card}"
+        );
+        assert!(!card.to_string().contains("?k="), "{who}: {card}");
+    }
+    assert_eq!(count(&w, links).await, minted, "and nothing was minted");
+
+    w.grant("bob", "editor").await;
+    let (code, editor) = mcp(&w, &w.bob, status).await;
+    assert_eq!(code, StatusCode::OK, "{editor}");
+    assert!(
+        editor.to_string().contains("?k="),
+        "who may log in may have one: {editor}"
     );
 }

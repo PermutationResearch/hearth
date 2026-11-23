@@ -15,6 +15,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use hearth_agent_tools::ToolDefinition;
+use hearth_approval::Grant;
+pub use hearth_approval::{Interrupted, MAX_REPLAYS, Replay, interrupted};
 use hearth_hashline as hashline;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -228,67 +230,10 @@ impl Class {
     }
 }
 
-/// Whether a call its control plane stopped in the middle of may run again.
-/// Declared for every tool and recorded with each call when it starts
-/// (`tool.started`), so recovery follows what was declared then.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Replay {
-    /// It only reads (or waits), so a second run changes nothing a first
-    /// would not have. Run again after a restart, at most [`MAX_REPLAYS`]
-    /// times.
-    Safe,
-    /// It may have changed something. Never run again: its result is
-    /// uncertain and the turn stops for reconciliation.
-    Never,
-}
-
-impl Replay {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Replay::Safe => "safe",
-            Replay::Never => "never",
-        }
-    }
-
-    /// The class a journal recorded. Calls started before classes were
-    /// recorded have none, and count as never.
-    pub fn recorded(value: Option<&str>) -> Replay {
-        match value {
-            Some("safe") => Replay::Safe,
-            _ => Replay::Never,
-        }
-    }
-}
-
-/// How many times one call may run again after restarts.
-pub const MAX_REPLAYS: i64 = 2;
-
-/// What recovery does with a call its control plane stopped in the middle
-/// of ([`interrupted`]).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Interrupted {
-    /// Run it again; this is replay number `n`, from 1.
-    RunAgain(i64),
-    /// It only reads, but was cut short too often: it fails, nothing needs
-    /// reconciling, and the turn goes on.
-    GiveUp,
-    /// It may have had effects: never run again; reconcile.
-    Uncertain,
-}
-
-/// Decide for an interrupted call: `recorded` is the class its first
-/// `tool.started` recorded, `now` the tool's class in this control plane
-/// (`None` when it no longer exists), and `replayed` how often it already
-/// ran again. It runs again only when it was safe then and is safe now.
-pub fn interrupted(recorded: Option<&str>, now: Option<Replay>, replayed: i64) -> Interrupted {
-    match (Replay::recorded(recorded), now) {
-        (Replay::Safe, Some(Replay::Safe)) if replayed < MAX_REPLAYS => {
-            Interrupted::RunAgain(replayed + 1)
-        }
-        (Replay::Safe, Some(Replay::Safe)) => Interrupted::GiveUp,
-        _ => Interrupted::Uncertain,
-    }
-}
+/// The capability to run one call's tool: the call's id, and who let it
+/// run. Only the approval path builds one (`hearth_approval`), so a tool
+/// cannot run for a call nothing admitted.
+pub type Permit = hearth_approval::Permit<String>;
 
 /// What a tool does, for the model and for the approval rule.
 #[derive(Clone)]
@@ -1054,8 +999,8 @@ pub fn needs_approval(spec: &Spec, mode: &str, arguments: &Value) -> bool {
 /// What happens to a call, by [`decide`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Admission<'r> {
-    /// It runs now.
-    Run,
+    /// It runs now, on this standing policy: no person decides.
+    Run(Grant),
     /// It waits for a person; `Some` names the team's `ask` rule that holds it.
     Wait(Option<&'r Rule>),
     /// The team's `deny` rule refuses it; no one can approve it.
@@ -1082,12 +1027,16 @@ pub fn decide<'r>(spec: &Spec, mode: &str, arguments: &Value, rules: &'r [Rule])
         return Admission::Wait(None);
     }
     if approval_rules::allows(rules, spec.name, arguments) {
-        return Admission::Run;
+        return Admission::Run(Grant::AllowRule);
     }
     if needs_approval(spec, mode, arguments) {
         Admission::Wait(None)
+    } else if !changes(spec, arguments) {
+        Admission::Run(Grant::NoChange)
+    } else if TASK_GRAPH.contains(&spec.name) {
+        Admission::Run(Grant::TaskGraph)
     } else {
-        Admission::Run
+        Admission::Run(Grant::Auto)
     }
 }
 
@@ -1120,8 +1069,10 @@ fn read_only_bash(spec: &Spec, arguments: &Value) -> bool {
             .is_some_and(crate::read_only::command)
 }
 
-/// Run a machine tool. `workdir` is the thread's working directory.
+/// Run a machine tool for the call `permit` admits. `workdir` is the
+/// thread's working directory.
 pub async fn run_machine_tool(
+    permit: &Permit,
     key: &dyn MachineCommand,
     target: &SshTarget,
     workdir: &str,
@@ -1130,6 +1081,7 @@ pub async fn run_machine_tool(
     cancel: &mut watch::Receiver<bool>,
 ) -> Outcome {
     run_machine_tool_with(
+        permit,
         &ToolSetup::default(),
         key,
         target,
@@ -1142,7 +1094,9 @@ pub async fn run_machine_tool(
 }
 
 /// [`run_machine_tool`] with the operator's [`ToolSetup`].
+#[allow(clippy::too_many_arguments)]
 pub async fn run_machine_tool_with(
+    _permit: &Permit,
     setup: &ToolSetup,
     key: &dyn MachineCommand,
     target: &SshTarget,
@@ -1172,6 +1126,7 @@ pub async fn run_machine_tool_with(
 /// the system's directories, with a scrubbed environment
 /// ([`pinned_group_script`](crate::sshexec::pinned_group_script)).
 pub async fn run_pinned_bash(
+    _permit: &Permit,
     key: &dyn MachineCommand,
     target: &SshTarget,
     workdir: &str,
@@ -1185,6 +1140,7 @@ pub async fn run_pinned_bash(
 /// `call_key` ([`crate::sshexec::call_key`]). Its result is the command's
 /// own, read from the report the machine keeps.
 pub async fn run_detached_bash(
+    _permit: &Permit,
     key: &dyn MachineCommand,
     target: &SshTarget,
     workdir: &str,

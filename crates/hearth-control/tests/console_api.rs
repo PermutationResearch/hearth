@@ -428,9 +428,9 @@ async fn the_audit_log_filters_and_pages() {
 #[tokio::test]
 async fn people_list_and_revoke_only_their_own_sessions() {
     let h = Harness::new().await;
-    let a1 = h.login("alice").await;
-    let a2 = h.login("alice").await;
-    let b = h.login("bob").await;
+    let a1 = h.login_cli("alice").await;
+    let a2 = h.login_cli("alice").await;
+    let b = h.login_cli("bob").await;
     let bearer = |t: &str| format!("Bearer {t}");
 
     let (status, list, _) = h

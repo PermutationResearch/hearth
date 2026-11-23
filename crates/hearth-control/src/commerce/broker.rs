@@ -178,6 +178,7 @@ impl PurchaseBroker {
         who: &Principal,
         id: Uuid,
     ) -> Result<PurchaseView> {
+        who.require_recent_sign_in("Approving a purchase")?;
         let (_, thread) = self.request(control, threads, who, id).await?;
         let person = store::person(who)?;
         let config = self.configured()?;

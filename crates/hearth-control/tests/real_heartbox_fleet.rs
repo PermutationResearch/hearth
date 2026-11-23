@@ -231,6 +231,7 @@ async fn two_real_native_workers_publish_and_leave_durable_artifacts() {
         let who = Principal::User {
             id: user,
             instance_admin: false,
+            via: hearth_control::principal::Via::Internal,
         };
         let team = format!("hb-{}", tag.simple());
         control

@@ -486,6 +486,11 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("../migrations/0094_router_workers.sql"),
     },
     Migration {
+        version: 95,
+        name: "decision_links",
+        sql: include_str!("../migrations/0095_decision_links.sql"),
+    },
+    Migration {
         version: 96,
         name: "worktree_landings",
         sql: include_str!("../migrations/0096_worktree_landings.sql"),

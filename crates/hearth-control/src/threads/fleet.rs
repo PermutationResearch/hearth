@@ -40,8 +40,10 @@ impl Threads {
         Ok(None)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(super) async fn run_fleet_machine_tool(
         &self,
+        permit: &tools::Permit,
         bound: BoundFleetCommand,
         thread: &Thread,
         tool: &str,
@@ -62,6 +64,7 @@ impl Threads {
                 .await
             } else if pinned {
                 tools::run_pinned_bash(
+                    permit,
                     bound.command.as_ref(),
                     &bound.target,
                     &thread.workdir,
@@ -71,6 +74,7 @@ impl Threads {
                 .await
             } else {
                 tools::run_machine_tool_with(
+                    permit,
                     &self.inner.tool_setup,
                     bound.command.as_ref(),
                     &bound.target,
