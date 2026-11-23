@@ -276,6 +276,7 @@ async fn public_native_creation_negotiates_only_an_explicit_composed_installatio
     let who = Principal::User {
         id: fixture.person,
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     };
     let request = || NewThread {
         message: "selection proof; do not invoke a model".into(),
@@ -547,6 +548,7 @@ async fn native_prompt_constraint_is_persisted_before_compaction_or_transport() 
     let who = Principal::User {
         id: fixture.person,
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     };
     let cancellation = threads.cancel(&control, &who, fixture.thread).await;
     threads.idle_for_tests().await;

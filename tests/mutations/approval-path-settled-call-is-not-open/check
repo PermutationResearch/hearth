@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Guard: a cancelled call is not open: the typed path offers it no step and no permit
+# Patches crates/hearth-approval, which Kani proves. scripts/gate-approval-path.sh
+# exits 0 only when Kani verified this harness and failed nothing.
+set -uo pipefail
+bash scripts/gate-approval-path.sh --harness a_settled_call_is_never_open

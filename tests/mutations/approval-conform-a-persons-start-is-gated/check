@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Guard: a start a person approved is the model's gated start: the recorded fixture passes
+# Patches the trace check, not Hearth's code. Runs one known journal through
+# scripts/approval-conform.sh (TLC on the Mac, no VM).
+set -uo pipefail
+out=$(bash scripts/approval-conform.sh crates/hearth-control/tests/fixtures/approval_path_journal.json 2>&1)
+status=$?
+printf '%s\n' "$out"
+((status == 0)) || { echo "check: approval_path_journal.json was rejected" >&2; exit 1; }

@@ -176,6 +176,7 @@ impl Fixture {
             owner: Principal::User {
                 id: owner,
                 instance_admin: false,
+                via: hearth_control::principal::Via::Internal,
             },
             thread,
             _cleanup: Cleanup(root.clone()),

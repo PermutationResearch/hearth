@@ -172,7 +172,10 @@ async fn a_successor_continues_on_the_chosen_model_with_the_memory_it_took_over(
         .iter()
         .map(|r| r.get(0))
         .collect();
-    assert_eq!(audited, vec![json!({"thread": sid, "predecessor": id})]);
+    assert_eq!(
+        audited,
+        vec![json!({"thread": sid, "predecessor": id, "session": "web"})]
+    );
 
     // The memory is still a function of the journals: what it took over,
     // then its own turn.

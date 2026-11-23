@@ -63,6 +63,15 @@ would let anyone's signature block a path. They are never served.
 while empty and never served. A first version refused every real cache over this. Git cannot
 hold an empty directory, so the tests recreate them: a fixture alone would have hidden it.
 
+## 2026-11-23
+
+**The owner kept both of this PR's choices.**
+
+- **Every path is signed at copy time, content-addressed ones included.** `nix-grpc-builds.md` section 7 now says a publication is signed again when it is copied. That step has still not run on a builder.
+- **`CA` and `Deriver` stay dropped.** Clients record these paths with no content address. Experimental `builtins.fetchClosure` on them will not work, and plain substitution does. Recomputing a `CA` before publishing it stays possible later, but nothing builds it now.
+
+Neither touches owner decisions B-1 to B-6.
+
 ## Evidence
 
 Run on 2026-11-05 on the Mac, natively, from a copy outside `$HOME`. **Nothing here has run

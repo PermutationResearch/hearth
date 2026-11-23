@@ -1,0 +1,13 @@
+diff --git a/docs/formal/ApprovalFlow.tla b/docs/formal/ApprovalFlow.tla
+--- a/docs/formal/ApprovalFlow.tla
++++ b/docs/formal/ApprovalFlow.tla
+@@ -353,8 +353,7 @@
+ 
+ \* Threads::decide (mod.rs:1751): the first decision wins, and a new run starts.
+ Approves(c) ==
+-    /\ thread = "waiting_approval"
+-    /\ state[c] = "pending_approval"
++    /\ state[c] \in {"pending_approval", "approved"}
+     /\ kind[c] # "ask"                          \* mod.rs:1792
+     /\ state' = [state EXCEPT ![c] = "approved"]
+     /\ journal' = Append(journal, Ev("approved", c))

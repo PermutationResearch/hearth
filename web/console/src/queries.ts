@@ -267,16 +267,16 @@ export function useGrantActions(team: string, name: string) {
   };
 }
 
-export function useSignOut() {
+export function useSignOut(onSignedOut?: () => void) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => api.post("/auth/web/logout"),
-    onSuccess: async () => {
+    mutationFn: () => api.signOut(async () => {
       // Cancel before clearing: a late private response must not repopulate
       // data that history navigation or a different session could reuse.
       await qc.cancelQueries();
+      onSignedOut?.();
       qc.clear();
-    },
+    }),
   });
 }
 
@@ -621,6 +621,15 @@ export function useRemoveWorktree(team: string, machine: string) {
   return useMutation({
     mutationFn: ({ id, force }: { id: number; force: boolean }) =>
       api.post(`${machinePath(team, machine)}/worktrees/${id}/remove`, { force }),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.worktrees(team, machine) }),
+  });
+}
+
+export function useLandWorktree(team: string, machine: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, check }: { id: number; check: string }) =>
+      api.post(`${machinePath(team, machine)}/worktrees/${id}/land`, { check }),
     onSettled: () => qc.invalidateQueries({ queryKey: keys.worktrees(team, machine) }),
   });
 }

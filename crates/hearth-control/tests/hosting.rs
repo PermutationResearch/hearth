@@ -470,6 +470,13 @@ async fn an_app_past_its_connection_budget_writes_nothing_more() {
     assert_eq!(guest.heads.lock().unwrap().len(), 2, "and no request sent");
 }
 
+/// An MCP request as a client sends it: the person's token as a bearer. MCP
+/// never takes a cookie, and `w.call` acts as the person in a browser.
+async fn mcp(w: &World, token: &str, body: Value) -> (StatusCode, Value) {
+    let (status, value, _) = w.h.call_cli("POST", "/mcp", Some(token), Some(body)).await;
+    (status, value)
+}
+
 #[tokio::test]
 async fn the_status_card_gives_a_link_only_to_who_the_page_would() {
     let guest = Guest::start();
@@ -480,7 +487,7 @@ async fn the_status_card_gives_a_link_only_to_who_the_page_would() {
     }});
     let links = "SELECT count(*) FROM hosting_links";
 
-    let (code, owner) = w.call(&w.alice, "POST", "/mcp", Some(status.clone())).await;
+    let (code, owner) = mcp(&w, &w.alice, status.clone()).await;
     assert_eq!(code, StatusCode::OK, "{owner}");
     assert!(owner.to_string().contains("?k="), "the owner: {owner}");
     let minted = count(&w, links).await;
@@ -488,7 +495,7 @@ async fn the_status_card_gives_a_link_only_to_who_the_page_would() {
 
     // bob has a viewer grant; carol is a team admin with none.
     for (who, token) in [("viewer", &w.bob), ("team admin", &w.carol)] {
-        let (code, card) = w.call(token, "POST", "/mcp", Some(status.clone())).await;
+        let (code, card) = mcp(&w, token, status.clone()).await;
         assert_eq!(code, StatusCode::OK, "{who}: {card}");
         assert!(
             card.to_string().contains("Machine dev"),
@@ -499,7 +506,7 @@ async fn the_status_card_gives_a_link_only_to_who_the_page_would() {
     assert_eq!(count(&w, links).await, minted, "and nothing was minted");
 
     w.grant("bob", "editor").await;
-    let (code, editor) = w.call(&w.bob, "POST", "/mcp", Some(status)).await;
+    let (code, editor) = mcp(&w, &w.bob, status).await;
     assert_eq!(code, StatusCode::OK, "{editor}");
     assert!(
         editor.to_string().contains("?k="),

@@ -4,7 +4,7 @@ import { ApiError, CSRF_HEADER, createApi, signInUrl } from "../src/api";
 type Call = { path: string; method: string; headers: Record<string, string>; body?: string };
 
 /** A fake control plane: answers from a script and records each request. */
-function fake(answers: ((c: Call) => Response)[]) {
+function fake(answers: ((c: Call) => Response | Promise<Response>)[], here = () => "/machines/acme/dev?tab=x") {
   const calls: Call[] = [];
   const signIns: string[] = [];
   const api = createApi({
@@ -21,7 +21,7 @@ function fake(answers: ((c: Call) => Response)[]) {
       return next(call);
     },
     signIn: (r) => signIns.push(r),
-    here: () => "/machines/acme/dev?tab=x",
+    here,
   });
   return { api, calls, signIns };
 }
@@ -30,6 +30,24 @@ const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 describe("api client", () => {
+  it("sends a person to sign in again when a decision needs a recent sign-in", async () => {
+    const { api, signIns } = fake([
+      () => json(200, { csrf: "c" }),
+      () => json(403, { error: "needs a recent sign-in", code: "recent_sign_in_required" }),
+    ]);
+    await expect(api.post("/api/v1/threads/t")).rejects.toMatchObject({ status: 403 });
+    expect(signIns).toEqual(["/machines/acme/dev?tab=x"]);
+  });
+
+  it("does not send a person to sign in for any other refusal", async () => {
+    const { api, signIns } = fake([
+      () => json(200, { csrf: "c" }),
+      () => json(403, { error: "no access", code: "browser_required" }),
+    ]);
+    await expect(api.post("/api/v1/threads/t")).rejects.toMatchObject({ status: 403 });
+    expect(signIns).toEqual([]);
+  });
+
   it("rejects malformed successful JSON at the API boundary", async () => {
     const { api } = fake([() => new Response("not json", { status: 200 })]);
     await expect(api.get("/api/v1/machines")).rejects.toThrow(/invalid JSON.*\/api\/v1\/machines/i);
@@ -104,5 +122,32 @@ describe("api client", () => {
     const { api } = fake([() => new Response("bad gateway", { status: 502, statusText: "Bad Gateway" })]);
     const error = (await api.get("/x").catch((e: unknown) => e)) as ApiError;
     expect(error.message).toBe("502 Bad Gateway");
+  });
+
+  it("keeps late unauthorized responses from redirecting an explicit logout", async () => {
+    let path = "/account/security";
+    let finishLogout!: (response: Response) => void;
+    const pendingLogout = new Promise<Response>(resolve => { finishLogout = resolve; });
+    let logoutStarted!: () => void;
+    const started = new Promise<void>(resolve => { logoutStarted = resolve; });
+    const unauthorized = () => json(401, { error: "sign in first" });
+    const { api, signIns } = fake([
+      () => json(200, { csrf: "c" }),
+      () => { logoutStarted(); return pendingLogout; },
+      unauthorized,
+      unauthorized,
+      unauthorized,
+    ], () => path);
+    const logout = api.signOut(() => { path = "/signed-out"; });
+    await started;
+    await expect(api.get("/api/v1/me")).rejects.toMatchObject({ status: 401 });
+    finishLogout(new Response(null, { status: 204 }));
+    await logout;
+    await expect(api.get("/api/v1/me")).rejects.toMatchObject({ status: 401 });
+    expect(signIns).toEqual([]);
+
+    path = "/account/security";
+    await expect(api.get("/api/v1/me")).rejects.toMatchObject({ status: 401 });
+    expect(signIns).toEqual(["/account/security"]);
   });
 });

@@ -15,6 +15,12 @@ pub enum Error {
     /// The host refused or failed the operation, or could not be reached.
     Host(String),
     Internal(String),
+    /// A bearer token asked for something only a browser session may do.
+    BrowserRequired(String),
+    /// A browser session asked for something that needs a recent sign-in.
+    RecentSignInRequired(String),
+    /// Too many of these, too quickly.
+    TooMany(String),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -27,7 +33,10 @@ impl Error {
             | Error::Conflict(m)
             | Error::Invalid(m)
             | Error::Host(m)
-            | Error::Internal(m) => m,
+            | Error::Internal(m)
+            | Error::BrowserRequired(m)
+            | Error::RecentSignInRequired(m)
+            | Error::TooMany(m) => m,
         }
     }
 }
@@ -41,6 +50,8 @@ impl fmt::Display for Error {
             Error::Invalid(_) => "invalid",
             Error::Host(_) => "host",
             Error::Internal(_) => "internal",
+            Error::BrowserRequired(_) | Error::RecentSignInRequired(_) => "denied",
+            Error::TooMany(_) => "too many",
         };
         write!(f, "{kind}: {}", self.message())
     }

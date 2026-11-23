@@ -43,6 +43,7 @@ impl Threads {
         team: &str,
         request: NewEvaluationGrant,
     ) -> Result<GrantView> {
+        who.require_recent_sign_in("Issuing an evaluation grant")?;
         self.require_evaluation_runtime()?;
         let user = who
             .user_id()

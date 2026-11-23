@@ -1,0 +1,12 @@
+diff --git a/scripts/approval_trace.py b/scripts/approval_trace.py
+--- a/scripts/approval_trace.py
++++ b/scripts/approval_trace.py
+@@ -142,7 +142,7 @@ def tool_line(reply, kind, payload, actor=None):
+             reply.narrow(c, {"read"}, "replays safely")
+         elif replay == "never":
+             reply.narrow(c, {"write", "outside"}, "never replays")
+-        reply.add(record("started", c, gated=admitted_by == "person"))
++        reply.add(record("started", c, gated=False))
+     elif kind == "tool.result":
+         if payload.get("denied") is True:
+             st = "denied"

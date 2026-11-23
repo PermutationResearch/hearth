@@ -77,7 +77,8 @@ describe("durable state", () => {
   it("lists references and worktrees, and what the last check saw", async () => {
     show("bob@example.test");
     await screen.findByText("/home/alice/model.bin");
-    expect(screen.getByText(/File · 1,234 bytes · sha256 aaaaaaaaaaaa…/)).toBeTruthy();
+    const fileSummary = `File · ${(1234).toLocaleString()} bytes · sha256 aaaaaaaaaaaa…`.replace(/\s+/g, " ");
+    expect(screen.getByText(fileSummary, { exact: false })).toBeTruthy();
     expect(screen.getByText(/Not checked yet/)).toBeTruthy();
     expect(screen.getByText("/srv/repo-agent")).toBeTruthy();
   });

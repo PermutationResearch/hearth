@@ -1,0 +1,12 @@
+--- a/scripts/lib/e2e.sh
++++ b/scripts/lib/e2e.sh
+@@ -474,8 +474,7 @@
+     # The console sends a person to sign in again for these, and they retry.
+     if [ "$attempt" = 1 ] && { [ "$code" = 401 ] || { [ "$code" = 403 ] && \
+       [ "$(jq -r '.code // empty' "$xdg/browser-reply" 2>/dev/null)" = recent_sign_in_required ]; }; }; then
+-      rm -f "$xdg/browser-csrf"
+-      continue
++      return 0
+     fi
+     return 0
+   done

@@ -22,6 +22,64 @@ The script refuses to patch a file with uncommitted changes. While Hearth's work
 is uncommitted, replay the mutations in a committed snapshot of the working tree
 instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 
+## Read-only commands: shortened long options — 2026-11-07
+
+`read-only-long-option-abbreviations` guards `read_only::program`: an argument
+that is a prefix of a refused long option is refused like the full name,
+because getopt_long accepts any unambiguous prefix. Before the fix,
+`sort --out=F` wrote a file and `sort --compress=sh` ran a program in `ask` mode
+with no approval (security review, 2026-11-07). The same change refuses a
+refused short flag inside a group: `base64 -Do out` wrote `out` (checked on
+macOS) and `rg -iz` ran a decompressor. `rg` 15.2 rejects shortened long flags,
+so its prefix cases only make it more cautious. The defect removes the prefix
+comparison. Tests ran natively on macOS against `96164af9`: without the fix,
+3 of 12 failed (prefixes) and then 2 of 12 (groups); with it, 12 of 12 passed.
+The defect was replayed natively on the committed tree with the check's test
+selector and caught (one test ran, exit 101, `expect` matched). The VM `check`
+has not been replayed. The grouped-flag change has no proof of its own here.
+`read_only.rs` and `tests/read_only_commands.rs` are identical on `96164af9`
+and on `5777d1dd`, where this was cherry-picked.
+
+## Approval path — 2026-11-19
+
+`tests/mutations/approval-path-*` patch `crates/hearth-approval`, the typed path a
+tool call takes to a permit ([what is proved](../../docs/verification/approval-path.md)).
+Each check runs one Kani harness through `scripts/gate-approval-path.sh --harness`,
+so a catch is Kani failing the proof, not a test failing. They need Kani and no VM:
+the crate has no dependencies. Replay them with `scripts/gate-approval-path.sh`.
+
+`approval-path-trigger-and-typed-steps-agree`, `approval-path-auto-is-not-a-grant-in-ask`
+and `approval-path-replay-refuses-a-start-without-approval` are ordinary Rust red proofs
+for `crates/hearth-control/tests/approval_path.rs`, with checks through the Lima VM. On
+2026-11-20 the VM was in use by another session, so all three were replayed natively on
+the committed tree with the checks' test selectors and caught. The VM checks have not
+been replayed.
+
+`approval-path-turn-end-cancels-are-journaled` (2026-11-21) guards `Threads::finish`:
+each call a turn's end cancels gets a `tool.cancelled` event before the turn's own end.
+The defect keeps the cancel and drops the events, which is how it was before.
+
+## Approval trace check — 2026-11-21
+
+`tests/mutations/approval-conform-*` patch the trace check
+(`scripts/approval_trace.py`) or the model, and each check runs one known journal
+through `scripts/approval-conform.sh`: TLC on the Mac, no VM. The defects: a start's
+arguments not compared with the proposal; its `class` ignored; a person's approval not
+read as the model's gated start; the model's turn end not journaling cancels.
+`scripts/gate-approval-conform.sh` replays them. On 2026-11-21 all four were caught
+on the committed tree. The first version of the argument defect did nothing
+(`if False and A or B` still raised on `B`) and survived; it was replaced.
+
+## Approval-flow model — 2026-11-05
+
+`tests/mutations/approval-flow-*` patch `docs/formal/ApprovalFlow.tla`, not Hearth's
+code: they show that an invariant can fail, not that the Rust holds it. Replay them
+with `scripts/gate-approval-flow.sh`, which needs Java and no VM.
+
+`tests/mutations/turn-end-*` patch the Rust: they guard `Threads::finish` settling a call
+left `running` ([decision log](../../docs/decisions/approval-flow-spec.md)). Both were
+caught on fcnest.
+
 ## Published apps and anonymous visitors — 2026-11-04
 
 `tests/mutations/hosting-visitor-*`, `hosting-connection-budget-is-taken` and

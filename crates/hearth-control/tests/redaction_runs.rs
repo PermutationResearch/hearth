@@ -561,6 +561,7 @@ async fn runs_move_only_as_the_plan_says_and_only_for_an_admin() {
     let member = Principal::User {
         id: Uuid::new_v4(),
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     };
     assert!(matches!(
         runs::list(&client, &member).await,

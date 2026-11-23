@@ -1,0 +1,12 @@
+--- a/crates/hearth-control/src/threads/routines.rs
++++ b/crates/hearth-control/src/threads/routines.rs
+@@ -282,9 +282,6 @@
+             .await?;
+         // An `auto` routine runs what it says with nobody present, so changing
+         // anything about one is as strong as switching it on.
+-        if r.mode == "auto" || change.mode.as_deref() == Some("auto") {
+-            who.require_recent_sign_in("Changing an auto routine")?;
+-        }
+         if r.requires_verify_review && change.verify.is_none() {
+             return Err(Error::Invalid(
+                 "review and explicitly save this routine's verification command first".into(),

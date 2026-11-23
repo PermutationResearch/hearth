@@ -55,6 +55,7 @@ impl Fixture {
         let who = Principal::User {
             id: user,
             instance_admin: false,
+            via: hearth_control::principal::Via::Internal,
         };
         let store = FleetStore::new(db.pool.clone());
         let run = store
@@ -212,6 +213,7 @@ async fn retention_requires_explicit_owner_consent_exact_resource_and_bounded_ho
         Principal::User {
             id: Uuid::new_v4(),
             instance_admin: true,
+            via: hearth_control::principal::Via::Internal,
         },
     ] {
         assert!(

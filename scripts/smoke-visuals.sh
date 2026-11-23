@@ -197,7 +197,7 @@ socket = "'"$RENDER_RUN"'/render.sock"' e2e_start_control "$ALICE_ID" "$E2E_HH"
 e2e_enroll_host
 e2e_seed_team
 as() { local who="$1"; shift; XDG_CONFIG_HOME="$who" "$HEARTH" "$@"; }
-as "$WORK/alice" machine create acme/dev --image ubuntu --mem-mib 1024 > /dev/null
+e2e_in_browser "$WORK/alice" machine create acme/dev --image ubuntu --mem-mib 1024 > /dev/null
 
 # Playwright drives the same staged Chromium, so the host needs no
 # Playwright browser download.
@@ -222,8 +222,8 @@ check "d3 drew the bars when the page was drawn" test "$(sql "SELECT count(*) FR
 check "the page could not reach the network from the renderer" test "$(sql "SELECT count(*) FROM thread_render_snapshots WHERE html LIKE '%id=\"net\">blocked<%'")" = 8
 check "the system prompt says tables are charted" grep -q 'A Markdown table of numbers is charted' "$WORK/requests.jsonl"
 
-as "$WORK/alice" machine stop acme/dev > /dev/null
-as "$WORK/alice" machine delete acme/dev > /dev/null
+e2e_in_browser "$WORK/alice" machine stop acme/dev > /dev/null
+e2e_in_browser "$WORK/alice" machine delete acme/dev > /dev/null
 echo
 echo "screenshots: $(find "$OUT/screens" -name '*.png' 2>/dev/null | wc -l) in $OUT/screens"
 if [ "$fails" = 0 ]; then echo "SMOKE PASSED"; else

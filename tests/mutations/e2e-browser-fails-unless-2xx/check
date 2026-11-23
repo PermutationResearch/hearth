@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Guard: e2e browser fails unless 2xx (scripts/lib/e2e.sh)
+# Needs no VM, Postgres or privilege: a stub stands in for the control plane.
+set -uo pipefail
+python3 scripts/test_e2e_browser.py BrowserHelper.test_a_refusal_fails_and_names_the_reply 2>&1

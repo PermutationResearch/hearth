@@ -692,6 +692,7 @@ impl<R: HostRpc> Control<R> {
         user: Uuid,
         role: TeamRole,
     ) -> Result<()> {
+        who.require_recent_sign_in("Adding a team member")?;
         let team = self.visible_team(who, team_slug).await?;
         let target = Target {
             team: Some(team.id),
@@ -774,6 +775,7 @@ impl<R: HostRpc> Control<R> {
         user: Uuid,
         role: TeamRole,
     ) -> Result<()> {
+        who.require_recent_sign_in("Changing a member's role")?;
         self.change_membership(who, team_slug, user, Some(role))
             .await
     }
@@ -1282,6 +1284,7 @@ impl<R: HostRpc> Control<R> {
     /// so it never interleaves with a placement for that team. A quota
     /// below what the team already holds blocks growth only.
     pub async fn set_team_quota(&self, who: &Principal, slug: &str, quota: Quota) -> Result<Value> {
+        who.require_browser("Changing a team's quota")?;
         for (what, v) in [
             ("max_machines", quota.max_machines),
             ("max_vcpus", quota.max_vcpus),
@@ -1348,6 +1351,7 @@ impl<R: HostRpc> Control<R> {
         team_slug: &str,
         req: &NewMachine,
     ) -> Result<Machine> {
+        who.require_browser("Creating a machine")?;
         // An image under this prefix carries the CI egress class, whose list
         // reaches hosts no agent machine should. Only the runner creates these.
         if req.image.starts_with(CI_IMAGE_PREFIX) {
@@ -1484,6 +1488,7 @@ impl<R: HostRpc> Control<R> {
         team: &str,
         name: &str,
     ) -> Result<Machine> {
+        who.require_browser("Reprovisioning accounts")?;
         self.start_accounts(who, team, name, true).await
     }
 
@@ -1501,6 +1506,19 @@ impl<R: HostRpc> Control<R> {
         };
         let (machine, host, target) = self.machine_for(who, team, name, action).await?;
         self.require_heartbox_machine_current(machine.id).await?;
+        if who.is_token() {
+            // A token wakes a stopped machine it can already reach, and nothing
+            // more: a stolen one can spend compute, not interrupt work.
+            match machine.state.as_str() {
+                "running" => return Ok(machine),
+                "stopped" => self.require_token_start_budget(who).await?,
+                state => {
+                    return Err(Error::Conflict(format!(
+                        "a CLI token can only start a stopped machine; this one is {state}"
+                    )));
+                }
+            }
+        }
         if reprovision && machine.state != "stopped" {
             return Err(Error::Conflict(
                 "stop the machine before reprovisioning its accounts".into(),
@@ -1608,7 +1626,30 @@ impl<R: HostRpc> Control<R> {
         Ok(started)
     }
 
+    /// How many machines one person's tokens may start in an hour, from the
+    /// audit log so that a restart cannot reset it.
+    async fn require_token_start_budget(&self, who: &Principal) -> Result<()> {
+        let client = self.pool.get().await?;
+        let started: i64 = client
+            .query_one(
+                "SELECT count(*) FROM audit_events
+                  WHERE actor_user_id = $1 AND action = $2 AND outcome = 'ok'
+                    AND detail->>'session' = 'cli'
+                    AND at > clock_timestamp() - interval '1 hour'",
+                &[&who.user_id(), &Action::Start.name()],
+            )
+            .await?
+            .get(0);
+        if started >= TOKEN_STARTS_PER_HOUR {
+            return Err(Error::TooMany(format!(
+                "a CLI token may start {TOKEN_STARTS_PER_HOUR} machines an hour; try later or use the console"
+            )));
+        }
+        Ok(())
+    }
+
     pub async fn stop_machine(&self, who: &Principal, team: &str, name: &str) -> Result<Machine> {
+        who.require_browser("Stopping a machine")?;
         let (machine, host, target) = self.machine_for(who, team, name, Action::Stop).await?;
         self.stop_admitted_machine(who, &machine, &host, target, json!({}))
             .await
@@ -1679,6 +1720,7 @@ impl<R: HostRpc> Control<R> {
         name: &str,
         resize: MachineResize,
     ) -> Result<Machine> {
+        who.require_browser("Resizing a machine")?;
         if resize.vcpus.is_none() && resize.mem_mib.is_none() && resize.disk_gib.is_none() {
             return Err(Error::Invalid("nothing to resize".into()));
         }
@@ -1785,6 +1827,7 @@ impl<R: HostRpc> Control<R> {
         source: &str,
         new_name: &str,
     ) -> Result<Machine> {
+        who.require_browser("Cloning a machine")?;
         // A clone keeps its source's image, and so its egress class, and a seed's disk.
         let (src, _, _) = self
             .machine_for(who, team_slug, source, Action::Clone)
@@ -1881,6 +1924,7 @@ impl<R: HostRpc> Control<R> {
     }
 
     pub async fn delete_machine(&self, who: &Principal, team: &str, name: &str) -> Result<()> {
+        who.require_browser("Deleting a machine")?;
         let (machine, host, target) = self.machine_for(who, team, name, Action::Delete).await?;
         // Its trial copies go first: each is a clone of its disk.
         self.remove_trials_of(who, &machine).await?;
@@ -3112,6 +3156,7 @@ impl<R: HostRpc> Control<R> {
         user: Uuid,
         role: MachineRole,
     ) -> Result<()> {
+        who.require_recent_sign_in("Sharing a machine")?;
         let (m, _, target) = self
             .machine_for(who, team_slug, machine, Action::Share)
             .await?;
@@ -3301,7 +3346,9 @@ impl<R: HostRpc> Control<R> {
             Principal::LocalAdmin => subject.local_admin = true,
             // No roles at all: authorize() denies System everything.
             Principal::System => {}
-            Principal::User { id, instance_admin } => {
+            Principal::User {
+                id, instance_admin, ..
+            } => {
                 subject.instance_admin = *instance_admin;
                 if let Some(team) = target.team {
                     subject.team_role = registry::team_role(client, team, *id).await?;
@@ -4082,6 +4129,9 @@ impl<R: HostRpc> Control<R> {
         .await
     }
 }
+
+/// What a stolen token can spend on machine starts (docs/decisions/decisions-need-a-browser.md).
+const TOKEN_STARTS_PER_HOUR: i64 = 30;
 
 /// `m-` plus 12 hex digits of the machine id.
 pub fn host_machine_name(id: Uuid) -> String {

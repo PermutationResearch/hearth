@@ -376,6 +376,7 @@ async fn member(w: &World) -> Principal {
     Principal::User {
         id,
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     }
 }
 
@@ -413,6 +414,7 @@ async fn child_control_plane() {
     let who = Principal::User {
         id: text("user").parse().unwrap(),
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     };
     h.app
         .threads

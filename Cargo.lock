@@ -1401,6 +1401,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "hearth-approval"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "hearth-cli"
 version = "0.1.0"
 dependencies = [
@@ -1437,6 +1444,7 @@ dependencies = [
  "hearth-agent-provider-http",
  "hearth-agent-tools",
  "hearth-agent-transport",
+ "hearth-approval",
  "hearth-guest-session",
  "hearth-hashline",
  "hearth-host",

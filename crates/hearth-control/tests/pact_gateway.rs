@@ -162,6 +162,7 @@ async fn enabled() -> Harness {
         keys,
         app,
         router,
+        ..
     } = Harness::new().await;
     drop(router);
     let mut app = Arc::try_unwrap(app).unwrap_or_else(|_| panic!("harness app still shared"));
@@ -187,6 +188,7 @@ async fn enabled() -> Harness {
         keys,
         app,
         router,
+        browsers: Default::default(),
     }
 }
 

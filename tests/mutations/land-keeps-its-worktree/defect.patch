@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/changes.rs b/crates/hearth-control/src/threads/changes.rs
+--- a/crates/hearth-control/src/threads/changes.rs
++++ b/crates/hearth-control/src/threads/changes.rs
+@@ -363,7 +363,7 @@
+                 )
+                 .await?
+                 .get(0);
+-            if landing {
++            if false && landing {
+                 return Err(Error::Conflict(format!(
+                     "{branch} is being landed; try again when that finishes"
+                 )));

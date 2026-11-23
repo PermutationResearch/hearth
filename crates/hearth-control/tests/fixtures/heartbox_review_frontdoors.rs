@@ -122,12 +122,32 @@ async fn real_http_review_download_verified_import_and_reverse_journey() {
             StatusCode::UNPROCESSABLE_ENTITY,
             "caller cannot supply a verification bypass"
         );
+        // A person's CLI token is sent to the review page (decisions-need-a-browser.md).
+        let (status, body, _) =
+            f.h.call_cli(
+                "POST",
+                &format!("{base}/reviews/{review}/import"),
+                Some(&f.token),
+                Some(json!({"id":id,"project":"fixture","manifest_sha256":metadata["manifest_sha256"]})),
+            )
+            .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+        assert!(body.to_string().contains(&format!("/heartboxes/{}/reviews/{review}", f.db.session.id)), "{body}");
         let (status, body, _) =
             f.h.call(
                 "POST",
                 &format!("{base}/reviews/{review}/import"),
                 Some(&f.token),
-                Some(json!({"id":id,"project":"fixture"})),
+                Some(json!({"id":id,"project":"fixture","manifest_sha256":"0".repeat(64)})),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CONFLICT, "a hash other than the review's: {body}");
+        let (status, body, _) =
+            f.h.call(
+                "POST",
+                &format!("{base}/reviews/{review}/import"),
+                Some(&f.token),
+                Some(json!({"id":id,"project":"fixture","manifest_sha256":metadata["manifest_sha256"]})),
             )
             .await;
         assert_eq!(status, StatusCode::ACCEPTED, "{body}");
@@ -161,6 +181,30 @@ async fn real_http_review_download_verified_import_and_reverse_journey() {
     .await;
 }
 
+/// Import as the person in their browser, naming the manifest hash the review page shows,
+/// and wait until it is published.
+async fn browser_import(
+    f: &Fixture,
+    session: &str,
+    review: &str,
+    publication: &str,
+    manifest: &Value,
+) {
+    let base = format!("/api/v1/heartboxes/{session}");
+    let (status, body, _) =
+        f.h.call(
+            "POST",
+            &format!("{base}/reviews/{review}/import"),
+            Some(&f.token),
+            Some(json!({"id":publication,"project":"fixture","manifest_sha256":manifest})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    assert_eq!(
+        http_settled(f, &format!("{base}/publications/{publication}")).await["state"],
+        "published"
+    );
+}
 fn executable() -> PathBuf {
     std::env::var_os("HEARTH_TEST_CLI_BIN")
         .map(PathBuf::from)
@@ -210,6 +254,17 @@ fn reader(
     })
 }
 async fn cli(root: &Path, args: &[&str]) -> Value {
+    let (status, out, err) = run_cli(root, args).await;
+    assert!(status.success(), "CLI: {}", String::from_utf8_lossy(&err));
+    serde_json::from_slice(&out).unwrap()
+}
+/// A CLI command that must fail; its standard error.
+async fn cli_refused(root: &Path, args: &[&str]) -> String {
+    let (status, _, err) = run_cli(root, args).await;
+    assert!(!status.success(), "the CLI was expected to refuse {args:?}");
+    String::from_utf8_lossy(&err).into_owned()
+}
+async fn run_cli(root: &Path, args: &[&str]) -> (std::process::ExitStatus, Vec<u8>, Vec<u8>) {
     let mut child = Command::new(executable())
         .env("XDG_CONFIG_HOME", root)
         .env("XDG_STATE_HOME", root.join("state"))
@@ -231,8 +286,7 @@ async fn cli(root: &Path, args: &[&str]) -> Value {
     let out = out.unwrap().unwrap();
     let err = err.unwrap().unwrap();
     let status = waited.unwrap().unwrap();
-    assert!(status.success(), "CLI: {}", String::from_utf8_lossy(&err));
-    serde_json::from_slice(&out).unwrap()
+    (status, out, err)
 }
 #[tokio::test]
 #[ignore = "needs matching HEARTH_TEST_CLI_BIN; run explicitly after building CLI"]
@@ -288,24 +342,34 @@ async fn actual_cli_selected_review_export_local_undo_import_and_verified_revers
             cli(&root, &["heartbox", "undo-export", &export, "--json"]).await;
             assert_eq!(std::fs::read(&output).unwrap(), b"local before image");
             let publication = Uuid::new_v4().to_string();
-            assert_eq!(
-                cli(
-                    &root,
-                    &[
-                        "heartbox",
-                        "import",
-                        &session,
-                        &review,
-                        "--project",
-                        "fixture",
-                        "--id",
-                        &publication,
-                        "--json"
-                    ]
-                )
-                .await["state"],
-                "published"
+            let refused = cli_refused(
+                &root,
+                &[
+                    "heartbox",
+                    "import",
+                    &session,
+                    &review,
+                    "--project",
+                    "fixture",
+                    "--id",
+                    &publication,
+                    "--json",
+                ],
+            )
+            .await;
+            assert!(
+                refused.contains("needs a browser")
+                    && refused.contains(&format!("/heartboxes/{session}/reviews/{review}")),
+                "{refused}"
             );
+            browser_import(
+                f,
+                &session,
+                &review,
+                &publication,
+                &metadata["manifest_sha256"],
+            )
+            .await;
             assert_eq!(
                 std::fs::read(f.db.world.canonical.join("selected.txt")).unwrap(),
                 bytes
@@ -405,6 +469,14 @@ impl Mcp {
         assert_ne!(result["isError"], true, "{result}");
         result["structuredContent"].clone()
     }
+    /// A tool call that must be refused; its result.
+    async fn tool_refused(&mut self, name: &str, args: Value) -> Value {
+        let result = self
+            .request("tools/call", json!({"name":name,"arguments":args}))
+            .await;
+        assert_eq!(result["isError"], true, "{result}");
+        result
+    }
     async fn wait(&mut self, tool: &str, args: Value, state: &str) -> Value {
         let deadline = Instant::now() + WAIT;
         loop {
@@ -453,7 +525,8 @@ async fn actual_mcp_selected_review_export_local_undo_import_and_verified_revers
             let output=root.join("mcp-selected.bin");let export=Uuid::new_v4().to_string();
             mcp.tool("heartbox_export",json!({"session_id":session,"review_id":review,"id":export,"path":"selected.txt","output":output})).await;assert_eq!(std::fs::read(&output).unwrap(),bytes);
             mcp.tool("heartbox_undo_export",json!({"id":export})).await;assert!(!output.exists());
-            let publication=Uuid::new_v4().to_string();mcp.tool("heartbox_import",json!({"session_id":session,"review_id":review,"id":publication,"project":"fixture"})).await;
+            let publication=Uuid::new_v4().to_string();let refused=mcp.tool_refused("heartbox_import",json!({"session_id":session,"review_id":review,"id":publication,"project":"fixture"})).await;
+            assert!(refused.to_string().contains("needs a browser"),"{refused}");browser_import(f,&session,&review,&publication,&metadata["manifest_sha256"]).await;
             mcp.wait("heartbox_publication_status",json!({"session_id":session,"publication_id":publication}),"published").await;assert_eq!(std::fs::read(f.db.world.canonical.join("selected.txt")).unwrap(),bytes);
             let reverse=Uuid::new_v4().to_string();mcp.tool("heartbox_undo",json!({"session_id":session,"publication_id":publication,"id":reverse})).await;
             mcp.wait("heartbox_publication_status",json!({"session_id":session,"publication_id":reverse}),"published").await;assert_eq!(std::fs::read(f.db.world.canonical.join("selected.txt")).unwrap(),b"seed\n");

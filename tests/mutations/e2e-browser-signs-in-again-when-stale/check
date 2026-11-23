@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Guard: e2e browser signs in again when stale (scripts/lib/e2e.sh)
+# Needs no VM, Postgres or privilege: a stub stands in for the control plane.
+set -uo pipefail
+python3 scripts/test_e2e_browser.py BrowserHelper.test_a_stale_sign_in_signs_in_again_once_and_retries 2>&1

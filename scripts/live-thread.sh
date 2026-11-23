@@ -56,7 +56,7 @@ e2e_enroll_host
 e2e_seed_team
 as() { XDG_CONFIG_HOME="$WORK/alice" "$HEARTH" "$@"; }
 
-as machine create acme/dev --image ubuntu --mem-mib 1024 > /dev/null
+e2e_in_browser "$WORK/alice" machine create acme/dev --image ubuntu --mem-mib 1024 > /dev/null
 TASK='Write /root/fizz/fizzbuzz.py: it prints the numbers 1 to 15, one per line, but Fizz for multiples of 3, Buzz for multiples of 5 and FizzBuzz for multiples of both. Run it to check, then say what it printed.'
 VERIFY='test "$(python3 /root/fizz/fizzbuzz.py | sed -n 15p)" = FizzBuzz && test "$(python3 /root/fizz/fizzbuzz.py | sed -n 3p)" = Fizz'
 start=$SECONDS
@@ -98,5 +98,5 @@ fi
 echo "papercuts:"
 curl -s -H "Authorization: Bearer $(jq -r .token "$WORK/alice/hearth/session.json")" \
   "$E2E_SERVER/api/v1/teams/acme/papercuts" | jq -r '.[] | "  \(.kind) x\(.occurrences): \(.summary)"'
-as machine stop acme/dev > /dev/null || true
-as machine delete acme/dev > /dev/null || true
+e2e_in_browser "$WORK/alice" machine stop acme/dev > /dev/null || true
+e2e_in_browser "$WORK/alice" machine delete acme/dev > /dev/null || true

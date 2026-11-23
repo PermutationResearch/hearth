@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Guard: no step leaves a settled state: a denied call cannot start
+# Patches crates/hearth-approval, which Kani proves. scripts/gate-approval-path.sh
+# exits 0 only when Kani verified this harness and failed nothing.
+set -uo pipefail
+bash scripts/gate-approval-path.sh --harness every_step_moves_forward

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Guard: e2e refused is not the gate itself (scripts/lib/e2e.sh)
+# Needs no VM, Postgres or privilege: a stub stands in for the control plane.
+set -uo pipefail
+python3 scripts/test_e2e_browser.py BrowserHelper.test_being_refused_by_the_gate_itself_does_not_count 2>&1

@@ -450,6 +450,7 @@ async fn usage_above_the_trusted_call_bound_blocks_further_dispatch() {
     let who = Principal::User {
         id: w.scope(id, Purpose::Turn).await.user,
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     };
     let (events, _) =
         w.h.app

@@ -89,6 +89,7 @@ async fn production_guest_native_approval_accounting_and_recovery() {
     let principal = Principal::User {
         id: person,
         instance_admin: false,
+        via: hearth_control::principal::Via::Internal,
     };
     db_client.execute(
         "INSERT INTO users(id,oidc_issuer,oidc_subject,email,unix_name,unix_uid) VALUES($1,'native-acceptance','owner','native-owner@example.test','hthprovider20261018',25000)",
@@ -269,7 +270,7 @@ async fn production_guest_native_approval_accounting_and_recovery() {
         Duration::from_secs(45),
     )
     .await;
-    let foreign = Principal::User { id: Uuid::new_v4(), instance_admin: false };
+    let foreign = Principal::User { id: Uuid::new_v4(), instance_admin: false, via: hearth_control::principal::Via::Internal };
     assert!(threads.provider_sessions().unwrap().decide_permission(
         &app.control, &foreign, thread_id, approval, true,
     ).await.is_err(), "a foreign principal cannot approve the guest effect");

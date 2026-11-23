@@ -1,0 +1,113 @@
+[
+  {
+    "actor_kind": "user",
+    "kind": "thread.created",
+    "payload": {
+      "mode": "auto"
+    },
+    "seq": 1
+  },
+  {
+    "actor_kind": "user",
+    "kind": "user.message",
+    "payload": {},
+    "seq": 2
+  },
+  {
+    "actor_kind": "system",
+    "kind": "turn.started",
+    "payload": {},
+    "seq": 3
+  },
+  {
+    "actor_kind": "system",
+    "kind": "context.request",
+    "payload": {},
+    "seq": 4
+  },
+  {
+    "actor_kind": "system",
+    "kind": "assistant.message",
+    "payload": {
+      "tool_calls": [
+        {
+          "arguments": "{\"command\":\"echo ran >> runs.log; while [ ! -e gate ]; do sleep 0.05; done; echo finished\",\"timeout_secs\":600}",
+          "id": "d1",
+          "name": "bash"
+        }
+      ]
+    },
+    "seq": 5
+  },
+  {
+    "actor_kind": "system",
+    "kind": "tool.started",
+    "payload": {
+      "admitted_by": "auto",
+      "arguments": {
+        "command": "echo ran >> runs.log; while [ ! -e gate ]; do sleep 0.05; done; echo finished",
+        "timeout_secs": 600
+      },
+      "call_id": "d1",
+      "class": "inside",
+      "replay": "never",
+      "tool": "bash"
+    },
+    "seq": 6
+  },
+  {
+    "actor_kind": "system",
+    "kind": "turn.resumed",
+    "payload": {
+      "reason": "the previous run lease expired"
+    },
+    "seq": 7
+  },
+  {
+    "actor_kind": "system",
+    "kind": "tool.reattached",
+    "payload": {
+      "call_id": "d1",
+      "found": "ended",
+      "tool": "bash"
+    },
+    "seq": 8
+  },
+  {
+    "actor_kind": "system",
+    "kind": "tool.result",
+    "payload": {
+      "call_id": "d1",
+      "reconciliation_required": false,
+      "state": "done",
+      "tool": "bash"
+    },
+    "seq": 9
+  },
+  {
+    "actor_kind": "system",
+    "kind": "context.request",
+    "payload": {},
+    "seq": 10
+  },
+  {
+    "actor_kind": "system",
+    "kind": "changes.snapshot",
+    "payload": {},
+    "seq": 11
+  },
+  {
+    "actor_kind": "system",
+    "kind": "assistant.message",
+    "payload": {
+      "tool_calls": []
+    },
+    "seq": 12
+  },
+  {
+    "actor_kind": "system",
+    "kind": "turn.completed",
+    "payload": {},
+    "seq": 13
+  }
+]

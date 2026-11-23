@@ -473,7 +473,9 @@ impl FleetStore {
     }
     /// Decide a parked proposal. Any person with current editor or owner access
     /// to the run's machine may decide; the coordinator and workers cannot,
-    /// because they carry no person identity.
+    /// because they carry no person identity. Approving needs a browser: a CLI
+    /// token, which an agent on the person's computer can hold, may only reject
+    /// (docs/decisions/decisions-need-a-browser.md).
     pub async fn decide_review(
         &self,
         who: &Principal,
@@ -481,6 +483,9 @@ impl FleetStore {
         approved: bool,
         reason: Option<&str>,
     ) -> Result<()> {
+        if approved {
+            who.require_browser("Approving a fleet landing")?;
+        }
         let user = person(who)?;
         let reason = reason.map(str::trim).filter(|reason| !reason.is_empty());
         if let Some(reason) = reason
@@ -960,6 +965,7 @@ pub(super) async fn event(
         Principal::User {
             id: user,
             instance_admin: false,
+            via: crate::principal::Via::Internal,
         }
     } else {
         Principal::System

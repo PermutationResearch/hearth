@@ -53,10 +53,12 @@ impl Fixture {
             alice: Principal::User {
                 id: a,
                 instance_admin: false,
+                via: hearth_control::principal::Via::Internal,
             },
             bob: Principal::User {
                 id: b,
                 instance_admin: false,
+                via: hearth_control::principal::Via::Internal,
             },
             team,
             host,

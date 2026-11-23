@@ -419,6 +419,94 @@ mod tests {
         }
     }
 
+    /// A host as its labels, when it is a name this proxy matches at all:
+    /// lower case, one trailing dot dropped, plain labels only.
+    fn labels(host: &str) -> Option<Vec<String>> {
+        let bare = host.strip_suffix('.').unwrap_or(host);
+        let labels: Vec<String> = bare.split('.').map(str::to_ascii_lowercase).collect();
+        let plain = bare.len() <= 253
+            && labels.iter().all(|label| {
+                !label.is_empty()
+                    && label.len() <= 63
+                    && label
+                        .bytes()
+                        .all(|b| matches!(b, b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_'))
+            });
+        plain.then_some(labels)
+    }
+
+    /// What one entry covers, label by label: an exact entry its own name, a
+    /// wildcard its name and everything under it.
+    fn entry_covers(entry: &str, host: &[String]) -> bool {
+        match entry.strip_prefix("*.") {
+            Some(suffix) => host.ends_with(&labels(suffix).expect("a plain entry")),
+            None => host == labels(entry).expect("a plain entry"),
+        }
+    }
+
+    const ENTRIES: [&str; 6] = [
+        "crates.io",
+        "*.github.com",
+        "static.crates.io",
+        "*.io",
+        "a_b.example",
+        "*.ab.c",
+    ];
+
+    fn host_labels() -> impl proptest::strategy::Strategy<Value = Vec<String>> {
+        use proptest::strategy::Strategy as _;
+        let known = proptest::sample::select(vec![
+            "io", "crates", "github", "com", "static", "example", "a_b", "ab", "c", "IO", "GitHub",
+        ])
+        .prop_map(str::to_owned);
+        proptest::collection::vec(proptest::prop_oneof![known, "[a-z0-9_-]{1,6}"], 1..5)
+    }
+
+    fn entries() -> impl proptest::strategy::Strategy<Value = Vec<&'static str>> {
+        proptest::collection::vec(proptest::sample::select(ENTRIES.to_vec()), 0..5)
+    }
+
+    proptest::proptest! {
+        /// A list of any entries admits a host exactly when one entry covers
+        /// it, by a model that compares labels and never byte offsets; and
+        /// what it admits is the one spelling that is then resolved.
+        #[test]
+        fn a_list_admits_exactly_what_one_of_its_entries_covers(
+            entries in entries(),
+            host in host_labels(),
+            dots in "\\.{0,2}",
+        ) {
+            let host = format!("{}{dots}", host.join("."));
+            let list = allow(&entries);
+            let covered = labels(&host).filter(|host| entries.iter().any(|entry| entry_covers(entry, host)));
+            let admitted = list.admit(&host);
+            proptest::prop_assert_eq!(&admitted, &covered.map(|host| host.join(".")), "{:?} against {:?}", host, entries);
+            proptest::prop_assert_eq!(list.permits(&host), admitted.is_some());
+            if let Some(name) = admitted {
+                // The admitted spelling is admitted as itself: checking it
+                // again cannot name another host.
+                proptest::prop_assert_eq!(list.admit(&name), Some(name));
+            }
+        }
+
+        /// Entries only add: a list with one entry more refuses nothing the
+        /// shorter list admitted, and an empty list admits nothing.
+        #[test]
+        fn an_entry_more_never_refuses_what_was_admitted(
+            entries in entries(),
+            extra in proptest::sample::select(ENTRIES.to_vec()),
+            host in host_labels(),
+        ) {
+            let host = host.join(".");
+            proptest::prop_assert!(!allow(&[]).permits(&host));
+            let mut longer = entries.clone();
+            longer.push(extra);
+            if allow(&entries).permits(&host) {
+                proptest::prop_assert!(allow(&longer).permits(&host), "{:?} lost with {:?}", host, extra);
+            }
+        }
+    }
+
     #[test]
     fn an_ip_literal_can_be_listed_verbatim() {
         let list = allow(&["192.0.2.10"]);

@@ -1,0 +1,11 @@
+--- a/crates/hearth-control/src/service.rs
++++ b/crates/hearth-control/src/service.rs
+@@ -1500,7 +1500,7 @@
+             // more: a stolen one can spend compute, not interrupt work.
+             match machine.state.as_str() {
+                 "running" => return Ok(machine),
+-                "stopped" => self.require_token_start_budget(who).await?,
++                "stopped" => {}
+                 state => {
+                     return Err(Error::Conflict(format!(
+                         "a CLI token can only start a stopped machine; this one is {state}"

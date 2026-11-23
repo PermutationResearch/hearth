@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/landing.rs b/crates/hearth-control/src/threads/landing.rs
+--- a/crates/hearth-control/src/threads/landing.rs
++++ b/crates/hearth-control/src/threads/landing.rs
+@@ -422,7 +422,7 @@
+         // Observation decides, never the reply to the publish itself.
+         let observed = match integrator.reconcile(verified.candidate()).await {
+             Ok(observed) => observed,
+-            Err(_) => return Ok(Ran::Uncertain(uncertain(&row.branch))),
++            Err(_) => return Err(Error::Conflict(uncertain(&row.branch))),
+         };
+         let commit = verified.candidate().commit();
+         match observed.state {

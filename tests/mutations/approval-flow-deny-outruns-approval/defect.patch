@@ -1,0 +1,11 @@
+diff --git a/docs/formal/ApprovalFlow.tla b/docs/formal/ApprovalFlow.tla
+--- a/docs/formal/ApprovalFlow.tla
++++ b/docs/formal/ApprovalFlow.tla
+@@ -215,7 +215,6 @@
+ Starts(g) ==
+     LET c == First IN
+     /\ Ready(g) /\ c # 0
+-    /\ Admission(c) # "refuse"
+     /\ state[c] = "approved" \/ (state[c] = "proposed" /\ Admission(c) = "run")
+     /\ state' = [state EXCEPT ![c] = "running"]
+     /\ journal' = Append(journal, Started(c, Admission(c) = "wait"))

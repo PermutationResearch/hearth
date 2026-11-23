@@ -1,7 +1,7 @@
 // Wallet product states against a real build. Account, RPC and Hearth APIs are fixtures.
 import { chromium, expect } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { thread, machine, me, events } from './harness-fixture-data.mjs';
+import { thread, machine, me, events, openSessionPanel } from './harness-fixture-data.mjs';
 const base = process.env.HEARTH_UI_SMOKE_URL ?? 'http://127.0.0.1:5199';
 const out = process.env.HEARTH_UI_SMOKE_OUT ?? '/private/tmp/hearth-wallet-product-ui';
 const address = '0x1111111111111111111111111111111111111111';
@@ -57,8 +57,7 @@ try {
     await page.route(/^https:\/\/(mainnet\.base\.org|rpc\.tempo\.xyz)/,route=>route.abort('blockedbyclient'));
     try {
       await page.goto(`${base}/chat/th1`);
-      await page.getByRole('button',{name:'Wallet',exact:true}).click();
-      const panel=page.getByRole('region',{name:'Wallet & payments',exact:true});
+      const panel = await openSessionPanel(page, 'wallet');
       await expect(panel).toBeVisible();
       await expect(page.getByRole('button',{name:'Manage wallet',exact:true})).toBeVisible();
       if(value==='error'){

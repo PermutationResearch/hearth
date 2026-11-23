@@ -423,6 +423,12 @@ export interface Worktree {
   status_truncated?: boolean | null;
   commits_truncated?: boolean | null;
   checked_at_unix: number | null;
+  /** The branch its parent was on, where this work lands. Null if unknown. */
+  target_ref?: string | null;
+  /** The root thread's own check, offered for the person to confirm. */
+  root_check?: string | null;
+  /** The latest try to land it. */
+  landing?: { state: "reserved" | "publishing" | "published" | "refused" | "lapsed"; commit: string | null; reason: string | null } | null;
 }
 
 export type FiringOutcome = "started" | "skipped_busy" | "skipped_access" | "failed" | "uncertain";

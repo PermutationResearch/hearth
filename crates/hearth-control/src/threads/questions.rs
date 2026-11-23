@@ -2,6 +2,7 @@
 //! console. The call waits in every mode (its spec is outside, like
 //! `ask_teammate`), is never approved, and its answer is its result.
 use super::*;
+use hearth_approval::{Ended, Open};
 use serde::Deserialize;
 use std::collections::HashSet;
 
@@ -180,6 +181,7 @@ impl Threads {
         call_id: &str,
         answers: &Value,
     ) -> Result<()> {
+        who.require_browser("Answering a question")?;
         let action = Action::ApproveTool;
         let thread = self.authorized(control, who, id, action).await?;
         thread.require_workspace()?;
@@ -208,11 +210,14 @@ impl Threads {
                 "tool call {call_id} is not a question; approve or deny it"
             )));
         }
-        if call_state != "pending_approval" || state != "waiting_approval" {
-            return Err(Error::Conflict(format!(
-                "question {call_id} is not waiting for an answer (it is {call_state})"
-            )));
-        }
+        let pending = match super::calls::pending(call_id, &call_state) {
+            Some(pending) if state == "waiting_approval" => pending,
+            _ => {
+                return Err(Error::Conflict(format!(
+                    "question {call_id} is not waiting for an answer (it is {call_state})"
+                )));
+            }
+        };
         // A question may wait while an admin changes the team's rules.
         // Check again before an answer enters the journal, just as an
         // approved tool call cannot outrun a later deny.
@@ -223,7 +228,8 @@ impl Threads {
             &tool,
             &arguments,
         ) {
-            super::calls::refuse_by_rule(&tx, &thread, call_id, &tool, rule).await?
+            let refused = Open::Pending(pending).refuse();
+            super::calls::refuse_by_rule(&tx, &thread, call_id, &tool, rule, refused).await?
         } else {
             // Checked before the call waited (resolve_calls), so this only fails
             // for a journal written by something else.
@@ -239,24 +245,12 @@ impl Threads {
             // A call's state only moves forward, one step at a time (migration
             // 0007's trigger): an answer is the decision, the call and its result
             // at once, so it takes all three steps in this transaction.
-            tx.execute(
-                "UPDATE thread_tool_calls SET state = 'approved', decided_by = $3, decided_at = clock_timestamp()
-                  WHERE thread_id = $1 AND call_id = $2",
-                &[&id, &call_id, &user],
-            )
-            .await?;
-            tx.execute(
-                "UPDATE thread_tool_calls SET state = 'running', started_at = clock_timestamp()
-                  WHERE thread_id = $1 AND call_id = $2",
-                &[&id, &call_id],
-            )
-            .await?;
-            tx.execute(
-                "UPDATE thread_tool_calls SET state = 'done', finished_at = clock_timestamp()
-                  WHERE thread_id = $1 AND call_id = $2",
-                &[&id, &call_id],
-            )
-            .await?;
+            let approved =
+                super::calls::record(&tx, id, call_id, pending.approve(), Some(user)).await?;
+            let permit = super::calls::record(&tx, id, call_id, approved.start(), None).await?;
+            // The answer is the whole of what an `ask` does: nothing runs.
+            let answered = permit.spent().end(Ended::Done);
+            super::calls::record(&tx, id, call_id, answered, None).await?;
             vec![
                 insert_event(
                     &tx,

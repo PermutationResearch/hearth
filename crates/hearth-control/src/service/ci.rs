@@ -245,5 +245,6 @@ fn ci_principal(runs_as: Uuid) -> Principal {
     Principal::User {
         id: runs_as,
         instance_admin: false,
+        via: crate::principal::Via::Internal,
     }
 }

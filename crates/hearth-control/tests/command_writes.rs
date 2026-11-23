@@ -60,6 +60,7 @@ impl Machine {
     async fn bash(&self, command: &str, timeout_secs: u64) -> Outcome {
         let (_keep, mut cancel) = watch::channel(false);
         tools::run_machine_tool(
+            &common::permit(),
             &self.key,
             &self.target,
             self.work.to_str().unwrap(),
@@ -178,6 +179,7 @@ async fn a_cancel_at_any_moment_leaves_nothing_running() {
         let run = command.clone();
         let call = tokio::spawn(async move {
             tools::run_machine_tool(
+                &common::permit(),
                 &key,
                 &target,
                 &workdir,

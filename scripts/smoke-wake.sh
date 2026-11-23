@@ -41,7 +41,7 @@ e2e_enroll_host
 export XDG_CONFIG_HOME="$WORK/alice"
 e2e_login "$XDG_CONFIG_HOME" alice@example.test >/dev/null
 "$HEARTH" team create acme Acme >/dev/null
-"$HEARTH" machine create acme/dev --image ubuntu --mem-mib 512 >/dev/null
+e2e_in_browser "$XDG_CONFIG_HOME" machine create acme/dev --image ubuntu --mem-mib 512 >/dev/null
 "$HEARTH" config ssh >/dev/null
 CFG="$XDG_CONFIG_HOME/hearth/ssh_config"
 sq() { psql -h /var/run/postgresql -d "$E2E_DB" -tAc "$1"; }
@@ -80,8 +80,8 @@ row=$(sq "SELECT actor_kind || ':' || (detail->>'reason') FROM audit_events WHER
 got=$(ssh_dev 'cat ~/wake-marker' 2>&1 || true)
 [ "$got" = woke ] && pass "the next ssh woke it again with its disk intact" || fail "second wake: $got"
 
-"$HEARTH" machine stop acme/dev >/dev/null
-"$HEARTH" machine delete acme/dev >/dev/null
+e2e_in_browser "$XDG_CONFIG_HOME" machine stop acme/dev >/dev/null
+e2e_in_browser "$XDG_CONFIG_HOME" machine delete acme/dev >/dev/null
 
 echo
 if [ "$fails" = 0 ]; then echo "SMOKE PASSED"; else

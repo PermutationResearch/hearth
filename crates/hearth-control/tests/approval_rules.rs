@@ -57,7 +57,7 @@ type Case = (&'static str, Spec, &'static str, Value, Vec<Rule>, Verdict);
 
 fn verdict(a: Admission<'_>) -> Verdict {
     match a {
-        Admission::Run => ("run", None),
+        Admission::Run(_) => ("run", None),
         Admission::Wait(rule) => ("wait", rule.map(|r| r.id)),
         Admission::Refuse(rule) => ("refuse", Some(rule.id)),
     }
@@ -488,34 +488,8 @@ fn a_rule_is_checked_before_it_is_added() {
 
 /// Add a rule as carol (a team admin of acme); returns its id.
 async fn add(w: &World, decision: &str, tool: &str, command: Option<&str>, reason: &str) -> i64 {
-    add_to(w, &w.carol, "acme", decision, tool, command, reason).await
-}
-
-async fn add_to(
-    w: &World,
-    token: &str,
-    team: &str,
-    decision: &str,
-    tool: &str,
-    command: Option<&str>,
-    reason: &str,
-) -> i64 {
-    let mut body = json!({"decision": decision, "tool": tool, "reason": reason});
-    if let Some(command) = command {
-        body["command"] = json!(words(command));
-    }
-    let (status, listing) = w
-        .call(
-            token,
-            "POST",
-            &format!("/api/v1/teams/{team}/approval-rules"),
-            Some(body),
-        )
-        .await;
-    assert_eq!(status, StatusCode::CREATED, "{listing}");
-    listing["rules"].as_array().unwrap().last().unwrap()["id"]
-        .as_i64()
-        .unwrap()
+    w.add_rule(&w.carol, "acme", decision, tool, command, reason)
+        .await
 }
 
 async fn payload(w: &World, id: &str, kind: &str) -> Value {
@@ -738,16 +712,8 @@ async fn another_teams_rules_never_apply() {
         )
         .await;
     assert_eq!(status, StatusCode::CREATED, "{body}");
-    add_to(
-        &w,
-        &w.admin,
-        "other",
-        "deny",
-        "bash",
-        Some("touch"),
-        "not here",
-    )
-    .await;
+    w.add_rule(&w.admin, "other", "deny", "bash", Some("touch"), "not here")
+        .await;
     let id = w.start("touch free", json!({"mode": "auto"})).await;
     let thread = w.settled(&id).await;
     assert_eq!(thread["state"], "idle", "{thread}");
@@ -864,8 +830,8 @@ async fn members_list_rules_and_only_admins_change_them() {
     assert_eq!(
         audits,
         [
-            json!({"op": "add", "rule": id, "decision": "deny"}),
-            json!({"op": "remove", "rule": id, "decision": "deny"}),
+            json!({"op": "add", "rule": id, "decision": "deny", "session": "web"}),
+            json!({"op": "remove", "rule": id, "decision": "deny", "session": "web"}),
         ]
     );
 

@@ -1,4 +1,25 @@
 // UI-only API fixtures; no real provider or wallet.
+export async function openSessionPanel(page, panel) {
+  const controls = page.getByRole('region', { name: 'Hearth session controls', exact: true });
+  const name = panel === 'wallet' ? 'Wallet & payments' : 'Appearance';
+  const region = controls.getByRole('region', { name, exact: true });
+  if (await region.isVisible()) return region;
+
+  await controls.waitFor();
+  const direct = controls.getByRole('button', { name: panel === 'wallet' ? 'Wallet' : name, exact: true });
+  if (await direct.isVisible()) {
+    await direct.click();
+  } else {
+    const details = controls.getByRole('region', { name: 'Session details', exact: true });
+    if (!(await details.isVisible())) {
+      await controls.getByRole('button', { name: 'Session details', exact: true }).click();
+    }
+    await details.getByRole('button', { name: name + '…', exact: true }).click();
+  }
+  await region.waitFor();
+  return region;
+}
+
 const thread = {
   id: 'th1', team_id: 't', machine_id: 'm', started_by: 'u1', title: 'Research workspace',
   model: 'chat', provider: 'builtin', mode: 'ask', state: 'idle', token_budget: null, tokens_used: 1200,

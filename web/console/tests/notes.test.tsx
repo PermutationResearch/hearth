@@ -100,7 +100,7 @@ describe("team notes", () => {
     team("member", ["Run make check before saying a change is done."]);
     show("/notes/acme");
     expect(await screen.findByText("Run make check before saying a change is done.")).toBeTruthy();
-    expect(screen.getByText("46 of 2,200 characters")).toBeTruthy();
+    expect(screen.getByText(`46 of ${(2200).toLocaleString()} characters`.replace(/\s+/g, " "))).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Remove note/ })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Add a note" })).toBeNull();
     expect(screen.getByText(/Team admins manage them\./)).toBeTruthy();
@@ -184,7 +184,7 @@ describe("your notes", () => {
     });
     show("/account/notes");
     expect(await screen.findByText("Alice wants short answers.")).toBeTruthy();
-    expect(screen.getByText("26 of 1,375 characters")).toBeTruthy();
+    expect(screen.getByText(`26 of ${(1375).toLocaleString()} characters`.replace(/\s+/g, " "))).toBeTruthy();
     expect(screen.getByRole("link", { name: "Your notes" }).getAttribute("href")).toBe("/account/notes");
     await userEvent.click(await screen.findByRole("button", { name: "New note" }));
     await userEvent.type(screen.getByLabelText("Note"), "Prefers tables.");

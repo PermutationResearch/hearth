@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-approval/src/call.rs b/crates/hearth-approval/src/call.rs
+--- a/crates/hearth-approval/src/call.rs
++++ b/crates/hearth-approval/src/call.rs
+@@ -262,7 +262,7 @@
+     pub fn deny(self) -> Step<()> {
+         Step {
+             from: State::PendingApproval,
+-            to: State::Denied,
++            to: State::Approved,
+             then: (),
+         }
+     }
