@@ -625,6 +625,15 @@ export function useRemoveWorktree(team: string, machine: string) {
   });
 }
 
+export function useLandWorktree(team: string, machine: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, check }: { id: number; check: string }) =>
+      api.post(`${machinePath(team, machine)}/worktrees/${id}/land`, { check }),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.worktrees(team, machine) }),
+  });
+}
+
 export function useRoutines(team: string, machine: string) {
   return useQuery({
     queryKey: keys.routines(team, machine),

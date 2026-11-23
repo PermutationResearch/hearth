@@ -142,6 +142,17 @@ fi
 printf '%s %s\n' "$commit" "$tree"
 "#;
 
+/// The paths `$COMMIT` conflicts with `$REF` in. merge-tree writes objects only.
+pub(super) const CONFLICTS: &str = r#"
+set +e
+out=$(g merge-tree --write-tree --name-only --no-messages "$(g rev-parse --verify "$REF^{commit}")" "$COMMIT")
+status=$?
+set -e
+[ "$status" -eq 0 ] && exit 0
+[ "$status" -eq 1 ] || exit 74
+printf '%s\n' "$out" | tail -n +2
+"#;
+
 /// Whether `$COMMIT` is reachable from `$REF`. Reads only; an absent object
 /// is reported as absent, never as an error.
 pub(super) const CONTAINS: &str = r#"

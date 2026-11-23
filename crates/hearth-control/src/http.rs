@@ -559,6 +559,10 @@ pub fn router<R: HostRpc + 'static, P: IdentityProvider + 'static>(app: Arc<App<
             post(remove_worktree::<R, P>),
         )
         .route(
+            "/api/v1/teams/{team}/machines/{machine}/worktrees/{id}/land",
+            post(land_worktree::<R, P>),
+        )
+        .route(
             "/api/v1/teams/{team}/machines/{machine}/routines",
             get(list_routines::<R, P>).post(create_routine::<R, P>),
         )
@@ -3115,6 +3119,30 @@ async fn remove_worktree<R: HostRpc, P: IdentityProvider>(
         .remove_worktree(&app.control, &who, &team, &machine, id, force)
         .await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+struct LandWorktreeBody {
+    /// The command the person confirmed. Empty only when settling a past try.
+    #[serde(default)]
+    check: String,
+}
+
+async fn land_worktree<R: HostRpc + 'static, P: IdentityProvider + 'static>(
+    State(app): Shared<R, P>,
+    headers: HeaderMap,
+    Path((team, machine, id)): Path<(String, String, i64)>,
+    Json(body): Json<LandWorktreeBody>,
+) -> ApiResult<Json<Value>> {
+    let who = principal(&app, &headers).await?;
+    let landing = tokio::spawn(async move {
+        app.threads
+            .land_worktree(&app.control, &who, &team, &machine, id, &body.check)
+            .await
+    })
+    .await
+    .map_err(|error| Error::Internal(format!("landing task: {error}")))??;
+    Ok(Json(landing))
 }
 
 async fn list_routines<R: HostRpc, P: IdentityProvider>(

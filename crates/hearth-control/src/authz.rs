@@ -66,6 +66,8 @@ pub enum Action {
     StartTask,
     RefreshChanges,
     RemoveWorktree,
+    /// Merge a subagent's branch into its parent's (docs/plans/agent-workflow.md).
+    LandWorktree,
     CreateRoutine,
     UpdateRoutine,
     RemoveRoutine,
@@ -105,7 +107,7 @@ pub enum Action {
 }
 
 impl Action {
-    pub const ALL: [Action; 48] = [
+    pub const ALL: [Action; 49] = [
         Action::CreateTeam,
         Action::EnrollHost,
         Action::ViewTeam,
@@ -136,6 +138,7 @@ impl Action {
         Action::StartTask,
         Action::RefreshChanges,
         Action::RemoveWorktree,
+        Action::LandWorktree,
         Action::CreateRoutine,
         Action::UpdateRoutine,
         Action::RemoveRoutine,
@@ -188,6 +191,7 @@ impl Action {
             Action::StartTask => "task.start",
             Action::RefreshChanges => "thread.changes",
             Action::RemoveWorktree => "worktree.remove",
+            Action::LandWorktree => "worktree.land",
             Action::CreateRoutine => "routine.create",
             Action::UpdateRoutine => "routine.update",
             Action::RemoveRoutine => "routine.remove",
@@ -274,6 +278,7 @@ pub fn authorize(subject: &Subject, action: Action) -> Decision {
         | Action::StartTask
         | Action::RefreshChanges
         | Action::RemoveWorktree
+        | Action::LandWorktree
         | Action::CreateRoutine
         | Action::UpdateRoutine
         | Action::RemoveRoutine

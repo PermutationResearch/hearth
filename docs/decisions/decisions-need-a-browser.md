@@ -31,6 +31,7 @@ Host Protocol socket and MCP all carry the same `Via`.
 | Deny a tool call or provider permission | yes: it only reduces authority | yes |
 | Reject a fleet landing | yes: it only reduces authority | yes |
 | Approve a fleet landing | no | yes |
+| Land a subagent's worktree | no | yes |
 | Import a Heartbox review | no, names its review page | yes, from that page, naming the manifest hash it showed |
 | Approve a tool call or provider permission | no, prints a decision link | yes |
 | Answer a question | no, prints a link | yes |
@@ -123,3 +124,12 @@ path from their route to their decision, and were not in the table above.
   (`tests/fixtures/heartbox_publication_cases.rs`), the HTTP front-door journey, and
   `web/console/tests/heartbox-review-page.test.tsx`.
 
+## 2026-11-23: worktree landings
+
+Found while reviewing PR #15 for merging: landing a subagent's worktree
+(`threads/landing.rs` `land_worktree`, `POST .../worktrees/{id}/land`) checked the
+person's role and that they started the work, through any `Via`. A token holder could
+merge the child's branch into the parent's and run a check command of their choosing
+as the person, which is more than an approved fleet landing does. Landing now calls
+`require_browser` before anything else. Test: `a_cli_token_cannot_land_work`
+(`tests/worktree_landing.rs`); red proof `tests/mutations/land-needs-a-browser`.

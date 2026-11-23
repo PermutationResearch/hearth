@@ -73,6 +73,7 @@ mod heartbox;
 mod history_search;
 mod hosting;
 pub(crate) mod journal;
+mod landing;
 mod loops;
 mod memory_check;
 mod native_runtime;
@@ -2438,6 +2439,24 @@ impl Threads {
         if removing {
             return Err(Error::Conflict(
                 "its worktree is being removed; try again when that finishes".into(),
+            ));
+        }
+        // A landing holds its child and parent; once it may have merged, it does
+        // not lapse (migration 96).
+        let landing: bool = tx
+            .query_one(
+                "SELECT EXISTS (SELECT 1 FROM worktree_landings
+                                 WHERE (child_thread = $1 OR parent_thread = $1)
+                                   AND (state = 'publishing'
+                                        OR (state = 'reserved'
+                                            AND reserved_until > clock_timestamp())))",
+                &[&id],
+            )
+            .await?
+            .get(0);
+        if landing {
+            return Err(Error::Conflict(
+                "a worktree is being landed here; try again when that finishes".into(),
             ));
         }
         let owner = self.new_run_owner();
