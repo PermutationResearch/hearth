@@ -24,7 +24,7 @@ fn rates(model: &Model) -> Option<(f64, f64)> {
 /// every token category. This is not a tokenizer-derived or universal vendor
 /// guarantee; unknown non-token fees remain unqualified. Hold the full envelope
 /// even when an unchanged native request omits an explicit output limit.
-pub(super) fn reservation(model: &Model, value: &Value) -> std::result::Result<i64, StatusCode> {
+pub(crate) fn reservation(model: &Model, value: &Value) -> std::result::Result<i64, StatusCode> {
     let (input_price, output_price) = rates(model).ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
     let capacity = model
         .config

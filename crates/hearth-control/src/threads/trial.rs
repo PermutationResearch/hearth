@@ -38,9 +38,17 @@ impl Threads {
         {
             Ok(trial) => trial,
             Err(err) => {
-                return Ok(Outcome::error(format!(
-                    "no copy of {machine} could be made: {err}"
-                )));
+                return Ok(match access.trial_of_call(thread.id, call_id).await {
+                    Ok(Some(trial)) => Outcome::uncertain(format!(
+                        "the copy {trial} is reserved, but its creation could not be confirmed ({err}); reconciliation is required before continuing"
+                    )),
+                    Ok(None) => {
+                        Outcome::error(format!("no copy of {machine} could be made: {err}"))
+                    }
+                    Err(lookup) => Outcome::uncertain(format!(
+                        "the copy of {machine} could not be confirmed ({err}); its reservation could not be checked ({lookup}); reconciliation is required before continuing"
+                    )),
+                });
             }
         };
         let ran = self

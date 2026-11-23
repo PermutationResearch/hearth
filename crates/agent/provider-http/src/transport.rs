@@ -6,12 +6,31 @@ use std::time::Duration;
 ///
 /// Provider codecs never see host objects (`reqwest`, `Request`, `Response`,
 /// or JavaScript values). Adapters receive only owned Rust data.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Eq, PartialEq)]
 pub struct HttpRequest {
     pub endpoint: String,
     pub timeout: Duration,
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
+}
+
+impl std::fmt::Debug for HttpRequest {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("HttpRequest")
+            .field("endpoint", &"[redacted]")
+            .field("timeout", &self.timeout)
+            .field(
+                "headers",
+                &self
+                    .headers
+                    .iter()
+                    .map(|(name, _)| (name, "[redacted]"))
+                    .collect::<Vec<_>>(),
+            )
+            .field("body", &"[redacted]")
+            .finish()
+    }
 }
 
 /// Whether a transport failure is known to have happened before dispatch.

@@ -36,6 +36,7 @@ impl Threads {
                     "UPDATE model_calls SET outcome = 'abandoned', finished_at = clock_timestamp(),
                         error = 'the run lease expired while the model outcome was unknown'
                   WHERE thread_id = $1 AND outcome IS NULL AND owner <> $2
+                    AND purpose <> 'gateway'
                     AND strpos(owner, $3) = 0
                   RETURNING id, purpose",
                     &[&id, &owner, &super::compaction::COMPACT_OWNER],
@@ -44,7 +45,7 @@ impl Threads {
             let mut published = Vec::new();
             for call in abandoned {
                 let purpose: String = call.get("purpose");
-                if matches!(purpose.as_str(), "turn" | "compress") {
+                if matches!(purpose.as_str(), "turn" | "compress" | "comparison") {
                     published.push(insert_event(
                         &tx, id, &Principal::System, "model.uncertain",
                         json!({"model_call": call.get::<_, i64>("id"),

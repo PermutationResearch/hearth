@@ -1,0 +1,20 @@
+[package]
+name = "hearth-mcp-http"
+description = "Streamable HTTP transport for the sans-IO MCP client in hearth-agent-tools: one bounded session per call, bearer auth, no redirects, JSON replies only."
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+hearth-agent-tools = { path = "../agent/tools", features = ["mcp"] }
+reqwest.workspace = true
+rustls.workspace = true
+serde_json.workspace = true
+thiserror = "1.0"
+tokio = { workspace = true, features = ["time"] }
+url.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+tokio.workspace = true
