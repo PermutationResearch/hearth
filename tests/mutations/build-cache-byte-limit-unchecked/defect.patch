@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-nix-cache/src/staged.rs b/crates/hearth-nix-cache/src/staged.rs
+index 6a85388..b424b34 100644
+--- a/crates/hearth-nix-cache/src/staged.rs
++++ b/crates/hearth-nix-cache/src/staged.rs
+@@ -257,7 +257,7 @@ pub fn verify_staged(dir: &Path, expected: &Expected<'_>) -> Result<Publication,
+     let total = nars
+         .values()
+         .fold(0u64, |sum, size| sum.saturating_add(*size));
+-    if total > expected.max_nar_bytes {
++    if false && total > expected.max_nar_bytes {
+         return Err(Refusal::malformed("publication", "is over the byte limit"));
+     }
+ 

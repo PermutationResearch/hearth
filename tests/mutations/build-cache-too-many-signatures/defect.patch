@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-nix-cache/src/narinfo.rs b/crates/hearth-nix-cache/src/narinfo.rs
+index b3bcf3a..12db22d 100644
+--- a/crates/hearth-nix-cache/src/narinfo.rs
++++ b/crates/hearth-nix-cache/src/narinfo.rs
+@@ -163,7 +163,7 @@ impl NarInfo {
+             }
+         }
+ 
+-        if fields.signatures.len() > MAX_SIGNATURES {
++        if false && fields.signatures.len() > MAX_SIGNATURES {
+             return Err(Refusal::malformed("Sig", "appears too many times"));
+         }
+         // A line that is not a signature cannot be valid for a key, so it is treated as what

@@ -1,0 +1,16 @@
+diff --git a/crates/hearth-nix-cache/src/staged.rs b/crates/hearth-nix-cache/src/staged.rs
+index 6a85388..9a4fe0a 100644
+--- a/crates/hearth-nix-cache/src/staged.rs
++++ b/crates/hearth-nix-cache/src/staged.rs
+@@ -75,9 +75,9 @@ impl Publication {
+     /// The size of the NAR files. A NAR two paths share counts once.
+     #[must_use]
+     pub fn nar_bytes(&self) -> u64 {
+-        self.nars
++        self.paths
+             .values()
+-            .fold(0, |sum, size| sum.saturating_add(*size))
++            .fold(0, |sum, path| sum.saturating_add(path.info().nar_size()))
+     }
+ 
+     /// Writes the directory to publish: a constant `nix-cache-info`, narinfos rendered from

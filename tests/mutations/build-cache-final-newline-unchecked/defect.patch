@@ -1,0 +1,15 @@
+diff --git a/crates/hearth-nix-cache/src/narinfo.rs b/crates/hearth-nix-cache/src/narinfo.rs
+index b3bcf3a..27af0aa 100644
+--- a/crates/hearth-nix-cache/src/narinfo.rs
++++ b/crates/hearth-nix-cache/src/narinfo.rs
+@@ -97,9 +97,7 @@ impl NarInfo {
+         if text.len() > MAX_NARINFO_BYTES {
+             return Err(Refusal::malformed(FIELD, "is too large"));
+         }
+-        let body = text
+-            .strip_suffix('\n')
+-            .ok_or_else(|| Refusal::malformed(FIELD, "does not end with a newline"))?;
++        let body = text.strip_suffix('\n').unwrap_or(text);
+ 
+         let mut fields = Fields::default();
+         for line in body.split('\n') {

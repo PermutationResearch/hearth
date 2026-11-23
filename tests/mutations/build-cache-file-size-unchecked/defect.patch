@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-nix-cache/src/narinfo.rs b/crates/hearth-nix-cache/src/narinfo.rs
+index b3bcf3a..ea79e87 100644
+--- a/crates/hearth-nix-cache/src/narinfo.rs
++++ b/crates/hearth-nix-cache/src/narinfo.rs
+@@ -140,7 +140,7 @@ impl NarInfo {
+                 "must equal NarHash when uncompressed",
+             ));
+         }
+-        if size(required(fields.file_size, "FileSize")?, "FileSize")? != nar_size {
++        if false && size(required(fields.file_size, "FileSize")?, "FileSize")? != nar_size {
+             return Err(Refusal::malformed(
+                 "FileSize",
+                 "must equal NarSize when uncompressed",

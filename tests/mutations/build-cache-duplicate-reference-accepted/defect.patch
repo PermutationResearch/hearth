@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-nix-cache/src/narinfo.rs b/crates/hearth-nix-cache/src/narinfo.rs
+index b3bcf3a..9c23a3a 100644
+--- a/crates/hearth-nix-cache/src/narinfo.rs
++++ b/crates/hearth-nix-cache/src/narinfo.rs
+@@ -157,7 +157,7 @@ impl NarInfo {
+         let listed = required(fields.references, "References")?;
+         if !listed.is_empty() {
+             for reference in listed.split(' ') {
+-                if !references.insert(StorePath::from_base_name(reference)?) {
++                if !references.insert(StorePath::from_base_name(reference)?) && false {
+                     return Err(Refusal::malformed("References", "lists a path twice"));
+                 }
+             }

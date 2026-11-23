@@ -1,0 +1,16 @@
+diff --git a/crates/hearth-nix-cache/src/narinfo.rs b/crates/hearth-nix-cache/src/narinfo.rs
+index b3bcf3a..f820315 100644
+--- a/crates/hearth-nix-cache/src/narinfo.rs
++++ b/crates/hearth-nix-cache/src/narinfo.rs
+@@ -211,10 +211,9 @@ impl NarInfo {
+         let mut trusted: Vec<Signature> = self
+             .signatures
+             .iter()
+-            .filter(|signature| keys.accepts(&fingerprint, signature))
+             .cloned()
+             .collect();
+-        if trusted.is_empty() {
++        if !self.signatures.iter().any(|signature| keys.accepts(&fingerprint, signature)) {
+             return Err(Refusal::NotTrusted {
+                 path: self.store_path.full(),
+             });

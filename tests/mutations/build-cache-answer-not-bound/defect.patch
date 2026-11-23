@@ -1,0 +1,16 @@
+diff --git a/crates/hearth-nix-cache/src/staged.rs b/crates/hearth-nix-cache/src/staged.rs
+index 6a85388..727dda2 100644
+--- a/crates/hearth-nix-cache/src/staged.rs
++++ b/crates/hearth-nix-cache/src/staged.rs
+@@ -135,9 +135,9 @@ impl Publication {
+                 let path = self.by_hash.get(hash)?;
+                 Some(Answer::Text(self.paths.get(path)?.render()))
+             }
+-            Request::Nar(hash) => self.nars.get(hash).map(|size| Answer::Nar {
++            Request::Nar(hash) => Some(Answer::Nar {
+                 hash: *hash,
+-                size: *size,
++                size: self.nars.get(hash).copied().unwrap_or(0),
+             }),
+         }
+     }

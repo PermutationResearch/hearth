@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-nix-cache/src/staged.rs b/crates/hearth-nix-cache/src/staged.rs
+index 6a85388..2304e67 100644
+--- a/crates/hearth-nix-cache/src/staged.rs
++++ b/crates/hearth-nix-cache/src/staged.rs
+@@ -384,7 +384,7 @@ fn open_regular(path: &Path) -> Result<File, Refusal> {
+     if !metadata.is_file() {
+         return Err(Refusal::WrongFileType { entry: entry() });
+     }
+-    if metadata.nlink() != 1 {
++    if false && metadata.nlink() != 1 {
+         return Err(Refusal::HardLinked { entry: entry() });
+     }
+     Ok(file)
