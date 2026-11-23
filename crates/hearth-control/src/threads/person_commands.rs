@@ -234,11 +234,18 @@ impl Threads {
             let client = self.inner.pool.get().await?;
             let row = client
                 .query_one(
-                    "SELECT payload, actor_user FROM thread_events WHERE thread_id = $1 AND seq = $2",
+                    "SELECT payload, actor_kind, actor_user FROM thread_events WHERE thread_id = $1 AND seq = $2",
                     &[&id, &run.message_seq],
                 )
                 .await?;
-            (row.get(0), row.get(1))
+            // Only a person's own request runs as them. An agent's event
+            // names the person it runs under too (`actor_kind = 'agent'`),
+            // and that person never asked for this.
+            let person = match row.get::<_, &str>(1) {
+                "user" => row.get(2),
+                _ => None,
+            };
+            (row.get(0), person)
         };
         let since = self.events(id, run.message_seq).await?;
         if since.iter().any(|e| e.kind == "command.started") {
@@ -246,16 +253,14 @@ impl Threads {
                 .end_command(id, "uncertain", UNCERTAIN_COMMAND, None)
                 .await;
         }
+        let Some(person) = person else {
+            return self.end_command(id, "not_run", NO_PERSON, None).await;
+        };
         // Only the runner the request started may send it. Any other took
         // the run over before `command.started`: it never reached the machine.
         if payload["runner"].as_str() != Some(runner(&self.run_owner()).as_str()) {
             return self.end_command(id, "not_run", NOT_STARTED, None).await;
         }
-        let Some(person) = person else {
-            return self
-                .end_command(id, "not_run", "no person asked for it", None)
-                .await;
-        };
         let who = Principal::User {
             id: person,
             instance_admin: false,
@@ -379,6 +384,8 @@ impl Threads {
 const UNCERTAIN_COMMAND: &str = "Hearth stopped while the command ran. It may have run in full, in part or not at all, and it was not run again; check the machine.";
 
 const NOT_STARTED: &str = "Hearth stopped before the command reached the machine, and did not start it late; run it again if you still want it.";
+
+const NO_PERSON: &str = "No person asked for this command, so it did not run.";
 
 #[cfg(test)]
 mod tests {

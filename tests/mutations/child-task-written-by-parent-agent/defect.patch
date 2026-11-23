@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/mod.rs b/crates/hearth-control/src/threads/mod.rs
+--- a/crates/hearth-control/src/threads/mod.rs
++++ b/crates/hearth-control/src/threads/mod.rs
+@@ -1374,7 +1374,7 @@
+         }
+         // An agent wrote a thread it started, under its person's authority:
+         // the audit row below stays the person's, the journal says who wrote it.
+-        let author = match row.parent.or(row.origin.asked_by_agent) {
++        let author = match None::<Uuid> {
+             Some(by) => Author::Agent {
+                 person: row.started_by,
+                 thread: by,

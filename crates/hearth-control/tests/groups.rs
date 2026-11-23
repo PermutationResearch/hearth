@@ -250,6 +250,76 @@ async fn a_mention_by_someone_who_cannot_ask_is_recorded_not_sent() {
     assert!(asks(&w).await.is_empty());
 }
 
+/// The first message of the thread the only teammate ask started.
+async fn teammate_message(w: &World) -> common::agent::Written {
+    let thread = asks(w).await[0]["thread"].as_str().unwrap().to_owned();
+    w.written(&thread)
+        .await
+        .into_iter()
+        .find(|e| e.kind == "user.message")
+        .unwrap()
+}
+
+#[tokio::test]
+async fn an_agents_ask_is_written_by_that_agent() {
+    let w = world(
+        vec![
+            Reply::tool(
+                "a1",
+                "ask_teammate",
+                json!({"handle": "reviewer", "message": "check the logs"}),
+            ),
+            Reply::text("The logs are clean.").expecting("check the logs"),
+            Reply::text("Reviewer says the logs are clean."),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    reviewer(&w, "dev", "reviewer").await;
+    let t = w.start("get the logs reviewed", json!({})).await;
+    assert_eq!(w.settled(&t).await["state"], "waiting_approval");
+    assert_eq!(
+        w.decide(&w.alice, &t, "a1", "approve").await,
+        StatusCode::ACCEPTED
+    );
+    settle(&w).await;
+    let person = w
+        .written(&t)
+        .await
+        .into_iter()
+        .find(|e| e.kind == "user.message")
+        .unwrap()
+        .actor_user;
+    assert!(person.is_some());
+    let message = teammate_message(&w).await;
+    assert_eq!(message.actor_kind, "agent", "{message:?}");
+    assert_eq!(message.actor_user, person, "{message:?}");
+    assert_eq!(message.payload["by_thread"], t.as_str(), "{message:?}");
+}
+
+#[tokio::test]
+async fn a_persons_ask_stays_the_persons() {
+    let w = world(
+        vec![Reply::text("The logs are clean.").expecting("check the logs")],
+        Duration::from_secs(30),
+    )
+    .await;
+    reviewer(&w, "dev", "reviewer").await;
+    let (status, a) = w
+        .call(
+            &w.alice,
+            "POST",
+            "/api/v1/teams/acme/teammates/reviewer/asks",
+            Some(json!({"message": "check the logs"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{a}");
+    settle(&w).await;
+    let message = teammate_message(&w).await;
+    assert_eq!(message.actor_kind, "user", "{message:?}");
+    assert!(message.payload.get("by_thread").is_none(), "{message:?}");
+}
+
 #[tokio::test]
 async fn an_agent_asks_a_teammate_and_reads_its_answer() {
     let w = world(
