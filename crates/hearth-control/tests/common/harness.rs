@@ -247,9 +247,21 @@ impl Harness {
         }
     }
 
-    /// As the person signed in with `token`, in their browser: their session
-    /// cookie, with the Origin and CSRF header a change of state needs. A token
-    /// no `login` issued goes as a bearer, so a test can present any string.
+    /// The headers the browser of the person signed in with `token` sends: their
+    /// session cookie, with the Origin and CSRF header a change of state needs.
+    /// None for a token no `login` issued.
+    pub fn browser_headers(&self, token: &str) -> Option<[(&'static str, String); 3]> {
+        let session = self.browsers.lock().unwrap().get(token).cloned()?;
+        Some([
+            ("cookie", format!("hearth_session={session}")),
+            ("origin", self.app.web.origin.clone()),
+            ("x-hearth-csrf", hearth_control::auth::csrf_token(&session)),
+        ])
+    }
+
+    /// As the person signed in with `token`, in their browser
+    /// (`browser_headers`). A token no `login` issued goes as a bearer, so a
+    /// test can present any string.
     pub async fn call(
         &self,
         method: &str,
@@ -257,23 +269,12 @@ impl Harness {
         token: Option<&str>,
         body: Option<Value>,
     ) -> (StatusCode, Value, Option<String>) {
-        let browser = token.and_then(|t| self.browsers.lock().unwrap().get(t).cloned());
-        match browser {
-            Some(session) => {
-                let cookie = format!("hearth_session={session}");
-                let csrf = hearth_control::auth::csrf_token(&session);
-                let origin = self.app.web.origin.clone();
-                self.request(
-                    method,
-                    uri,
-                    &[
-                        ("cookie", cookie.as_str()),
-                        ("origin", origin.as_str()),
-                        ("x-hearth-csrf", csrf.as_str()),
-                    ],
-                    body,
-                )
-                .await
+        match token.and_then(|t| self.browser_headers(t)) {
+            Some(browser) => {
+                let headers = browser
+                    .each_ref()
+                    .map(|(name, value)| (*name, value.as_str()));
+                self.request(method, uri, &headers, body).await
             }
             None => self.call_cli(method, uri, token, body).await,
         }
@@ -343,12 +344,11 @@ impl Harness {
             let browser = (name.eq_ignore_ascii_case("authorization"))
                 .then(|| value.strip_prefix("Bearer "))
                 .flatten()
-                .and_then(|t| self.browsers.lock().unwrap().get(t).cloned());
-            if let Some(session) = browser {
-                req = req
-                    .header(header::COOKIE, format!("hearth_session={session}"))
-                    .header(header::ORIGIN, self.app.web.origin.clone())
-                    .header("x-hearth-csrf", hearth_control::auth::csrf_token(&session));
+                .and_then(|t| self.browser_headers(t));
+            if let Some(browser) = browser {
+                for (name, value) in browser {
+                    req = req.header(name, value);
+                }
                 continue;
             }
             req = req.header(*name, *value);

@@ -429,13 +429,15 @@ async fn while_it_lands_neither_thread_runs_and_the_worktree_stays() {
         release = release.display()
     );
     let router = d.w.h.router.clone();
-    let alice = d.w.alice.clone();
+    // Landing needs a browser: Alice's, as `call` sends.
+    let browser = d.w.h.browser_headers(&d.w.alice).expect("alice signed in");
     let path = d.land_path();
     let landing = tokio::spawn(async move {
-        let request = axum::http::Request::builder()
-            .method("POST")
-            .uri(path)
-            .header("authorization", format!("Bearer {alice}"))
+        let mut request = axum::http::Request::builder().method("POST").uri(path);
+        for (name, value) in browser {
+            request = request.header(name, value);
+        }
+        let request = request
             .header("content-type", "application/json")
             .body(axum::body::Body::from(json!({"check": check}).to_string()))
             .unwrap();
