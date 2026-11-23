@@ -258,6 +258,34 @@ async fn only_the_person_who_started_the_work_can_land_it() {
 }
 
 #[tokio::test]
+async fn a_cli_token_cannot_land_work() {
+    let d = Delegated::new().await;
+    commit(&d.tree, "feature.txt", "new\n", "add a feature");
+    let before = d.main_head();
+    // Anything holding the person's token, such as an agent on their computer.
+    let (status, body, _) =
+        d.w.h
+            .call_cli(
+                "POST",
+                &d.land_path(),
+                Some(&d.w.alice),
+                Some(json!({"check": "true"})),
+            )
+            .await;
+    assert_eq!(
+        status,
+        StatusCode::FORBIDDEN,
+        "a CLI token was not refused: {body}"
+    );
+    assert_eq!(body["code"], "browser_required", "{body}");
+    assert_eq!(d.main_head(), before, "a CLI token landed work");
+    // The same person in their browser can.
+    let (status, body) = d.land("true").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_ne!(d.main_head(), before);
+}
+
+#[tokio::test]
 async fn uncommitted_or_empty_work_does_not_land() {
     let d = Delegated::new().await;
     let before = d.main_head();

@@ -1,0 +1,11 @@
+diff --git a/crates/hearth-control/src/threads/landing.rs b/crates/hearth-control/src/threads/landing.rs
+--- a/crates/hearth-control/src/threads/landing.rs
++++ b/crates/hearth-control/src/threads/landing.rs
+@@ -134,7 +134,6 @@
+         id: i64,
+         check: &str,
+     ) -> Result<Value> {
+-        who.require_browser("Landing a worktree")?;
+         let (machine, _, target) = control
+             .machine_for(who, team, machine, Action::LandWorktree)
+             .await?;

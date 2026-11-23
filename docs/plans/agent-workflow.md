@@ -117,7 +117,8 @@ new `git revert` by someone.
 - **Route.** `POST /api/v1/teams/{team}/machines/{machine}/worktrees/{id}/land`. It uses a
   new `Action::LandWorktree`, which also needs its row in `tests/authz_table.rs`. It
   refuses anyone without a person's id, as `remove_worktree` does. It is a decision, so it
-  should follow the session rule in `fix/decisions-need-browser` if that lands first.
+  needs a browser: `land_worktree` calls `require_browser`, and a CLI token is refused
+  (`a_cli_token_cannot_land_work`, red proof `land-needs-a-browser`).
 - **Reservation.** Migration: `worktree_landings`, in the pattern of `worktree_removals`
   (0026). Both the child and the parent are held idle from the check until git finishes, and
   run starts refuse while it is live. Unlike a removal, it may lapse only before the durable

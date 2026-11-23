@@ -120,6 +120,11 @@ fn sealed_proposal(id: Uuid, base: &str, head: &str) -> Proposal {
 impl Threads {
     /// Land worktree `id`. It returns when the landing has ended, so a caller that
     /// must not cancel it runs this in a task of its own.
+    ///
+    /// Landing is a decision: it merges the child's work into the parent's branch
+    /// and runs `check` as this person. So it needs a browser, and a CLI token,
+    /// which an agent on the person's computer can hold, cannot land
+    /// (docs/decisions/decisions-need-a-browser.md).
     pub async fn land_worktree<R: HostRpc>(
         &self,
         control: &Control<R>,
@@ -129,6 +134,7 @@ impl Threads {
         id: i64,
         check: &str,
     ) -> Result<Value> {
+        who.require_browser("Landing a worktree")?;
         let (machine, _, target) = control
             .machine_for(who, team, machine, Action::LandWorktree)
             .await?;
