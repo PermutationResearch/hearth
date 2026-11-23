@@ -1,0 +1,22 @@
+--- fixed appliance build
+appliance secs=4
+total 270812
+-rw-r--r-- 1 root root        978 Nov 23 22:04 README.fixed
+-rw-r--r-- 1 root root    3812864 Nov 23 22:04 initrd
+-rw-r--r-- 1 root root   11737024 Nov 23 22:04 kernel
+-rw-r--r-- 1 root root 4294967296 Nov 23 22:04 root
+active
+hearth.slice controllers: cpu memory pids
+hearth.slice subtree_control: 
+--- fixed appliance boot test
+libguestfs-test-tool PASS (8 s)
+libguestfs: qemu version: 10.0
+===== TEST FINISHED OK =====
+f67c05b6c69210f7e9428ed40922426aab146916fbca1dce51c21510a150ca24  /usr/local/bin/hearth-host
+7e34ad50ee748b3928e4dd2a7c6f6584afd2129bb88eb923e870c118032b1b9d  /usr/local/libexec/hearth/hearth-fs-worker
+809ae42e2e0b3b8878914af02094e4aee5aa11a32399017e2a6b71c3eb6421ef  /usr/local/libexec/hearth/hearth-filesystem-helper.py
+c19f8d7ecfc4229506f3bb921ccad8f18d6b2b595bfd3d4095c543e9bb5a2e91  /usr/local/lib/hearth/appliance/README.fixed
+1a893b0aa2c8753058c56afd30ad4b741b3af08296693829adaad124c34aeafb  /usr/local/lib/hearth/appliance/initrd
+ed8f0dbdbefe3994093937f5ee934818ae902b88cb0b6bc423811c10d55b87b0  /usr/local/lib/hearth/appliance/kernel
+9a46091db92e8b20ce2e7c432c85079beaee96bd941627ec3a124e5b1aa461d2  /usr/local/lib/hearth/appliance/root
+/dev/sda1        79G  4.6G   71G   7% /

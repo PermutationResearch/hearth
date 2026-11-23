@@ -1,0 +1,19 @@
+NOTE  host boot_id 6b751e20-7858-43e5-a76e-01a53a552818; up up 0 minutes
+PASS  boot_id changed
+NOTE  zfs-load-module: active; system: running
+NOTE  hearth.slice subtree_control: memory pids
+== pools
+NOTE  imported after boot: hearthc02kill hearthc02reboot hearthsmokec849e102ab55ccd7377b8a76 
+PASS  hearthc02kill already imported at boot
+PASS  hearthc02reboot already imported at boot
+== K: reconcile unblocks writers
+PASS  filesystem reconcile after reboot
+PASS  helper intent cleared
+PASS  image recover 07e3e5e468e7b11615f060920efd4182: rolled back import 07e3e5e468e7b11615f060920efd4182
+PASS  a disk writer runs again: imported image ubuntu (2 GiB, ubuntu)
+== R: the kept machine's marker survived
+NOTE  keeper before start: {"guest_ip":"172.30.0.6","power":{"state":"stopped","last_stop":"crashed"}}
+PASS  keeper started after reboot
+PASS  marker survived the host reboot: c02 8caa8da8-d50a-41fb-a853-c998b6126146 2026-11-23T22:42:52Z
+
+C02 POST PASSED

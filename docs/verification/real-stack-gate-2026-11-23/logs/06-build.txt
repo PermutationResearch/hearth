@@ -1,0 +1,18 @@
+build secs=24
+   Compiling serde_derive v1.0.229
+   Compiling hearth-host v0.1.0 (/home/hearth-gate/src/hearth/crates/hearth-host)
+    Finished `release` profile [optimized] target(s) in 23.41s
+-rwxrwxr-x 2 hearth-gate hearth-gate 2574712 Nov 23 22:02 target/x86_64-unknown-linux-musl/release/hearth-host
+	statically linked
+INTERP segments: 0
+-rwxrwxr-x 2 hearth-gate hearth-gate 2574712 Nov 23 22:02 target/x86_64-unknown-linux-musl/release/hearth-host
+	statically linked
+INTERP segments: 0
+f67c05b6c69210f7e9428ed40922426aab146916fbca1dce51c21510a150ca24  target/x86_64-unknown-linux-musl/release/hearth-host
+-rwxrwxr-x 2 hearth-gate hearth-gate 1093232 Nov 23 22:02 target/x86_64-unknown-linux-musl/release/hearth-fs-worker
+	statically linked
+INTERP segments: 0
+7e34ad50ee748b3928e4dd2a7c6f6584afd2129bb88eb923e870c118032b1b9d  target/x86_64-unknown-linux-musl/release/hearth-fs-worker
+hearth-host: manage persistent Firecracker machines on this host
+
+809ae42e2e0b3b8878914af02094e4aee5aa11a32399017e2a6b71c3eb6421ef  scripts/hearth-filesystem-helper.py

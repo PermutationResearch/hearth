@@ -1,0 +1,4 @@
+== image
+hearth-host: filesystem appliance failed or exceeded output bound; writer reconciliation required; filesystem helper ownership incomplete; preserve disk and evidence, reboot then run filesystem reconcile; keeping import de71af72b01198195c4c9d17a0b6984f and its dataset for `hearth-host image recover de71af72b01198195c4c9d17a0b6984f`
+smoke cleanup ownership or filesystem-helper state uncertain; preserving state, pool and backing
+smoke cleanup incomplete; owned state retained for reconciliation

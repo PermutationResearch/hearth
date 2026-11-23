@@ -1,0 +1,47 @@
+Scope: generic x86_64 capability checks only; exit zero is NOT physical NixOS or released-stack qualification.
+Use the generated /etc/hearth/host.env settings for NixOS runtime paths; no FHS links are required.
+PASS  architecture x86_64 (this preflight's scope only)
+PASS  CPU virtualization flags (vmx/svm)
+PASS  /dev/kvm answers KVM_GET_API_VERSION (12)
+WARN  running under google: nested/virtual capability evidence cannot qualify a physical NixOS host
+PASS  systemd 257 (257+ has PrivatePIDs=)
+PASS  a transient unit with PrivatePIDs=yes runs
+PASS  cgroup v2 unified hierarchy
+PASS  cgroup controller memory available
+PASS  system.slice delegates memory
+PASS  cgroup controller pids available
+PASS  system.slice delegates pids
+PASS  /usr/bin/systemd-run present with trusted ancestry
+PASS  /usr/bin/systemctl present with trusted ancestry
+PASS  /usr/bin/python3 present with trusted ancestry
+PASS  /usr/bin/mknod present with trusted ancestry
+PASS  /usr/bin/kill present with trusted ancestry
+PASS  /usr/bin/qemu-system-x86_64 present with trusted ancestry
+PASS  filesystem artifact /usr/local/lib/hearth/filesystem-runtime present
+PASS  filesystem artifact /usr/local/libexec/hearth/hearth-fs-worker present
+PASS  ZFS kernel module loaded or loadable
+PASS  tool zfs
+PASS  tool zpool
+PASS  tool ip
+PASS  tool nft
+PASS  tool jq
+PASS  tool ssh
+PASS  tool ssh-keygen
+PASS  tool stat
+PASS  tool findmnt
+PASS  tool curl
+PASS  tool awk
+PASS  tool sed
+PASS  ip supports JSON output
+PASS  nftables usable
+PASS  zfs userland: zfs-2.3.9-0+deb13u1
+PASS  free on /var/lib: 70 GiB
+PASS  memory 15996 MiB
+PASS  4 CPUs
+PASS  IDs 1999999..2065536 are unused
+PASS  reaches https://github.com
+PASS  reaches https://s3.amazonaws.com/spec.ccfc.min/
+PASS  OS: Debian GNU/Linux 13 (trixie)
+---
+summary: 0 failed, 1 warnings
+Qualification: NOT ESTABLISHED. No appliance, VM lifecycle, persistence, crash/reboot recovery or physical NixOS acceptance was exercised.

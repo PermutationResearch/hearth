@@ -1,0 +1,16 @@
+6.12.117+deb13-cloud-amd64
+apt exit=0
+161
+--- kernels:
+linux-image-6.12.117+deb13-cloud-amd64 6.12.117-1
+linux-image-cloud-amd64 6.12.117-1
+System.map-6.12.117+deb13-cloud-amd64
+config-6.12.117+deb13-cloud-amd64
+efi
+grub
+initrd.img-6.12.117+deb13-cloud-amd64
+vmlinuz-6.12.117+deb13-cloud-amd64
+--- tools:
+/usr/bin/qemu-system-x86_64
+QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)
+bash: line 1: nft: command not found
