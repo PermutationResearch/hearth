@@ -29,6 +29,13 @@ type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 export function createApi(deps: ApiDeps) {
   let csrf: Promise<string> | null = null;
+  let signingOut = false;
+
+  function requestSignIn() {
+    const here = deps.here();
+    // Private requests can finish after logout has invalidated their session.
+    if (!signingOut && here.split("?")[0] !== "/signed-out") deps.signIn(here);
+  }
 
   function token(): Promise<string> {
     csrf ??= request<unknown>("GET", "/api/v1/csrf")
@@ -80,12 +87,12 @@ export function createApi(deps: ApiDeps) {
       data = await read(res, path);
     }
     if (res.status === 401) {
-      deps.signIn(deps.here());
+      requestSignIn();
       throw new ApiError(401, "Signed out");
     }
     if (res.status === 403 && (data as { code?: unknown } | undefined)?.code === "recent_sign_in_required") {
       // Signing in again makes the session recent; the person then retries.
-      deps.signIn(deps.here());
+      requestSignIn();
       throw new ApiError(403, "Sign in again to do this");
     }
     if (!res.ok) {
@@ -96,6 +103,16 @@ export function createApi(deps: ApiDeps) {
   }
 
   return {
+    async signOut(onSignedOut: () => void | Promise<void>) {
+      signingOut = true;
+      try {
+        await request("POST", "/auth/web/logout", {});
+        csrf = null;
+        await onSignedOut();
+      } finally {
+        signingOut = false;
+      }
+    },
     get: <T>(path: string) => request<T>("GET", path),
     post: <T>(path: string, body?: unknown) => request<T>("POST", path, body ?? {}),
     /** A POST whose path is the whole request: no body at all. */

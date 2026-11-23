@@ -267,16 +267,16 @@ export function useGrantActions(team: string, name: string) {
   };
 }
 
-export function useSignOut() {
+export function useSignOut(onSignedOut?: () => void) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => api.post("/auth/web/logout"),
-    onSuccess: async () => {
+    mutationFn: () => api.signOut(async () => {
       // Cancel before clearing: a late private response must not repopulate
       // data that history navigation or a different session could reuse.
       await qc.cancelQueries();
+      onSignedOut?.();
       qc.clear();
-    },
+    }),
   });
 }
 

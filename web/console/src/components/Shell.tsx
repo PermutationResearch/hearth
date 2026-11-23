@@ -123,7 +123,7 @@ export function Shell() {
   const me = useMe();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const signOut = useSignOut();
+  const signOut = useSignOut(() => navigate("/signed-out", { replace: true }));
   const inbox = useInbox();
   useBrowserAlerts(inbox.data);
   const [chosen, setChosen] = useState<string | undefined>(savedTeam);
@@ -263,7 +263,7 @@ export function Shell() {
               aria-label="Sign out"
               title="Sign out"
               disabled={signOut.isPending}
-              onClick={() => signOut.mutate(undefined, { onSuccess: () => navigate("/signed-out", { replace: true }) })}
+              onClick={() => signOut.mutate()}
             >
               {icon(LogOut, 15)}
             </button>
