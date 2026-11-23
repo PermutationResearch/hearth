@@ -284,6 +284,52 @@ async fn a_command_that_never_reached_the_machine_is_not_started_late() {
     assert_eq!(results[0]["state"], "not_run", "{}", results[0]);
 }
 
+/// An agent's journal event names the person it runs under. A `user.command`
+/// an agent wrote is still not that person's request, so it never runs as them.
+#[tokio::test]
+async fn a_command_an_agent_wrote_does_not_run_as_the_person() {
+    let w = world(vec![Reply::text("ready")], Duration::from_secs(30)).await;
+    let id = w.start("hello", json!({})).await;
+    w.settled(&id).await;
+    let db = w.h.db.connect().await;
+    db.execute(
+        "WITH c AS (
+            INSERT INTO machine_event_counters (machine_id, seq)
+            SELECT machine_id, 1 FROM threads WHERE id = $1::text::uuid
+            ON CONFLICT (machine_id) DO UPDATE SET seq = machine_event_counters.seq + 1
+            RETURNING machine_id, seq)
+         INSERT INTO thread_events (thread_id, seq, machine_id, machine_seq, actor_kind, actor_user, kind, payload)
+         SELECT t.id, (SELECT coalesce(max(seq), 0) + 1 FROM thread_events WHERE thread_id = t.id),
+                c.machine_id, c.seq, 'agent', t.started_by, 'user.command', $2
+           FROM c, threads t WHERE t.id = $1::text::uuid",
+        &[&id, &json!({"command": "echo agent >> agent.log", "timeout_secs": 30, "by_thread": id})],
+    )
+    .await
+    .unwrap();
+    db.execute(
+        "UPDATE threads SET state = 'running' WHERE id = $1::text::uuid",
+        &[&id],
+    )
+    .await
+    .unwrap();
+
+    let next = take_over(&w, &id).await;
+    next.idle_for_tests().await;
+
+    assert!(!w.sshd.work().join("agent.log").exists(), "it ran");
+    let results = payloads(&w, &id, "command.result").await;
+    assert_eq!(results.len(), 1, "{results:?}");
+    assert_eq!(results[0]["state"], "not_run", "{}", results[0]);
+    assert!(
+        results[0]["output"]
+            .as_str()
+            .unwrap()
+            .contains("No person asked"),
+        "an agent's command was read as the person's: {}",
+        results[0]
+    );
+}
+
 #[tokio::test]
 async fn cancel_kills_a_running_command() {
     let w = world(vec![Reply::text("ready")], Duration::from_secs(30)).await;
