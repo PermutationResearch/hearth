@@ -1,0 +1,13 @@
+diff --git a/crates/hearth-control/migrations/0087_improvement_fleet_attribution.sql b/crates/hearth-control/migrations/0087_improvement_fleet_attribution.sql
+index 6511c00b..bd21c725 100644
+--- a/crates/hearth-control/migrations/0087_improvement_fleet_attribution.sql
++++ b/crates/hearth-control/migrations/0087_improvement_fleet_attribution.sql
+@@ -62,7 +62,7 @@ JOIN improvement_fleet_publications p ON p.worker_thread = t.id AND p.team_id =
+ CREATE OR REPLACE VIEW improvement_signal_observations AS
+ SELECT
+     t.team_id,
+-    verified.repo_id AS repo_id,
++    t.repo_id AS repo_id,
+     e.at AS observed_at,
+     e.kind AS signal_kind,
+     e.thread_id,
