@@ -314,11 +314,12 @@ async fn the_hosts_build_is_kept_and_compared_with_this_control_plane() {
     )
     .await;
     let dev = &w.control.team_usage(&w.alice, "acme").await.unwrap()[0];
-    let expected = if hearth_control::BUILD == "unknown" {
-        "unknown"
-    } else {
-        "same"
-    };
+    let expected =
+        if hearth_control::BUILD == "unknown" || hearth_control::BUILD.ends_with("-dirty") {
+            "unknown"
+        } else {
+            "same"
+        };
     assert_eq!(dev.host_build, expected);
 }
 

@@ -241,7 +241,7 @@ fn height(dom: &str) -> Option<u32> {
 
 fn stop_group(pid: u32) {
     let _ = Command::new("kill")
-        .arg("-KILL")
+        .args(["-KILL", "--"])
         .arg(format!("-{pid}"))
         .status();
 }

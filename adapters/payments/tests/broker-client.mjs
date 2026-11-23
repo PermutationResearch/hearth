@@ -19,7 +19,12 @@ reply({ ready: true, address: fixture.address, services, environment: fixture.en
 
 async function api(context, method, path, body) {
   const response = await fetch(`${context.control_url}${path}`, {
-    method, headers: { authorization: `Bearer ${context.token}`, 'content-type': 'application/json' },
+    method, headers: {
+      cookie: `hearth_session=${context.session}`,
+      origin: context.origin,
+      'x-hearth-csrf': context.csrf,
+      'content-type': 'application/json',
+    },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(75_000),
   });
   return { status: response.status, value: await response.json() };

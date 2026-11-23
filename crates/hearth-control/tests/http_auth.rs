@@ -166,27 +166,33 @@ async fn tokens_from_another_login_or_another_key_create_no_user() {
 async fn the_api_needs_a_live_session() {
     let h = Harness::new().await;
     assert_eq!(
-        h.call("GET", "/api/v1/teams", None, None).await.0,
+        h.call_cli("GET", "/api/v1/teams", None, None).await.0,
         StatusCode::UNAUTHORIZED
     );
     assert_eq!(
-        h.call("GET", "/api/v1/teams", Some("made-up"), None)
+        h.call_cli("GET", "/api/v1/teams", Some("made-up"), None)
             .await
             .0,
         StatusCode::UNAUTHORIZED
     );
 
-    let token = h.login("alice").await;
+    let token = h.login_cli("alice").await;
     assert_eq!(
-        h.call("GET", "/api/v1/teams", Some(&token), None).await.0,
+        h.call_cli("GET", "/api/v1/teams", Some(&token), None)
+            .await
+            .0,
         StatusCode::OK
     );
     assert_eq!(
-        h.call("POST", "/auth/logout", Some(&token), None).await.0,
+        h.call_cli("POST", "/auth/logout", Some(&token), None)
+            .await
+            .0,
         StatusCode::NO_CONTENT
     );
     assert_eq!(
-        h.call("GET", "/api/v1/teams", Some(&token), None).await.0,
+        h.call_cli("GET", "/api/v1/teams", Some(&token), None)
+            .await
+            .0,
         StatusCode::UNAUTHORIZED
     );
     h.db.drop_db().await;
