@@ -138,6 +138,10 @@ pub struct Config {
     /// identity-bound evaluation token grant. Existing deployments stay off.
     #[serde(default)]
     pub evaluation_only: bool,
+    /// Reserved for clone-backed run isolation. Enabling it is refused until
+    /// every execution path and the review lifecycle support isolation.
+    #[serde(default)]
+    pub isolated_runs: bool,
     /// Prices for billing statements; usage is metered either way.
     #[serde(default)]
     pub billing: crate::billing::Prices,
@@ -195,6 +199,14 @@ pub struct Config {
     pub watchdog: Option<WatchdogConfig>,
     #[serde(default)]
     pub github_comment_trigger: Option<GithubCommentTrigger>,
+    /// The research MCP server `compare_venue_prices` and
+    /// `verify_research_run` call (crate::research). Absent: neither tool is
+    /// offered.
+    #[serde(default)]
+    pub research: Option<ResearchConfig>,
+    /// Opt-in comparison tool; Sentinel is optional and remains control-plane only.
+    #[serde(default)]
+    pub comparison: Option<ComparisonConfig>,
 }
 
 /// Pull request comments reaching subscribed threads (`docs/plans/router-workers.md`,
@@ -219,6 +231,17 @@ pub struct WatchdogConfig {
     pub stall_minutes: u32,
 }
 
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ComparisonConfig {
+    #[serde(default)]
+    pub sentinel: Option<SentinelConfig>,
+    #[serde(default)]
+    pub chatgpt_plan: Option<ChatgptPlanConfig>,
+    #[serde(default)]
+    pub owned_snp: Option<crate::owned_snp::Config>,
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct HostingConfig {
@@ -235,6 +258,48 @@ pub struct HostingConfig {
 
 fn default_new_connections_per_minute() -> std::num::NonZeroU32 {
     crate::hosting::DEFAULT_NEW_CONNECTIONS_PER_MINUTE
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct ChatgptPlanConfig {
+    pub store_dir: PathBuf,
+    pub host_id: uuid::Uuid,
+    pub account_slot: uuid::Uuid,
+    pub routes: Vec<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct SentinelConfig {
+    pub url: String,
+    pub key_file: PathBuf,
+    #[serde(default = "default_sentinel_timeout")]
+    pub timeout_secs: u64,
+}
+
+fn default_sentinel_timeout() -> u64 {
+    10
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct ResearchConfig {
+    /// The server's MCP endpoint: `https`, or `http` to a loopback host.
+    pub url: String,
+    /// The bearer token, in its own file (mode 0600), never in this config.
+    pub token_file: PathBuf,
+    /// How long one call may take, handshake included.
+    #[serde(default = "default_research_timeout")]
+    pub timeout_secs: u64,
+    /// Lets plain `http` reach a host that is not loopback, such as a VM's
+    /// gateway to its host. Off: such a URL is refused at startup.
+    #[serde(default)]
+    pub allow_plain_http: bool,
+}
+
+fn default_research_timeout() -> u64 {
+    45
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
@@ -335,6 +400,12 @@ impl Config {
             .map_err(|e| Error::Invalid(format!("cannot read {}: {e}", path.display())))?;
         let config: Config = toml::from_str(&text)
             .map_err(|e| Error::Invalid(format!("{}: {e}", path.display())))?;
+        if config.isolated_runs {
+            return Err(Error::Invalid(
+                "isolated runs are not available: clone-backed execution and review are incomplete"
+                    .into(),
+            ));
+        }
         config.placement.validate()?;
         config.redaction.validate()?;
         config.tools.machine_status.validate()?;

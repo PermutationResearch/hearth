@@ -66,6 +66,67 @@ async fn wait_file(path: &std::path::Path) {
 }
 
 #[test]
+fn isolated_runs_are_disabled_by_default_and_cannot_be_enabled_yet() {
+    let dir = common::TempDir::new();
+    let path = dir.0.join("config.toml");
+    let base = "state_dir = '/tmp/hearth-state'\ndatabase_url = 'host=/tmp dbname=hearth'\n";
+    std::fs::write(&path, base).unwrap();
+    let config = hearth_control::config::Config::load(&path)
+        .expect("the existing configuration remains valid");
+    assert!(!config.isolated_runs, "isolation must default off");
+    std::fs::write(&path, format!("{base}isolated_runs = true\n")).unwrap();
+    let error = hearth_control::config::Config::load(&path)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("isolated runs are not available"),
+        "enabling unfinished isolation must refuse startup: {error}"
+    );
+}
+
+#[tokio::test]
+async fn duplicate_trial_identity_leaves_no_orphan_reservation() {
+    let w = common::World::new().await;
+    let spec = hearth_control::service::NewMachine {
+        name: "source".into(),
+        image: "ubuntu".into(),
+        vcpus: 1,
+        mem_mib: 256,
+        disk_gib: None,
+        region: None,
+    };
+    w.control
+        .create_machine(&w.alice, "acme", &spec)
+        .await
+        .unwrap();
+    let thread = uuid::Uuid::new_v4();
+    let trial = w
+        .control
+        .start_trial(&w.alice, "acme", "source", thread, "run-1")
+        .await
+        .unwrap();
+    let duplicate = w
+        .control
+        .start_trial(&w.alice, "acme", "source", thread, "run-1")
+        .await;
+    assert!(
+        duplicate.is_err(),
+        "a run must not acquire two trial clones"
+    );
+    let db = w.db.connect().await;
+    let rows = db
+        .query("SELECT name FROM machines ORDER BY name", &[])
+        .await
+        .unwrap();
+    let names: Vec<String> = rows.iter().map(|row| row.get(0)).collect();
+    assert_eq!(
+        names,
+        vec!["source".to_owned(), trial.name],
+        "a refused duplicate must not leave an unidentifiable reservation"
+    );
+}
+
+#[test]
 fn the_result_says_where_it_ran_and_what_changed_in_the_copy() {
     let written = [FileChange {
         path: "out/made.txt".into(),
@@ -252,6 +313,51 @@ async fn deleting_the_source_removes_its_running_trial_first() {
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
     assert_ne!(state, "running", "the call ended");
+}
+
+#[tokio::test]
+async fn a_lost_clone_reply_stops_the_run_and_retains_the_copy_for_reconciliation() {
+    let w = world(
+        vec![
+            Reply::tool(
+                "t1",
+                "try_in_clone",
+                json!({"command": "touch must-not-run-after-lost-reply"}),
+            ),
+            Reply::text("must not be asked to continue"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let before = machines(&w).await;
+    w.h.app
+        .control
+        .rpc()
+        .override_trial_reply(Err("trial clone reply was lost".into()));
+
+    let id = w.start("try it", json!({"mode": "auto"})).await;
+    w.settled(&id).await;
+    let copies = trials(&w).await;
+    assert_eq!(copies.len(), 1, "the created copy remains discoverable");
+    assert_eq!(machines(&w).await, before + 1, "the copy still counts");
+    assert_eq!(w.call_state(&id, "t1").await, "failed");
+    let result = w.results(&id).await;
+    assert_eq!(result[0]["reconciliation_required"], true, "{result:?}");
+    let text = output(&w, &id, "t1").await;
+    assert!(
+        text.contains(&copies[0]),
+        "the result identifies the copy: {text}"
+    );
+    assert!(text.contains("reconciliation"), "{text}");
+    assert!(
+        !text.contains("no copy"),
+        "a lost reply cannot prove absence: {text}"
+    );
+    assert!(
+        !w.sshd.work().join("must-not-run-after-lost-reply").exists(),
+        "the command must not run after uncertain clone creation"
+    );
+    assert_eq!(w.chat.requests().len(), 1, "the model must not continue");
 }
 
 #[tokio::test]

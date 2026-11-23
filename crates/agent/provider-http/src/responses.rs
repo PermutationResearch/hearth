@@ -34,6 +34,14 @@ pub struct OpenAiResponsesConfig {
     pub max_request_body_bytes: usize,
     pub max_response_body_bytes: usize,
     pub max_error_preview_bytes: usize,
+    /// Wire contract for either an API key or an explicitly granted ChatGPT plan.
+    pub mode: ResponsesMode,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ResponsesMode {
+    Api,
+    ChatgptPlan,
 }
 
 impl OpenAiResponsesConfig {
@@ -53,6 +61,7 @@ impl OpenAiResponsesConfig {
             max_request_body_bytes: DEFAULT_MAX_REQUEST_BODY_BYTES,
             max_response_body_bytes: DEFAULT_MAX_RESPONSE_BODY_BYTES,
             max_error_preview_bytes: DEFAULT_MAX_ERROR_PREVIEW_BYTES,
+            mode: ResponsesMode::Api,
         }
     }
 
@@ -75,7 +84,23 @@ impl OpenAiResponsesConfig {
         self
     }
 
+    /// Use the public Responses endpoint with a user's granted plan token.
+    #[must_use]
+    pub fn with_chatgpt_plan(mut self) -> Self {
+        self.mode = ResponsesMode::ChatgptPlan;
+        self
+    }
+
     fn transport(&self) -> Result<GenericHttpConfig, TransportError> {
+        if self.mode == ResponsesMode::ChatgptPlan
+            && (self.base_url.trim_end_matches('/') != "https://api.openai.com/v1"
+                || self.api_key.as_deref().is_none_or(str::is_empty)
+                || self.max_output_tokens.is_some())
+        {
+            return Err(TransportError::not_dispatched(
+                "ChatGPT plan requests require the OpenAI Responses endpoint, a token and no output limit",
+            ));
+        }
         if self.max_output_tokens == Some(0) {
             return Err(TransportError::not_dispatched(
                 "max_output_tokens must be positive when configured",
@@ -87,7 +112,11 @@ impl OpenAiResponsesConfig {
         );
         config.max_request_body_bytes = self.max_request_body_bytes;
         config.max_response_body_bytes = self.max_response_body_bytes;
-        config.max_error_preview_bytes = self.max_error_preview_bytes;
+        config.max_error_preview_bytes = if self.mode == ResponsesMode::ChatgptPlan {
+            0
+        } else {
+            self.max_error_preview_bytes
+        };
         if let Some(api_key) = &self.api_key {
             config = config.with_bearer_token(api_key)?;
         }
@@ -104,6 +133,7 @@ impl std::fmt::Debug for OpenAiResponsesConfig {
             .field("model", &self.model)
             .field("max_output_tokens", &self.max_output_tokens)
             .field("reasoning_effort", &self.reasoning_effort)
+            .field("mode", &self.mode)
             .field("request_timeout", &self.request_timeout)
             .finish_non_exhaustive()
     }
@@ -114,6 +144,7 @@ struct ResponsesCodec {
     model: String,
     max_output_tokens: Option<u32>,
     reasoning_effort: String,
+    mode: ResponsesMode,
 }
 
 /// The codec as the fuzz targets drive it.
@@ -123,11 +154,36 @@ pub(crate) fn fuzz_codec() -> impl HttpCodec {
         model: "fuzz".into(),
         max_output_tokens: None,
         reasoning_effort: "low".into(),
+        mode: ResponsesMode::Api,
+    }
+}
+
+#[cfg(fuzzing)]
+pub(crate) fn fuzz_plan_codec() -> impl HttpCodec {
+    ResponsesCodec {
+        model: "fuzz".into(),
+        max_output_tokens: None,
+        reasoning_effort: "low".into(),
+        mode: ResponsesMode::ChatgptPlan,
     }
 }
 
 impl HttpCodec for ResponsesCodec {
     fn encode(&self, attempt: &ProviderAttempt) -> Result<Vec<u8>, String> {
+        if self.mode == ResponsesMode::ChatgptPlan {
+            if !attempt.tools.is_empty() || self.max_output_tokens.is_some() {
+                return Err(
+                    "ChatGPT plan comparison calls do not support tools or output limits".into(),
+                );
+            }
+            return serde_json::to_vec(&json!({
+                "model": self.model,
+                "input": attempt.messages.iter().flat_map(responses_message).collect::<Vec<_>>(),
+                "stream": true,
+                "store": false,
+            }))
+            .map_err(|error| error.to_string());
+        }
         let mut body = json!({
             "model": self.model,
             "input": attempt.messages.iter().flat_map(responses_message).collect::<Vec<_>>(),
@@ -153,6 +209,12 @@ impl HttpCodec for ResponsesCodec {
 
     fn decode(&self, response: &[u8]) -> Result<ChatResponse, String> {
         let parsed: Value = serde_json::from_slice(response).map_err(|error| error.to_string())?;
+        if self.mode == ResponsesMode::ChatgptPlan && parsed["status"] != "completed" {
+            return Err("ChatGPT plan response did not complete".into());
+        }
+        if self.mode == ResponsesMode::ChatgptPlan && parsed.get("error").is_some() {
+            return Err("ChatGPT plan response reported an error".into());
+        }
         if let Some(error) = parsed.get("error") {
             return Err(format!("provider response error: {error}"));
         }
@@ -197,18 +259,39 @@ impl HttpCodec for ResponsesCodec {
         HttpResponseMode::ServerSentEvents
     }
 
+    fn require_sse(&self) -> bool {
+        self.mode == ResponsesMode::ChatgptPlan
+    }
+
     fn decode_sse(
         &self,
         event: Option<&str>,
         data: &str,
     ) -> Result<Vec<ProviderStreamEvent>, String> {
         let parsed: Value = serde_json::from_str(data).map_err(|error| error.to_string())?;
+        if self.mode == ResponsesMode::ChatgptPlan && parsed.get("error").is_some() {
+            return Err("ChatGPT plan stream reported an error".into());
+        }
         if let Some(error) = parsed.get("error") {
             return Err(format!("provider stream error: {error}"));
         }
         let event = event
             .or_else(|| parsed.get("type").and_then(Value::as_str))
             .unwrap_or_default();
+        if self.mode == ResponsesMode::ChatgptPlan
+            && matches!(
+                event,
+                "response.failed" | "response.incomplete" | "response.done"
+            )
+        {
+            return Err("ChatGPT plan response did not complete".into());
+        }
+        if self.mode == ResponsesMode::ChatgptPlan
+            && event == "response.completed"
+            && parsed["response"]["status"] != "completed"
+        {
+            return Err("ChatGPT plan response did not complete".into());
+        }
         match event {
             "response.output_text.delta" => Ok(parsed["delta"]
                 .as_str()
@@ -430,6 +513,7 @@ impl OpenAiResponsesModel {
                 model: config.model,
                 max_output_tokens: config.max_output_tokens,
                 reasoning_effort: config.reasoning_effort,
+                mode: config.mode,
             },
         )?))
     }
@@ -445,6 +529,7 @@ impl OpenAiResponsesModel {
                 model: config.model,
                 max_output_tokens: config.max_output_tokens,
                 reasoning_effort: config.reasoning_effort,
+                mode: config.mode,
             },
             journal,
         )?))
@@ -474,7 +559,69 @@ mod tests {
             model: "gpt-6-astra".into(),
             max_output_tokens: None,
             reasoning_effort: "high".into(),
+            mode: ResponsesMode::Api,
         }
+    }
+
+    #[test]
+    fn chatgpt_plan_requests_use_only_the_supported_streaming_contract() {
+        let (events, _) = hearth_agent_core::EventSink::noop("plan".into());
+        let attempt = ProviderAttempt {
+            messages: vec![
+                ChatMessage::text(ChatRole::System, "instruction"),
+                ChatMessage::text(ChatRole::User, "question"),
+            ],
+            tools: Vec::new(),
+            detached_call_ids: Vec::new(),
+            tool_choice: hearth_agent_transport::ToolChoice::Auto,
+            recovery_capability: hearth_agent_transport::RecoveryCapability::ReconcileOnly,
+            idempotency_key: "plan:1".into(),
+            attempt: 1,
+            max_attempts: 1,
+            events,
+            trace: Default::default(),
+        };
+        let plan = ResponsesCodec {
+            mode: ResponsesMode::ChatgptPlan,
+            ..codec()
+        };
+        assert!(plan.require_sse());
+        assert!(!codec().require_sse());
+        let body: Value = serde_json::from_slice(&plan.encode(&attempt).unwrap()).unwrap();
+        assert_eq!(
+            body,
+            json!({"model":"gpt-6-astra", "input":[{"role":"developer","content":"instruction"},{"role":"user","content":"question"}],"store":false,"stream":true})
+        );
+        assert!(plan
+            .decode_sse(
+                Some("response.failed"),
+                r#"{"response":{"status":"failed"}}"#
+            )
+            .is_err());
+        assert!(plan
+            .decode_sse(
+                Some("response.incomplete"),
+                r#"{"response":{"status":"incomplete"}}"#
+            )
+            .is_err());
+        assert!(plan
+            .decode(br#"{"status":"incomplete","output":[]}"#)
+            .is_err());
+    }
+
+    #[test]
+    fn chatgpt_plan_never_sends_tokens_to_another_endpoint() {
+        let make = |url: &str| {
+            OpenAiResponsesConfig::new(url, "model", Duration::from_secs(1))
+                .with_api_key(Some("test-only".into()))
+                .with_chatgpt_plan()
+        };
+        assert!(OpenAiResponsesModel::new(make("https://example.test/v1")).is_err());
+        assert!(OpenAiResponsesModel::new(
+            make("https://api.openai.com/v1").with_max_output_tokens(42)
+        )
+        .is_err());
+        assert!(OpenAiResponsesModel::new(make("https://api.openai.com/v1")).is_ok());
     }
 
     #[test]

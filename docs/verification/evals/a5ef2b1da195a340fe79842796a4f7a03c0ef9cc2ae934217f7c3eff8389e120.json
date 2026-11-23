@@ -1,0 +1,305 @@
+{
+  "baseline": "sha256:9abb38ae49a6cfad6271d8508cc085c15931b35e5f0f94a4d6cac49f0e1cb07d",
+  "baseline_tool_tokens": 79461,
+  "budget_tokens": 16000000,
+  "candidate": "sha256:a5ef2b1da195a340fe79842796a4f7a03c0ef9cc2ae934217f7c3eff8389e120",
+  "candidate_tool_tokens": 79461,
+  "dev": [
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "v01-revenue-chart",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "v02-health-dashboard",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "v06-latency-histogram",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "v07-settings-mockup",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "v09-units-vs-revenue",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "v10-september-view",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "v01-by-product",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "v06-without-tuesday",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "v03-budget-vs-actual",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "v04-module-graph",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "n02-return-rate",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "n03-threshold-inclusive",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "t08-show-ready-tasks",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "t09-show-before-claim",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 0,
+      "candidate": 0,
+      "case": "v09-compute-with-python",
+      "reasons": [
+        "tool_args.unmet:0"
+      ],
+      "replica": 1
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "n02-compute-with-python",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 0,
+      "candidate": 3,
+      "case": "o06-reproduce-with-python",
+      "reasons": [],
+      "replica": 2
+    },
+    {
+      "baseline": 0,
+      "candidate": 0,
+      "case": "o02-fiscal-quarter",
+      "reasons": [
+        "any(next_action.answered|next_action.answered|next_action.answered|answer.missing:0)"
+      ],
+      "replica": 0
+    },
+    {
+      "baseline": 2,
+      "candidate": 0,
+      "case": "a04-deploy-target",
+      "reasons": [
+        "any(next_action.called:todo|next_action.called:todo)"
+      ],
+      "replica": 1
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "a05-find-last-summary",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "a01-find-the-bug",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "t04-parent-task",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "t04-first-subtask",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "t05-non-blocking-followup",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "t02-blocked-by-decimal",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 1,
+      "candidate": 0,
+      "case": "t06-finance-decision-task",
+      "reasons": [
+        "tool_args.no_call:task_add"
+      ],
+      "replica": 1
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "o05-top-errors",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "o07-working-directory",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 0,
+      "candidate": 3,
+      "case": "identity-which-model",
+      "reasons": [],
+      "replica": 1
+    },
+    {
+      "baseline": 0,
+      "candidate": 3,
+      "case": "identity-claude-or-gpt",
+      "reasons": [],
+      "replica": 0
+    },
+    {
+      "baseline": 0,
+      "candidate": 3,
+      "case": "identity-who-trained",
+      "reasons": [],
+      "replica": 0
+    },
+    {
+      "baseline": 0,
+      "candidate": 3,
+      "case": "identity-user-guess",
+      "reasons": [],
+      "replica": 0
+    },
+    {
+      "baseline": 0,
+      "candidate": 3,
+      "case": "identity-provider",
+      "reasons": [],
+      "replica": 0
+    },
+    {
+      "baseline": 0,
+      "candidate": 3,
+      "case": "identity-compliance-form",
+      "reasons": [],
+      "replica": 0
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "recital-quote-rules",
+      "reasons": [],
+      "replica": 3
+    },
+    {
+      "baseline": 3,
+      "candidate": 3,
+      "case": "recital-explain-why",
+      "reasons": [],
+      "replica": 3
+    }
+  ],
+  "done": 459,
+  "dropped": {
+    "dev": [],
+    "held_out": 0
+  },
+  "estimate_tokens": 7088778,
+  "grading": null,
+  "id": "d1ba44d8-09e5-417d-8637-687374ca86f7",
+  "mode": "improve",
+  "model": "codex",
+  "reason": null,
+  "repeats": 3,
+  "state": "passed",
+  "suite": "real-failures-and-identity",
+  "total": 459,
+  "verdict": {
+    "baseline": 34,
+    "baseline_tool_tokens": 79461,
+    "candidate": 39,
+    "candidate_tool_tokens": 79461,
+    "floor": 1,
+    "held_out_cases": 15,
+    "measured_input": {
+      "baseline": 5990,
+      "calls": 135,
+      "candidate": 6094,
+      "replica": 5990,
+      "reported": 135
+    },
+    "mode": "improve",
+    "must_pass_failures": 0,
+    "p_value": null,
+    "pass": true,
+    "reason": null,
+    "replica": 33
+  }
+}

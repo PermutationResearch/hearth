@@ -901,6 +901,9 @@ impl Threads {
                     }
                 },
             }
+        } else if tool == super::comparison::NAME {
+            self.compare_models(thread, call_id, arguments, cancelled)
+                .await
         } else if tool == "todo" {
             self.update_progress(thread, call_id, arguments).await?
         } else if tool == "note" {
@@ -1352,6 +1355,10 @@ impl Threads {
                         Err(err) => Outcome::error(err.to_string()),
                     })
                 }
+                name if crate::research::NAMES.contains(&name) => Ok(match &self.inner.research {
+                    Some(research) => research.run(thread.id, name, arguments).await,
+                    None => Outcome::error(format!("no tool {name}")),
+                }),
                 other => match self.inner.extras.iter().find(|e| e.spec.name == other) {
                     Some(extra) => Ok(match (extra.run)(arguments) {
                         Ok(text) => Outcome::ok(text),
