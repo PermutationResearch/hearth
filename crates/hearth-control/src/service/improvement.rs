@@ -25,8 +25,10 @@ fn scope(team: &Team) -> Target {
 const REPORT_KEYS: [&str; 4] = ["baseline", "spikes", "patterns", "keep_rate"];
 
 impl<R: HostRpc> Control<R> {
-    /// Register a repository for the team (team admin). The key is an opaque,
-    /// owner-managed identifier, never a path or credential.
+    /// Declare a repository label for the team (team admin). The key is an
+    /// opaque, owner-managed identifier, never a path or credential, and it is
+    /// not evidence until a published Fleet worker anchors the configured
+    /// machine, path and target ref.
     pub async fn register_repo(
         &self,
         who: &Principal,
@@ -85,9 +87,9 @@ impl<R: HostRpc> Control<R> {
         Ok(json!({"id": id}))
     }
 
-    /// Associate a thread with a repository registered for the same team
-    /// (team admin). The association is verified, never inferred from a
-    /// working-directory path; clearing it re-records the thread as unknown.
+    /// Bind a published Fleet worker to the registered machine/path/ref
+    /// (team admin). Ordinary threads and unverified or differently scoped
+    /// runs are refused; the binding is journaled and never rewritten.
     pub async fn associate_thread_repo(
         &self,
         who: &Principal,
@@ -118,11 +120,51 @@ impl<R: HostRpc> Control<R> {
         self.require_on(who, Action::ViewThread, team.id, machine)
             .await?;
         crate::threads::journal::lock(&tx, thread).await?;
-        tx.execute(
-            "UPDATE threads SET repo_id = $2 WHERE id = $1",
-            &[&thread, &repo],
-        )
-        .await?;
+        // Serializes first anchoring and keeps a label from being reanchored.
+        let registered = tx
+            .query_one(
+                "SELECT fleet_run_id, default_ref FROM improvement_repositories
+                 WHERE id = $1 AND team_id = $2 FOR UPDATE",
+                &[&repo, &team.id],
+            )
+            .await?;
+        let anchor: Option<Uuid> = registered.get(0);
+        let default_ref: String = registered.get(1);
+        // Published Fleet evidence, not a caller-supplied path or commit,
+        // binds the worker to the configured machine, path and target ref.
+        let published = tx
+            .query_opt(
+                "SELECT p.run_id FROM improvement_fleet_publications p
+                 WHERE p.worker_thread = $1 AND p.team_id = $2 AND p.target_ref = $3
+                   AND ($4::uuid IS NULL OR EXISTS (
+                     SELECT 1 FROM fleet_runs anchor WHERE anchor.id = $4 AND anchor.team_id = p.team_id
+                       AND anchor.machine_id = p.machine_id AND anchor.repo = p.repo
+                       AND anchor.target_ref = p.target_ref)) LIMIT 1",
+                &[&thread, &team.id, &default_ref, &anchor],
+            )
+            .await?
+            .ok_or_else(|| {
+                Error::Denied("published Fleet evidence must bind this thread to this repository".into())
+            })?;
+        let run: Uuid = published.get(0);
+        if anchor.is_none() {
+            tx.execute(
+                "UPDATE improvement_repositories SET fleet_run_id = $2 WHERE id = $1",
+                &[&repo, &run],
+            )
+            .await?;
+        }
+        let updated = tx
+            .execute(
+                "UPDATE threads SET repo_id = $2 WHERE id = $1 AND (repo_id IS NULL OR repo_id = $2)",
+                &[&thread, &repo],
+            )
+            .await?;
+        if updated != 1 {
+            return Err(Error::Conflict(
+                "thread repository binding is immutable".into(),
+            ));
+        }
         crate::threads::journal::insert_event(
             &tx,
             thread,

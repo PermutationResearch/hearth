@@ -597,3 +597,13 @@ crate builds on any host. `scripts/gate-egress.sh` replays them all.
 - `egress-states-only-this-machines-names`: a machine sees where only its own refused names stand.
 - `egress-retention-lookups-expire-sooner`: lookups expire sooner than requests.
 - `egress-retention-bounded-batch`: pruning removes a bounded batch each tick.
+
+## Keep-rate observer and Fleet attribution
+
+`keep-rate-helper-bound-to-proposal`, `keep-rate-waits-seven-days`
+(`tests/improvement_observer.rs`), `fleet-association-needs-published-evidence` and
+`signals-attribute-only-through-fleet-evidence` (`tests/improvement.rs`) guard the
+Fleet-verified improvement attribution and the on-demand keep-rate observation
+(`docs/operations/improvement-reporting.md`). Each `check` runs one test through the
+Lima VM. Written without a build: the defects are checked only with `git apply --check`
+and have not been replayed.
