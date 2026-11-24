@@ -633,3 +633,23 @@ again after the defect was reversed. The Lima path has not been replayed.
 `GuestShutdown::native()`. Its defect (`native()` returns `Poweroff`) is caught only
 on x86_64: an aarch64 run would pass with it, so it has no directory here. It was
 replayed once on the gate VM and caught.
+
+## The filesystem helper's account — 2026-11-23
+
+`filesystem-helper-needs-an-account` guards `sys::filesystem::helper_account`.
+Filesystem work is refused when the helper's UID or GID has no record in
+`/etc/passwd` or `/etc/group`. The check runs before an operation takes helper
+ownership.
+
+- **Why it matters.** systemd refuses a `User=` with no account (`217/USER`).
+  Without this check, the appliance unit failed after the intent was written, and
+  only a host reboot and `filesystem reconcile` released the disk. That happened
+  on the 2026-11-23 x86_64 gate.
+- **The defect** skips the passwd lookup.
+- **Replay.** It was replayed on the gate VM in a plain copy of the uncommitted
+  tree, using the check's own command: the check passed clean, failed with the
+  defect, and passed after it was reversed.
+
+The preflight's matching rule has no mutation directory. It is a script over the
+host's `/etc` files, so it was checked on the gate VM instead, against the real
+account and two broken setups (`docs/operations/real-stack-host.md`).

@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # Generic x86_64 capability preflight, NOT physical NixOS qualification:
-# x86_64, KVM, systemd 257+ with PrivatePIDs=, cgroup v2 delegation, ZFS, the
-# configured executable paths, capacity and a free reserved ID range.
+# x86_64, KVM, systemd 257+ with PrivatePIDs=, cgroup v2 delegation (including
+# the jail parent's), ZFS, the configured executable paths, capacity, the
+# filesystem helper's account and a free reserved ID range.
 #
-#   sudo bash gate-host-preflight.sh [--id-base N]
+#   sudo bash -c 'set -a; . /etc/hearth/host.env; set +a; bash gate-host-preflight.sh [--id-base N]'
+#
+# Without /etc/hearth/host.env it checks hearth-host's default paths.
 #
 # It installs and changes nothing. One check starts a transient no-op unit
 # (`systemd-run --property=PrivatePIDs=yes /bin/true`), the only reliable test
@@ -69,6 +72,13 @@ for c in memory pids; do
   if grep -qw "$c" /sys/fs/cgroup/cgroup.controllers 2>/dev/null; then pass "cgroup controller $c available"; else fail "cgroup controller $c not available"; fi
   if grep -qw "$c" /sys/fs/cgroup/system.slice/cgroup.subtree_control 2>/dev/null; then pass "system.slice delegates $c"; else fail "system.slice does not delegate $c (the appliance needs it)"; fi
 done
+# Jailed VMMs get cgroups under this parent. Hearth does not enable controllers,
+# and systemd enables them in a slice only while a unit in it needs them: that is
+# hearth-jail-anchor.service's job.
+JAIL_PARENT=${HEARTH_JAIL_CGROUP_PARENT:-hearth.slice}
+for c in memory pids; do
+  if grep -qw "$c" "/sys/fs/cgroup/$JAIL_PARENT/cgroup.subtree_control" 2>/dev/null; then pass "$JAIL_PARENT enables $c for jailed VMMs"; else fail "$JAIL_PARENT does not enable $c for jailed VMMs (install hearth-jail-anchor.service, see real-stack-host.md)"; fi
+done
 
 # The configured paths hearth-host runs, canonicalized, must be root-owned and not
 # group/world-writable all the way up (as sys/filesystem.rs checks).
@@ -121,28 +131,59 @@ else fail "memory $((mem_kib / 1024)) MiB, needs at least 4 GiB"; fi
 cpus=$(nproc)
 if [ "$cpus" -ge 4 ]; then pass "$cpus CPUs"; else warn "$cpus CPUs (4 recommended)"; fi
 
-# A free numeric range for the filesystem helper and jail slots: none of
-# ID_BASE..ID_BASE+65537 may belong to an account, group or subordinate range.
-if "$PYTHON" - "$ID_BASE" <<'PY'
+# The filesystem helper runs as ID_BASE, and systemd refuses a User= with no
+# account behind it, so ID_BASE has exactly one account and one group: the
+# helper's (hearth-fs), locked and with no login shell. The jail slots take
+# ID_BASE+1..ID_BASE+65537, which no account, group or subordinate range may use.
+if msg=$("$PYTHON" - "$ID_BASE" 2>&1 <<'PY'
 import sys
 base = int(sys.argv[1]); end = base + 65537
 if base < 65536:
-    sys.exit(1)
-for path in ("/etc/passwd", "/etc/group"):
-    for line in open(path):
-        fields = line.split(":")
-        if len(fields) > 2 and fields[2].isdigit() and base <= int(fields[2]) <= end:
-            sys.exit(1)
+    sys.exit(f"ID base {base} is below 65536")
+def entries(path):
+    with open(path) as f:
+        for line in f:
+            fields = line.rstrip("\n").split(":")
+            if len(fields) > 2 and fields[2].isdigit():
+                yield fields
+users, groups = list(entries("/etc/passwd")), list(entries("/etc/group"))
+helpers = [u for u in users if int(u[2]) == base]
+if len(helpers) != 1:
+    sys.exit(f"the filesystem helper needs exactly one account at UID {base}, found {len(helpers)} "
+             "(add a locked system account such as hearth-fs)")
+user = helpers[0]
+if len(user) < 7 or not user[3].isdigit() or int(user[3]) != base:
+    sys.exit(f"helper account {user[0]} must have primary group {base}")
+if user[6].rsplit("/", 1)[-1] not in ("nologin", "false"):
+    sys.exit(f"helper account {user[0]} has login shell {user[6]}; it must not log in")
+try:
+    with open("/etc/shadow") as f:
+        for line in f:
+            fields = line.split(":")
+            if fields[0] == user[0] and not fields[1].startswith(("!", "*")):
+                sys.exit(f"helper account {user[0]} has a usable password; lock it")
+except FileNotFoundError:
+    pass
+if len([g for g in groups if int(g[2]) == base]) != 1:
+    sys.exit(f"the filesystem helper needs exactly one group at GID {base}")
+others = sorted({e[0] for e in users + groups if base < int(e[2]) <= end})
+if others:
+    sys.exit(f"IDs {base + 1}..{end} are for jail slots, but {', '.join(others)} use them (or pass --id-base)")
 for path in ("/etc/subuid", "/etc/subgid"):
     try:
-        for line in open(path):
-            _, start, count = line.strip().split(":")
-            if int(start) <= end and base <= int(start) + int(count):
-                sys.exit(1)
+        with open(path) as f:
+            for line in f:
+                fields = line.strip().split(":")
+                if len(fields) != 3:
+                    continue
+                start, count = int(fields[1]), int(fields[2])
+                if start <= end and base <= start + count:
+                    sys.exit(f"{path} gives {fields[0]} {start}..{start + count - 1}, inside {base}..{end} (or pass --id-base)")
     except FileNotFoundError:
         pass
+print(f"helper account {user[0]} at {base}:{base}; jail IDs {base + 1}..{end} unused")
 PY
-then pass "IDs $ID_BASE..$((ID_BASE + 65537)) are unused"; else fail "IDs $ID_BASE..$((ID_BASE + 65537)) overlap an account or subordinate range (pass --id-base)"; fi
+); then pass "$msg"; else fail "${msg:-ID check failed}"; fi
 
 # Outbound access for the downloads (or copy the artifacts over instead).
 for url in https://github.com https://s3.amazonaws.com/spec.ccfc.min/; do

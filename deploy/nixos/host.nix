@@ -341,6 +341,7 @@ in
       "d ${cfg.jail.base} 0755 root root -"
     ];
     # The cgroup-v2 parent for jailed VMMs, with memory and pids accounting.
+    # hearth-jail-anchor (below) keeps both enabled for the VMMs' cgroups.
     systemd.slices.hearth = {
       description = "Hearth machines";
       sliceConfig = {
@@ -348,6 +349,15 @@ in
         TasksAccounting = true;
       };
     };
+    # systemd runs the filesystem helper's units as this UID/GID and refuses
+    # one with no account. A NixOS system user is locked and has no login shell.
+    users.users.hearth-fs = {
+      isSystemUser = true;
+      uid = cfg.filesystem.uid;
+      group = "hearth-fs";
+      description = "Hearth filesystem helper";
+    };
+    users.groups.hearth-fs.gid = cfg.filesystem.gid;
 
     services.openssh = {
       enable = true;
@@ -459,6 +469,25 @@ in
             UMask = "0077";
             Nice = 10;
             IOSchedulingClass = "idle";
+          };
+        };
+      }
+      // {
+        # systemd enables memory and pids in hearth.slice for its children
+        # only while one of its own units needs them, and Hearth does not
+        # enable controllers. This unit keeps them enabled for jailed VMMs.
+        hearth-jail-anchor = {
+          description = "Keep memory and pids enabled in hearth.slice for jailed VMMs";
+          wantedBy = [ "multi-user.target" ];
+          serviceConfig = {
+            Slice = "hearth.slice";
+            ExecStart = "${pkgs.coreutils}/bin/sleep infinity";
+            MemoryAccounting = true;
+            TasksAccounting = true;
+            Restart = "always";
+            DynamicUser = true;
+            NoNewPrivileges = true;
+            PrivateNetwork = true;
           };
         };
       };

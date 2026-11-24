@@ -27,6 +27,29 @@ const WALL: Duration = Duration::from_secs(120);
 const CONTROL_WALL: Duration = Duration::from_secs(5);
 const IO_POLL: Duration = Duration::from_millis(100);
 
+/// The appliance unit runs as `uid`:`gid`, and systemd refuses a `User=` or
+/// `Group=` with no record behind it (exit `217/USER`). Checked before an
+/// operation takes helper ownership, so a missing account is refused at once
+/// instead of leaving a disk that only a reboot and `filesystem reconcile`
+/// release. The records must be in `/etc/passwd` and `/etc/group`: this static
+/// binary does not consult NSS.
+fn helper_account(passwd: &str, group: &str, uid: u32, gid: u32) -> Result<()> {
+    let id = |line: &str| line.split(':').nth(2).and_then(|v| v.parse::<u32>().ok());
+    if !passwd.lines().any(|line| id(line) == Some(uid)) {
+        bail!(
+            "filesystem helper UID {uid} has no account in /etc/passwd; systemd cannot run \
+             the appliance without one (add a locked system account such as hearth-fs)"
+        );
+    }
+    if !group.lines().any(|line| id(line) == Some(gid)) {
+        bail!(
+            "filesystem helper GID {gid} has no group in /etc/group; systemd cannot run \
+             the appliance without one"
+        );
+    }
+    Ok(())
+}
+
 pub(super) fn validate(config: &FilesystemConfig) -> Result<()> {
     if !cfg!(target_os = "linux") {
         bail!("filesystem appliance requires Linux; no host-mount fallback");
@@ -38,6 +61,12 @@ pub(super) fn validate(config: &FilesystemConfig) -> Result<()> {
     {
         bail!("filesystem appliance requires reserved numeric UID/GID >= 65536");
     }
+    helper_account(
+        &fs::read_to_string("/etc/passwd")?,
+        &fs::read_to_string("/etc/group")?,
+        config.uid,
+        config.gid,
+    )?;
     for binary in [
         &config.systemd_run,
         &config.systemctl,
@@ -719,6 +748,27 @@ mod tests {
             uid: 1_999_999,
             gid: 1_999_999,
         }
+    }
+
+    #[test]
+    fn the_helper_needs_an_account_and_a_group() {
+        const ROOT: &str = "root:x:0:0:root:/root:/bin/bash\n";
+        let passwd = format!("{ROOT}hearth-fs:x:1999999:1999999::/nonexistent:/usr/sbin/nologin\n");
+        let group = "root:x:0:\nhearth-fs:x:1999999:\n";
+        assert!(helper_account(&passwd, group, 1_999_999, 1_999_999).is_ok());
+
+        // An account whose group, not its UID, is the helper's does not count.
+        let other = format!("{ROOT}box:x:1000:1999999::/home/box:/bin/sh\n");
+        let err = helper_account(&other, group, 1_999_999, 1_999_999).unwrap_err();
+        assert!(
+            err.message().contains("UID 1999999 has no account"),
+            "got: {err}"
+        );
+        let err = helper_account(&passwd, "root:x:0:\n", 1_999_999, 1_999_999).unwrap_err();
+        assert!(
+            err.message().contains("GID 1999999 has no group"),
+            "got: {err}"
+        );
     }
 
     #[test]
