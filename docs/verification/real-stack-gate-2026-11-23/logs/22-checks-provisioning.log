@@ -1,0 +1,31 @@
+fmt exit=1
+clippy exit=0 (0 diagnostics)
+test exit=0
+total passed 260 failed 0 ignored 0
+test sys::filesystem::tests::the_helper_needs_an_account_and_a_group ... ok
+== filesystem-helper-needs-an-account
+clean: exit 0 (test result: ok. 1 passed; 0 failed)
+with defect: exit 101, expect matched: yes
+  test sys::filesystem::tests::the_helper_needs_an_account_and_a_group ... FAILED
+  thread 'sys::filesystem::tests::the_helper_needs_an_account_and_a_group' (30212) panicked at crates/hearth-host/src/sys/filesystem.rs:763:71:
+after reverse: exit 0
+CAUGHT filesystem-helper-needs-an-account
+== x86-stop-sends-ctrl-alt-del
+clean: exit 0 (test result: ok. 1 passed; 0 failed)
+with defect: exit 101, expect matched: yes
+  test ctrl_alt_del_stops_a_guest_whose_poweroff_leaves_the_vmm_running ... FAILED
+  thread 'ctrl_alt_del_stops_a_guest_whose_poweroff_leaves_the_vmm_running' (31860) panicked at crates/hearth-host/tests/lifecycle.rs:289:5:
+    left: Forced
+   right: Clean
+after reverse: exit 0
+CAUGHT x86-stop-sends-ctrl-alt-del
+== jail-cgroup-drain-waits
+clean: exit 0 (test result: ok. 1 passed; 0 failed)
+with defect: exit 101, expect matched: yes
+  test sys::jail::tests::a_cgroup_whose_last_thread_leaves_after_the_check_starts_is_drained ... FAILED
+  thread 'sys::jail::tests::a_cgroup_whose_last_thread_leaves_after_the_check_starts_is_drained' (32980) panicked at crates/hearth-host/src/sys/jail.rs:317:9:
+after reverse: exit 0
+CAUGHT jail-cgroup-drain-waits
+fmt exit=0
+test sys::filesystem::tests::the_helper_needs_an_account_and_a_group ... ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.06s

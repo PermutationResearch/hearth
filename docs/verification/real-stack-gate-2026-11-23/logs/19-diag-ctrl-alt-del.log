@@ -1,0 +1,12 @@
+{"ok":true}
+round 1: http 204; VMM exited after 507 ms; jail cgroup empty after 510 ms
+  stop: m1 was already stopped; power {"state":"stopped","last_stop":"crashed"}
+{"ok":true}
+round 2: http 204; VMM exited after 455 ms; jail cgroup empty after 457 ms
+  stop: m1 was already stopped; power {"state":"stopped","last_stop":"crashed"}
+{"ok":true}
+round 3: http 204; VMM exited after 617 ms; jail cgroup empty after 619 ms
+  stop: m1 was already stopped; power {"state":"stopped","last_stop":"crashed"}
+== cleanup
+deleted m1
+diag3 state removed

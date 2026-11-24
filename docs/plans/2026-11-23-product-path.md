@@ -24,7 +24,7 @@ with a test for done. It draws on:
 | Area | State | Evidence |
 |---|---|---|
 | Machines and the agent | Built: persistent machines (stop/start, resize, clone) and durable agent threads, with a console and a CLI. The full client journey is not qualified. | C13 |
-| x86_64 qualification | The slice-1 smoke and both C02 steps passed on a **nested-virtualization** VM, after PermutationResearch/hearth#28 and #29. Physical hardware and NixOS have not been run. | [real-stack-gate-2026-11-23](../verification/real-stack-gate-2026-11-23/README.md) |
+| x86_64 qualification | On a **nested-virtualization** VM, the slice-1 smoke passed after PermutationResearch/hearth#28 and #29. Both C02 steps passed at `30f993f2`, with two workarounds that #29 later turned into documented install steps. They have not been rerun on the merged code. Physical hardware and NixOS have not been run. | [real-stack-gate-2026-11-23](../verification/real-stack-gate-2026-11-23/README.md) |
 | Fail-closed qualification | `--qualify` on the preflight and the smoke is in review. | PermutationResearch/hearth#31 |
 | Install | A manual runbook. There is no installer. | [real-stack-host](../operations/real-stack-host.md), C16 |
 | Model gateway | Its grants, accounting, proxy and meter are built as components. Production ingress is not wired. | C07, [hearth-cloud](hearth-cloud.md) |
@@ -34,6 +34,36 @@ with a test for done. It draws on:
 | Billing | Per-minute metering and monthly statements per team are built. There are no payments. | [billing](../operations/billing.md), hearth-cloud §3 |
 | Operations | Backup and restore scripts are proven on disposable pools only. The upgrade rules are written, but no upgrade drill has run. | C14, [upgrade-and-rollback](../operations/upgrade-and-rollback.md) |
 | Hosted multi-tenant | Organisations, sign-up, payments and support are designed. Nothing is built. | [hearth-cloud](hearth-cloud.md) |
+
+## Claims: measured, reported or not yet
+
+A claim goes into an explainer or marketing text only as its status allows:
+
+- **Measured:** it ran and the log is committed. Say where it ran.
+- **Reported:** code or design, with tests at most. Say "designed" or
+  "implemented", never "proven".
+- **Not yet:** it does not go in.
+
+| Claim | Status | Evidence |
+|---|---|---|
+| A machine keeps its disk, name and address through stop and start; it can be resized; a clone gets its own data, address, machine-id, host keys and certificates; a crashed VMM is detected and its TAP removed | **Measured** on the nested GCE VM, not physical hardware | Gate logs [17](../verification/real-stack-gate-2026-11-23/logs/17-smoke4-after-stop-fix.log) and [18](../verification/real-stack-gate-2026-11-23/logs/18-smoke5-stop-fix-final.log) |
+| On x86_64 a stop is clean: no SIGKILL, and the VMM exits 0.45–0.62 s after `SendCtrlAltDel` | **Measured** there | Gate [log 19](../verification/real-stack-gate-2026-11-23/logs/19-diag-ctrl-alt-del.log), log 18 |
+| A killed filesystem helper blocks disk writers until a reboot and reconcile | **Measured** at `30f993f2` with the workarounds; not rerun on the merged code | Gate logs 14 and 15 |
+| A running machine's synced data survives a host reboot | **Measured** at `30f993f2` with the workarounds; not rerun on the merged code | Gate logs 14 and 15 |
+| A machine accepts only certificates that name it | **Measured** for a certificate naming a different machine | Gate logs 11, 17 and 18 |
+| Another person's certificate cannot open your machine | **Not yet** tested | — |
+| A missing helper account is refused before any disk is taken; the preflight catches a missing account or anchor | **Measured** on the gate VM | Gate [log 23](../verification/real-stack-gate-2026-11-23/logs/23-provisioning-verify.log) |
+| One microVM per machine, with its own kernel | **Measured** (each machine is one Firecracker VMM) | Gate logs |
+| One microVM per *agent* | **No.** Agent threads run their tools inside the person's machine | `BRIEFING.md` |
+| An agent thread runs as the person who started it (their own Unix account) | **Reported** | `ARCHITECTURE.md` |
+| Outbound traffic goes only through the egress proxy's allowlist; private ranges are blocked; with egress off there is no route | **Reported,** with unit tests and red proofs (`egress-*`). Not exercised on a real host in the gate | [guest-egress](../decisions/guest-egress.md) |
+| Provider keys stay at the gateway; a guest gets a short-lived grant | **Reported:** components built, production ingress not wired | C07 |
+| Every person and team always has a budget limit; with none set, the gateway refuses | **Reported,** with a test (`missing_limits_fail_closed_and_only_team_owner_sets_audited_limits`) | `crates/hearth-control/src/gateway_accounting.rs` |
+| The journal is tamper-evident | **Reported:** hash-chained (`prev_hash`, `hash`), not signed | `migrations/0027_integrity_chain.sql` |
+| Journals conform to the approval model | **Reported:** a gate and tests check a journal recorded in a test, and hand-made bad journals. No committed run log here, and no production journal yet | `scripts/gate-approval-conform.sh`, [traces](../formal/traces/README.md), [approval-path](../verification/approval-path.md) |
+| A thread recovers from its journal after a crash | **Reported;** not run on a real host | — |
+| Boot time per machine; tokens per correct answer | **Not yet** measured | — |
+| Qualification on physical hardware or NixOS | **Not yet** run | Phase 0 |
 
 ## Which hosts can run Hearth
 
