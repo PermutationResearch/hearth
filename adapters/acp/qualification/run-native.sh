@@ -15,7 +15,7 @@ user=$(id -un)
 case "${1-}" in
     '')
         [ "$#" -eq 0 ] || exit 2
-        set -- "$root/qualification/claude-settings.test.ts" "$root/qualification/native.test.ts" \
+        set -- "$root/qualification/claude-settings.test.ts" "$root/qualification/native.test.ts" "$root/qualification/codex-limits-native.test.ts" \
             "$root/qualification/adapters-native.test.ts" "$root/native-process.test.ts"
         ;;
     --remaining)

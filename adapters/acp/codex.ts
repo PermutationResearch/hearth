@@ -37,9 +37,17 @@ export class CodexBackend implements Backend {
   async start(): Promise<void> {
     const launch = this.launch;
     const executable = fileURLToPath(new URL("./node_modules/@openai/codex/bin/codex.js", import.meta.url));
+    // Codex retries a failed call (request_max_retries, default 4) inside each
+    // stream attempt (stream_max_retries, default 5), up to 30 gateway calls for
+    // one failing step. Hearth ends the turn at Codex's first reconnect notice,
+    // so a stream retry never runs here: one step may make at most 3 calls, the
+    // built-in agent's limit.
+    // Commands inherit Codex's environment, which holds the gateway grant Codex
+    // itself needs, so the grant is excluded from every command's environment.
     const config = [
       'model_provider="hearth"', `model=${JSON.stringify(launch.model)}`,
-      `model_providers.hearth={name="Hearth",base_url=${JSON.stringify(`${launch.gateway.url.replace(/\/$/, "")}/v1`)},wire_api="responses",env_key="HEARTH_GATEWAY_GRANT",requires_openai_auth=false}`,
+      `model_providers.hearth={name="Hearth",base_url=${JSON.stringify(`${launch.gateway.url.replace(/\/$/, "")}/v1`)},wire_api="responses",env_key="HEARTH_GATEWAY_GRANT",requires_openai_auth=false,request_max_retries=2,stream_max_retries=0}`,
+      'shell_environment_policy.exclude=["HEARTH_GATEWAY_GRANT"]',
       'analytics.enabled=false', 'features.multi_agent=false', 'features.shell_snapshot=false',
     ].flatMap((value) => ["-c", value]);
     this.process = new NativeProcess(process.execPath, [executable, ...config, "app-server", "--stdio"], launch.workspace,

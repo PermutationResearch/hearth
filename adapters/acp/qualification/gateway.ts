@@ -6,7 +6,9 @@ import type { ServerResponse } from "node:http";
 import { gunzipSync, zstdDecompressSync } from "node:zlib";
 
 export type Tool = { name: string; arguments: Record<string, unknown> };
-export type GatewayObservation = { path: string; tools: string[]; readFixtureSeen: boolean; authorized: boolean; model?: string };
+// tokenInBody: the expected token appears in the request body, where only a
+// leak (for example a command's output) can put it.
+export type GatewayObservation = { path: string; tools: string[]; readFixtureSeen: boolean; authorized: boolean; tokenInBody: boolean; model?: string };
 export async function gateway(tool?: Tool, expectedToken?: string, listenPort = 0) {
   if (!Number.isInteger(listenPort) || listenPort < 0 || listenPort > 65535) throw new Error("Invalid fixture listen port");
   const observed: GatewayObservation[] = [];
@@ -26,7 +28,7 @@ export async function gateway(tool?: Tool, expectedToken?: string, listenPort = 
       const body = raw.length ? JSON.parse(raw.toString()) : {};
       const tools = (body.tools ?? []).map((value: { name?: string; type?: string }) => value.name ?? value.type);
       const authorized = !expectedToken || request.headers.authorization === `Bearer ${expectedToken}` || request.headers["x-api-key"] === expectedToken;
-      observed.push({ path: request.url ?? "", tools, readFixtureSeen: raw.includes("HEARTH_QUALIFICATION_READ_MARKER"), authorized, model: typeof body.model === "string" ? body.model : undefined });
+      observed.push({ path: request.url ?? "", tools, readFixtureSeen: raw.includes("HEARTH_QUALIFICATION_READ_MARKER"), authorized, tokenInBody: !!expectedToken && raw.includes(expectedToken), model: typeof body.model === "string" ? body.model : undefined });
       if (!authorized) { response.writeHead(401).end(); return; }
       if (request.url?.startsWith("/v1/messages/count_tokens")) {
         response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ input_tokens: 16 }));
