@@ -170,3 +170,37 @@ run. That leaves nothing on any host.
 - **Smoke checks after the first stop:** stop/start, resize, clone isolation,
   crash detection and delete. The smoke ends at the first failure.
 - **Any source change.** The findings above are reported, not fixed.
+
+## Addendum: runs after the fixes, same VM, same day
+
+Everything above describes the run at `30f993f2`, and is left as it was.
+
+Later the same evening, the fixes for findings 1–5 were built and run on the
+same GCE VM: `systemd-detect-virt` `google`, Debian 13, and the same host
+logs 01 and 14.
+
+- PermutationResearch/hearth#28 fixes findings 3 and 4.
+- PermutationResearch/hearth#29 fixes findings 1, 2 and 5.
+
+The VM was then deleted. The logs below were copied from it first, except
+for smoke 6, which survives only as a summary.
+
+| Log | What it shows |
+|---|---|
+| [17](logs/17-smoke4-after-stop-fix.log) | The slice-1 smoke with #28's first build: **SMOKE PASSED**, 29 of 29 checks |
+| [18](logs/18-smoke5-stop-fix-final.log) | The same with #28's final build (binary hashes at the top): **SMOKE PASSED**, 29 of 29, 23:36:02–23:36:57Z |
+| [19](logs/19-diag-ctrl-alt-del.log) | Firecracker's `SendCtrlAltDel` ended the VMM 455–617 ms after the request, in 3 of 3 rounds (finding 3's fix) |
+| [20](logs/20-checks-stop-fix.log), [21](logs/21-red-proofs-stop-fix.log) | #28 on that VM: fmt, clippy, `cargo test -p hearth-host` 259/0/0, and its red proofs caught. Log 21 includes the x86-only replay of `native()` |
+| [22](logs/22-checks-provisioning.log) | #29 on that VM: `cargo test -p hearth-host` 260/0/0, and three red proofs caught. Its `fmt exit=1` was a test-file layout issue, fixed before the commit |
+| [23](logs/23-provisioning-verify.log) | #29's provisioning, as the runbook gives it. The preflight passes. It fails with no account at the ID base, and with no anchor unit installed and the slice restarted (`subtree_control` empty, both controllers FAIL). Stopping an *installed* anchor does not disable the controllers. `hearth-host` refuses a UID with no account and leaves no helper intent |
+| [24](logs/24-smoke6-documented-provisioning-summary.log) | Smoke 6, with only the documented provisioning: **SMOKE PASSED**, 29 PASS lines. Summary only |
+
+**What the certificate checks prove.** In logs 11, 17 and 18:
+
+- `cert for another principal is refused` tests a certificate for a
+  **different machine** (`other.alice`), not a different person.
+- `source's cert does not open the clone` refuses `alpha.alice` on `beta`.
+- A different person's certificate on someone else's machine is not tested.
+
+**Still not run here:** the two C02 steps on the merged code; the anchor unit
+after a reboot; physical hardware; NixOS.

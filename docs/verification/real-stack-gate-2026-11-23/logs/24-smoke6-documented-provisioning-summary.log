@@ -1,0 +1,6 @@
+# Summary only: the full smoke 6 log was on the gate VM, which was deleted before it was copied.
+smoke6 2026-11-24T00:55:22Z -> 2026-11-24T00:56:14Z rc=0
+SMOKE PASSED
+PASS lines: 29
+no smoke state left
+pools: 0

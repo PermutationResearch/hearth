@@ -1,0 +1,49 @@
+cd3d8314a49c3270a0c141ae2a48cb39b3d38cec9a7929c3eb203b14635d7c6d  /usr/local/bin/hearth-host
+7835910fceda4c649a46c4d6f79c6ed2e3712302cb20292476b1deec4bab208d  /usr/local/libexec/hearth/hearth-fs-worker
+	statically linked
+smoke5 2026-11-23T23:36:02Z -> 2026-11-23T23:36:57Z rc=0
+== image
+imported image ubuntu (2 GiB, ubuntu)
+== create, start, write
+created alpha (ubuntu) at 172.30.0.6
+PASS  hostname is the machine name
+PASS  the guest's clock matches the host's at boot
+== certificate login
+PASS  cert with the machine-person principal logs in
+PASS  cert for another principal is refused
+PASS  rpc show reports the address
+PASS  rpc refuses unknown fields
+== stop and start keep disk, name and address
+PASS  stop is clean
+PASS  state after stop
+PASS  address unchanged
+PASS  the guest's clock matches the host's after stop and start
+PASS  marker survived stop/start
+== resize while stopped
+alpha: 4 vCPU, 1024 MiB, 3 GiB disk
+PASS  vcpus after resize
+PASS  memory after resize (1008548 KiB)
+PASS  root filesystem grew (3024680 KiB)
+PASS  marker survived resize
+PASS  resize refused while running
+== clone diverges and gets its own identity
+cloned alpha to beta at 172.30.0.10
+PASS  clone hostname
+PASS  source's cert does not open the clone
+PASS  source's cert still opens the source
+PASS  clone inherited data
+PASS  source does not see clone writes
+PASS  distinct addresses
+PASS  distinct machine-id
+PASS  distinct SSH host keys
+== crash is reconciled
+PASS  crashed VMM shows as stopped
+PASS  and records why
+PASS  tap removed after crash
+== delete a clone source; the clone keeps its data
+deleted alpha
+PASS  clone data after source deletion
+deleted beta
+PASS  no machines left
+
+SMOKE PASSED

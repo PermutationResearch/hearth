@@ -1,0 +1,48 @@
+abe935e401ee32542eaaf3df8ee02b8a6acbe79ec214d7be66d61939d5ad14f4  /usr/local/bin/hearth-host
+35332a557cae77193f57f71f939334d457928b7c755091abce30494dc4b77e22  /usr/local/libexec/hearth/hearth-fs-worker
+== provisioning per real-stack-host.md (replacing the transient anchor)
+Created symlink '/etc/systemd/system/multi-user.target.wants/hearth-jail-anchor.service' → '/etc/systemd/system/hearth-jail-anchor.service'.
+anchor: enabled active; hearth.slice subtree_control: memory pids
+account: hearth-fs:x:1999999:1999999:Hearth filesystem helper (x86 gate workaround):/nonexistent:/usr/sbin/nologin; group: hearth-fs:x:1999999:; shadow: !
+== preflight, installed paths
+exit 0
+WARN  running under google: nested/virtual capability evidence cannot qualify a physical NixOS host
+PASS  hearth.slice enables memory for jailed VMMs
+PASS  hearth.slice enables pids for jailed VMMs
+PASS  helper account hearth-fs at 1999999:1999999; jail IDs 2000000..2065536 unused
+summary: 0 failed, 1 warnings
+== broken setup 1: no account at the ID base (--id-base 1999998)
+FAIL  the filesystem helper needs exactly one account at UID 1999998, found 0 (add a locked system account such as hearth-fs) (pass --id-base)
+summary: 1 failed, 1 warnings
+== broken setup 2: anchor stopped
+hearth.slice subtree_control now: [memory pids]
+summary: 0 failed, 1 warnings
+anchor restarted; subtree_control: memory pids
+== hearth-host refuses a helper UID with no account, before taking a disk
+import exit 1: hearth-host: filesystem helper UID 1999998 has no account in /etc/passwd; systemd cannot run the appliance without one (add a locked system account such as hearth-fs)
+PASS no helper intent written
+PASS no appliance unit started
+datasets: hearthnoacct 
+after a real account: imported image ubuntu (2 GiB, ubuntu)
+noacct state removed
+== broken setup 1 again
+FAIL  the filesystem helper needs exactly one account at UID 1999998, found 0 (add a locked system account such as hearth-fs)
+summary: 1 failed, 1 warnings
+== broken setup 2: slice restarted with no anchor
+subtree_control: [memory pids]
+summary: 0 failed, 1 warnings
+anchor started: [memory pids]
+== clean again
+exit 0
+WARN  running under google: nested/virtual capability evidence cannot qualify a physical NixOS host
+summary: 0 failed, 1 warnings
+== broken setup 2: no anchor unit installed
+Removed '/etc/systemd/system/multi-user.target.wants/hearth-jail-anchor.service'.
+hearth.slice subtree_control: []
+FAIL  hearth.slice does not enable memory for jailed VMMs (start hearth-jail-anchor.service)
+FAIL  hearth.slice does not enable pids for jailed VMMs (start hearth-jail-anchor.service)
+summary: 2 failed, 1 warnings
+== restored as the runbook installs it
+Created symlink '/etc/systemd/system/multi-user.target.wants/hearth-jail-anchor.service' → '/etc/systemd/system/hearth-jail-anchor.service'.
+anchor enabled active; subtree_control: [memory pids]
+summary: 0 failed, 1 warnings
