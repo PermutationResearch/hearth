@@ -72,8 +72,18 @@ the systemd version on the exact release.
 
 ## What runs there, in order
 
+**A qualification run fails closed.** A missing input or precondition is a
+failure, never a skip:
+
+- Pass `--qualify` to both the preflight and the smoke.
+- Run every C02 step.
+- If anything is missing or was not run, the host is not qualified. A run
+  without `--qualify` is a capability check only.
+
 1. **Preflight.** Run `scripts/gate-host-preflight.sh` as root and share its
-   output. Stop on any FAIL.
+   output. Stop on any FAIL. With `--qualify`, every WARN is a FAIL instead.
+   That includes nested virtualization, an unknown virtualization identity,
+   an unidentified OS and a missing capacity margin.
    - Before the install it checks the host itself; the account, appliance
      and anchor checks fail there as expected.
    - After the install, load `/etc/hearth/host.env` first, so it checks the
@@ -201,7 +211,11 @@ the systemd version on the exact release.
    - deletion.
 
    It makes its own pool and removes what it can prove it owns.
-5. **C02 steps the smoke does not cover.**
+
+   With `--qualify`, the smoke refuses to start without the NixOS pair
+   (`--nixos-kernel`, `--nixos-rootfs-ext4`). Without that flag, it skips the
+   NixOS machines when they are not given.
+5. **C02 steps the smoke does not cover.** A qualification run does both.
    - **A controlled host reboot.** A kept machine writes and syncs a marker.
      `systemctl reboot`, then reconnect, import the pool, start the machine,
      and the marker must be there.

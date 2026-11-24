@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Guard: a qualification run fails on a missing input instead of skipping it.
+# Stub commands only; never root, a VM, ZFS or the network.
+set -uo pipefail
+out=$(PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=scripts python3 -B -m unittest test_gate_qualify.PreflightQualify.test_a_warning_fails_a_qualification_run 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -q 'Ran 1 test' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"
