@@ -11,7 +11,8 @@ changing anything.
 Dedicated and disposable, not production. The gate runs as root. It creates
 a file-backed ZFS pool, TAP devices, nftables tables named `hearth*`,
 transient systemd units and a `hearth.slice` cgroup, and it reboots the host
-once.
+once. The install adds a locked account for the filesystem helper and
+`hearth-jail-anchor.service`.
 
 | Need | Why |
 |---|---|
@@ -23,16 +24,19 @@ once.
 | `iproute2` (with `-j`), `nftables`, `jq`, `openssh-client`, `curl`, `python3` | TAP setup and isolation; the smoke script. |
 | 4 or more CPUs, 8 GiB RAM or more, 40 GiB or more free on `/var/lib` (SSD) | The smoke refuses to start with less than 16 GiB free. A guest and the appliance's QEMU (512 MiB) run at once. |
 | Outbound HTTPS to github.com, s3.amazonaws.com and the distribution mirror | Or the artifacts are copied over SSH. |
-| A free numeric ID range: 1999999 to 2065536 by default | The filesystem helper runs as 1999999 and jail slots from 2000000. No account may own them. |
+| A reserved numeric ID range: 1999999 to 2065536 by default | The filesystem helper runs as 1999999. systemd refuses a `User=` with no account, so 1999999 has exactly one: the install's locked, login-less `hearth-fs`. The jail slots take 2000000 onward. No other account, group or subordinate range may use the range. |
 
 **Distributions.** Any distribution that passes the preflight will do. Check
 the systemd version on the exact release.
 
 - **Ubuntu 26.04 LTS.** ZFS is in the kernel (`zfsutils-linux`).
 - **Debian 13.** systemd 257. ZFS comes from `contrib` through DKMS.
+  Install packages without recommends: with them, `libguestfs-tools` also
+  pulls a newer kernel, which would change the kernel under DKMS ZFS before
+  the reboot test.
 - **NixOS is not ready for this yet.** Its `/usr/bin` holds only `env`, and
   `deploy/nixos` does not yet provide the appliance or those links. That is
-  follow-up work.
+  follow-up work. It does create the helper account and the anchor unit.
 
 ## How Claude connects
 
@@ -68,8 +72,16 @@ the systemd version on the exact release.
 
 ## What runs there, in order
 
-1. **Preflight.** Run `scripts/gate-host-preflight.sh` and share its output.
-   Stop on any FAIL.
+1. **Preflight.** Run `scripts/gate-host-preflight.sh` as root and share its
+   output. Stop on any FAIL.
+   - Before the install it checks the host itself; the account, appliance
+     and anchor checks fail there as expected.
+   - After the install, load `/etc/hearth/host.env` first, so it checks the
+     installed paths:
+
+     ```bash
+     sudo bash -c 'set -a; . /etc/hearth/host.env; set +a; bash scripts/gate-host-preflight.sh'
+     ```
 2. **Before installing anything, a list of what would be installed.** It
    names each item, where it comes from and its size, and waits for an OK.
    - **Distribution packages.** The exact list and sizes come from the
@@ -77,20 +89,23 @@ the systemd version on the exact release.
      - `python3-guestfs`;
      - `libguestfs-tools` (it has `libguestfs-make-fixed-appliance`);
      - QEMU for x86_64;
-     - ZFS userland, if missing.
+     - `nftables`, and ZFS userland, if missing.
 
-     On Ubuntu 24.04 arm64 the same set was 97 packages, 38.9 MB, about
-     207 MiB installed.
+     On Debian 13 x86_64 the set without recommends was 161 packages,
+     58.3 MB, about 272 MiB installed (2026-11-23).
    - **`firecracker-v1.17.0-x86_64.tgz`**, 7,464,385 bytes, from the
      Firecracker v1.17.0 GitHub release, checked against its `.sha256.txt`.
      It holds `firecracker` and the same-version `jailer`.
    - **Guest kernel `vmlinux-6.1.155`**, 44,279,576 bytes, and
      **`ubuntu-24.04.squashfs`**, 107,986,944 bytes, from
      `s3.amazonaws.com/spec.ccfc.min/firecracker-ci/v1.15/x86_64/`.
-   - **On the Mac side.** `rust-std-1.99.1-x86_64-unknown-linux-musl`,
-     41,325,128 bytes, from static.rust-lang.org, added in `fcnest`. It
-     cross-builds `hearth-host` and `hearth-fs-worker` as static binaries,
-     so the host needs no Rust toolchain.
+   - **Building `hearth-host` and `hearth-fs-worker`** as static musl
+     binaries, so the host needs no Rust toolchain at run time. Either:
+     - on the Mac side, with `rust-std-1.99.1-x86_64-unknown-linux-musl`
+       (41,325,128 bytes, from static.rust-lang.org) in `fcnest`; or
+     - on the host itself with a minimal rustup toolchain and the musl
+       target, removed afterwards. The 2026-11-23 run did this, because the
+       Mac was below its build floor.
 3. **Install. Nothing outside these paths changes.**
 
    | What | Where |
@@ -99,11 +114,84 @@ the systemd version on the exact release.
    | `firecracker`, `jailer`, `hearth-host` | `/usr/local/bin` (root 0755) |
    | the worker and the libguestfs helper | `/usr/local/libexec/hearth/` |
    | the fixed appliance (`kernel`, `initrd`, `root`), built locally | `/usr/local/lib/hearth/appliance` |
+   | the runtime manifest: `/usr`, `/bin`, `/sbin`, `/lib`, `/lib64`, one per line | `/usr/local/lib/hearth/filesystem-runtime` |
    | the jail base | `/srv/hearth-jail` |
    | the cgroup parent for jailed VMMs, with `memory` and `pids` | `/etc/systemd/system/hearth.slice` |
+   | the unit that keeps `memory` and `pids` enabled in that slice, enabled | `/etc/systemd/system/hearth-jail-anchor.service` |
+   | the filesystem helper's account, UID and GID 1999999 | `hearth-fs` in `/etc/passwd` and `/etc/group` |
+   | the `HEARTH_*` settings for these paths | `/etc/hearth/host.env` |
    | images | `/var/lib/hearth-gate/images` |
-4. **The smoke.** Run `scripts/smoke-slice1.sh` as root in jailed mode,
-   with the `HEARTH_*` settings for the jailer and the appliance. It covers:
+
+   **The helper's account.** `hearth-host` refuses filesystem work without
+   it, before taking any disk:
+
+   ```bash
+   groupadd --system -g 1999999 hearth-fs
+   ```
+
+   ```bash
+   useradd --system -u 1999999 -g 1999999 -M -d /nonexistent -s /usr/sbin/nologin hearth-fs
+   ```
+
+   **`hearth.slice` and its anchor.** systemd enables a slice's controllers
+   for its children only while one of its own units needs them, and Hearth
+   does not enable controllers. The anchor is that unit:
+
+   ```ini
+   # /etc/systemd/system/hearth.slice
+   [Unit]
+   Description=Hearth machines
+
+   [Slice]
+   MemoryAccounting=yes
+   TasksAccounting=yes
+   ```
+
+   ```ini
+   # /etc/systemd/system/hearth-jail-anchor.service
+   [Unit]
+   Description=Keep memory and pids enabled in hearth.slice for jailed VMMs
+
+   [Service]
+   Slice=hearth.slice
+   ExecStart=/usr/bin/sleep infinity
+   MemoryAccounting=yes
+   TasksAccounting=yes
+   Restart=always
+   DynamicUser=yes
+   NoNewPrivileges=yes
+   PrivateNetwork=yes
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+   ```bash
+   systemctl daemon-reload && systemctl enable --now hearth-jail-anchor.service
+   ```
+
+   **`/etc/hearth/host.env`.** `hearth-host`'s built-in defaults are
+   `/usr/libexec` and `/etc/hearth` paths. These settings point it at the
+   paths above:
+
+   ```sh
+   HEARTH_FIRECRACKER=/usr/local/bin/firecracker
+   HEARTH_JAILER=/usr/local/bin/jailer
+   HEARTH_JAIL_BASE=/srv/hearth-jail
+   HEARTH_JAIL_UID_BASE=2000000
+   HEARTH_JAIL_GID_BASE=2000000
+   HEARTH_JAIL_CGROUP_PARENT=hearth.slice
+   HEARTH_BLOCK_DISCARD=1
+   HEARTH_FILESYSTEM_RUNTIME=/usr/local/lib/hearth/filesystem-runtime
+   HEARTH_FILESYSTEM_WORKER=/usr/local/libexec/hearth/hearth-fs-worker
+   HEARTH_FILESYSTEM_RUNNER=/usr/local/libexec/hearth/hearth-filesystem-helper.py
+   HEARTH_FILESYSTEM_APPLIANCE=/usr/local/lib/hearth/appliance
+   HEARTH_FILESYSTEM_UID=1999999
+   HEARTH_FILESYSTEM_GID=1999999
+   ```
+4. **The smoke.** Run `scripts/smoke-slice1.sh` as root in jailed mode, with
+   `/etc/hearth/host.env` loaded (`set -a; . /etc/hearth/host.env; set +a`).
+   It covers:
    - boot and certificate login;
    - a second principal refused;
    - stop/start keeping data and address;
@@ -129,4 +217,5 @@ the systemd version on the exact release.
   tables;
 - no opened ports;
 - no packages beyond the list;
-- no persistent services besides `hearth.slice`.
+- no persistent services besides `hearth.slice` and
+  `hearth-jail-anchor.service`.

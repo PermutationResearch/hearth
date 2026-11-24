@@ -69,7 +69,12 @@ harden into the default.
    (1999999:1999999). `scripts/gate-host-preflight.sh` and
    `real-stack-host.md` still require the range to be account-free. **Owner
    decision:** keep a dedicated account for the helper (and update the
-   preflight), or change how the unit names its user.
+   preflight), or change how the unit names its user. **Decided 2026-11-23:
+   a dedicated account.** systemd 257 on Debian 13 refuses the same way
+   (`217/USER`). The preflight now requires exactly that account at the
+   helper's ID, and `hearth-host` refuses filesystem work without it, before
+   taking a disk. `deploy/nixos/host.nix` creates `hearth-fs`, and
+   `real-stack-host.md` installs it.
 3. **`hearth.slice` does not enable controllers for its children.** systemd
    enables `memory` and `pids` in a slice's `cgroup.subtree_control` only
    while one of its own units needs them, so `hearth-host` refused to start a
@@ -77,7 +82,12 @@ harden into the default.
    defines the same slice and has the same gap. The bridge adds
    `hearth-jail-anchor.service`: a `sleep infinity` unit in `hearth.slice`
    with both accounting settings. **Open:** fold an equivalent into
-   `deploy/nixos/host.nix` and the install procedure.
+   `deploy/nixos/host.nix` and the install procedure. **Done 2026-11-23:**
+   `deploy/nixos/host.nix` and `real-stack-host.md` install
+   `hearth-jail-anchor.service`, and the preflight checks that the jail
+   parent enables both controllers. A delegated unit (`Delegate=`,
+   `DelegateSubgroup=`) was tried and set aside: systemd 257 made `memory`
+   and `pids` available in it but enabled neither for its children.
 
 ### Nested virtualization only (not needed on a real host)
 
