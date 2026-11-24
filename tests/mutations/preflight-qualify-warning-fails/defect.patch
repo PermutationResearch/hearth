@@ -1,0 +1,12 @@
+diff --git a/scripts/gate-host-preflight.sh b/scripts/gate-host-preflight.sh
+--- a/scripts/gate-host-preflight.sh
++++ b/scripts/gate-host-preflight.sh
+@@ -41,7 +41,7 @@
+ pass() { printf 'PASS  %s\n' "$*"; }
+ fail() { printf 'FAIL  %s\n' "$*"; fails=$((fails + 1)); }
+ warn() {
+-  if [ "$QUALIFY" = 1 ]; then fail "$* (--qualify: a warning fails)"; return; fi
++  if false; then fail "$* (--qualify: a warning fails)"; return; fi
+   printf 'WARN  %s\n' "$*"; warns=$((warns + 1))
+ }
+ have() { command -v "$1" >/dev/null 2>&1; }

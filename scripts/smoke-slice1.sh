@@ -4,7 +4,7 @@
 #
 #   sudo scripts/smoke-slice1.sh --hearth-host ./hearth-host \
 #     --kernel vmlinux --rootfs-squashfs ubuntu-24.04.squashfs \
-#     [--nixos-kernel result-1 --nixos-rootfs-ext4 result] [--keep]
+#     [--nixos-kernel result-1 --nixos-rootfs-ext4 result] [--keep] [--qualify]
 #
 # The NixOS pair comes from `nix build ./images/nixos#rootfs ./images/nixos#kernel`.
 #
@@ -12,9 +12,11 @@
 # Without --keep, proven-owned resources are removed; uncertain state is retained.
 # Guest commands use a per-person certificate and the fixed unprivileged dispatcher.
 # Physical-host identity qualification still requires the complete acceptance gate.
+# --qualify is for a qualification run: it refuses to start without the NixOS
+# pair, so a run can never pass with the NixOS machines skipped.
 set -euo pipefail
 
-HH="" KERNEL="" SQUASH="" NIX_KERNEL="" NIX_EXT4="" KEEP=0
+HH="" KERNEL="" SQUASH="" NIX_KERNEL="" NIX_EXT4="" KEEP=0 QUALIFY=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --hearth-host) HH="$2"; shift 2 ;;
@@ -23,10 +25,15 @@ while [ $# -gt 0 ]; do
     --nixos-kernel) NIX_KERNEL="$2"; shift 2 ;;
     --nixos-rootfs-ext4) NIX_EXT4="$2"; shift 2 ;;
     --keep) KEEP=1; shift ;;
+    --qualify) QUALIFY=1; shift ;;
     *) echo "unknown argument $1" >&2; exit 2 ;;
   esac
 done
 [ -n "$HH" ] && [ -n "$KERNEL" ] && [ -n "$SQUASH" ] || { sed -n '2,11p' "$0"; exit 2; }
+if [ "$QUALIFY" = 1 ] && { [ -z "$NIX_KERNEL" ] || [ -z "$NIX_EXT4" ]; }; then
+  echo "--qualify needs --nixos-kernel and --nixos-rootfs-ext4: a qualification run never skips the NixOS machines" >&2
+  exit 2
+fi
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 2; }
 
 # Each invocation owns fresh resources. Never adopt a pool or state left by

@@ -653,3 +653,22 @@ ownership.
 The preflight's matching rule has no mutation directory. It is a script over the
 host's `/etc` files, so it was checked on the gate VM instead, against the real
 account and two broken setups (`docs/operations/real-stack-host.md`).
+
+## A qualification run fails closed — 2026-11-23
+
+A qualification run fails on a missing input instead of skipping it.
+
+- `preflight-qualify-warning-fails` guards `gate-host-preflight.sh --qualify`:
+  every WARN is a FAIL, so a nested-virtualization host fails a qualification run.
+  The defect keeps the warning as a warning.
+- `smoke-qualify-needs-nixos` guards `smoke-slice1.sh --qualify`: it refuses to
+  start without `--nixos-kernel` and `--nixos-rootfs-ext4`. Before this, the NixOS
+  section was skipped when they were not given. The defect lets the run go on,
+  and the test's non-root run then stops at the root check, before any pool is
+  allocated.
+
+Both tests are in `scripts/test_gate_qualify.py`. They use stub commands, so they
+need no root, VM or network. Both were replayed on macOS in the uncommitted tree:
+each check passed clean, failed with its defect (matching `AssertionError`) and
+passed after the defect was reversed. The preflight's stubbed run has not been
+replayed on Linux.

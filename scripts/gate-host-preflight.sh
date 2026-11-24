@@ -4,20 +4,26 @@
 # the jail parent's), ZFS, the configured executable paths, capacity, the
 # filesystem helper's account and a free reserved ID range.
 #
-#   sudo bash -c 'set -a; . /etc/hearth/host.env; set +a; bash gate-host-preflight.sh [--id-base N]'
+#   sudo bash -c 'set -a; . /etc/hearth/host.env; set +a; bash gate-host-preflight.sh [--id-base N] [--qualify]'
 #
 # Without /etc/hearth/host.env it checks hearth-host's default paths.
 #
 # It installs and changes nothing. One check starts a transient no-op unit
 # (`systemd-run --property=PrivatePIDs=yes /bin/true`), the only reliable test
 # of that setting. Exit 0 when nothing FAILed; WARN lines are advisory.
+#
+# --qualify is for a qualification run: every WARN is a FAIL instead, so a
+# nested-virtualization host, an unknown virtualization identity or a missing
+# capacity margin fails rather than passing with a note.
 set -uo pipefail
 
 # The filesystem helper takes ID_BASE; jail slots take the 65536 after it.
 ID_BASE=1999999
+QUALIFY=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --id-base) ID_BASE="$2"; shift 2 ;;
+    --qualify) QUALIFY=1; shift ;;
     *) echo "unknown argument $1" >&2; exit 2 ;;
   esac
 done
@@ -33,8 +39,11 @@ HYPERVISOR=${HEARTH_FILESYSTEM_HYPERVISOR:-/usr/bin/qemu-system-x86_64}
 
 fails=0 warns=0
 pass() { printf 'PASS  %s\n' "$*"; }
-warn() { printf 'WARN  %s\n' "$*"; warns=$((warns + 1)); }
 fail() { printf 'FAIL  %s\n' "$*"; fails=$((fails + 1)); }
+warn() {
+  if [ "$QUALIFY" = 1 ]; then fail "$* (--qualify: a warning fails)"; return; fi
+  printf 'WARN  %s\n' "$*"; warns=$((warns + 1))
+}
 have() { command -v "$1" >/dev/null 2>&1; }
 
 # Architecture and virtualization.
@@ -191,8 +200,8 @@ for url in https://github.com https://s3.amazonaws.com/spec.ccfc.min/; do
 done
 
 # shellcheck source=/dev/null
-. /etc/os-release 2>/dev/null && pass "OS: ${PRETTY_NAME:-unknown}"
+if . /etc/os-release 2>/dev/null; then pass "OS: ${PRETTY_NAME:-unknown}"; else warn "no /etc/os-release: the OS is unidentified"; fi
 echo "---"
-echo "summary: $fails failed, $warns warnings"
+echo "summary: $fails failed, $warns warnings$([ "$QUALIFY" = 1 ] && echo " (--qualify: warnings count as failures)")"
 echo "Qualification: NOT ESTABLISHED. No appliance, VM lifecycle, persistence, crash/reboot recovery or physical NixOS acceptance was exercised."
 [ "$fails" = 0 ]
