@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Guard: a jail cgroup whose last VMM thread leaves after the check starts counts
+# as drained, so a stop does not fail on a killed VMM's exiting thread.
+# Unit test on a temporary file: no root or cgroup needed.
+set -uo pipefail
+out=$(cargo test --offline -j1 -p hearth-host --lib -- --exact sys::jail::tests::a_cgroup_whose_last_thread_leaves_after_the_check_starts_is_drained --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

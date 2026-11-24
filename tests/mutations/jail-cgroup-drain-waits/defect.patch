@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-host/src/sys/jail.rs b/crates/hearth-host/src/sys/jail.rs
+--- a/crates/hearth-host/src/sys/jail.rs
++++ b/crates/hearth-host/src/sys/jail.rs
+@@ -78,7 +78,7 @@
+             Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(true),
+             Err(err) => return Err(err.into()),
+         }
+-        if Instant::now() >= deadline {
++        if true {
+             return Ok(false);
+         }
+         std::thread::sleep(CGROUP_DRAIN_POLL);

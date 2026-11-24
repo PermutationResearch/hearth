@@ -6,6 +6,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use super::{Output, Sys};
+use crate::firecracker::GuestShutdown;
 use crate::{Result, bail};
 
 /// A scripted stand-in for the host. Commands are recorded as single
@@ -22,7 +23,8 @@ pub struct FakeSys {
     counter: Cell<u32>,
     failures: RefCell<Vec<(String, String, u32)>>,
     outputs: RefCell<HashMap<String, String>>,
-    guest_ignores_poweroff: Cell<bool>,
+    guest_ignores_shutdown: Cell<bool>,
+    vmm_exits_only_on: Cell<Option<GuestShutdown>>,
     boot_fails: Cell<bool>,
     boot_epoch: Cell<u32>,
     /// ZFS user properties (`zfs create -o module:name=value`) by dataset.
@@ -75,8 +77,24 @@ impl FakeSys {
             .insert(prefix.to_string(), stdout.to_string());
     }
 
-    pub fn set_guest_ignores_poweroff(&self, ignores: bool) {
-        self.guest_ignores_poweroff.set(ignores);
+    /// The guest ignores every shutdown request, so its VMM runs until killed.
+    pub fn set_guest_ignores_shutdown(&self, ignores: bool) {
+        self.guest_ignores_shutdown.set(ignores);
+    }
+
+    /// Only `request` ends the VMM, as on real Firecracker: a guest poweroff
+    /// on aarch64, a ctrl-alt-del on x86_64 ([`GuestShutdown`]). By default
+    /// either request ends it.
+    pub fn set_vmm_exits_only_on(&self, request: GuestShutdown) {
+        self.vmm_exits_only_on.set(Some(request));
+    }
+
+    fn vmm_exits_on(&self, request: GuestShutdown) -> bool {
+        !self.guest_ignores_shutdown.get()
+            && self
+                .vmm_exits_only_on
+                .get()
+                .is_none_or(|only| only == request)
     }
 
     pub fn set_boot_fails(&self, fails: bool) {
@@ -143,7 +161,12 @@ impl FakeSys {
                     format!("ssh-ed25519 AAAAFakeGeneratedTestKeyMaterial{n} hearth\n"),
                 )?;
             }
-            "ssh" if args.contains(&"poweroff") && !self.guest_ignores_poweroff.get() => {
+            "ssh" if args.contains(&"poweroff") && self.vmm_exits_on(GuestShutdown::Poweroff) => {
+                for pid in self.running_pids() {
+                    self.alive.borrow_mut().insert(pid, false);
+                }
+            }
+            "firecracker-action" if self.vmm_exits_on(GuestShutdown::CtrlAltDel) => {
                 for pid in self.running_pids() {
                     self.alive.borrow_mut().insert(pid, false);
                 }
@@ -790,6 +813,16 @@ impl Sys for FakeSys {
 
     fn run_bounded(&self, program: &str, args: &[&str], _timeout: Duration) -> Result<Output> {
         self.run(program, args)
+    }
+
+    /// Recorded as `firecracker-action SendCtrlAltDel <socket>`.
+    fn send_ctrl_alt_del(&self, api_socket: &Path, _timeout: Duration) -> Result<()> {
+        let socket = api_socket.display().to_string();
+        let out = self.run("firecracker-action", &["SendCtrlAltDel", &socket])?;
+        if !out.success() {
+            bail!("Firecracker refused SendCtrlAltDel: {}", out.stderr.trim());
+        }
+        Ok(())
     }
 
     fn wait_for_path(&self, _path: &Path, _timeout: Duration) -> Result<()> {

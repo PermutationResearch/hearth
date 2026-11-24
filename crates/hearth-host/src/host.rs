@@ -121,6 +121,8 @@ pub struct Host<S: Sys> {
     /// hearth-egress's state directory, for `egress_log`.
     egress_log: Option<PathBuf>,
     block_cache: firecracker::BlockCache,
+    /// How `stop` asks a guest to shut down.
+    guest_shutdown: firecracker::GuestShutdown,
 }
 
 impl<S: Sys> Host<S> {
@@ -137,7 +139,15 @@ impl<S: Sys> Host<S> {
             egress: None,
             egress_log: None,
             block_cache: firecracker::BlockCache::Unsafe,
+            guest_shutdown: firecracker::GuestShutdown::native(),
         }
+    }
+
+    /// How `stop` asks a guest to shut down. The default is the request that
+    /// ends Firecracker on this architecture ([`firecracker::GuestShutdown`]).
+    pub fn with_guest_shutdown(mut self, shutdown: firecracker::GuestShutdown) -> Self {
+        self.guest_shutdown = shutdown;
+        self
     }
     /// The drive cache mode a start requests; the default stays Firecracker's
     /// own (`Unsafe`) unless a measurement run sets another.
@@ -529,16 +539,24 @@ impl<S: Sys> Host<S> {
         let marker = self.marker(name);
         let deadline = Instant::now() + self.cfg.stop_timeout;
 
-        // Ask the guest first so it flushes its filesystem. The connection
-        // drops as it powers off, so ssh's exit status says nothing.
-        let mut args = self.ssh_args(&machine)?;
-        args.extend(["systemctl".to_string(), "poweroff".to_string()]);
-        let argv: Vec<&str> = args.iter().map(String::as_str).collect();
-        let _ = self.sys.run_bounded(
-            "ssh",
-            &argv,
-            deadline.saturating_duration_since(Instant::now()),
-        );
+        // Ask the guest first so it flushes its filesystem, in the way that
+        // ends its VMM on this architecture. Neither answer says the guest
+        // went down (the SSH connection drops as it powers off), so only the
+        // VMM's exit counts; the deadline and SIGKILL follow either way.
+        let left = deadline.saturating_duration_since(Instant::now());
+        match self.guest_shutdown {
+            firecracker::GuestShutdown::Poweroff => {
+                let mut args = self.ssh_args(&machine)?;
+                args.extend(["systemctl".to_string(), "poweroff".to_string()]);
+                let argv: Vec<&str> = args.iter().map(String::as_str).collect();
+                let _ = self.sys.run_bounded("ssh", &argv, left);
+            }
+            firecracker::GuestShutdown::CtrlAltDel => {
+                let _ = self
+                    .sys
+                    .send_ctrl_alt_del(&self.api_socket_on_host(name)?, left);
+            }
+        }
 
         let polls = (deadline
             .saturating_duration_since(Instant::now())

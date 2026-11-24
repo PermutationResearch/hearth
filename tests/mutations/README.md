@@ -607,3 +607,29 @@ Fleet-verified improvement attribution and the on-demand keep-rate observation
 (`docs/operations/improvement-reporting.md`). Each `check` runs one test through the
 Lima VM. Written without a build: the defects are checked only with `git apply --check`
 and have not been replayed.
+
+## Stopping a machine on x86_64 — 2026-11-23
+
+The x86_64 real-stack gate (`docs/verification/real-stack-gate-2026-11-23/`) found two
+stop defects. Both proofs use `FakeSys` and plain cargo, like the other `hearth-host`
+checks.
+
+- `x86-stop-sends-ctrl-alt-del` guards `Host::stop`, which sends the configured
+  `GuestShutdown`. On x86_64 a guest poweroff leaves Firecracker running, so every
+  stop waited out `stop_timeout` and ended in SIGKILL. The defect matches on a fixed
+  `Poweroff`, which is how it was before.
+- `jail-cgroup-drain-waits` guards `sys::jail::drained`, which waits up to 5 s for
+  the jail cgroup to empty. A killed VMM's leader reads as exited while its last
+  thread is still in the cgroup (40–70 ms on the gate host). `machine stop` then
+  failed with "still has cgroup processes", and the retry recorded `crashed`. The
+  defect gives up after the first read.
+
+**Replay.** Both were replayed on 2026-11-23 on the gate VM (x86_64, Rust 1.99.0) in
+a plain copy of the uncommitted tree, using the checks' own commands. In each case the
+check passed clean, failed with the defect (exit 101, `expect` matched) and passed
+again after the defect was reversed. The Lima path has not been replayed.
+
+**Native choice.** `a_default_host_stops_its_own_architectures_guest_cleanly` checks
+`GuestShutdown::native()`. Its defect (`native()` returns `Poweroff`) is caught only
+on x86_64: an aarch64 run would pass with it, so it has no directory here. It was
+replayed once on the gate VM and caught.

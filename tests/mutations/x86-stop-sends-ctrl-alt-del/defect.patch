@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-host/src/host.rs b/crates/hearth-host/src/host.rs
+--- a/crates/hearth-host/src/host.rs
++++ b/crates/hearth-host/src/host.rs
+@@ -544,7 +544,7 @@
+         // went down (the SSH connection drops as it powers off), so only the
+         // VMM's exit counts; the deadline and SIGKILL follow either way.
+         let left = deadline.saturating_duration_since(Instant::now());
+-        match self.guest_shutdown {
++        match firecracker::GuestShutdown::Poweroff {
+             firecracker::GuestShutdown::Poweroff => {
+                 let mut args = self.ssh_args(&machine)?;
+                 args.extend(["systemctl".to_string(), "poweroff".to_string()]);

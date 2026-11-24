@@ -15,7 +15,19 @@ impl<S: Sys> Host<S> {
     /// directory, or the same path inside its jail root.
     pub fn vsock_socket(&self, name: &str) -> Result<PathBuf> {
         crate::names::validate("machine", name)?;
-        let path = self.layout.vsock_socket(name);
+        self.on_host(name, self.layout.vsock_socket(name))
+    }
+
+    /// Where this machine's Firecracker API socket is on the host, as for
+    /// [`Self::vsock_socket`].
+    pub(super) fn api_socket_on_host(&self, name: &str) -> Result<PathBuf> {
+        crate::names::validate("machine", name)?;
+        self.on_host(name, self.layout.api_socket(name))
+    }
+
+    /// `path`, a socket Firecracker makes in `name`'s state directory, as the
+    /// host sees it: unchanged, or the same path inside the machine's jail root.
+    fn on_host(&self, name: &str, path: PathBuf) -> Result<PathBuf> {
         match &self.launch {
             LaunchMode::Jailed(config) => {
                 let relative = path

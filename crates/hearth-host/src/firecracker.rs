@@ -75,6 +75,34 @@ impl BlockCache {
     }
 }
 
+/// How `stop` asks a guest to shut down so that its Firecracker exits.
+///
+/// Firecracker ends when the guest powers off on aarch64 (PSCI `SYSTEM_OFF`),
+/// but on x86_64 a guest poweroff only halts the vCPUs and the VMM keeps
+/// running. There it exits when the guest resets the CPU, which a
+/// ctrl-alt-del does: the guest's init shuts down in order and reboots
+/// through the keyboard controller (`reboot=k` in [`BOOT_ARGS`]). Measured
+/// in docs/verification/real-stack-gate-2026-11-23.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GuestShutdown {
+    /// The operator key's forced `systemctl poweroff` over SSH.
+    Poweroff,
+    /// Firecracker's `SendCtrlAltDel` API action, which exists on x86_64 only.
+    CtrlAltDel,
+}
+
+impl GuestShutdown {
+    /// The request that ends Firecracker on the architecture this host runs.
+    /// Guests run the host's architecture.
+    pub fn native() -> Self {
+        if cfg!(target_arch = "x86_64") {
+            GuestShutdown::CtrlAltDel
+        } else {
+            GuestShutdown::Poweroff
+        }
+    }
+}
+
 /// The `--config-file` document for one boot. Firecracker appends
 /// `root=/dev/vda rw` itself because the drive is the root device. `vsock` is
 /// the Unix socket backing the guest's vsock device ([`crate::vsock`]). The

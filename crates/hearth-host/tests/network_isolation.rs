@@ -121,7 +121,7 @@ fn stopping_one_machine_preserves_the_other_machines_filter_and_liveness() {
     create(&host, "beta");
     let alpha = host.start("alpha").unwrap();
     let beta = host.start("beta").unwrap();
-    host.sys().set_guest_ignores_poweroff(true);
+    host.sys().set_guest_ignores_shutdown(true);
     host.stop("alpha").unwrap();
     assert!(host.show("beta").unwrap().is_running());
     assert!(!tables(host.sys()).contains(&format!("hearth_{}", alpha.slot.tap())));
