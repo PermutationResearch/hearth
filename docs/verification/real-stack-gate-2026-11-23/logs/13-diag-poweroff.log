@@ -1,0 +1,17 @@
+NO bc
+== A: the forced root poweroff hearth-host sends
+{"ok":true}
+vmm 54265, guest 172.30.0.6, operator key /var/lib/hearth-gate/diag2/keys/operator_ed25519
+ssh exit 0
+poweroff: VMM still running after 40 s (guest port 22 closed)
+m1 was already stopped
+== B: Firecracker SendCtrlAltDel
+{"ok":true}
+vmm 55643, api socket /srv/hearth-jail/firecracker/m1/root/var/lib/hearth-gate/diag2/machines/m1/vsock.sock
+http 000
+ctrl-alt-del: VMM still running after 40 s (guest port 22 open)
+m1 was already stopped
+m1 after B: {"state":"stopped","last_stop":"forced"}
+== cleanup
+deleted m1
+diag2 state removed

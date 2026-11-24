@@ -1,0 +1,11 @@
+{"ok":true}
+vmm pid 39500; threads in jail cgroup: 5; procs: 39500 
+stop rc=1 start=1795473464.137 end=1795473494.134: hearth-host: jail m1 still has cgroup processes; reconciliation required
+second stop rc=0: m1 was already stopped
+--- sampler transitions (state changes only)
+1795473463.650 populated 1 threads=5 leader_state=S cmdline_bytes=167
+1795473494.102 populated 1 threads=1 leader_state=Z cmdline_bytes=0
+1795473494.173 populated 0 threads=0 leader_state=- cmdline_bytes=0
+--- cleanup
+deleted m1
+diag state removed

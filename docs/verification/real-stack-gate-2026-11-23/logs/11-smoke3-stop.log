@@ -1,0 +1,26 @@
+== image
+imported image ubuntu (2 GiB, ubuntu)
+== create, start, write
+created alpha (ubuntu) at 172.30.0.6
+PASS  hostname is the machine name
+PASS  the guest's clock matches the host's at boot
+== certificate login
+PASS  cert with the machine-person principal logs in
+PASS  cert for another principal is refused
+PASS  rpc show reports the address
+PASS  rpc refuses unknown fields
+== stop and start keep disk, name and address
+hearth-host: jail alpha still has cgroup processes; reconciliation required
+FAIL  stop is clean: expected [stopped alpha], got []
+hearth-host: jail alpha still has cgroup processes; reconciliation required
+FAIL  state after stop: expected [stopped], got []
+PASS  address unchanged
+PASS  the guest's clock matches the host's after stop and start
+PASS  marker survived stop/start
+hearth-host: jail alpha still has cgroup processes; reconciliation required
+=== state
+/var/lib/hearth-smoke-c849e102ab55ccd7377b8a76
+/var/lib/hearthsmoke-c849e102ab55ccd7377b8a76.img
+hearthsmokec849e102ab55ccd7377b8a76
+no hth taps
+no VMM processes

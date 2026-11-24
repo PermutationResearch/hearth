@@ -1,0 +1,38 @@
+== smoke 1 retained state (helper failure, boot 8caa8da8)
+filesystem ownership reconciled after reboot; operation markers and evidence retained
+reconciled
+rolled back import de71af72b01198195c4c9d17a0b6984f
+removed /var/lib/hearth-smoke-c849e102ab55ccd7377b8a76, pool hearthsmokec849e102ab55ccd7377b8a76, /var/lib/hearthsmoke-c849e102ab55ccd7377b8a76.img
+== C02 reboot root
+stop 1 (30 s): hearth-host: jail keeper still has cgroup processes; reconciliation required
+stop 2: keeper was already stopped
+{"state":"stopped","last_stop":"crashed"}
+deleted keeper
+removed /var/lib/hearth-gate/c02-reboot, pool hearthc02reboot, /var/lib/hearth-gate/c02-reboot.img
+== C02 kill root
+removed /var/lib/hearth-gate/c02-kill, pool hearthc02kill, /var/lib/hearth-gate/c02-kill.img
+== left
+appliance-build.log
+appliance-test.log
+c02-kill-import.out
+c02-post.log
+c02-post.sh
+c02-pre.log
+c02-pre.sh
+cleanup.log
+diag-poweroff.sh
+diag-sampler.log
+diag-stop.sh
+diag.log
+diag2.log
+downloads
+gate-cleanup.sh
+host.env
+images
+smoke-slice1.sh
+smoke.log
+smoke2.log
+smoke3.log
+no hth taps
+no hearth nft tables
+no VMM or appliance processes

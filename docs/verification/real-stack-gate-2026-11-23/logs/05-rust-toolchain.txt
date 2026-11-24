@@ -1,0 +1,11 @@
+rustup-init: OK
+rustc 1.99.0 (b940084d7 2026-09-28)
+cargo 1.99.0 (5f94df478 2026-08-27)
+x86_64-unknown-linux-gnu
+x86_64-unknown-linux-musl
+gcc-ld
+rust-lld
+rust-objcopy
+wasm-component-ld
+818M	/home/hearth-gate/.rustup
+21M	/home/hearth-gate/.cargo

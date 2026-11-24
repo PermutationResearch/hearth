@@ -1,0 +1,23 @@
+# Repository projection: the helper operation nonce is replaced by <helper-nonce> (3 places); the log is otherwise verbatim.
+NOTE  host boot_id 8caa8da8-d50a-41fb-a853-c998b6126146
+NOTE  uname Linux 6.12.117+deb13-cloud-amd64 x86_64; systemd 257 (257.13-1~deb13u1); virt google
+== K: killed filesystem helper
+NOTE  killing hearth-fs-<helper-nonce>.service (main pid 57103)
+NOTE  import exit 1: hearth-host: filesystem appliance failed or exceeded output bound; writer reconciliation required; filesystem helper ownership incomplete; preserve disk and evidence, reboot then run filesystem reconcile; keeping import 07e3e5e468e7b11615f060920efd4182 and its dataset for `hearth-host image recover 07e3e5e468e7b11615f060920efd4182` 
+PASS  import with a killed helper fails
+PASS  helper intent retained
+NOTE  intent {"version":1,"token":"<helper-nonce>","boot_id":"8caa8da8-d50a-41fb-a853-c998b6126146","device":"/dev/zvol/hearthc02kill/images/ubuntu","workspace":"/var/lib/hearth-gate/c02-kill/tmp/filesystem-<helper-nonce>","action":"import_squashfs"}
+PASS  disk writers blocked: hearth-host: filesystem helper ownership incomplete; preserve disk and evidence, reboot then run filesystem reconcile
+PASS  reconcile refuses in the same boot: hearth-host: filesystem helper absence is unproven in this boot; reboot before reconciliation
+PASS  no helper process survives the kill
+== R: kept machine for the reboot
+imported image ubuntu (2 GiB, ubuntu)
+created keeper (ubuntu) at 172.30.0.6
+PASS  keeper started
+PASS  marker written and synced
+PASS  marker reads back before reboot
+NOTE  keeper {"guest_ip":"172.30.0.6","power":{"state":"running","pid":57387}}
+
+C02 PRE PASSED
+=== keeper process
+57387 /firecracker --id keeper --start-time-us 5128645468 --start-time-cpu-us 4669 --parent-cpu-time-us 4111 --api-sock /var/lib/hearth-gate/c02-reboot/machines
