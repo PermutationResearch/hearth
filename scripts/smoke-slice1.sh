@@ -240,9 +240,9 @@ mkcert() { # mkcert <keyname> <principal>
   printf '%s\n' "$2" > "$CERTS/$1.principal"
   ssh-keygen -q -s "$CERTS/ca" -I "$1" -n "$2" -V -1m:+4m "$CERTS/$1.pub"
 }
-cert_ssh() { # cert_ssh <machine> <keyname> <command> [vsock]
+cert_ssh_as() { # cert_ssh_as <machine> <keyname> <login> <command> [vsock]
   local -a transport_options=()
-  if [ "${4:-tcp}" = vsock ]; then
+  if [ "${5:-tcp}" = vsock ]; then
     local proxy
     printf -v proxy '%q ' "$HH" machine connect "$1" 22
     transport_options=(-o "ProxyCommand=$proxy")
@@ -252,10 +252,15 @@ cert_ssh() { # cert_ssh <machine> <keyname> <command> [vsock]
   ssh-keygen -q -s "$CERTS/ca" -I "$2" -n "$(cat "$CERTS/$2.principal")" -V -1m:+4m "$CERTS/$2.pub"
   ssh "${transport_options[@]}" -i "$CERTS/$2" -o CertificateFile="$CERTS/$2-cert.pub" -o IdentitiesOnly=yes \
     -o UserKnownHostsFile="$HEARTH_ROOT/machines/$1/known_hosts" -o StrictHostKeyChecking=yes \
-    -o BatchMode=yes -o ConnectTimeout=5 -o LogLevel=ERROR "alice@$(field "$1" .guest_ip)" "$3" 2>/dev/null
+    -o BatchMode=yes -o ConnectTimeout=5 -o LogLevel=ERROR "$3@$(field "$1" .guest_ip)" "$4" 2>/dev/null
+}
+cert_ssh() { # cert_ssh <machine> <keyname> <command> [vsock]: as alice, the admitted person
+  cert_ssh_as "$1" "$2" alice "$3" "${4:-tcp}"
 }
 for machine in alpha beta nix1 nix2; do mkcert "for-$machine" "$machine.alice"; done
 mkcert for-other other.alice
+# Another person's certificate for the same machine. Only alice is admitted.
+mkcert for-bob alpha.bob
 
 echo "== image"
 hh image import ubuntu --kernel "$KERNEL" --rootfs-squashfs "$SQUASH" --size-gib 2
@@ -271,6 +276,14 @@ on alpha 'echo persisted > /home/alice/marker && sync'
 echo "== certificate login"
 expect "cert with the machine-person principal logs in" alpha "$(cert_ssh alpha for-alpha 'cat /proc/sys/kernel/hostname')"
 expect "cert for another principal is refused" refused "$(cert_ssh alpha for-other true && echo accepted || echo refused)"
+# The check above refuses a certificate naming another machine. These refuse
+# another person's certificate for this machine: alice's account accepts only
+# alpha.alice, and bob is not admitted here. Alice's own certificate logging in
+# (two lines up) shows SSH and the CA work, so a refusal is about the principal.
+expect "another person's cert cannot log in as alice" refused \
+  "$(cert_ssh_as alpha for-bob alice true && echo accepted || echo refused)"
+expect "another person's cert opens no account on a machine they are not admitted to" refused \
+  "$(cert_ssh_as alpha for-bob bob true && echo accepted || echo refused)"
 expect "rpc show reports the address" "$ip_before" "$(echo '{"op":"show","name":"alpha"}' | hh rpc | jq -r .result.guest_ip)"
 expect "rpc refuses unknown fields" false "$(echo '{"op":"show","name":"alpha","x":1}' | hh rpc | jq -r .ok)"
 
