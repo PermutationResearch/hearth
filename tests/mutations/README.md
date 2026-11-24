@@ -672,3 +672,34 @@ need no root, VM or network. Both were replayed on macOS in the uncommitted tree
 each check passed clean, failed with its defect (matching `AssertionError`) and
 passed after the defect was reversed. The preflight's stubbed run has not been
 replayed on Linux.
+
+## Codex launch limits — 2026-11-24
+
+Two limits on the native Codex launch in `adapters/acp/codex.ts`.
+
+- `codex-gateway-retries-capped` guards the provider's `request_max_retries=2`
+  and `stream_max_retries=0`. With Codex's defaults (4 and 5), the pinned
+  0.163.0 made 30 calls for one step against a gateway that always answers 500
+  when run on its own (`codex exec`). Through `CodexBackend` it made 5, because
+  Hearth ends the turn at Codex's first reconnect notice (an `error`
+  notification the adapter does not accept). With the caps it makes 3, the
+  built-in agent's limit. The defect removes both fields.
+- `codex-grant-not-in-commands` guards
+  `shell_environment_policy.exclude=["HEARTH_GATEWAY_GRANT"]`. Without it,
+  commands Codex runs inherit the grant Codex uses to call the gateway:
+  `codex sandbox -- /usr/bin/env` printed it on macOS. The defect removes the line.
+
+Both checks run one unit test in `adapters/acp/codex.test.ts` natively with
+Node 24. It reads the launch arguments a scripted peer records. Both were
+replayed on macOS with `scripts/regression-mutation-check.sh` on the committed
+fix (`c4894a08`) and caught.
+
+`adapters/acp/qualification/codex-limits-native.test.ts` runs the pinned Codex
+through `CodexBackend` against a local gateway. It is part of
+`qualification/run-native.sh`, which needs Linux, and that run has not been
+done. On macOS, a copy without the file's Linux and loopback-only guards passed
+with the fix and failed with each defect: 5 calls instead of 3, and the grant
+in a request body. It passed again after each defect was reversed. In one of 16
+runs, the grant test also failed under the retry defect, with no message
+recorded. It did not recur, and its assertions now print what the gateway
+observed.

@@ -70,9 +70,11 @@ test("a command Codex runs cannot read the gateway grant", { timeout: 30_000 }, 
   try {
     await withCodex(t, fixture.url, async (backend, context) => {
       assert.equal(await backend.prompt("Run the scripted qualification task.", context), "end_turn");
-      assert.ok(fixture.observed.length > 0 && fixture.observed.every((request) => request.authorized), "Codex must still authenticate with the grant");
-      assert.ok(fixture.observed.some((request) => request.readFixtureSeen), "the command must have run and returned its output");
-      assert.ok(fixture.observed.every((request) => !request.tokenInBody), "the grant must not reach the model through a command's output");
+      // The observations hold only paths, tool names and flags, never the grant.
+      const seen = () => JSON.stringify(fixture.observed);
+      assert.ok(fixture.observed.length > 0 && fixture.observed.every((request) => request.authorized), `Codex must still authenticate with the grant: ${seen()}`);
+      assert.ok(fixture.observed.some((request) => request.readFixtureSeen), `the command must have run and returned its output: ${seen()}`);
+      assert.ok(fixture.observed.every((request) => !request.tokenInBody), `the grant must not reach the model through a command's output: ${seen()}`);
     });
   } finally {
     await fixture.close();

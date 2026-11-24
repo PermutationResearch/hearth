@@ -1,0 +1,13 @@
+diff --git a/adapters/acp/codex.ts b/adapters/acp/codex.ts
+index c36246fd..1c2cbd8d 100644
+--- a/adapters/acp/codex.ts
++++ b/adapters/acp/codex.ts
+@@ -46,7 +46,7 @@ export class CodexBackend implements Backend {
+     // itself needs, so the grant is excluded from every command's environment.
+     const config = [
+       'model_provider="hearth"', `model=${JSON.stringify(launch.model)}`,
+-      `model_providers.hearth={name="Hearth",base_url=${JSON.stringify(`${launch.gateway.url.replace(/\/$/, "")}/v1`)},wire_api="responses",env_key="HEARTH_GATEWAY_GRANT",requires_openai_auth=false,request_max_retries=2,stream_max_retries=0}`,
++      `model_providers.hearth={name="Hearth",base_url=${JSON.stringify(`${launch.gateway.url.replace(/\/$/, "")}/v1`)},wire_api="responses",env_key="HEARTH_GATEWAY_GRANT",requires_openai_auth=false}`,
+       'shell_environment_policy.exclude=["HEARTH_GATEWAY_GRANT"]',
+       'analytics.enabled=false', 'features.multi_agent=false', 'features.shell_snapshot=false',
+     ].flatMap((value) => ["-c", value]);

@@ -1,0 +1,12 @@
+diff --git a/adapters/acp/codex.ts b/adapters/acp/codex.ts
+index c36246fd..a1f4e2d2 100644
+--- a/adapters/acp/codex.ts
++++ b/adapters/acp/codex.ts
+@@ -47,7 +47,6 @@ export class CodexBackend implements Backend {
+     const config = [
+       'model_provider="hearth"', `model=${JSON.stringify(launch.model)}`,
+       `model_providers.hearth={name="Hearth",base_url=${JSON.stringify(`${launch.gateway.url.replace(/\/$/, "")}/v1`)},wire_api="responses",env_key="HEARTH_GATEWAY_GRANT",requires_openai_auth=false,request_max_retries=2,stream_max_retries=0}`,
+-      'shell_environment_policy.exclude=["HEARTH_GATEWAY_GRANT"]',
+       'analytics.enabled=false', 'features.multi_agent=false', 'features.shell_snapshot=false',
+     ].flatMap((value) => ["-c", value]);
+     this.process = new NativeProcess(process.execPath, [executable, ...config, "app-server", "--stdio"], launch.workspace,
