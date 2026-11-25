@@ -11,6 +11,9 @@ let approvalTurn = "";
 const send = (message: unknown) => process.stdout.write(JSON.stringify(message) + "\n");
 const notify = (method: string, params: unknown) => send({ method, params });
 const complete = (turnId: string) => notify("turn/completed", { threadId, turn: { id: turnId, status: "completed" } });
+// A failed model call, as the pinned Codex reports it before a retry or a failed turn.
+const errorNotice = (turnId: string, willRetry: boolean) => notify("error", { threadId, turnId, willRetry, error: { message: willRetry ? "Reconnecting... 1/1" : "Scripted model failure", codexErrorInfo: willRetry ? { responseStreamDisconnected: { httpStatusCode: null } } : "internalServerError", additionalDetails: null } });
+const fail = (turnId: string) => { errorNotice(turnId, false); notify("turn/completed", { threadId, turn: { id: turnId, status: "failed", error: { message: "Scripted model failure" } } }); };
 const approval = (turnId: string, method = "item/commandExecution/requestApproval", claimedThread = threadId) => {
   approvalTurn = turnId;
   send({ id: 700, method, params: { threadId: claimedThread, turnId, itemId: "owned-command", command: "scripted-owned-effect", cwd: workspace } });
@@ -36,10 +39,13 @@ for await (const line of createInterface({ input: process.stdin })) {
     else if (scenario === "early-approval") { approval(current); ack(); }
     else if (scenario === "start-error") { approval(current); send({ id: message.id, error: { code: -32603, message: "Scripted start refused" } }); }
     else if (scenario === "stale-completion" && turn === 2) { complete("turn-1"); ack(); }
+    else if (scenario === "final-error" && turn === 1) { ack(); fail(current); }
     else {
       ack();
       if (scenario === "unknown-notification") {
         notify("fixture/unknownExecution", { threadId, turnId: current }); complete(current);
+      } else if (scenario === "foreign-error") {
+        errorNotice("turn-old", false); complete(current);
       } else if (scenario.startsWith("unsupported-item:")) {
         notify("item/started", { threadId, turnId: current, item: { id: "unsupported", type: scenario.split(":")[1] } }); complete(current);
       } else {
@@ -47,6 +53,7 @@ for await (const line of createInterface({ input: process.stdin })) {
           notify("thread/tokenUsage/updated", { threadId, turnId: current, tokenUsage: {} });
           notify("item/started", { threadId, turnId: current, item: { id: "reasoning", type: "reasoning", summary: [], content: [] } });
         }
+        if (scenario === "retrying-error") errorNotice(current, true);
         approval(current, scenario === "file-approval" ? "item/fileChange/requestApproval" : undefined, scenario === "foreign-thread" ? "thread-other" : undefined);
       }
     }

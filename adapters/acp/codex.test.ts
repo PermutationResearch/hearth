@@ -79,7 +79,7 @@ test("Codex launch caps gateway retries and keeps the gateway grant out of comma
   });
 });
 
-for (const scenario of ["early-approval", "file-approval", "known-telemetry", "startup-config-warning", "startup-remote-disabled"]) {
+for (const scenario of ["early-approval", "file-approval", "known-telemetry", "retrying-error", "startup-config-warning", "startup-remote-disabled"]) {
   test(`Codex ${scenario} preserves the exact current-turn approval and owned effect`, { timeout: 5000 }, async (t) => {
     await withPeer(t, scenario, async (backend, cwd, context, permissions) => {
       assert.equal(await backend.prompt("Run the owned scripted effect", context), "end_turn");
@@ -99,7 +99,7 @@ for (const status of ["connecting", "connected", "errored"]) {
   });
 }
 
-for (const scenario of ["stale-approval", "start-error", "foreign-thread", "unknown-notification", "unsupported-item:mcpToolCall", "unsupported-item:dynamicToolCall", "unsupported-item:collabAgentToolCall", "unsupported-item:fixtureUnknownExecution"]) {
+for (const scenario of ["stale-approval", "start-error", "foreign-thread", "foreign-error", "unknown-notification","unsupported-item:mcpToolCall", "unsupported-item:dynamicToolCall", "unsupported-item:collabAgentToolCall", "unsupported-item:fixtureUnknownExecution"]) {
   test(`Codex ${scenario} cannot obtain approval, execute or report successful completion`, { timeout: 5000 }, async (t) => {
     await withPeer(t, scenario, async (backend, cwd, context, permissions, close) => {
       await assert.rejects(backend.prompt("Refuse the mismatched or unsupported effect", context));
@@ -109,6 +109,17 @@ for (const scenario of ["stale-approval", "start-error", "foreign-thread", "unkn
     });
   });
 }
+
+// A failed model call ends its turn only: the next turn runs in the same
+// native session instead of a killed one.
+test("a final Codex error fails its turn and leaves the native session usable", { timeout: 5000 }, async (t) => {
+  await withPeer(t, "final-error", async (backend, cwd, context, permissions) => {
+    await assert.rejects(backend.prompt("The model call fails", context), { message: "Native turn failed" });
+    assert.equal(await backend.prompt("The next turn runs", context), "end_turn");
+    assert.equal(permissions.length, 1);
+    assert.equal(await readFile(join(cwd, "effects"), "utf8"), "turn-2\n");
+  });
+});
 
 test("a completed prior turn cannot complete a new turn before its start response", { timeout: 5000 }, async (t) => {
   await withPeer(t, "stale-completion", async (backend, cwd, context, permissions, close) => {

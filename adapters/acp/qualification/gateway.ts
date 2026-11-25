@@ -9,10 +9,12 @@ export type Tool = { name: string; arguments: Record<string, unknown> };
 // tokenInBody: the expected token appears in the request body, where only a
 // leak (for example a command's output) can put it.
 export type GatewayObservation = { path: string; tools: string[]; readFixtureSeen: boolean; authorized: boolean; tokenInBody: boolean; model?: string };
-export async function gateway(tool?: Tool, expectedToken?: string, listenPort = 0) {
+// failFirst: answer that many model requests with HTTP 500 before replying.
+export async function gateway(tool?: Tool, expectedToken?: string, listenPort = 0, failFirst = 0) {
   if (!Number.isInteger(listenPort) || listenPort < 0 || listenPort > 65535) throw new Error("Invalid fixture listen port");
   const observed: GatewayObservation[] = [];
   let toolSent = false;
+  let failed = 0;
   const server = createServer(async (request, response) => {
     try {
       const chunks: Buffer[] = [];
@@ -36,6 +38,11 @@ export async function gateway(tool?: Tool, expectedToken?: string, listenPort = 
       }
       if (request.url !== "/v1/responses" && !request.url?.startsWith("/v1/messages?" ) && request.url !== "/v1/messages") {
         response.writeHead(404).end(); return;
+      }
+      if (failed < failFirst) {
+        failed++;
+        response.writeHead(500, { "content-type": "application/json" }).end('{"error":{"message":"qualification gateway failure"}}');
+        return;
       }
       const nextTool = tool && !toolSent && tools.includes(tool.name) ? tool : undefined;
       if (nextTool) toolSent = true;

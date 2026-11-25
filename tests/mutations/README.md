@@ -703,3 +703,22 @@ in a request body. It passed again after each defect was reversed. In one of 16
 runs, the grant test also failed under the retry defect, with no message
 recorded. It did not recur, and its assertions now print what the gateway
 observed.
+
+## A Codex error notice ends only its turn — 2026-11-24
+
+`codex-error-notice-ends-only-its-turn` guards the `error` branch of
+`CodexBackend.receive`. The pinned Codex reports a failed model call with an
+`error` notification, before a retry or before `turn/completed` with status
+`failed`. The adapter used to reject it as unsupported, and `NativeProcess`
+answers an invalid callback by killing the process group, so one failed model
+call ended the whole native session. The adapter now accepts a notice that
+names the current turn and lets the completion end the turn. The defect
+removes the branch.
+
+The check runs `a final Codex error fails its turn and leaves the native session
+usable` in `adapters/acp/codex.test.ts` natively. It was replayed with
+`scripts/regression-mutation-check.sh` on macOS and caught. With the defect
+applied, the real-Codex test `a failed model call ends its turn, not the native
+session` in `qualification/codex-limits-native.test.ts` also failed (`Invalid
+native callback` instead of `Native turn failed`). That run used a macOS copy
+without the file's Linux guards; the Linux qualification run has not been done.
