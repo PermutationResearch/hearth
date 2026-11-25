@@ -1,0 +1,14 @@
+diff --git a/adapters/acp/codex.ts b/adapters/acp/codex.ts
+index 5fca69eb..9cc7f64d 100644
+--- a/adapters/acp/codex.ts
++++ b/adapters/acp/codex.ts
+@@ -91,9 +91,6 @@ export class CodexBackend implements Backend {
+       configWarning.parse(message.params);
+     } else if (message.method === "remoteControl/status/changed") {
+       remoteDisabled.parse(message.params);
+-    } else if (message.method === "error") {
+-      const params = errorNotice.parse(message.params);
+-      await this.activeContext(params.threadId, params.turnId);
+     } else if (message.method === "item/agentMessage/delta") {
+       const params = scoped.extend({ itemId: z.string(), delta: z.string().max(512 * 1024) }).parse(message.params);
+       const context = await this.activeContext(params.threadId, params.turnId);
