@@ -16,6 +16,10 @@ const configWarning = z.object({ summary: z.string().max(4096), details: z.strin
 // The bounded profile has no external controller. A status notification is
 // informational only when that capability remains disabled.
 const remoteDisabled = z.object({ status: z.literal("disabled"), serverName: z.string().max(1024), installationId: z.string().max(1024), environmentId: z.string().max(1024).nullish() }).passthrough();
+// Codex reports a failed model call with `error`: before a retry (willRetry),
+// or before turn/completed with status "failed". The completion ends the turn;
+// the notice itself decides nothing, so it must not end the native session.
+const errorNotice = scoped.extend({ willRetry: z.boolean(), error: z.object({ message: z.string().max(64 * 1024) }).passthrough() });
 // Explicit non-authoritative notifications from the pinned 0.163.0 protocol.
 const telemetry = new Set([
   "thread/started", "thread/status/changed", "thread/tokenUsage/updated", "thread/name/updated", "thread/compacted",
@@ -39,9 +43,8 @@ export class CodexBackend implements Backend {
     const executable = fileURLToPath(new URL("./node_modules/@openai/codex/bin/codex.js", import.meta.url));
     // Codex retries a failed call (request_max_retries, default 4) inside each
     // stream attempt (stream_max_retries, default 5), up to 30 gateway calls for
-    // one failing step. Hearth ends the turn at Codex's first reconnect notice,
-    // so a stream retry never runs here: one step may make at most 3 calls, the
-    // built-in agent's limit.
+    // one failing step. With no stream retry, one step makes at most 3 calls,
+    // the built-in agent's limit; a dropped stream fails the turn instead.
     // Commands inherit Codex's environment, which holds the gateway grant Codex
     // itself needs, so the grant is excluded from every command's environment.
     const config = [
@@ -88,6 +91,9 @@ export class CodexBackend implements Backend {
       configWarning.parse(message.params);
     } else if (message.method === "remoteControl/status/changed") {
       remoteDisabled.parse(message.params);
+    } else if (message.method === "error") {
+      const params = errorNotice.parse(message.params);
+      await this.activeContext(params.threadId, params.turnId);
     } else if (message.method === "item/agentMessage/delta") {
       const params = scoped.extend({ itemId: z.string(), delta: z.string().max(512 * 1024) }).parse(message.params);
       const context = await this.activeContext(params.threadId, params.turnId);

@@ -1,8 +1,6 @@
 // The pinned Codex App Server launched through Hearth's own CodexBackend, so
 // these checks cover the configuration Hearth sends rather than a copy of it.
 import assert from "node:assert/strict";
-import { once } from "node:events";
-import { createServer } from "node:http";
 import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -42,24 +40,28 @@ async function withCodex(t: TestContext, gatewayUrl: string, check: (backend: Co
 // With Codex's defaults, a step makes 5 calls before Codex's first reconnect
 // notice ends the turn, and 30 wherever that notice is tolerated.
 test("Codex reaches a gateway that keeps failing at most 3 times for one step", { timeout: 60_000 }, async (t) => {
-  let calls = 0;
-  const server = createServer((request, response) => {
-    if (request.url === "/v1/responses") calls++;
-    request.resume();
-    request.on("end", () => { response.writeHead(500, { "content-type": "application/json" }).end('{"error":{"message":"qualification gateway always fails"}}'); });
-  });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  assert.ok(address && typeof address !== "string");
+  const fixture = await gateway(undefined, grant, 0, Number.POSITIVE_INFINITY);
   try {
-    await withCodex(t, `http://127.0.0.1:${address.port}`, async (backend, context) => {
+    await withCodex(t, fixture.url, async (backend, context) => {
       await assert.rejects(backend.prompt("Answer briefly.", context));
+      const calls = fixture.observed.filter((request) => request.path === "/v1/responses").length;
       assert.equal(calls, 3, "2 request retries and no stream retry allow exactly 3 gateway calls");
     });
   } finally {
-    server.closeAllConnections();
-    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    await fixture.close();
+  }
+});
+
+// Codex sends an `error` notification before the failed turn's completion.
+test("a failed model call ends its turn, not the native session", { timeout: 30_000 }, async (t) => {
+  const fixture = await gateway(undefined, grant, 0, 3);
+  try {
+    await withCodex(t, fixture.url, async (backend, context) => {
+      await assert.rejects(backend.prompt("Answer briefly.", context), { message: "Native turn failed" });
+      assert.equal(await backend.prompt("Answer briefly again.", context), "end_turn");
+    });
+  } finally {
+    await fixture.close();
   }
 });
 
