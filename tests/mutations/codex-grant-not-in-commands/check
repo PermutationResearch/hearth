@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Guard: commands Codex runs do not inherit the gateway grant
+# Runs natively: the ACP adapter's unit tests need only Node 24 and
+# adapters/acp/node_modules, no VM. The real-Codex counterpart is
+# adapters/acp/qualification/codex-limits-native.test.ts (Linux qualification).
+# A run that executes zero tests is refused, so a filter typo cannot pass.
+set -uo pipefail
+out=$(cd adapters/acp && node --test --test-reporter=tap --test-name-pattern='caps gateway retries and keeps the gateway grant out of commands' codex.test.ts 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq '^# tests [1-9][0-9]*' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

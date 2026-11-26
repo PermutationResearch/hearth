@@ -3,7 +3,8 @@ import { createInterface } from "node:readline";
 import { appendFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const [scenario, workspace] = process.argv.slice(2);
+// The vendor arguments Hearth launched with follow the scenario and workspace.
+const [scenario, workspace, ...launchArgs] = process.argv.slice(2);
 const threadId = "thread-live";
 let turn = 0;
 let approvalTurn = "";
@@ -19,7 +20,10 @@ for await (const line of createInterface({ input: process.stdin })) {
   const message = JSON.parse(line);
   if (message.method === "initialize") send({ id: message.id, result: {} });
   else if (message.method === "thread/start") {
-    if (scenario === "record-start") writeFileSync(join(workspace, "thread-start.json"), JSON.stringify(message.params), { mode: 0o600 });
+    if (scenario === "record-start") {
+      writeFileSync(join(workspace, "thread-start.json"), JSON.stringify(message.params), { mode: 0o600 });
+      writeFileSync(join(workspace, "launch-args.json"), JSON.stringify(launchArgs), { mode: 0o600 });
+    }
     if (scenario === "startup-config-warning") notify("configWarning", { summary: "Qualification warning", details: null });
     if (scenario.startsWith("startup-remote-")) notify("remoteControl/status/changed", { status: scenario.slice("startup-remote-".length), serverName: "fixture", installationId: "fixture", environmentId: null });
     if (scenario.startsWith("startup-remote-") && scenario !== "startup-remote-disabled") continue;

@@ -22,7 +22,7 @@ async function withPeer(t: TestContext, scenario: string, check: (backend: Codex
   const redirect = ((command: string, ...parameters: unknown[]) => {
     const args = parameters[0];
     assert.ok(command === process.execPath && Array.isArray(args) && args[0] === vendor, "Only the exact scripted vendor spawn is allowed");
-    return originalSpawn(process.execPath, [peer, scenario, cwd], parameters[1] as SpawnOptions);
+    return originalSpawn(process.execPath, [peer, scenario, cwd, ...args.slice(1)], parameters[1] as SpawnOptions);
   }) as typeof childProcess.spawn;
   const mocked = t.mock.method(childProcess, "spawn", redirect);
   syncBuiltinESMExports();
@@ -55,6 +55,27 @@ test("Codex thread/start replaces every configured MCP server with an empty set"
   await withPeer(t, "record-start", async (_backend, cwd) => {
     const start = JSON.parse(await readFile(join(cwd, "thread-start.json"), "utf8"));
     assert.deepEqual(start.config?.mcp_servers, {}, "thread/start must send config.mcp_servers = {}");
+  });
+});
+
+// Codex retries a failing call inside each stream attempt, and every command
+// inherits Codex's environment. Hearth must bound the first and keep its
+// gateway grant out of the second. qualification/codex-limits-native.test.ts
+// checks that the pinned Codex honors both.
+test("Codex launch caps gateway retries and keeps the gateway grant out of commands", { timeout: 5000 }, async (t) => {
+  await withPeer(t, "record-start", async (_backend, cwd) => {
+    const args: string[] = JSON.parse(await readFile(join(cwd, "launch-args.json"), "utf8"));
+    const overrides = args.filter((_value, index) => args[index - 1] === "-c");
+    const provider = overrides.find((value) => value.startsWith("model_providers.hearth="));
+    assert.ok(provider, "the launch must configure the Hearth provider");
+    const field = (name: string) => provider.match(new RegExp(`[{,]${name}=([^,}]+)`))?.[1];
+    // An unset field takes Codex's default (4 request retries, 5 stream retries).
+    const calls = (1 + Number(field("request_max_retries") ?? 4)) * (1 + Number(field("stream_max_retries") ?? 5));
+    assert.ok(calls <= 3, `one failing step may reach the gateway at most 3 times, not ${calls}`);
+    const grant: string = JSON.parse(field("env_key") ?? '""');
+    const excluded = overrides.find((value) => value.startsWith("shell_environment_policy.exclude="));
+    const names: string[] = excluded ? JSON.parse(excluded.slice(excluded.indexOf("=") + 1)) : [];
+    assert.ok(grant && names.includes(grant), `commands must not inherit ${grant}`);
   });
 });
 
