@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Guard: a host that differs from its registry entry fails the match.
+# Stub commands and temporary files only; never root, a VM, ZFS or the network.
+set -uo pipefail
+out=$(PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=scripts python3 -B -m unittest test_qualified_vm_types.Match.test_a_host_that_differs_from_its_entry_fails 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -q 'Ran 1 test' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

@@ -84,6 +84,9 @@ failure, never a skip:
    output. Stop on any FAIL. With `--qualify`, every WARN is a FAIL instead.
    That includes nested virtualization, an unknown virtualization identity,
    an unidentified OS and a missing capacity margin.
+   - On a nested VM, a qualification run names its type: `--qualify
+     --vm-type ID` (see [Qualified nested VM types](#qualified-nested-vm-types)).
+     The first gate run of a new type adds `--candidate`.
    - Before the install it checks the host itself; the account, appliance
      and anchor checks fail there as expected.
    - After the install, load `/etc/hearth/host.env` first, so it checks the
@@ -224,6 +227,44 @@ failure, never a skip:
 6. **Evidence.** It goes to `docs/verification/real-stack-gate-<date>/`:
    commands, output, versions, the host's `systemd-detect-virt`, and the
    preflight. Then a list of what is left installed, with removal commands.
+   After a passing candidate run, commit its registry entry with it.
+
+## Qualified nested VM types
+
+Hosted Hearth runs on nested-virtualization cloud VMs (decisions H-4 to H-6
+in [hosting](../decisions/hosting.md)). A provider and VM type are qualified
+when the preflight, the smoke and both C02 steps passed on that type and the
+run's evidence is committed. `docs/verification/qualified-vm-types.json`
+lists those types; it starts empty.
+
+- **A new type's first run** uses `--qualify --vm-type ID --candidate` on the
+  preflight. Every other warning still fails. The virtualization check passes
+  as a candidate, and the run qualifies nothing yet. The preflight prints an
+  `INFO  identity:` line: `virt`, DMI `sys_vendor` and `product_name`,
+  `vcpus` and `memory_mib`.
+- **When the whole run passed,** add an entry built from that line, in the
+  same commit as the evidence. `memory_mib_min` is a little below the
+  reported `memory_mib`, since MemTotal varies slightly between boots:
+
+  ```json
+  {"types": {"example-e8-16-us-east": {
+    "provider": "Example Cloud", "vm_type": "e8-16", "location": "us-east",
+    "virt": "kvm", "sys_vendor": "Example", "product_name": "Example VM",
+    "vcpus": 8, "memory_mib_min": 15800,
+    "evidence": "docs/verification/real-stack-gate-<date>/README.md"}}}
+  ```
+
+  The `qualified-vm-types-guard` commit hook
+  (`scripts/qualified_vm_types.py check`) refuses an entry whose evidence is
+  not in the same commit, and a malformed registry.
+- **Later runs on that type** use `--qualify --vm-type ID`. They pass when
+  the host's identity matches the entry (`virt`, `sys_vendor`,
+  `product_name` and `vcpus` exactly, memory at least `memory_mib_min`) and
+  the evidence is in the tree. `--candidate` is refused for a registered
+  type.
+
+The match catches a wrong `--vm-type`. It does not authenticate the provider:
+the VM reports these values itself.
 
 **Not done there:**
 

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Guard: a qualification run accepts a nested VM only as a registered type (H-6).
+# Stub commands and temporary files only; never root, a VM, ZFS or the network.
+set -uo pipefail
+out=$(PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=scripts python3 -B -m unittest test_gate_qualify.PreflightVmType.test_a_nested_vm_needs_a_registered_type 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -q 'Ran 1 test' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

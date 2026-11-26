@@ -1,0 +1,12 @@
+diff --git a/scripts/qualified_vm_types.py b/scripts/qualified_vm_types.py
+--- a/scripts/qualified_vm_types.py
++++ b/scripts/qualified_vm_types.py
+@@ -88,7 +88,7 @@
+             f"until its logs and a {REGISTRY} entry built from the identity line are committed"
+         )
+     if entry is None:
+-        return False, (
++        return True, (
+             f"{name} is not a qualified nested VM type in {REGISTRY} "
+             "(its first gate run adds --candidate)"
+         )

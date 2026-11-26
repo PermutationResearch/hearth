@@ -31,7 +31,7 @@ with a test for done. It draws on:
 |---|---|---|
 | Machines and the agent | Built: persistent machines (stop/start, resize, clone) and durable agent threads, with a console and a CLI. The full client journey is not qualified. | C13 |
 | x86_64 qualification | On a **nested-virtualization** VM, the slice-1 smoke passed after PermutationResearch/hearth#28 and #29. Both C02 steps passed at `30f993f2`, with two workarounds that #29 later turned into documented install steps. They have not been rerun on the merged code. Physical hardware and NixOS have not been run. | [real-stack-gate-2026-11-23](../verification/real-stack-gate-2026-11-23/README.md) |
-| Fail-closed qualification | `--qualify` on the preflight and the smoke fails closed (merged in PermutationResearch/hearth#31). It fails every virtualized host, which H-6 changes. | `scripts/gate-host-preflight.sh` |
+| Fail-closed qualification | `--qualify` on the preflight and the smoke fails closed (merged in PermutationResearch/hearth#31). A nested VM passes only as a registered type with committed evidence, or as a labelled candidate run; the registry is empty. | `scripts/gate-host-preflight.sh`, `docs/verification/qualified-vm-types.json` |
 | Install | A manual runbook. There is no installer. | [real-stack-host](../operations/real-stack-host.md), C16 |
 | Model gateway | Its grants, accounting, proxy and meter are built as components. Production ingress is not wired. | C07, [hearth-cloud](hearth-cloud.md) |
 | Egress | A per-machine proxy with an allowlist: exact names or `*.name`. Private ranges stay blocked. | [guest-egress](../decisions/guest-egress.md) |
@@ -116,12 +116,15 @@ evidence goes to `docs/verification/`.
 
 ### Phase 0: qualify hosted VM types (C02)
 
-- Teach `gate-host-preflight.sh --qualify` to accept a nested VM type that
-  has committed gate evidence, and still fail any other virtualized host
-  (H-6). Give the change a red proof.
+- `gate-host-preflight.sh --qualify` accepts a nested VM only as a
+  registered type with committed evidence (`--vm-type ID`), or as a type's
+  labelled first run (`--candidate`), and still fails any other virtualized
+  host (H-6). Built with red proofs, tested on macOS with stub commands;
+  not yet run on a Linux host. See
+  [qualified nested VM types](../operations/real-stack-host.md#qualified-nested-vm-types).
 - On candidate providers in North America and in Europe, cheapest first,
   rent one VM of the launch size, 8 vCPU / 16 GB (H-7), and run:
-  - `gate-host-preflight.sh --qualify`;
+  - `gate-host-preflight.sh --qualify --vm-type ID --candidate`;
   - `smoke-slice1.sh --qualify` with the NixOS pair;
   - both C02 steps on the merged code: a killed filesystem helper, and a
     controlled reboot, checking that the anchor unit comes back after it.

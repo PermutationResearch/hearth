@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Guard: a registry entry's evidence is committed with it.
+# Stub commands and temporary files only; never root, a VM, ZFS or the network.
+set -uo pipefail
+out=$(PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=scripts python3 -B -m unittest test_qualified_vm_types.Check.test_evidence_left_out_of_the_commit_fails 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -q 'Ran 1 test' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

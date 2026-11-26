@@ -4,7 +4,7 @@
 # the jail parent's), ZFS, the configured executable paths, capacity, the
 # filesystem helper's account and a free reserved ID range.
 #
-#   sudo bash -c 'set -a; . /etc/hearth/host.env; set +a; bash gate-host-preflight.sh [--id-base N] [--qualify]'
+#   sudo bash -c 'set -a; . /etc/hearth/host.env; set +a; bash gate-host-preflight.sh [--id-base N] [--qualify [--vm-type ID [--candidate]]]'
 #
 # Without /etc/hearth/host.env it checks hearth-host's default paths.
 #
@@ -15,19 +15,31 @@
 # --qualify is for a qualification run: every WARN is a FAIL instead, so a
 # nested-virtualization host, an unknown virtualization identity or a missing
 # capacity margin fails rather than passing with a note.
+#
+# --vm-type ID names the nested VM type a qualification run is on (decision
+# H-6). It passes only when ID is in docs/verification/qualified-vm-types.json,
+# this host's identity matches the entry, and the entry's evidence is in the
+# tree. --candidate marks the first gate run of an unregistered type: it passes
+# the virtualization check and qualifies nothing until its logs and a registry
+# entry are committed. Both need --qualify.
 set -uo pipefail
 
 # The filesystem helper takes ID_BASE; jail slots take the 65536 after it.
 ID_BASE=1999999
-QUALIFY=0
+QUALIFY=0 VM_TYPE="" CANDIDATE=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --id-base) ID_BASE="$2"; shift 2 ;;
     --qualify) QUALIFY=1; shift ;;
+    --vm-type) VM_TYPE="$2"; shift 2 ;;
+    --candidate) CANDIDATE=1; shift ;;
     *) echo "unknown argument $1" >&2; exit 2 ;;
   esac
 done
+if [ -n "$VM_TYPE" ] && [ "$QUALIFY" != 1 ]; then echo "--vm-type names a qualification run: add --qualify" >&2; exit 2; fi
+if [ "$CANDIDATE" = 1 ] && [ -z "$VM_TYPE" ]; then echo "--candidate needs --vm-type ID" >&2; exit 2; fi
 [ "$(id -u)" = 0 ] || { echo "run as root (sudo): KVM, cgroup and unit checks need it" >&2; exit 2; }
+REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 echo "Scope: generic x86_64 capability checks only; exit zero is NOT physical NixOS or released-stack qualification."
 echo "Use the generated /etc/hearth/host.env settings for NixOS runtime paths; no FHS links are required."
 SYSTEMD_RUN=${HEARTH_FILESYSTEM_SYSTEMD_RUN:-/usr/bin/systemd-run}
@@ -62,11 +74,37 @@ else
   fail "/dev/kvm missing (load kvm_intel/kvm_amd; on a cloud VM enable nested virtualization)"
 fi
 virt=$(systemd-detect-virt 2>/dev/null || true)
-case "$virt" in
-  none) pass "no virtualization reported (not independent proof of physical hardware)" ;;
-  "") warn "virtualization identity unavailable; physical-host status unknown" ;;
-  *) warn "running under $virt: nested/virtual capability evidence cannot qualify a physical NixOS host" ;;
-esac
+mem_kib=$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo)
+cpus=$(nproc)
+if [ -z "$VM_TYPE" ]; then
+  case "$virt" in
+    none) pass "no virtualization reported (not independent proof of physical hardware)" ;;
+    "") warn "virtualization identity unavailable; physical-host status unknown" ;;
+    *) warn "running under $virt: nested/virtual capability evidence cannot qualify a physical NixOS host (a nested VM qualifies only as a registered type: --vm-type)" ;;
+  esac
+else
+  vendor=$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null || true)
+  product=$(cat /sys/class/dmi/id/product_name 2>/dev/null || true)
+  mem_mib=$((${mem_kib:-0} / 1024))
+  printf 'INFO  identity: virt=%s sys_vendor=%s product_name=%s vcpus=%s memory_mib=%s\n' \
+    "${virt:-unknown}" "$vendor" "$product" "${cpus:-0}" "$mem_mib"
+  case "$virt" in
+    none) fail "--vm-type $VM_TYPE names a nested VM type, but this host reports no virtualization" ;;
+    "") fail "virtualization identity unavailable: cannot match nested VM type $VM_TYPE" ;;
+    *)
+      cand_arg=""
+      [ "$CANDIDATE" = 1 ] && cand_arg=--candidate
+      if msg=$("$PYTHON" "$REPO/scripts/qualified_vm_types.py" match \
+          --registry "$REPO/docs/verification/qualified-vm-types.json" --root "$REPO" \
+          --id "$VM_TYPE" --virt "$virt" --sys-vendor "$vendor" --product-name "$product" \
+          --vcpus "${cpus:-0}" --memory-mib "$mem_mib" ${cand_arg:+"$cand_arg"} 2>&1); then
+        pass "$msg"
+      else
+        fail "${msg:-nested VM type check failed}"
+      fi
+      ;;
+  esac
+fi
 
 # systemd and cgroup v2.
 sd=$("$SYSTEMCTL" --version 2>/dev/null | awk 'NR == 1 { print $2 }')
@@ -133,11 +171,9 @@ free_kib=$(df -Pk /var/lib | awk 'NR == 2 { print $4 }')
 if [ "${free_kib:-0}" -ge $((40 * 1024 * 1024)) ]; then pass "free on /var/lib: $((free_kib / 1048576)) GiB"
 elif [ "${free_kib:-0}" -ge $((16 * 1024 * 1024)) ]; then warn "free on /var/lib: $((free_kib / 1048576)) GiB (16 GiB admits the smoke; 40 GiB recommended)"
 else fail "free on /var/lib: $((${free_kib:-0} / 1048576)) GiB, the smoke needs 16 GiB"; fi
-mem_kib=$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo)
 if [ "$mem_kib" -ge $((8 * 1024 * 1024 - 262144)) ]; then pass "memory $((mem_kib / 1024)) MiB"
 elif [ "$mem_kib" -ge $((4 * 1024 * 1024 - 262144)) ]; then warn "memory $((mem_kib / 1024)) MiB (8 GiB recommended)"
 else fail "memory $((mem_kib / 1024)) MiB, needs at least 4 GiB"; fi
-cpus=$(nproc)
 if [ "$cpus" -ge 4 ]; then pass "$cpus CPUs"; else warn "$cpus CPUs (4 recommended)"; fi
 
 # The filesystem helper runs as ID_BASE, and systemd refuses a User= with no

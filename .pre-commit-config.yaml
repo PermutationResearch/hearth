@@ -74,3 +74,12 @@ repos:
         language: system
         files: ^docs/verification/evals/
         pass_filenames: false
+      # A registered nested VM type's gate log is committed with its entry
+      # (decision H-6). Any change under docs/verification/ runs it, so a
+      # deleted evidence file is caught too.
+      - id: qualified-vm-types-guard
+        name: a qualified VM type's evidence is committed with it
+        entry: python3 scripts/qualified_vm_types.py check
+        language: system
+        files: ^docs/verification/
+        pass_filenames: false

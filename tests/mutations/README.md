@@ -672,3 +672,28 @@ need no root, VM or network. Both were replayed on macOS in the uncommitted tree
 each check passed clean, failed with its defect (matching `AssertionError`) and
 passed after the defect was reversed. The preflight's stubbed run has not been
 replayed on Linux.
+
+## A nested VM qualifies only as a registered type — 2026-11-26
+
+Decision H-6 (`docs/decisions/hosting.md`): a provider and VM type are
+qualified when the preflight, the smoke and both C02 steps passed on that type
+and the run's evidence is committed. `gate-host-preflight.sh --qualify
+--vm-type ID` passes a nested VM only when ID is in
+`docs/verification/qualified-vm-types.json`, the host matches the entry and the
+evidence is in the tree; `--candidate` labels a type's first run.
+
+- `preflight-nested-vm-needs-registered-type` guards the preflight end to end:
+  an unregistered type fails. The defect lets it pass.
+- `qualified-vm-type-identity-must-match` guards the match: a host whose `virt`,
+  DMI vendor or product, vCPUs or memory differ from its entry fails. The
+  defect ignores the differences.
+- `qualified-vm-type-needs-its-evidence` guards the evidence check at run time.
+  The defect skips it.
+- `qualified-vm-types-evidence-committed` guards the commit hook
+  (`scripts/qualified_vm_types.py check`): an entry whose evidence is not in
+  the index is refused. The defect skips that lookup.
+
+The tests are in `scripts/test_gate_qualify.py` and
+`scripts/test_qualified_vm_types.py`. They use stub commands, temporary files
+and scratch git repositories, so they need no root, VM or network. The
+preflight's stubbed runs have not been run on Linux.
