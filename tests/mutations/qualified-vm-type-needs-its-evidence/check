@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Guard: a registered type passes only with its evidence in the tree.
+# Stub commands and temporary files only; never root, a VM, ZFS or the network.
+set -uo pipefail
+out=$(PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=scripts python3 -B -m unittest test_qualified_vm_types.Match.test_a_registered_type_needs_its_evidence_in_the_tree 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -q 'Ran 1 test' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"
