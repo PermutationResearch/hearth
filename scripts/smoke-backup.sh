@@ -28,7 +28,7 @@ done
 here="$(cd "$(dirname "$0")" && pwd)"
 tag=$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')
 src="hbsrc$tag" dst="hbdst$tag"
-dbs=("hb_src_$tag" "hb_dst_$tag" "hb_alt_$tag")
+dbs=("hb_src_$tag" "hb_dst_$tag" "hb_alt_$tag" "hb_schema_$tag")
 work=$(mktemp -d)
 pass=0 failed=0
 check() { # check <description> <command...>
@@ -187,7 +187,11 @@ rows() { # rows <db>: every table's rows in key order, then every sequence's val
   done
   psql "$(url "$1")" -XAtc "SELECT sequencename, last_value FROM pg_sequences WHERE schemaname = 'public' ORDER BY 1"
 }
-dump "${dbs[0]}" schema > "$work/src-schema.sql"
+# PostgreSQL can flatten nested CHECK expressions when it parses a dump.
+# Round-trip the source DDL independently before comparing it with the restore.
+createdb "${dbs[3]}"
+dump "${dbs[0]}" schema | psql "$(url "${dbs[3]}")" -Xq -v ON_ERROR_STOP=1
+dump "${dbs[3]}" schema > "$work/src-schema.sql"
 dump "${dbs[1]}" schema > "$work/dst-schema.sql"
 rows "${dbs[0]}" > "$work/src-data.sql"
 rows "${dbs[1]}" > "$work/dst-data.sql"

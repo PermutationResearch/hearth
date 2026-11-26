@@ -187,8 +187,11 @@ async fn exercise(
             })
             .await
     });
+    let (session, _, _) = h.web_login("alice", "/").await;
+    let csrf = hearth_control::auth::csrf_token(&session);
+    let origin = &h.app.web.origin;
     let result=async {
-        let context=json!({"control_url":format!("http://{address}"),"token":alice,"thread":thread,"wallets":wallets});
+        let context=json!({"control_url":format!("http://{address}"),"token":alice,"session":session,"csrf":csrf,"origin":origin,"thread":thread,"wallets":wallets});
         let mut browser=context.clone(); browser["op"]=json!("browser");
         let browser=peer.call(browser).await?;
         let mut mcp=context; mcp["op"]=json!("mcp");

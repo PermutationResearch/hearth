@@ -337,11 +337,12 @@ impl Fixture {
         format!("/api/v1/threads/{}/review{suffix}", self.thread)
     }
     async fn grant(&self, role: &str) {
-        let (status, body) = self
+        let (status, body, _) = self
+            .h
             .call(
-                &self.alice,
                 "PUT",
                 "/api/v1/teams/acme/machines/dev/grants/bob@example.test",
+                Some(&self.alice),
                 Some(json!({"role":role})),
             )
             .await;
