@@ -435,6 +435,99 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn empty_identity_provider_scope_never_reaches_resource_server() {
+        let (idp, idp_worker) = server(vec![(
+            "200 OK",
+            r#"{"access_token":"jag-test","issued_token_type":"urn:ietf:params:oauth:token-type:id-jag","token_type":"N_A","scope":""}"#,
+        )]);
+        let (resource, resource_worker) = server(vec![(
+            "200 OK",
+            r#"{"access_token":"default-access","token_type":"Bearer","expires_in":300}"#,
+        )]);
+        let exchange = EnterpriseExchange::new(idp, resource).unwrap();
+        let result = exchange
+            .exchange(
+                "identity",
+                &creds(),
+                &creds(),
+                "https://as.example/",
+                "https://mcp.example/",
+                "read",
+            )
+            .await;
+        let idp_requests = idp_worker.join().unwrap();
+        let resource_requests = resource_worker.join().unwrap();
+        assert!(
+            result.is_err(),
+            "an empty grant must not authorize a resource exchange"
+        );
+        assert_eq!(idp_requests.len(), 1);
+        assert!(
+            resource_requests.is_empty(),
+            "an empty scope could trigger the resource server's default scope"
+        );
+    }
+
+    #[tokio::test]
+    async fn empty_requested_scope_is_refused_before_contacting_the_idp() {
+        let (idp, worker) = server(vec![(
+            "200 OK",
+            r#"{"access_token":"jag-test","issued_token_type":"urn:ietf:params:oauth:token-type:id-jag","token_type":"N_A","scope":""}"#,
+        )]);
+        let exchange = EnterpriseExchange::new(idp.clone(), idp).unwrap();
+        let result = exchange
+            .exchange(
+                "identity",
+                &creds(),
+                &creds(),
+                "https://as.example/",
+                "https://mcp.example/",
+                " ",
+            )
+            .await;
+        let requests = worker.join().unwrap();
+        assert!(
+            result.is_err(),
+            "an empty requested scope must not fall back to provider defaults"
+        );
+        assert!(
+            requests.is_empty(),
+            "invalid input must be rejected before contacting the IdP"
+        );
+    }
+
+    #[tokio::test]
+    async fn empty_scope_in_resource_response_is_not_accepted() {
+        let (endpoint, worker) = server(vec![
+            (
+                "200 OK",
+                r#"{"access_token":"jag-test","issued_token_type":"urn:ietf:params:oauth:token-type:id-jag","token_type":"N_A","scope":"read"}"#,
+            ),
+            (
+                "200 OK",
+                r#"{"access_token":"access-test","token_type":"Bearer","expires_in":300,"scope":""}"#,
+            ),
+        ]);
+        let exchange = EnterpriseExchange::new(endpoint.clone(), endpoint).unwrap();
+        let result = exchange
+            .exchange(
+                "identity",
+                &creds(),
+                &creds(),
+                "https://as.example/",
+                "https://mcp.example/",
+                "read",
+            )
+            .await;
+        let requests = worker.join().unwrap();
+        assert!(
+            result.is_err(),
+            "an empty resource scope must not be accepted as a valid grant"
+        );
+        assert_eq!(requests.len(), 2);
+    }
+
+    #[tokio::test]
     async fn rejects_scopes_the_identity_provider_did_not_receive() {
         let (endpoint, worker) = server(vec![
             (
