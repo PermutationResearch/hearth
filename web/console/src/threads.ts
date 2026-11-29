@@ -614,7 +614,7 @@ const SETTLED: CallStatus[] = ["done", "failed", "uncertain", "cancelled", "deni
 export function fold(items: Item[]): Shown[] {
   const out: Shown[] = [];
   for (const item of items) {
-    const settled = item.kind === "call" && SETTLED.includes(item.status);
+    const settled = item.kind === "call" && SETTLED.includes(item.status) && !["compare_venue_prices", "verify_research_run"].includes(item.tool);
     const last = out[out.length - 1];
     if (settled && last?.kind === "calls") {
       last.calls.push(item as CallItem);

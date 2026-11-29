@@ -1419,3 +1419,22 @@ details[open] > summary .learn-more { display: none; }
 .tool-activity > span { display: block; width: 25%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #8b7cf6, #43c9b2); animation: tool-activity-slide 1.8s ease-in-out infinite alternate; }
 @keyframes tool-activity-slide { from { transform: translateX(0); } to { transform: translateX(300%); } }
 @media (prefers-reduced-motion: reduce) { .tool-activity > span { width: 100%; animation: none; opacity: .55; } }
+
+/* Verified research cards use the console theme and never execute server HTML. */
+.research-evidence { display: grid; gap: 12px; margin: 8px 0 16px; min-width: 0; }
+.research-evidence-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
+.research-evidence-heading span, .research-card p, .research-sources { color: var(--muted, #999); font-size: 12px; }
+.research-card { border: 1px solid var(--border, #393941); border-radius: 10px; padding: 14px; min-width: 0; }
+.research-card h4 { margin: 0 0 10px; font-size: 14px; }
+.research-card p { margin: 10px 0 0; }
+.research-table-wrap { min-width: 0; }
+.research-card table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
+.research-card th, .research-card td { padding: 6px; border-bottom: 1px solid var(--border, #393941); text-align: left; overflow-wrap: anywhere; }
+.research-book, .research-quotes { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px; font-size: 12px; }
+.research-quotes div { display: grid; gap: 3px; }
+.research-quotes span, .research-quotes small { color: var(--muted, #999); }
+.research-market { display: grid; gap: 3px; margin: 8px 0; }
+.research-sources { display: grid; gap: 4px; overflow-wrap: anywhere; }
+
+.research-probability { display: grid; gap: 4px; margin: 5px 0; }
+.research-probability i { display: block; max-width: 100%; min-height: 4px; border-radius: 2px; background: var(--accent, #a78bda); }

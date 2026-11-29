@@ -58,8 +58,7 @@ allow_plain_http = false                        # default
   link like that.
 - `token_file` holds the bearer token: at least 32 visible ASCII characters.
   Startup fails if others may read the file.
-- Redirects are never followed. Replies must be `application/json` (no SSE)
-  and at most 2 MiB.
+- Redirects are never followed. Replies may be JSON or an SSE stream containing the matching JSON-RPC response. The entire response is bounded to 2 MiB; server-initiated requests and stream resumption are not supported.
 
 ## Running the research server
 
@@ -75,18 +74,41 @@ It listens on `127.0.0.1:8131` by default (`HEARTH_RESEARCH_MCP_HOST`,
 `$MARKET_DESK_HOME/hearth-mcp.token` (default `~/.market-desk`, mode 0600).
 Copy it to the control plane's `token_file`. The server refuses requests
 without the bearer and requests that carry an `Origin` header, and runs at
-most one comparison at a time. A second one gets a tool error.
+most two comparisons at a time. A third call waits in a short queue (two
+places, up to 30 s) instead of failing, because a refused agent retries and a
+retried comparison is a duplicate saved run. The result carries `queued_ms`.
+Only a call beyond the queue, or one that waited the full 30 s, gets a tool
+error, and neither has started a batch. A call whose thread disconnects while
+queued leaves the queue and never runs. 30 s of waiting plus a batch (12 s per
+source at most) fits inside the 45 s default `timeout_secs`.
 
 Runs are saved in `$MARKET_DESK_HOME/research-runs.sqlite`, the store the
 market desk's own research workspace uses. A run a thread started reopens
 there as well.
 
+## Research surfaces
+
+The market-desk research chat is the main research surface (owner decision,
+2026-11-08). The data, the run store and the cards live there, and so will the
+registry of research servers: one registry at the desk, not one per chat.
+Hearth is a client of the desk over this MCP bridge. Its journal records the
+receipt and the calling thread, and its approval step holds each comparison.
+It gets whatever the desk registers. If Hearth later passes its production
+gates, the registry's configuration format can move with it. Both refer to the
+same saved run store, but their conversations and permissions are not shared.
+Opening a run in the desk does not transfer its chat to Hearth.
+For a reproduced venue comparison, Hearth renders the saved order book, macro
+board, prediction markets and comparison table as native cards from structured
+data; it does not run server HTML. Large evidence may exceed Hearth's bounded
+reply and must be opened in the desk. Neither surface independently verifies
+the server's evidence; verification replays the server's retained data.
+
 ## Limits
 
-- Hearth keeps the receipt, not the evidence. To reproduce a run you need
-  the research server's store. `verify_research_run` asks the server; it
-  does not recompute anything in Hearth.
-- The research workspace's cards (order book, macro board, data grid) are
-  not drawn in Hearth threads. The thread gets the figures and citations.
+- Hearth journals the receipt and returned cards, not the complete pinned source
+  snapshots. Reproduction requires the research server's store.
+  `verify_research_run` asks the server; it does not recompute in Hearth.
+- Venue-comparison cards are rendered in Hearth from reproduced evidence. Other
+  market-desk research tools and their visuals are not yet exposed by this bridge.
 - One comparison exists today (BTC across Backpack, Hyperliquid and
   Polymarket).

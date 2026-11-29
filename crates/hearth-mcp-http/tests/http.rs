@@ -217,20 +217,17 @@ async fn a_redirect_is_not_followed() {
 }
 
 #[tokio::test]
-async fn an_event_stream_reply_is_refused() {
-    let (url, _) = serve(Arc::new(|_| {
-        (
-            [(header::CONTENT_TYPE, "text/event-stream")],
-            "data: {}\n\n",
-        )
-            .into_response()
-    }))
-    .await;
-    let err = client(&url).list_tools().await.unwrap_err();
-    assert!(
-        matches!(&err, McpHttpError::ContentType(kind) if kind == "text/event-stream"),
-        "{err}"
-    );
+async fn event_stream_returns_the_matching_response_after_a_notification() {
+    let (url, _) = serve(server_with(|message| {
+        let result = json!({"content": [{"type": "text", "text": "ok"}], "isError": false});
+        let event = json!({"jsonrpc":"2.0", "id":message["id"], "result":result});
+        ([(header::CONTENT_TYPE, "text/event-stream")], format!(": keepalive\r\ndata: {{\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\"}}\r\n\r\ndata: {event}\r\n\r\n")).into_response()
+    })).await;
+    let result = client(&url)
+        .call_tool("compare_venue_prices", args(json!({"question":"BTC?"})))
+        .await
+        .unwrap();
+    assert_eq!(result.text, "ok");
 }
 
 #[tokio::test]
@@ -406,4 +403,118 @@ async fn the_deadline_covers_the_whole_call_not_each_request() {
         .await
         .unwrap_err();
     assert!(matches!(err, McpHttpError::Timeout(_)), "{err}");
+}
+
+/// SSE replies that must fail: too large, ended without the response, or a
+/// server-initiated request inside the stream.
+#[tokio::test]
+async fn an_oversized_event_stream_is_refused() {
+    let (url, _) = serve(server_with(|message| {
+        let event = json!({"jsonrpc": "2.0", "id": message["id"],
+                           "result": {"content": [{"type": "text", "text": "x".repeat(4096)}]}});
+        (
+            [(header::CONTENT_TYPE, "text/event-stream")],
+            format!("data: {event}\n\n"),
+        )
+            .into_response()
+    }))
+    .await;
+    let endpoint = Endpoint::new(&url, false)
+        .unwrap()
+        .with_max_response_bytes(2048);
+    let err = McpHttpClient::new(endpoint, "hearth-test", "1")
+        .unwrap()
+        .call_tool("compare_venue_prices", Map::new())
+        .await
+        .unwrap_err();
+    assert!(matches!(err, McpHttpError::TooLarge(2048)), "{err}");
+}
+
+#[tokio::test]
+async fn an_event_stream_that_ends_without_the_response_is_no_reply() {
+    let (url, _) = serve(server_with(|_| {
+        (
+            [(header::CONTENT_TYPE, "text/event-stream")],
+            "data: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\"}\n\n",
+        )
+            .into_response()
+    }))
+    .await;
+    let err = client(&url)
+        .call_tool("compare_venue_prices", Map::new())
+        .await
+        .unwrap_err();
+    assert!(matches!(err, McpHttpError::NoReply), "{err}");
+}
+
+#[tokio::test]
+async fn a_server_initiated_request_in_the_stream_is_refused() {
+    let (url, _) = serve(server_with(|_| {
+        (
+            [(header::CONTENT_TYPE, "text/event-stream")],
+            "data: {\"jsonrpc\":\"2.0\",\"id\":99,\"method\":\"sampling/createMessage\",\"params\":{}}\n\n",
+        )
+            .into_response()
+    }))
+    .await;
+    let err = client(&url)
+        .call_tool("compare_venue_prices", Map::new())
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(&err, McpHttpError::Transport(why) if why.contains("server-initiated")),
+        "{err}"
+    );
+}
+
+/// An event split across network chunks still parses.
+#[tokio::test]
+async fn an_event_split_across_chunks_parses() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        let mut id = 0u64;
+        while let Ok((mut socket, _)) = listener.accept().await {
+            let mut request = vec![0u8; 65_536];
+            let n = socket.read(&mut request).await.unwrap_or(0);
+            let text = String::from_utf8_lossy(&request[..n]).to_string();
+            let body = text.split("\r\n\r\n").nth(1).unwrap_or("");
+            let message: Value = serde_json::from_str(body).unwrap_or(Value::Null);
+            if message["method"] == "notifications/initialized" {
+                let _ = socket
+                    .write_all(
+                        b"HTTP/1.1 202 Accepted\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                    )
+                    .await;
+                continue;
+            }
+            id += 1;
+            let result = if message["method"] == "initialize" {
+                json!({"protocolVersion": PROTOCOL_VERSION})
+            } else {
+                json!({"content": [{"type": "text", "text": "split ok"}]})
+            };
+            let event = format!(
+                "data: {}\n\n",
+                json!({"jsonrpc": "2.0", "id": message["id"], "result": result})
+            );
+            let (a, b) = event.split_at(event.len() / 2);
+            let _ = socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n").await;
+            for part in [a, b] {
+                let _ = socket
+                    .write_all(format!("{:x}\r\n{part}\r\n", part.len()).as_bytes())
+                    .await;
+                let _ = socket.flush().await;
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+            let _ = socket.write_all(b"0\r\n\r\n").await;
+            let _ = id;
+        }
+    });
+    let result = client(&format!("http://{addr}/mcp"))
+        .call_tool("compare_venue_prices", Map::new())
+        .await
+        .unwrap();
+    assert_eq!(result.text, "split ok");
 }

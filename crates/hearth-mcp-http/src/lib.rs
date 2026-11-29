@@ -13,7 +13,7 @@
 //! - redirects (a 3xx is an error, never followed);
 //! - plain `http` to anything but a loopback host, unless the operator
 //!   allows it for the endpoint;
-//! - replies that are not `application/json` (no SSE streams);
+//! - replies that are neither JSON nor a bounded SSE response;
 //! - replies larger than the endpoint's byte bound.
 //!
 //! The bearer token is held in [`Bearer`], whose `Debug` never prints it,
@@ -62,7 +62,9 @@ pub enum McpHttpError {
     Unauthorized(u16),
     #[error("MCP server answered HTTP {0}")]
     Status(u16),
-    #[error("MCP server answered with content type `{0}`, not application/json")]
+    #[error(
+        "MCP server answered with content type `{0}`, not application/json or text/event-stream"
+    )]
     ContentType(String),
     #[error("MCP reply exceeds the {0}-byte bound")]
     TooLarge(usize),
@@ -337,11 +339,9 @@ impl McpHttpClient {
             .and_then(|v| v.to_str().ok())
             .unwrap_or("")
             .to_owned();
-        if !kind
-            .split(';')
-            .next()
-            .is_some_and(|mime| mime.trim().eq_ignore_ascii_case("application/json"))
-        {
+        let mime = kind.split(';').next().unwrap_or("").trim();
+        let is_sse = mime.eq_ignore_ascii_case("text/event-stream");
+        if !is_sse && !mime.eq_ignore_ascii_case("application/json") {
             return Err(McpHttpError::ContentType(kind));
         }
         let limit = self.endpoint.max_response_bytes;
@@ -352,11 +352,47 @@ impl McpHttpClient {
             return Err(McpHttpError::TooLarge(limit));
         }
         let mut bytes = Vec::new();
+        let mut line_start = 0;
+        let mut data = String::new();
         while let Some(chunk) = response.chunk().await.map_err(transport)? {
             if bytes.len() + chunk.len() > limit {
                 return Err(McpHttpError::TooLarge(limit));
             }
             bytes.extend_from_slice(&chunk);
+            if is_sse {
+                while let Some(relative) =
+                    bytes[line_start..].iter().position(|byte| *byte == b'\n')
+                {
+                    let end = line_start + relative;
+                    let line = std::str::from_utf8(&bytes[line_start..end])
+                        .map_err(|_| McpHttpError::NotJson)?
+                        .trim_end_matches('\r');
+                    line_start = end + 1;
+                    if line.is_empty() {
+                        if !data.is_empty() {
+                            let event: Value =
+                                serde_json::from_str(&data).map_err(|_| McpHttpError::NotJson)?;
+                            data.clear();
+                            if event.get("id").is_some() && event.get("method").is_some() {
+                                return Err(McpHttpError::Transport(
+                                    "server-initiated MCP requests are not supported".into(),
+                                ));
+                            }
+                            if event.get("id").is_some() && event.get("id") == message.get("id") {
+                                return Ok(Some(event));
+                            }
+                        }
+                    } else if let Some(value) = line.strip_prefix("data:") {
+                        if !data.is_empty() {
+                            data.push('\n');
+                        }
+                        data.push_str(value.strip_prefix(' ').unwrap_or(value));
+                    }
+                }
+            }
+        }
+        if is_sse {
+            return Err(McpHttpError::NoReply);
         }
         serde_json::from_slice(&bytes)
             .map(Some)

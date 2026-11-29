@@ -1,3 +1,4 @@
+import { ResearchEvidence } from "../components/ResearchEvidence";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { jumpToSourceEvent } from "../eventJump";
@@ -645,6 +646,7 @@ function CallRow({ item, steer, team }: { item: CallItem; steer: boolean; team: 
   );
   return (
     <li className={`j-call call-${item.status}`} data-search-key={itemKey(item)}>
+      {item.status === "done" && ["compare_venue_prices", "verify_research_run"].includes(item.tool) && item.output && <ResearchEvidence output={item.output} />}
       {item.output !== undefined ? (
         <details>
           <summary className="work-row">

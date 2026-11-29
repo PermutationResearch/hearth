@@ -1,6 +1,6 @@
 [package]
 name = "hearth-mcp-http"
-description = "Streamable HTTP transport for the sans-IO MCP client in hearth-agent-tools: one bounded session per call, bearer auth, no redirects, JSON replies only."
+description = "Streamable HTTP transport for the sans-IO MCP client in hearth-agent-tools: one bounded session per call, bearer auth, no redirects, JSON and SSE replies."
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
