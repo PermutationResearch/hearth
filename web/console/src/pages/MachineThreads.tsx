@@ -31,6 +31,7 @@ import type {
   RoutineFiring,
   Thread,
   ThreadMode,
+  WakeCheck,
   Worktree,
 } from "../types";
 
@@ -381,8 +382,15 @@ const OUTCOME: Record<FiringOutcome, string> = {
   started: "started",
   skipped_busy: "skipped: its last thread was still working",
   skipped_access: "skipped: no access",
+  skipped_quiet: "quiet: nothing new",
+  skipped_budget: "skipped: budget spent",
   failed: "did not start",
   uncertain: "start uncertain: reconciliation required",
+};
+
+const WAKE_CHECK: Record<WakeCheck, string> = {
+  ready_tasks: "ready tasks",
+  machine_activity: "machine activity",
 };
 
 /** Scheduled prompts (T-D16): each firing starts a fresh thread as the person
@@ -409,7 +417,7 @@ function Routines({ team, m }: { team: string; m: Machine }) {
       </div>
       <p className="dim small">
         Scheduled prompts. Each firing starts a fresh thread as the person the routine runs as; a firing while its
-        last thread still works is skipped.
+        last thread still works is skipped, and so is one the routine's wake check finds nothing new for.
       </p>
       {routines.error && <ErrorNote error={routines.error} what="the routines" />}
       {editing === "new" && <NewRoutine team={team} machine={m.name} mate={mate} onDone={() => setEditing(null)} />}
@@ -464,6 +472,7 @@ function RoutineRow({
       <span className="tag">
         {r.enabled && r.next_due_at_unix != null ? `next ${ago(r.next_due_at_unix)}` : "paused"}
       </span>
+      {r.wake_check && <span className="tag">wakes on {WAKE_CHECK[r.wake_check]}</span>}
       <div className="small">{r.message.split("\n")[0]}</div>
       <div className="dim small">
         {r.teammate && (
@@ -472,7 +481,8 @@ function RoutineRow({
             's work ·{" "}
           </>
         )}
-        Runs as {r.runs_as_email ?? "a former member"} · <LastFiring f={r.last} />
+        Runs as {r.runs_as_email ?? "a former member"} ·{" "}
+        {r.quiet ? <QuietRun r={r} quiet={r.quiet} /> : <LastFiring f={r.last} />}
       </div>
       {r.paused_reason && <div className="small">Paused by Hearth: {r.paused_reason}</div>}
       {error && <ErrorNote error={error} what={r.name} />}
@@ -523,9 +533,29 @@ function LastFiring({ f }: { f: RoutineFiring | null }) {
       </>
     );
   }
+  const why = (f.outcome === "skipped_budget" || f.outcome === "failed") && f.detail ? ` (${f.detail})` : "";
   return (
     <>
-      last: {OUTCOME[f.outcome]}, {when}
+      last: {OUTCOME[f.outcome]}
+      {why}, {when}
+    </>
+  );
+}
+
+/** A run of quiet skips as one line, with the last firing that started a
+ * thread still in view. */
+function QuietRun({ r, quiet }: { r: Routine; quiet: NonNullable<Routine["quiet"]> }) {
+  const started = r.last_started?.thread;
+  return (
+    <>
+      quiet ×{quiet.count} since {ago(quiet.since_unix)}
+      {r.last?.detail && ` (${r.last.detail})`}
+      {started && (
+        <>
+          {" "}
+          · last ran: <Link to={`/threads/${encodeURIComponent(started.id)}`}>{started.title}</Link>
+        </>
+      )}
     </>
   );
 }
@@ -547,6 +577,7 @@ const BLANK: RoutineFields = {
   workdir: "~",
   verify: "",
   token_budget: 200_000,
+  wake_check: "",
 };
 
 function NewRoutine({
@@ -602,6 +633,7 @@ function EditRoutine({
     verify: r.verify ?? "",
     token_budget: r.token_budget,
     teammate: r.teammate ?? "",
+    wake_check: r.wake_check ?? "",
   };
   return (
     <RoutineForm
@@ -714,6 +746,16 @@ function RoutineForm({
           />
         </Field>
       </div>
+      <Field
+        label="Wake check"
+        hint="Read before each scheduled firing. When it finds nothing new, the firing is skipped with no model call."
+      >
+        <select value={f.wake_check ?? ""} onChange={(e) => set("wake_check", e.target.value as WakeCheck | "")}>
+          <option value="">none: every firing starts a thread</option>
+          <option value="ready_tasks">ready tasks on this machine</option>
+          <option value="machine_activity">activity on this machine since the last check</option>
+        </select>
+      </Field>
       {mate && (
         <label className="inline-form small">
           <input

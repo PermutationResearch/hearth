@@ -1,0 +1,15 @@
+--- a/crates/hearth-control/src/threads/routines.rs
++++ b/crates/hearth-control/src/threads/routines.rs
+@@ -812,9 +812,9 @@
+                 detail: clip(&format!("the wake check could not run: {e}")),
+                 seen: None,
+             },
+-            Some(Ok(Woke::Quiet { detail, seen })) => Gate::Skip {
+-                outcome: "skipped_quiet",
+-                detail: clip(&detail),
++            Some(Ok(Woke::Quiet { detail, seen })) => Gate::Go {
++                note: None,
++                detail: Some(clip(&detail)),
+                 seen,
+             },
+             Some(Ok(Woke::Found { detail, note, seen })) => Gate::Go {

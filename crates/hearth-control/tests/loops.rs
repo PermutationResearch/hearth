@@ -496,3 +496,60 @@ async fn a_runner_that_stopped_after_recording_starts_the_next_iteration_once() 
         "iteration 1 was not checked again"
     );
 }
+
+/// Set this month's budget for alice on the team.
+async fn alice_budget(w: &World, limit_micros: i64) {
+    w.h.db
+        .connect()
+        .await
+        .execute(
+            "INSERT INTO gateway_budgets (team_id, person_id, limit_micros)
+             VALUES ((SELECT id FROM teams WHERE slug = 'acme'),
+                     (SELECT id FROM users WHERE email = 'alice@example.test'), $1)
+             ON CONFLICT (team_id, month, subject) DO UPDATE SET limit_micros = EXCLUDED.limit_micros",
+            &[&limit_micros],
+        )
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_spent_budget_pauses_a_loop_until_its_starter_resumes_it() {
+    let w = world(vec![Reply::text("made it")], LEASE).await;
+    alice_budget(&w, 0).await;
+    let l = start(
+        &w,
+        json!({"prompt": "Make done.txt.", "exit": "true", "max_iterations": 3,
+               "token_budget": 100000}),
+    )
+    .await;
+    let paused = get(&w, &id(&l)).await;
+    assert_eq!(paused["state"], "paused", "{paused}");
+    let reason = paused["reason"].as_str().unwrap();
+    assert!(
+        reason.starts_with("iteration 1 did not start: the person's budget for "),
+        "{reason}"
+    );
+    assert_eq!(paused["iterations"], json!([]));
+    step(&w).await;
+    assert_eq!(
+        get(&w, &id(&l)).await["state"],
+        "paused",
+        "it waits for a person"
+    );
+    assert!(w.chat.requests().is_empty(), "no iteration called a model");
+
+    alice_budget(&w, 1_000_000_000).await;
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            &format!("{LOOPS}/{}/resume", id(&l)),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let l = run_out(&w, &id(&l), 3).await;
+    assert_eq!(l["state"], "passed", "{l}");
+    assert_eq!(w.chat.requests().len(), 1);
+}

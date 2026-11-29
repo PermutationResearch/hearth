@@ -1161,6 +1161,7 @@ const routine = (over: Partial<Routine> = {}): Routine => ({
   created_at_unix: 1_800_000_000,
   updated_at_unix: 1_800_000_000,
   teammate: null,
+  wake_check: null,
   last: {
     id: 4,
     outcome: "started",
@@ -1168,8 +1169,11 @@ const routine = (over: Partial<Routine> = {}): Routine => ({
     fired_at_unix: 1_800_000_000,
     manual_by: null,
     detail: null,
+    wake_seen: null,
     thread: { id: "th8", title: "nightly · 2027-01-15 03:00 UTC", state: "idle" },
   },
+  quiet: null,
+  last_started: null,
   ...over,
 });
 
@@ -1292,7 +1296,65 @@ describe("routines", () => {
       verify: "",
       token_budget: 200000,
       teammate: "",
+      wake_check: "",
     });
+  });
+
+  it("folds quiet skips into one line, keeps the last run in view, and sets a wake check", async () => {
+    const ran = routine().last!;
+    const now = Math.round(Date.now() / 1000);
+    machinePage("editor", [
+      routine({
+        wake_check: "ready_tasks",
+        last: {
+          ...ran,
+          id: 9,
+          outcome: "skipped_quiet",
+          detail: "no ready tasks on the machine",
+          fired_at_unix: now - 600,
+          thread: null,
+        },
+        quiet: { count: 14, since_unix: now - 7200 },
+        last_started: ran,
+      }),
+    ], {
+      "PATCH /api/v1/routines/r1": (_url, body) => ({ body: routine(body as Partial<Routine>) }),
+    });
+    const card = await routinesCard();
+    await within(card).findByText("nightly");
+    expect(within(card).getByText("wakes on ready tasks")).toBeTruthy();
+    expect(within(card).getByText(/quiet ×14 since 2 hours ago \(no ready tasks on the machine\)/)).toBeTruthy();
+    expect(
+      within(card).getByRole("link", { name: "nightly · 2027-01-15 03:00 UTC" }).getAttribute("href"),
+      "the last firing that ran stays in view",
+    ).toBe("/threads/th8");
+    await userEvent.click(within(card).getByRole("button", { name: "Edit…" }));
+    const form = within(card).getByRole("form", { name: "Edit nightly" });
+    await userEvent.selectOptions(within(form).getByRole("combobox", { name: /Wake check/ }), "machine_activity");
+    await userEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(requests.find((r) => r.method === "PATCH")?.body, "only the check changed").toEqual({
+        wake_check: "machine_activity",
+      }),
+    );
+  });
+
+  it("says why a firing was skipped for the budget", async () => {
+    machinePage("viewer", [
+      routine({
+        last: {
+          ...routine().last!,
+          outcome: "skipped_budget",
+          detail: "the person's budget for 2026-11 is spent ($5.00 of $5.00)",
+          thread: null,
+        },
+      }),
+    ]);
+    const card = await routinesCard();
+    await within(card).findByText("nightly");
+    expect(
+      within(card).getByText(/last: skipped: budget spent \(the person's budget for 2026-11 is spent \(\$5.00 of \$5.00\)\)/),
+    ).toBeTruthy();
   });
 
   it("edits only what changed, and removes after confirming", async () => {

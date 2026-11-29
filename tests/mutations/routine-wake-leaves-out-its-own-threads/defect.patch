@@ -1,0 +1,11 @@
+--- a/crates/hearth-control/src/threads/unattended.rs
++++ b/crates/hearth-control/src/threads/unattended.rs
+@@ -131,7 +131,7 @@
+     )
+     SELECT a.thread_id, a.events, t.title, t.state
+       FROM active a JOIN threads t ON t.id = a.thread_id
+-     WHERE NOT EXISTS (SELECT 1 FROM chain c JOIN routine_firings f ON f.id = c.routine_firing_id
++     WHERE TRUE OR NOT EXISTS (SELECT 1 FROM chain c JOIN routine_firings f ON f.id = c.routine_firing_id
+                         WHERE c.origin = a.thread_id AND f.routine_id = $4)
+      ORDER BY a.last DESC";
+ 

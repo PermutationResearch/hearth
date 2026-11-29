@@ -10,6 +10,11 @@
 //!   missed time.
 //! - If the person it runs as can no longer start threads on the machine,
 //!   the routine pauses and says why.
+//! - Before a firing starts its thread, the person's monthly budget, then the
+//!   routine's wake check, may settle it without one
+//!   (docs/plans/routine-wake-check.md): `skipped_budget` leaves the routine
+//!   scheduled, `skipped_quiet` found nothing new. A firing by hand skips the
+//!   wake check but not the budget.
 
 use std::time::Duration;
 
@@ -19,6 +24,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::teammates::{self, Mate};
+use super::unattended::{self, Budget, WakeCheck, Woke};
 use super::{NewThread, Origin, Threads, check_message, check_mode, check_verify, check_workdir};
 use crate::authz::Action;
 use crate::db::GenericClient;
@@ -63,9 +69,13 @@ pub struct NewRoutine {
     /// The payload's defaults then come from the teammate.
     #[serde(default)]
     pub teammate: Option<String>,
+    /// `ready_tasks` or `machine_activity`; none when omitted or empty.
+    #[serde(default)]
+    pub wake_check: Option<String>,
 }
 
-/// A change to a routine. An empty `model` or `verify` clears it.
+/// A change to a routine. An empty `model`, `verify` or `wake_check` clears
+/// it.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RoutineChange {
@@ -81,8 +91,33 @@ pub struct RoutineChange {
     pub token_budget: Option<i64>,
     /// A teammate's handle; empty for none.
     pub teammate: Option<String>,
+    pub wake_check: Option<String>,
     /// False pauses, true resumes.
     pub enabled: Option<bool>,
+}
+
+/// What became of a firing that did not fail.
+enum Fired {
+    Started(Uuid),
+    /// Settled without a thread, for this reason.
+    Skipped(String),
+}
+
+/// What happens to a firing before its thread starts.
+enum Gate {
+    /// Start the thread; `note` follows the message, `detail` goes on the
+    /// firing, `seen` is a wake check's position.
+    Go {
+        note: Option<String>,
+        detail: Option<String>,
+        seen: Option<i64>,
+    },
+    /// Settle the firing as `outcome` without a thread.
+    Skip {
+        outcome: &'static str,
+        detail: String,
+        seen: Option<i64>,
+    },
 }
 
 /// What a routine is, as stored.
@@ -105,10 +140,14 @@ struct Stored {
     removed: bool,
     teammate: Option<Uuid>,
     requires_verify_review: bool,
+    /// As stored; the column's CHECK admits only names [`WakeCheck::parse`]
+    /// reads.
+    wake_check: Option<String>,
 }
 
 const STORED: &str = "id, team_id, machine_id, name, schedule, time_zone, message, model, mode, \
-    workdir, verify, token_budget, runs_as, enabled, removed_at IS NOT NULL, teammate_id, requires_verify_review, provider";
+    workdir, verify, token_budget, runs_as, enabled, removed_at IS NOT NULL, teammate_id, requires_verify_review, provider, \
+    wake_check";
 
 impl Stored {
     fn from_row(r: &tokio_postgres::Row) -> Self {
@@ -131,6 +170,7 @@ impl Stored {
             teammate: r.get(15),
             requires_verify_review: r.get(16),
             provider: r.get(17),
+            wake_check: r.get(18),
         }
     }
 }
@@ -222,6 +262,8 @@ impl Threads {
                 .unwrap_or(DEFAULT_TOKEN_BUDGET),
         )?;
         let teammate = mate.as_ref().map(|m| m.id);
+        let wake_check =
+            WakeCheck::parse(new.wake_check.as_deref().unwrap_or_default())?.map(WakeCheck::as_str);
         let next = unix(schedule.next_after(Timestamp::now()));
         let id = Uuid::new_v4();
         let mut client = self.inner.pool.get().await?;
@@ -229,9 +271,9 @@ impl Threads {
         tx.execute(
             "INSERT INTO routines (id, team_id, machine_id, name, schedule, time_zone, message,
                                        model, mode, workdir, verify, token_budget, runs_as,
-                                       next_due_at, created_by, teammate_id, provider)
+                                       next_due_at, created_by, teammate_id, provider, wake_check)
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
-                         to_timestamp($14::bigint), $13, $15, $16)",
+                         to_timestamp($14::bigint), $13, $15, $16, $17)",
             &[
                 &id,
                 &machine.team_id,
@@ -249,6 +291,7 @@ impl Threads {
                 &next,
                 &teammate,
                 &provider,
+                &wake_check,
             ],
         )
         .await
@@ -256,7 +299,8 @@ impl Threads {
         control.audit_in(
             &tx, who, Action::CreateRoutine, crate::audit::Outcome::Ok,
             crate::service::Target { team: target.team, machine: Some(machine.id), host: None },
-            json!({"routine": id, "name": name, "schedule": schedule.expression(), "time_zone": zone}),
+            json!({"routine": id, "name": name, "schedule": schedule.expression(), "time_zone": zone,
+                   "wake_check": wake_check}),
         ).await?;
         tx.commit().await?;
         routine_json(&*client, id).await
@@ -350,6 +394,11 @@ impl Threads {
             };
             takes_over = true;
         }
+        // What a check reads, it reads as the person the routine runs as.
+        if let Some(name) = change.wake_check {
+            r.wake_check = WakeCheck::parse(&name)?.map(|c| c.as_str().to_owned());
+            takes_over = true;
+        }
         match change.enabled {
             Some(true) if !r.enabled => {
                 r.enabled = true;
@@ -392,7 +441,8 @@ impl Threads {
             "UPDATE routines SET name = $2, schedule = $3, time_zone = $4, message = $5, model = $6,
                     mode = $7, workdir = $8, verify = $9, token_budget = $10, runs_as = $11,
                     enabled = $12, paused_reason = NULL, next_due_at = to_timestamp($13::bigint),
-                    teammate_id = $14, requires_verify_review = $15, provider = $16, updated_at = clock_timestamp()
+                    teammate_id = $14, requires_verify_review = $15, provider = $16, wake_check = $17,
+                    updated_at = clock_timestamp()
               WHERE id = $1",
             &[
                 &id,
@@ -411,6 +461,7 @@ impl Threads {
                 &r.teammate,
                 &r.requires_verify_review,
                 &r.provider,
+                &r.wake_check,
             ],
         )
         .await
@@ -425,7 +476,7 @@ impl Threads {
                 machine: Some(r.machine),
                 host: None,
                 detail: json!({"routine": id, "enabled": r.enabled, "runs_as": r.runs_as,
-                "verify": r.verify}),
+                "verify": r.verify, "wake_check": r.wake_check}),
             },
         )
         .await?;
@@ -474,7 +525,8 @@ impl Threads {
     }
 
     /// Fire a routine now, as the person asking. Refused while its last
-    /// thread still works.
+    /// thread still works, and once the person's monthly budget is spent
+    /// (RW-5); its wake check does not run, since a person asked.
     pub async fn run_routine<R: HostRpc>(
         &self,
         control: &Control<R>,
@@ -531,7 +583,10 @@ impl Threads {
             tx.commit().await?;
             (r, firing)
         };
-        self.start_firing(control, who, &r, firing, None).await
+        match self.start_firing(control, who, &r, firing, None).await? {
+            Fired::Started(thread) => Ok(thread),
+            Fired::Skipped(why) => Err(Error::Conflict(format!("{} did not start: {why}", r.name))),
+        }
     }
 
     /// A routine's firings, newest first.
@@ -588,7 +643,8 @@ impl Threads {
                 .start_firing(control, &who, &r, firing, Some(due))
                 .await
             {
-                Ok(_) => started += 1,
+                Ok(Fired::Started(_)) => started += 1,
+                Ok(Fired::Skipped(_)) => {}
                 Err(e) => eprintln!("hearth-control: routine {} did not start: {e}", r.id),
             }
         }
@@ -658,8 +714,9 @@ impl Threads {
     }
 
     /// Start a firing's thread as `who` and settle the firing; `due` is
-    /// `None` when a person ran it by hand. A refusal pauses the routine: it
-    /// would be refused every time.
+    /// `None` when a person ran it by hand. [`Self::gate`] may settle it
+    /// without a thread first. A refusal pauses the routine: it would be
+    /// refused every time.
     async fn start_firing<R: HostRpc>(
         &self,
         control: &Control<R>,
@@ -667,43 +724,147 @@ impl Threads {
         r: &Stored,
         firing: i64,
         due: Option<Timestamp>,
-    ) -> Result<Uuid> {
-        match self.fire(control, who, r, firing, due).await {
+    ) -> Result<Fired> {
+        let (note, detail, seen) = match self.gate(control, who, r, due.is_none()).await {
+            Ok(Gate::Go { note, detail, seen }) => (note, detail, seen),
+            Ok(Gate::Skip {
+                outcome,
+                detail,
+                seen,
+            }) => {
+                settle(&self.inner.pool, firing, outcome, Some(&detail), seen).await?;
+                return Ok(Fired::Skipped(detail));
+            }
+            Err(e) => return self.refused(control, r, firing, e).await,
+        };
+        match self
+            .fire(control, who, r, firing, due, note.as_deref())
+            .await
+        {
             Ok(thread) => {
-                settle(&self.inner.pool, firing, "started", None).await?;
-                Ok(thread)
+                settle(&self.inner.pool, firing, "started", detail.as_deref(), seen).await?;
+                Ok(Fired::Started(thread))
+            }
+            Err(e) => self.refused(control, r, firing, e).await,
+        }
+    }
+
+    /// What a firing must pass before its thread starts, cheapest first:
+    /// the person's access, a reviewed verification command, the person's
+    /// monthly budget, then (for a scheduled firing) the wake check. Nothing
+    /// is read before access holds. A budget or check that cannot be read
+    /// skips the firing as `failed` (RW-2): firing anyway would spend what
+    /// they are there to save.
+    async fn gate<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        who: &Principal,
+        r: &Stored,
+        by_hand: bool,
+    ) -> Result<Gate> {
+        control
+            .require_on(who, Action::CreateThread, r.team, r.machine)
+            .await?;
+        if r.requires_verify_review {
+            return Err(Error::Denied(
+                "review and explicitly save this routine's verification command first".into(),
+            ));
+        }
+        let person = person(who)?;
+        let client = self.inner.pool.get().await?;
+        let unpriced = match unattended::budget(&*client, r.team, person).await {
+            Ok(Budget::Open { unpriced }) => unpriced,
+            Ok(Budget::Spent(why)) => {
+                return Ok(Gate::Skip {
+                    outcome: "skipped_budget",
+                    detail: clip(&why),
+                    seen: None,
+                });
             }
             Err(e) => {
-                let (outcome, pauses) = match &e {
-                    Error::Denied(_) | Error::NotFound(_) => ("skipped_access", true),
-                    Error::Invalid(_) => ("failed", true),
-                    _ => ("uncertain", false),
-                };
-                let detail = clip(&e.to_string());
-                settle(&self.inner.pool, firing, outcome, Some(&detail)).await?;
-                if pauses {
-                    let mut client = self.inner.pool.get().await?;
-                    let tx = client.transaction().await?;
-                    pause(&tx, r.id, &detail).await?;
-                    control
-                        .audit_in(
-                            &tx,
-                            &Principal::System,
-                            Action::UpdateRoutine,
-                            crate::audit::Outcome::Ok,
-                            crate::service::Target {
-                                team: Some(r.team),
-                                machine: Some(r.machine),
-                                host: None,
-                            },
-                            json!({"routine": r.id, "paused": detail}),
-                        )
-                        .await?;
-                    tx.commit().await?;
-                }
-                Err(e)
+                return Ok(Gate::Skip {
+                    outcome: "failed",
+                    detail: clip(&format!("the budget could not be read: {e}")),
+                    seen: None,
+                });
             }
+        };
+        let priced = unpriced.then_some("calls without a price counted as zero against the budget");
+        let check = match r.wake_check.as_deref() {
+            Some(name) if !by_hand => WakeCheck::parse(name),
+            _ => Ok(None),
+        };
+        let woke = match check {
+            Ok(None) => None,
+            Ok(Some(check)) => {
+                Some(unattended::wake(&*client, check, r.id, r.team, r.machine).await)
+            }
+            Err(e) => Some(Err(e)),
+        };
+        Ok(match woke {
+            None => Gate::Go {
+                note: None,
+                detail: priced.map(str::to_owned),
+                seen: None,
+            },
+            Some(Err(e)) => Gate::Skip {
+                outcome: "failed",
+                detail: clip(&format!("the wake check could not run: {e}")),
+                seen: None,
+            },
+            Some(Ok(Woke::Quiet { detail, seen })) => Gate::Skip {
+                outcome: "skipped_quiet",
+                detail: clip(&detail),
+                seen,
+            },
+            Some(Ok(Woke::Found { detail, note, seen })) => Gate::Go {
+                note: Some(note),
+                detail: Some(clip(&match priced {
+                    Some(priced) => format!("{detail}; {priced}"),
+                    None => detail,
+                })),
+                seen,
+            },
+        })
+    }
+
+    /// Settle a firing refused for `e`, pausing the routine when it would be
+    /// refused every time.
+    async fn refused<R: HostRpc>(
+        &self,
+        control: &Control<R>,
+        r: &Stored,
+        firing: i64,
+        e: Error,
+    ) -> Result<Fired> {
+        let (outcome, pauses) = match &e {
+            Error::Denied(_) | Error::NotFound(_) => ("skipped_access", true),
+            Error::Invalid(_) => ("failed", true),
+            _ => ("uncertain", false),
+        };
+        let detail = clip(&e.to_string());
+        settle(&self.inner.pool, firing, outcome, Some(&detail), None).await?;
+        if pauses {
+            let mut client = self.inner.pool.get().await?;
+            let tx = client.transaction().await?;
+            pause(&tx, r.id, &detail).await?;
+            control
+                .audit_in(
+                    &tx,
+                    &Principal::System,
+                    Action::UpdateRoutine,
+                    crate::audit::Outcome::Ok,
+                    crate::service::Target {
+                        team: Some(r.team),
+                        machine: Some(r.machine),
+                        host: None,
+                    },
+                    json!({"routine": r.id, "paused": detail}),
+                )
+                .await?;
+            tx.commit().await?;
         }
+        Err(e)
     }
 
     async fn fire<R: HostRpc>(
@@ -713,13 +874,9 @@ impl Threads {
         r: &Stored,
         firing: i64,
         due: Option<Timestamp>,
+        note: Option<&str>,
     ) -> Result<Uuid> {
         let client = self.inner.pool.get().await?;
-        if r.requires_verify_review {
-            return Err(Error::Denied(
-                "review and explicitly save this routine's verification command first".into(),
-            ));
-        }
         let names = client
             .query_opt(
                 "SELECT t.slug, m.name FROM teams t, machines m WHERE t.id = $1 AND m.id = $2",
@@ -739,7 +896,10 @@ impl Threads {
             .take(200)
             .collect();
         let new = NewThread {
-            message: r.message.clone(),
+            message: match note {
+                Some(note) => format!("{}\n\n{note}", r.message),
+                None => r.message.clone(),
+            },
             title: Some(title),
             model: r.model.clone(),
             token_budget: Some(r.token_budget),
@@ -989,17 +1149,20 @@ async fn pause(client: &impl crate::db::GenericClient, id: Uuid, why: &str) -> R
     Ok(())
 }
 
+/// Settle a firing once, with a wake check's position when one ran.
 async fn settle(
     pool: &deadpool_postgres::Pool,
     firing: i64,
     outcome: &str,
     detail: Option<&str>,
+    seen: Option<i64>,
 ) -> Result<()> {
     pool.get()
         .await?
         .execute(
-            "UPDATE routine_firings SET outcome = $2, detail = $3 WHERE id = $1 AND outcome IS NULL",
-            &[&firing, &outcome, &detail],
+            "UPDATE routine_firings SET outcome = $2, detail = $3, wake_seen = $4
+              WHERE id = $1 AND outcome IS NULL",
+            &[&firing, &outcome, &detail, &seen],
         )
         .await?;
     Ok(())
@@ -1016,7 +1179,7 @@ fn taken(e: tokio_postgres::Error, name: &str) -> Error {
 
 const FIRINGS: &str = "SELECT f.id, f.outcome, extract(epoch FROM f.due_at)::bigint,
         extract(epoch FROM f.fired_at)::bigint, (SELECT email FROM users WHERE id = f.manual_by),
-        f.detail, t.id, t.title, t.state
+        f.detail, t.id, t.title, t.state, f.wake_seen
    FROM routine_firings f LEFT JOIN threads t ON t.routine_firing_id = f.id";
 
 fn firing_json(r: &tokio_postgres::Row) -> Value {
@@ -1029,6 +1192,8 @@ fn firing_json(r: &tokio_postgres::Row) -> Value {
         "fired_at_unix": r.get::<_, i64>(3),
         "manual_by": r.get::<_, Option<String>>(4),
         "detail": r.get::<_, Option<String>>(5),
+        // The machine event a `machine_activity` check read up to.
+        "wake_seen": r.get::<_, Option<i64>>(9),
         "thread": thread.map(|id| json!({
             "id": id,
             "title": r.get::<_, String>(7),
@@ -1045,7 +1210,8 @@ async fn routine_json(client: &impl crate::db::GenericClient, id: Uuid) -> Resul
                     extract(epoch FROM r.next_due_at)::bigint,
                     extract(epoch FROM r.created_at)::bigint,
                     extract(epoch FROM r.updated_at)::bigint,
-                    (SELECT handle FROM teammates WHERE id = r.teammate_id), r.requires_verify_review, r.provider
+                    (SELECT handle FROM teammates WHERE id = r.teammate_id), r.requires_verify_review, r.provider,
+                    r.wake_check
                FROM routines r JOIN users u ON u.id = r.runs_as
               WHERE r.id = $1",
             &[&id],
@@ -1054,6 +1220,31 @@ async fn routine_json(client: &impl crate::db::GenericClient, id: Uuid) -> Resul
     let last = client
         .query_opt(
             &format!("{FIRINGS} WHERE f.routine_id = $1 ORDER BY f.id DESC LIMIT 1"),
+            &[&id],
+        )
+        .await?
+        .as_ref()
+        .map(firing_json);
+    // The newest firings while they are quiet skips, so a run of them reads
+    // as one line and the last firing that started stays in view.
+    let streak = client
+        .query_one(
+            "SELECT count(*), extract(epoch FROM min(f.fired_at))::bigint FROM routine_firings f
+              WHERE f.routine_id = $1 AND f.outcome = 'skipped_quiet'
+                AND f.id > coalesce((SELECT max(o.id) FROM routine_firings o
+                                      WHERE o.routine_id = $1
+                                        AND o.outcome IS DISTINCT FROM 'skipped_quiet'), 0)",
+            &[&id],
+        )
+        .await?;
+    let quiet = (streak.get::<_, i64>(0) > 0).then(
+        || json!({"count": streak.get::<_, i64>(0), "since_unix": streak.get::<_, Option<i64>>(1)}),
+    );
+    let last_started = client
+        .query_opt(
+            &format!(
+                "{FIRINGS} WHERE f.routine_id = $1 AND f.outcome = 'started' ORDER BY f.id DESC LIMIT 1"
+            ),
             &[&id],
         )
         .await?
@@ -1080,6 +1271,9 @@ async fn routine_json(client: &impl crate::db::GenericClient, id: Uuid) -> Resul
         "teammate": r.get::<_, Option<String>>(17),
         "requires_verify_review": r.get::<_, bool>(18),
         "provider": r.get::<_, String>(19),
+        "wake_check": r.get::<_, Option<String>>(20),
         "last": last,
+        "quiet": quiet,
+        "last_started": last_started,
     }))
 }

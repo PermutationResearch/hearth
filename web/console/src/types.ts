@@ -431,7 +431,19 @@ export interface Worktree {
   landing?: { state: "reserved" | "publishing" | "published" | "refused" | "lapsed"; commit: string | null; reason: string | null } | null;
 }
 
-export type FiringOutcome = "started" | "skipped_busy" | "skipped_access" | "failed" | "uncertain";
+export type FiringOutcome =
+  | "started"
+  | "skipped_busy"
+  | "skipped_access"
+  /** The wake check found nothing new: no thread, no model call. */
+  | "skipped_quiet"
+  /** The person's or the team's monthly budget is spent. */
+  | "skipped_budget"
+  | "failed"
+  | "uncertain";
+
+/** What a routine reads before a scheduled firing (docs/plans/routine-wake-check.md). */
+export type WakeCheck = "ready_tasks" | "machine_activity";
 
 /** One firing of a routine: the thread it started, or why it did not. */
 export interface RoutineFiring {
@@ -443,6 +455,8 @@ export interface RoutineFiring {
   /** Who pressed "Run now"; null for a scheduled firing. */
   manual_by: string | null;
   detail: string | null;
+  /** The machine event a `machine_activity` check read up to. */
+  wake_seen: number | null;
   thread: { id: string; title: string; state: ThreadState } | null;
 }
 
@@ -471,7 +485,13 @@ export interface Routine {
   updated_at_unix: number;
   /** The teammate whose work its firings are. */
   teammate: string | null;
+  /** Read before each scheduled firing; none means every firing starts a thread. */
+  wake_check: WakeCheck | null;
   last: RoutineFiring | null;
+  /** The newest firings while they are quiet skips: how many, since when. */
+  quiet: { count: number; since_unix: number } | null;
+  /** The last firing that started a thread. */
+  last_started: RoutineFiring | null;
 }
 
 export interface RoutineFields {
@@ -486,6 +506,8 @@ export interface RoutineFields {
   token_budget: number;
   /** A teammate's handle; empty for none. */
   teammate?: string;
+  /** Empty for none. */
+  wake_check?: WakeCheck | "";
 }
 
 /** A loop (docs/plans/loops.md): `running`, `paused` and `stopping` are

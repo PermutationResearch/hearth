@@ -1,0 +1,11 @@
+--- a/crates/hearth-control/src/threads/loops.rs
++++ b/crates/hearth-control/src/threads/loops.rs
+@@ -663,7 +663,7 @@
+         // RW-6: an iteration starts with nobody watching, so it waits for the
+         // starter's monthly budget as a routine firing does. The loop pauses
+         // rather than ends: its starter resumes it once the limit allows.
+-        if l.state == "running"
++        if l.state == "unchecked"
+             && let Budget::Spent(why) = unattended::budget(&tx, l.team, l.started_by).await?
+         {
+             let reason = format!("iteration {number} did not start: {why}");

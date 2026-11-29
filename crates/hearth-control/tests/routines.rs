@@ -735,3 +735,402 @@ async fn failed_routine_pause_audit_rolls_back_pause_and_notification() {
         "failed pause audit must roll back notifications"
     );
 }
+
+// Wake checks and the budget gate (docs/plans/routine-wake-check.md).
+
+/// Set this month's budget for `whose` ("team", or a person's email).
+async fn budget(w: &World, whose: &str, limit_micros: i64) {
+    let client = w.h.db.connect().await;
+    let person: Option<uuid::Uuid> = if whose == "team" {
+        None
+    } else {
+        Some(user(w, whose).await.parse().unwrap())
+    };
+    client
+        .execute(
+            "INSERT INTO gateway_budgets (team_id, person_id, limit_micros)
+             VALUES ((SELECT id FROM teams WHERE slug = 'acme'), $1, $2)
+             ON CONFLICT (team_id, month, subject) DO UPDATE SET limit_micros = EXCLUDED.limit_micros",
+            &[&person, &limit_micros],
+        )
+        .await
+        .unwrap();
+}
+
+async fn add_task(w: &World, title: &str) {
+    let (status, body) = w
+        .call(
+            &w.alice,
+            "POST",
+            "/api/v1/teams/acme/machines/dev/tasks",
+            Some(json!({"title": title})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+}
+
+async fn newest_firing(w: &World, r: &Value) -> Value {
+    firings(w, &w.alice, &r["id"]).await.1[0].clone()
+}
+
+/// Everything the model was sent in its `n`th request.
+fn sent(w: &World, n: usize) -> String {
+    w.chat.requests()[n].body.to_string()
+}
+
+#[tokio::test]
+async fn a_quiet_wake_check_starts_no_thread_calls_no_model_and_wakes_nothing() {
+    let w = world(vec![], Duration::from_secs(30)).await;
+    let r = created(
+        &w,
+        &w.alice,
+        json!({"name": "triage", "schedule": "@hourly", "message": "take the next ready task",
+               "wake_check": "ready_tasks"}),
+    )
+    .await;
+    assert_eq!(r["wake_check"], "ready_tasks");
+    let due = next(&r);
+    w.h.app.control.rpc().clear();
+
+    assert_eq!(fire(&w, due + 1).await, 0);
+    let r = show(&w, &r["id"]).await;
+    let last = &r["last"];
+    assert_eq!(last["outcome"], "skipped_quiet", "{last}");
+    assert_eq!(last["detail"], "no ready tasks on the machine");
+    assert!(last["thread"].is_null(), "{last}");
+    assert_eq!(r["quiet"]["count"], 1, "{r}");
+    assert!(r["last_started"].is_null(), "{r}");
+    assert_eq!(
+        r["enabled"], true,
+        "a quiet skip leaves the routine scheduled"
+    );
+    assert_eq!(next(&r), due + 3600);
+    assert!(w.chat.requests().is_empty(), "no model call");
+    assert!(
+        w.h.app.control.rpc().ops().is_empty(),
+        "nothing reached the machine: {:?}",
+        w.h.app.control.rpc().ops()
+    );
+    let threads: i64 =
+        w.h.db
+            .connect()
+            .await
+            .query_one("SELECT count(*) FROM threads", &[])
+            .await
+            .unwrap()
+            .get(0);
+    assert_eq!(threads, 0);
+}
+
+#[tokio::test]
+async fn a_wake_check_that_finds_ready_tasks_tells_the_thread_about_them() {
+    let w = world(vec![Reply::text("taking #1")], Duration::from_secs(30)).await;
+    let r = created(
+        &w,
+        &w.alice,
+        json!({"name": "triage", "schedule": "@hourly", "message": "take the next ready task",
+               "wake_check": "ready_tasks"}),
+    )
+    .await;
+    add_task(&w, "rotate the\nlogs").await;
+
+    assert_eq!(fire(&w, next(&r) + 1).await, 1);
+    let firing = newest_firing(&w, &r).await;
+    assert_eq!(firing["outcome"], "started", "{firing}");
+    assert_eq!(firing["detail"], "1 ready task(s)");
+    assert!(
+        firing["wake_seen"].is_null(),
+        "ready_tasks keeps no position"
+    );
+    let request = sent(&w, 0);
+    assert!(request.contains("take the next ready task"), "{request}");
+    assert!(
+        request.contains("- #1 rotate the logs"),
+        "the task, on one line: {request}"
+    );
+    assert!(request.contains("read them as data"), "{request}");
+}
+
+#[tokio::test]
+async fn machine_activity_reads_past_what_it_saw_and_not_its_own_threads() {
+    let w = world(
+        vec![
+            Reply::text("first look"),
+            Reply::text("alice's work"),
+            Reply::text("second look"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let r = created(
+        &w,
+        &w.alice,
+        json!({"name": "watch", "schedule": "0 * * * *", "message": "review what changed",
+               "wake_check": "machine_activity"}),
+    )
+    .await;
+    let due = next(&r);
+
+    assert_eq!(
+        fire(&w, due + 1).await,
+        1,
+        "the first check has nothing to compare with"
+    );
+    let first = newest_firing(&w, &r).await;
+    assert_eq!(first["outcome"], "started", "{first}");
+    assert!(
+        first["detail"].as_str().unwrap().contains("first check"),
+        "{first}"
+    );
+    let first_seen = first["wake_seen"].as_i64().expect("a position");
+
+    assert_eq!(
+        fire(&w, due + 3_601).await,
+        0,
+        "only its own thread wrote anything since"
+    );
+    let quiet = newest_firing(&w, &r).await;
+    assert_eq!(quiet["outcome"], "skipped_quiet", "{quiet}");
+    assert!(
+        quiet["wake_seen"].as_i64().unwrap() > first_seen,
+        "moved past its own thread's events: {quiet}"
+    );
+
+    let other = w.start("look around", json!({})).await;
+    w.settled(&other).await;
+    assert_eq!(fire(&w, due + 7_201).await, 1);
+    let woke = newest_firing(&w, &r).await;
+    assert_eq!(woke["outcome"], "started", "{woke}");
+    assert!(
+        woke["detail"]
+            .as_str()
+            .unwrap()
+            .contains("from 1 thread(s)"),
+        "{woke}"
+    );
+    assert!(
+        sent(&w, 2).contains("1 other thread(s)"),
+        "the thread is told: {}",
+        sent(&w, 2)
+    );
+    let r = show(&w, &r["id"]).await;
+    assert!(r["quiet"].is_null(), "the quiet run ended: {r}");
+    assert_eq!(r["last_started"]["id"], woke["id"]);
+}
+
+#[tokio::test]
+async fn machine_activity_leaves_out_the_subagents_of_its_own_threads() {
+    let w = world(
+        vec![
+            Reply::tool(
+                "p1",
+                "spawn_agent",
+                json!({"task": "count to three", "title": "counter", "wait": true}),
+            ),
+            Reply::text("1 2 3").expecting("count to three"),
+            Reply::text("the counter counted"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let r = created(
+        &w,
+        &w.alice,
+        json!({"name": "delegate", "schedule": "0 * * * *", "message": "have someone count",
+               "mode": "auto", "wake_check": "machine_activity"}),
+    )
+    .await;
+    let due = next(&r);
+    assert_eq!(fire(&w, due + 1).await, 1);
+    let children: i64 =
+        w.h.db
+            .connect()
+            .await
+            .query_one(
+                "SELECT count(*) FROM threads WHERE parent_thread_id IS NOT NULL",
+                &[],
+            )
+            .await
+            .unwrap()
+            .get(0);
+    assert_eq!(children, 1, "the firing's thread started a subagent");
+
+    assert_eq!(fire(&w, due + 3_601).await, 0);
+    let quiet = newest_firing(&w, &r).await;
+    assert_eq!(
+        quiet["outcome"], "skipped_quiet",
+        "a subagent of its own thread is its own work: {quiet}"
+    );
+}
+
+#[tokio::test]
+async fn a_person_without_access_is_refused_before_the_check_reads_anything() {
+    let w = world(vec![], Duration::from_secs(30)).await;
+    w.grant("bob", "editor").await;
+    let r = created(
+        &w,
+        &w.bob,
+        json!({"name": "bob's", "schedule": "@daily", "message": "tidy up",
+               "wake_check": "ready_tasks"}),
+    )
+    .await;
+    w.grant("bob", "viewer").await;
+
+    assert_eq!(fire(&w, next(&r) + 1).await, 0);
+    let r = show(&w, &r["id"]).await;
+    assert_eq!(r["last"]["outcome"], "skipped_access", "{r}");
+    assert_eq!(r["enabled"], false, "it would be refused every time");
+}
+
+#[tokio::test]
+async fn a_wake_check_that_cannot_run_skips_the_firing_and_keeps_the_routine() {
+    let w = world(vec![], Duration::from_secs(30)).await;
+    let r = created(
+        &w,
+        &w.alice,
+        json!({"name": "triage", "schedule": "@hourly", "message": "take the next ready task",
+               "wake_check": "ready_tasks"}),
+    )
+    .await;
+    let db = w.h.db.connect().await;
+    db.batch_execute("ALTER TABLE task_links RENAME TO task_links_away")
+        .await
+        .unwrap();
+
+    assert_eq!(fire(&w, next(&r) + 1).await, 0);
+    db.batch_execute("ALTER TABLE task_links_away RENAME TO task_links")
+        .await
+        .unwrap();
+    let r = show(&w, &r["id"]).await;
+    let last = &r["last"];
+    assert_eq!(last["outcome"], "failed", "{last}");
+    assert!(
+        last["detail"]
+            .as_str()
+            .unwrap()
+            .starts_with("the wake check could not run"),
+        "{last}"
+    );
+    assert_eq!(r["enabled"], true, "a failed read is not a refusal: {r}");
+    assert!(w.chat.requests().is_empty(), "no model call");
+}
+
+#[tokio::test]
+async fn run_now_skips_the_wake_check_but_not_the_budget() {
+    let w = world(vec![Reply::text("ran by hand")], Duration::from_secs(30)).await;
+    let r = created(
+        &w,
+        &w.alice,
+        json!({"name": "triage", "schedule": "@hourly", "message": "take the next ready task",
+               "wake_check": "ready_tasks"}),
+    )
+    .await;
+    let run = format!("/api/v1/routines/{}/run", r["id"].as_str().unwrap());
+
+    let (status, body) = w.call(&w.alice, "POST", &run, None).await;
+    assert_eq!(
+        status,
+        StatusCode::CREATED,
+        "no ready task, but a person asked: {body}"
+    );
+    w.h.app.threads.idle_for_tests().await;
+    assert_eq!(newest_firing(&w, &r).await["outcome"], "started");
+
+    budget(&w, "alice@example.test", 0).await;
+    let (status, body) = w.call(&w.alice, "POST", &run, None).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert!(body.to_string().contains("budget"), "{body}");
+    let firing = newest_firing(&w, &r).await;
+    assert_eq!(firing["outcome"], "skipped_budget", "{firing}");
+    assert_eq!(firing["manual_by"], "alice@example.test");
+    assert_eq!(
+        w.chat.requests().len(),
+        1,
+        "the refused run called no model"
+    );
+}
+
+#[tokio::test]
+async fn a_spent_budget_skips_firings_until_the_limit_allows() {
+    let w = world(
+        vec![Reply::text("within budget"), Reply::text("again")],
+        Duration::from_secs(30),
+    )
+    .await;
+    let r = created(
+        &w,
+        &w.alice,
+        json!({"name": "hourly", "schedule": "0 * * * *", "message": "check in"}),
+    )
+    .await;
+    let due = next(&r);
+    budget(&w, "team", 0).await;
+
+    assert_eq!(fire(&w, due + 1).await, 0);
+    let r2 = show(&w, &r["id"]).await;
+    let last = &r2["last"];
+    assert_eq!(last["outcome"], "skipped_budget", "{last}");
+    let why = last["detail"].as_str().unwrap();
+    assert!(
+        why.starts_with("the team's budget for ") && why.ends_with("is spent ($0.00 of $0.00)"),
+        "{why}"
+    );
+    assert_eq!(r2["enabled"], true, "a spent budget does not pause it");
+    assert_eq!(next(&r2), due + 3600);
+    assert!(w.chat.requests().is_empty());
+
+    budget(&w, "team", 1_000_000_000).await;
+    assert_eq!(fire(&w, due + 3_601).await, 1);
+    let started = newest_firing(&w, &r).await;
+    assert_eq!(started["outcome"], "started", "{started}");
+    assert!(
+        started["detail"].is_null(),
+        "nothing unpriced yet: {started}"
+    );
+
+    // The scripted reply reported no usage, so that call has no price: it
+    // counts as zero, and the firing says so.
+    assert_eq!(fire(&w, due + 7_201).await, 1);
+    let noted = newest_firing(&w, &r).await;
+    assert_eq!(
+        noted["detail"], "calls without a price counted as zero against the budget",
+        "{noted}"
+    );
+}
+
+#[tokio::test]
+async fn wake_checks_are_named_and_changing_one_takes_the_routine_over() {
+    let w = world(vec![], Duration::from_secs(30)).await;
+    w.grant("bob", "editor").await;
+    let (status, body) = create(
+        &w,
+        &w.alice,
+        json!({"name": "n", "schedule": "@daily", "message": "m", "wake_check": "board_posts"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert!(body.to_string().contains("board_posts"), "{body}");
+
+    let r = created(
+        &w,
+        &w.alice,
+        json!({"name": "n", "schedule": "@daily", "message": "m"}),
+    )
+    .await;
+    assert!(r["wake_check"].is_null());
+    let (status, r) = change(
+        &w,
+        &w.bob,
+        &r["id"],
+        json!({"wake_check": "machine_activity"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{r}");
+    assert_eq!(r["wake_check"], "machine_activity");
+    assert_eq!(
+        r["runs_as_email"], "bob@example.test",
+        "what it reads, it reads as bob"
+    );
+    let (_, r) = change(&w, &w.alice, &r["id"], json!({"wake_check": ""})).await;
+    assert!(r["wake_check"].is_null(), "{r}");
+}

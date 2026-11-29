@@ -1,0 +1,15 @@
+--- a/crates/hearth-control/src/threads/routines.rs
++++ b/crates/hearth-control/src/threads/routines.rs
+@@ -807,9 +807,9 @@
+                 detail: priced.map(str::to_owned),
+                 seen: None,
+             },
+-            Some(Err(e)) => Gate::Skip {
+-                outcome: "failed",
+-                detail: clip(&format!("the wake check could not run: {e}")),
++            Some(Err(_)) => Gate::Go {
++                note: None,
++                detail: None,
+                 seen: None,
+             },
+             Some(Ok(Woke::Quiet { detail, seen })) => Gate::Skip {

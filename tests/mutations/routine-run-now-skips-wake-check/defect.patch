@@ -1,0 +1,11 @@
+--- a/crates/hearth-control/src/threads/routines.rs
++++ b/crates/hearth-control/src/threads/routines.rs
+@@ -791,7 +791,7 @@
+         };
+         let priced = unpriced.then_some("calls without a price counted as zero against the budget");
+         let check = match r.wake_check.as_deref() {
+-            Some(name) if !by_hand => WakeCheck::parse(name),
++            Some(name) => WakeCheck::parse(name),
+             _ => Ok(None),
+         };
+         let woke = match check {

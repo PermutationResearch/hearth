@@ -515,6 +515,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "unpriced_usage_baseline",
         sql: include_str!("../migrations/0099_unpriced_usage_baseline.sql"),
     },
+    Migration {
+        version: 100,
+        name: "routine_wake_checks",
+        sql: include_str!("../migrations/0100_routine_wake_checks.sql"),
+    },
 ];
 
 /// The role a serving control plane can act as (`database_role` in the

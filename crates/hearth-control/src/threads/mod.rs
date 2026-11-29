@@ -104,6 +104,7 @@ mod teammates;
 mod telemetry;
 mod trial;
 mod turn_checkpoints;
+mod unattended;
 
 #[cfg(feature = "synthetic-provider")]
 pub use runtime::{SyntheticProgram, SyntheticStep};

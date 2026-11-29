@@ -1,0 +1,12 @@
+--- a/crates/hearth-control/src/threads/routines.rs
++++ b/crates/hearth-control/src/threads/routines.rs
+@@ -762,9 +762,6 @@
+         r: &Stored,
+         by_hand: bool,
+     ) -> Result<Gate> {
+-        control
+-            .require_on(who, Action::CreateThread, r.team, r.machine)
+-            .await?;
+         if r.requires_verify_review {
+             return Err(Error::Denied(
+                 "review and explicitly save this routine's verification command first".into(),

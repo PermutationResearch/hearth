@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Guard: a loop iteration waits for the starter's budget (RW-6) (docs/plans/routine-wake-check.md)
+# Runs in the Lima VM through scripts/lima-dev.sh (which syncs this tree first).
+# A run that executes zero tests is refused, so a filter typo cannot pass.
+set -uo pipefail
+out=$(bash scripts/lima-dev.sh cargo test --locked --offline -j 1 -p hearth-control --test loops -- --exact a_spent_budget_pauses_a_loop_until_its_starter_resumes_it 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

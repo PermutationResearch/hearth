@@ -12,7 +12,8 @@
 //! - The loop then stops for the first reason that holds: `exit` passed, a
 //!   person paused or stopped it, the iteration cap or the token budget is
 //!   reached, or `no_progress_after` iterations in a row left the workdir as
-//!   it was. Otherwise the next iteration starts.
+//!   it was. Otherwise the next iteration starts, unless the starter's
+//!   monthly budget is spent: then the loop pauses until they resume it.
 //! - Everything the runner decides is read back from the database, so a
 //!   runner that stops part-way leaves nothing another cannot finish.
 
@@ -23,6 +24,7 @@ use serde_json::{Value, json};
 use tokio::sync::watch;
 use uuid::Uuid;
 
+use super::unattended::{self, Budget};
 use super::{
     NewThread, Origin, Reach, Thread, Threads, VERIFY_TIMEOUT, check_message, check_mode,
     check_verify, check_workdir,
@@ -657,11 +659,22 @@ impl Threads {
             tx.commit().await?;
             return Ok(true);
         }
+        let number = done + 1;
+        // RW-6: an iteration starts with nobody watching, so it waits for the
+        // starter's monthly budget as a routine firing does. The loop pauses
+        // rather than ends: its starter resumes it once the limit allows.
+        if l.state == "running"
+            && let Budget::Spent(why) = unattended::budget(&tx, l.team, l.started_by).await?
+        {
+            let reason = format!("iteration {number} did not start: {why}");
+            settle(&tx, &l, &Principal::System, "paused", Some(&reason)).await?;
+            tx.commit().await?;
+            return Ok(true);
+        }
         tx.commit().await?;
         if l.state != "running" {
             return Ok(false);
         }
-        let number = done + 1;
         self.start_iteration(control, &l, number, last.as_ref(), l.token_budget - used)
             .await
     }

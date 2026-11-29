@@ -1,0 +1,11 @@
+--- a/crates/hearth-control/src/threads/unattended.rs
++++ b/crates/hearth-control/src/threads/unattended.rs
+@@ -121,7 +121,7 @@
+          GROUP BY e.thread_id
+     ), chain AS (
+         SELECT a.thread_id AS origin, t.routine_firing_id,
+-               coalesce(t.parent_thread_id, t.predecessor_thread_id) AS up, 1 AS depth
++               NULL::uuid AS up, 1 AS depth
+           FROM active a JOIN threads t ON t.id = a.thread_id
+         UNION ALL
+         SELECT c.origin, t.routine_firing_id,

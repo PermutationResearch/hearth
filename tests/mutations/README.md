@@ -22,6 +22,25 @@ The script refuses to patch a file with uncommitted changes. While Hearth's work
 is uncommitted, replay the mutations in a committed snapshot of the working tree
 instead; `docs/verification/proof-tooling-2026-10-20/` records how.
 
+## Routine wake checks and the budget gate — 2026-11-24
+
+`routine-*` and `loop-budget-pauses-an-iteration` guard
+[the wake-check plan](../../docs/plans/routine-wake-check.md). Each defect removes one
+gate:
+- `routine-wake-quiet-starts-no-thread`: a quiet check starts the thread anyway.
+- `routine-wake-leaves-out-its-own-threads`: `machine_activity` counts the routine's own
+  thread.
+- `routine-wake-leaves-out-subagents`: it stops walking up at the thread, so a subagent
+  of the routine's own thread wakes the next firing.
+- `routine-gate-checks-access-first`: the check reads before the person's access holds.
+- `routine-budget-skips-a-firing`: a spent budget is ignored (RW-4).
+- `routine-run-now-skips-wake-check`: a run by hand runs the check (RW-5).
+- `routine-wake-error-skips-as-failed`: a check that fails starts the thread (RW-2).
+- `loop-budget-pauses-an-iteration`: a loop starts an iteration on a spent budget (RW-6).
+
+Written 2026-11-24, and not replayed: the Mac was under its build floor, so neither the
+guarding tests nor the defects have been compiled or run.
+
 ## Read-only commands: shortened long options — 2026-11-07
 
 `read-only-long-option-abbreviations` guards `read_only::program`: an argument

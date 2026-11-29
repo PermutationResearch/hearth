@@ -32,7 +32,11 @@ async fn comparison_migration_preserves_existing_gateway_budgets() {
         )
         .await
         .unwrap();
-    assert_eq!(migrate(&mut client).await.unwrap(), vec![98, 99]);
+    let applied = migrate(&mut client).await.unwrap();
+    assert!(
+        applied.starts_with(&[98, 99]),
+        "the comparison migrations run first: {applied:?}"
+    );
     let limit: i64 = client
         .query_one(
             "SELECT limit_micros FROM gateway_budgets WHERE team_id=$1 AND person_id IS NULL",

@@ -1,0 +1,17 @@
+--- a/crates/hearth-control/src/threads/routines.rs
++++ b/crates/hearth-control/src/threads/routines.rs
+@@ -774,13 +774,7 @@
+         let client = self.inner.pool.get().await?;
+         let unpriced = match unattended::budget(&*client, r.team, person).await {
+             Ok(Budget::Open { unpriced }) => unpriced,
+-            Ok(Budget::Spent(why)) => {
+-                return Ok(Gate::Skip {
+-                    outcome: "skipped_budget",
+-                    detail: clip(&why),
+-                    seen: None,
+-                });
+-            }
++            Ok(Budget::Spent(_)) => false,
+             Err(e) => {
+                 return Ok(Gate::Skip {
+                     outcome: "failed",

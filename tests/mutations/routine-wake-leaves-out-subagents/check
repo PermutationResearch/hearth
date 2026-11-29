@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Guard: machine_activity walks up to the routine's thread from its subagents (docs/plans/routine-wake-check.md)
+# Runs in the Lima VM through scripts/lima-dev.sh (which syncs this tree first).
+# A run that executes zero tests is refused, so a filter typo cannot pass.
+set -uo pipefail
+out=$(bash scripts/lima-dev.sh cargo test --locked --offline -j 1 -p hearth-control --test routines -- --exact machine_activity_leaves_out_the_subagents_of_its_own_threads 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"
