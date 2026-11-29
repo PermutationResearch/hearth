@@ -1,5 +1,5 @@
 //! Public anchor checks and real HTTP review lifecycle against the restricted serving role.
-mod common;
+use crate::common;
 
 use axum::http::StatusCode;
 use hearth_control::review::{Anchor, NewComment, Side, anchors};

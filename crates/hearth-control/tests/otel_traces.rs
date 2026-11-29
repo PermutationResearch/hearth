@@ -2,7 +2,7 @@
 //! model calls, tool calls and queries; each query is a span of whoever
 //! checked its connection out; a request continues its caller's trace. Real
 //! runner, router and PostgreSQL, spans kept in memory.
-mod common;
+use crate::common;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;

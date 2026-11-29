@@ -1,5 +1,5 @@
 //! Supervisor tests keep real PostgreSQL authority; only remote execution is replaced.
-mod common;
+use crate::common;
 use common::TestDb;
 use hearth_control::fleet::integration::{ArtifactReceipt, Proposal, manifest_digest};
 use hearth_control::fleet::recovery::RecoverableEnvironment;

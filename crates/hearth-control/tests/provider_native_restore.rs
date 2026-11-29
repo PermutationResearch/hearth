@@ -3,7 +3,7 @@
 //! retires a session whose guest can no longer sign cleanup; a restore swaps
 //! the disk for a clone of a published checkpoint, keeps the replaced one, and
 //! says so in every journal it affects. No thread is resumed: the next human turn opens a new epoch.
-mod common;
+use crate::common;
 #[path = "provider_native/common.rs"]
 mod fixture;
 use common::{FakeRpc, TempDir};

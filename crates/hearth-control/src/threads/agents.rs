@@ -16,6 +16,12 @@ use crate::tasks::{self, Actor, NewTask, Scope};
 pub(super) const MAX_DEPTH: i32 = 2;
 /// Subagents of one thread running at once.
 const MAX_RUNNING: i64 = 4;
+/// Subagents one task may start in all, across its tree (the thread a person
+/// started, its subagents and theirs), by default. Depth and running caps
+/// bound a team at any moment; this bounds one that keeps starting new
+/// subagents one after another, which a thread without a token budget
+/// otherwise could.
+pub(super) const DEFAULT_MAX_SPAWNS: i64 = 32;
 const MAX_WAIT: Duration = Duration::from_secs(600);
 const WORKTREE_TIMEOUT: Duration = Duration::from_secs(120);
 
@@ -320,6 +326,31 @@ impl Threads {
         if parent.depth + 1 > MAX_DEPTH {
             return Ok(Outcome::error(format!(
                 "subagents nest at most {MAX_DEPTH} levels deep; do this part yourself"
+            )));
+        }
+        let started: i64 = {
+            let client = self.inner.pool.get().await?;
+            client
+                .query_one(
+                    "WITH RECURSIVE up AS (
+                         SELECT id, parent_thread_id FROM threads WHERE id = $1
+                         UNION ALL
+                         SELECT t.id, t.parent_thread_id FROM threads t JOIN up ON t.id = up.parent_thread_id),
+                     tree AS (
+                         SELECT id FROM threads
+                          WHERE parent_thread_id = (SELECT id FROM up WHERE parent_thread_id IS NULL)
+                         UNION ALL
+                         SELECT t.id FROM threads t JOIN tree ON t.parent_thread_id = tree.id)
+                     SELECT count(*) FROM tree",
+                    &[&parent.id],
+                )
+                .await?
+                .get(0)
+        };
+        let max_spawns = self.inner.max_spawns;
+        if started >= max_spawns {
+            return Ok(Outcome::error(format!(
+                "this task has started {max_spawns} subagents already, the most one task may; finish the rest yourself"
             )));
         }
         let running: i64 = {

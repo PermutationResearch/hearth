@@ -3,12 +3,12 @@
 //! budget, approvals that show in the parent, and optional git worktrees.
 //! Scripts stay deterministic by having the parent wait on its child.
 
-mod common;
+use crate::common;
 
 use std::process::Command;
 use std::time::Duration;
 
-use common::agent::{World, model, service, world};
+use common::agent::{World, model, service, world, world_spawn_capped};
 use common::harness::Harness;
 use hearth_testmodel::{Reply, ScriptedModel};
 use serde_json::{Value, json};
@@ -287,6 +287,47 @@ async fn at_most_four_run_at_once() {
         "{refused}"
     );
     assert_eq!(children(&w, &parent).await.len(), 4);
+}
+
+#[tokio::test]
+async fn one_task_starts_at_most_its_cap_of_subagents_in_all() {
+    let w = world_spawn_capped(
+        vec![
+            Reply::tool(
+                "s1",
+                "spawn_agent",
+                json!({"task": "first part", "title": "one", "wait": true}),
+            ),
+            Reply::text("first done").expecting("first part"),
+            Reply::tool(
+                "s2",
+                "spawn_agent",
+                json!({"task": "second part", "title": "two", "wait": true}),
+            )
+            .expecting("first done"),
+            Reply::text("second done").expecting("second part"),
+            Reply::tool(
+                "s3",
+                "spawn_agent",
+                json!({"task": "third part", "title": "three"}),
+            )
+            .expecting("second done"),
+            Reply::text("did the third myself").expecting("the most one task may"),
+        ],
+        Duration::from_secs(30),
+        2,
+    )
+    .await;
+    let parent = w.start("three parts", json!({})).await;
+    assert_eq!(w.settled(&parent).await["state"], "idle");
+    let results = w.results(&parent).await;
+    let refused = output(&results, "s3");
+    assert!(
+        refused.contains("started 2 subagents already"),
+        "the cap counts finished subagents too: {refused}"
+    );
+    assert_eq!(children(&w, &parent).await.len(), 2);
+    assert_eq!(w.chat.remaining(), 0);
 }
 
 #[tokio::test]

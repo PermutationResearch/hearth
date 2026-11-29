@@ -50,7 +50,7 @@ redaction scans handle independent copies across the journal. Resolving a commen
 does not remove journal data, and review feedback does not introduce a cascading
 redaction authority over human-authored feedback.
 
-The focused test target is `cargo test -p hearth-control --test workspace_reviews`.
+The focused test target is `cargo test -p hearth-control --test it_tools workspace_reviews::`.
 Its HTTP fixtures need `HEARTH_TEST_DATABASE_URL` pointing to a disposable test
 Postgres with the existing `hearth_app` role. Fixtures bootstrap and migrate as the
 owner, then explicitly serve through `db::pool_as(..., Some("hearth_app"))` and

@@ -1,5 +1,5 @@
 //! The integration builtin uses only the admitted machine-command boundary.
-mod common;
+use crate::common;
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;

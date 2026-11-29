@@ -1,7 +1,7 @@
 //! The API additions the web console needs: members, grants, machine
 //! settings, the caller's sessions and certificates, and audit filters.
 
-mod common;
+use crate::common;
 
 use axum::http::StatusCode;
 use common::harness::Harness;

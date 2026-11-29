@@ -1,5 +1,5 @@
 //! Heartbox admission and preservation of retired backend history.
-mod common;
+use crate::common;
 
 use common::TestDb;
 use hearth_control::db::{MIGRATIONS, migrate_with};

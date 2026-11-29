@@ -2,7 +2,7 @@
 //! journal link covers the payload's digest (migration 34), so a recorded
 //! redaction can replace a payload and both chains still verify; anything
 //! else that changes a payload is found. Real PostgreSQL.
-mod common;
+use crate::common;
 
 use std::collections::BTreeMap;
 use std::time::Duration;

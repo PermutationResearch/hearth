@@ -1,7 +1,7 @@
 //! Placement and quotas against real PostgreSQL: which host a machine lands
 //! on, cordoning, capacity, team quotas, and that the locks make concurrent
 //! requests unable to exceed either.
-mod common;
+use crate::common;
 
 use std::time::{Duration, Instant};
 

@@ -3,7 +3,7 @@
 //! request that does not fit the model's window is not sent; a call that
 //! would pass the budget is not made. Real thread runner and PostgreSQL;
 //! scripted models.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

@@ -1,5 +1,5 @@
 //! Public broker contracts with a deterministic external protocol-helper seam.
-mod common;
+use crate::common;
 use axum::http::StatusCode;
 use common::TempDir;
 use common::harness::{Harness, ORIGIN};

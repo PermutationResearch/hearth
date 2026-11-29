@@ -9,8 +9,8 @@
 //! tool fails the test; nothing is skipped. One at a time, since each starts
 //! its own rust-analyzer:
 //!
-//! `cargo test -p hearth-control --test real_code_tools -- --ignored --test-threads=1`
-mod common;
+//! `cargo test -p hearth-control --test it_tools real_code_tools:: -- --ignored --test-threads=1`
+use crate::common;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

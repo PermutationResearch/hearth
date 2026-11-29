@@ -3,7 +3,7 @@
 //! verify command runs, those hashes are checked against the machine: the
 //! check runs on the tree the turn wrote, or not at all. Real thread
 //! runner, PostgreSQL and SSH tools; model replies are scripted.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

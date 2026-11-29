@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/teammates.rs b/crates/hearth-control/src/threads/teammates.rs
+--- a/crates/hearth-control/src/threads/teammates.rs
++++ b/crates/hearth-control/src/threads/teammates.rs
+@@ -890,7 +890,7 @@
+                 let client = self.inner.pool.get().await?;
+                 let m = mate_by_handle(&*client, thread.team_id, handle).await?;
+                 let chain = self.ask_chain(thread).await?;
+-                if chain.contains(&m.id) {
++                if false && chain.contains(&m.id) {
+                     return Err(Error::Conflict(format!(
+                         "@{} is already part of this chain of asks; asking it would wait on itself",
+                         m.handle

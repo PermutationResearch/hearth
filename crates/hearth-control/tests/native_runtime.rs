@@ -132,7 +132,7 @@ fn gateway_scope_rejects_same_machine_different_session_authority() {
 }
 
 #[cfg(feature = "synthetic-provider")]
-mod common;
+use crate::common;
 #[cfg(feature = "synthetic-provider")]
 #[path = "provider_native/common.rs"]
 mod native_fixture;

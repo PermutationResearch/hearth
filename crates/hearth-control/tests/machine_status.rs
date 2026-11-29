@@ -5,7 +5,7 @@
 //! The thread tests run over a local sshd (`common::agent`), with real
 //! PostgreSQL.
 
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

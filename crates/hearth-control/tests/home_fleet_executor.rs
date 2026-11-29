@@ -1,5 +1,5 @@
 //! Integration commands use the coordinator's authorized home-machine path.
-mod common;
+use crate::common;
 use common::agent::world;
 use hearth_control::fleet::integration::IntegrationExecutor;
 use hearth_control::threads::HomeIntegrationExecutor;

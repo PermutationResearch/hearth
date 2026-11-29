@@ -4,7 +4,7 @@
 //! creates machines from it, by the template's name, on the hosts where it is
 //! ready. To everyone else, its image on the host does not exist: it is not
 //! listed, not placed, and refused by name exactly as a missing image is.
-mod common;
+use crate::common;
 
 use axum::http::StatusCode;
 use common::harness::Harness;

@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use common::idp::{CLIENT_ID, ISSUER, KID, Signer, claims, jwks, now, sign};
 use hearth_control::Error;

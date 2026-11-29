@@ -1,6 +1,6 @@
 //! Actual certificate-authenticated OpenSSH transport with a test-owned relay surrogate.
 //! ForceCommand belongs only to this sshd fixture; production has no custom-command seam.
-mod common;
+use crate::common;
 
 use common::TempDir;
 use common::sshd::Served;

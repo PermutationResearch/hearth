@@ -57,7 +57,7 @@ Run the repository's checks on changed files, then:
 cargo test -p hearth-pact
 cargo check -p hearth-control
 cargo test -p hearth-control --lib pact::
-cargo test -p hearth-control --test pact_gateway -- --test-threads=1
+cargo test -p hearth-control --test it_providers pact_gateway:: -- --test-threads=1
 ```
 
 The HTTP tests use real throwaway PostgreSQL databases and an awaitable local Provider fixture; they do not call live Brand accounts. `HEARTH_TEST_DATABASE_URL` must permit database creation. `HEARTH_TEST_DATABASE_ROLE=hearth_app` exercises restricted serving access.

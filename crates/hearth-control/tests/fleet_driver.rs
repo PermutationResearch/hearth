@@ -1,6 +1,5 @@
 //! Production-driver journeys with a native-host fixture; real PostgreSQL,
 //! built-in model loops, SSH and Git. This does not establish guest isolation.
-mod common;
 #[path = "fixtures/fleet_driver_locked_cancel.rs"]
 mod locked_cancel;
 #[path = "fixtures/fleet_driver_support.rs"]

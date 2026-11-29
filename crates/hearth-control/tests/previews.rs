@@ -8,7 +8,7 @@
 //! loopback, reached through `ssh -W 127.0.0.1:<port>` exactly as a guest's
 //! would be.
 
-mod common;
+use crate::common;
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;

@@ -6,7 +6,7 @@
 //!
 //! Ignored: it needs a browser. Run it with
 //! `HEARTH_RENDER_CHROMIUM=<chromium or chrome> HEARTH_RENDER_SAMPLES=<dir>
-//! cargo test -p hearth-control --test render_samples -- --ignored`.
+//! cargo test -p hearth-control --test it_tools render_samples:: -- --ignored`.
 //! It writes `<name>-<scheme>-<width>.html` and `heights.json` to that
 //! directory.
 //! Nothing here limits the network: the sample pages make no requests.

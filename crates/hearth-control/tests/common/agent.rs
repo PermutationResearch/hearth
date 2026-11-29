@@ -203,6 +203,23 @@ pub async fn world_previewed(chat: Vec<Reply>, lease: Duration) -> World {
     .await
 }
 
+/// [`world`] in which one task may start at most `max` subagents in all.
+pub async fn world_spawn_capped(chat: Vec<Reply>, lease: Duration, max: i64) -> World {
+    build(
+        chat,
+        vec![],
+        lease,
+        ModelKind::OpenaiCompatible,
+        false,
+        None,
+        Tuning {
+            max_spawns: Some(max),
+            ..Tuning::default()
+        },
+    )
+    .await
+}
+
 /// [`world`] whose code tools are configured with the scripted servers:
 /// `fixtures/fake_lsp.py` for `.txt` files and `fixtures/fake_dap.py` as the
 /// debug adapter. Both live outside the working directory, under
@@ -289,6 +306,7 @@ struct Tuning {
     detached: bool,
     renderer: Option<hearth_control::renders::Renderer>,
     previews: Option<hearth_control::previews::Site>,
+    max_spawns: Option<i64>,
 }
 
 /// Where [`world_tooled`] puts the scripted servers, under the sshd's
@@ -310,6 +328,7 @@ async fn build(
         detached,
         renderer,
         previews,
+        max_spawns,
     } = tuning;
     let chat = ScriptedModel::start(chat).await.unwrap();
     let compressor = ScriptedModel::start(small).await.unwrap();
@@ -370,6 +389,9 @@ async fn build(
             }
             if let Some(site) = previews {
                 threads = threads.with_previews(site);
+            }
+            if let Some(max) = max_spawns {
+                threads = threads.with_max_spawns(max);
             }
             *parts = Some((sshd, key));
             threads

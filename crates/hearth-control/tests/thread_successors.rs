@@ -3,7 +3,7 @@
 //! predecessor keeps its pinned binding and can be resumed; the two share one
 //! budget; only the starter can switch, only between turns, and the model is
 //! offered no way to do it.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

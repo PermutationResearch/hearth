@@ -1,5 +1,5 @@
 //! Ownership-only wallet links through the served API and a mock offline verifier.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

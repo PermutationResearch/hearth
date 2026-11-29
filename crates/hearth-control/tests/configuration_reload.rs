@@ -1,6 +1,6 @@
 //! Configuration reload through the served API, real journal, and model/tool
 //! boundaries. Reload is a same-model successor, never an in-place mutation.
-mod common;
+use crate::common;
 
 use axum::http::StatusCode;
 use common::agent::{World, world};

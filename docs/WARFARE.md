@@ -143,7 +143,7 @@ access to that identity; it is not a routine troubleshooting step.
 swift run --package-path native/warfare warfare-protocol-checks
 cargo test -p hearth-cli --test warfare_sync
 HEARTH_TEST_DATABASE_URL='host=/var/run/postgresql dbname=postgres' \
-  cargo test -p hearth-control --test warfare
+  cargo test -p hearth-control --test it_access warfare::
 ```
 
 The native checks use an ephemeral software signer through a test seam; production

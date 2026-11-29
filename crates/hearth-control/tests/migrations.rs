@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use common::TestDb;
 use hearth_control::db::{MIGRATIONS, Migration, migrate, migrate_with};

@@ -5,7 +5,7 @@
 //! inert source; the sidebar's thread list (C2-D1); and the composer's
 //! models.
 
-mod common;
+use crate::common;
 
 use std::os::unix::net::UnixListener;
 use std::path::PathBuf;

@@ -1,5 +1,5 @@
 //! Behavioral guards for P0 identity and browser-login boundaries.
-mod common;
+use crate::common;
 
 use axum::http::{StatusCode, header};
 use common::harness::{CLI_REDIRECT, CLI_VERIFIER, Harness, loopback_code};

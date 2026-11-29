@@ -2,7 +2,7 @@
 //! namespace with loopback up and unprivileged loopback port22 enabled. The
 //! Postgres URL must use its Unix socket. Run explicitly with --ignored and
 //! --test-threads=1; this never binds a port on the host's shared network.
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 use std::time::Duration;

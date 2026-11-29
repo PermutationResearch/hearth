@@ -5,6 +5,39 @@ edition.workspace = true
 version.workspace = true
 publish.workspace = true
 license.workspace = true
+# The integration tests are a few binaries, each file a module of one
+# (tests/groups/), so the library and its dependencies are linked once per
+# group, not once per file. One binary of every file did not compile within
+# the 4 GB test VM.
+autotests = false
+
+[[test]]
+name = "it_access"
+path = "tests/groups/it_access.rs"
+
+[[test]]
+name = "it_evals"
+path = "tests/groups/it_evals.rs"
+
+[[test]]
+name = "it_fleet"
+path = "tests/groups/it_fleet.rs"
+
+[[test]]
+name = "it_platform"
+path = "tests/groups/it_platform.rs"
+
+[[test]]
+name = "it_providers"
+path = "tests/groups/it_providers.rs"
+
+[[test]]
+name = "it_threads"
+path = "tests/groups/it_threads.rs"
+
+[[test]]
+name = "it_tools"
+path = "tests/groups/it_tools.rs"
 
 # `clippy.toml`'s disallowed methods are denied in the library (lib.rs)
 # only: tests and the binary may query a connection directly.

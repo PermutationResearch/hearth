@@ -3,7 +3,7 @@
 //! before that reply's function calls on the next step of the run. Hearth
 //! keeps them outside the journal and every API, and only for their run.
 //! Real thread runner, PostgreSQL and SSH tools; a scripted Responses server.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

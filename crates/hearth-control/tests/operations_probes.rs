@@ -1,7 +1,7 @@
 //! C14: probes for an operator's monitoring. Liveness and readiness say
 //! nothing about the installation; metrics need the configured token and
 //! name no person, team or machine. Real routes and PostgreSQL.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/agents.rs b/crates/hearth-control/src/threads/agents.rs
+--- a/crates/hearth-control/src/threads/agents.rs
++++ b/crates/hearth-control/src/threads/agents.rs
+@@ -323,7 +323,7 @@
+         if let Some(existing) = self.spawned(parent.id, spawn.request_id.as_deref()).await? {
+             return self.already_spawned(existing).await;
+         }
+-        if parent.depth + 1 > MAX_DEPTH {
++        if parent.depth + 1 > MAX_DEPTH + 1 {
+             return Ok(Outcome::error(format!(
+                 "subagents nest at most {MAX_DEPTH} levels deep; do this part yourself"
+             )));

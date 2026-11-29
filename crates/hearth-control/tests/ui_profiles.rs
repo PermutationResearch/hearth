@@ -1,5 +1,5 @@
 //! Personal UI revisions through the public API and database contracts.
-mod common;
+use crate::common;
 
 use axum::http::StatusCode;
 use common::harness::{Harness, ORIGIN};

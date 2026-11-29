@@ -9,7 +9,7 @@
 //! a directory: that a copy's writes never reach its source is ZFS's part,
 //! shown by `hearth-host/tests/trial_clone.rs` and on a real host.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 use std::time::Duration;

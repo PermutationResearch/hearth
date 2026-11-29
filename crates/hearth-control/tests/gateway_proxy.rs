@@ -1,5 +1,5 @@
 #![cfg(feature = "synthetic-provider")]
-mod common;
+use crate::common;
 #[path = "gateway_proxy/recovery.rs"]
 mod recovery;
 #[path = "gateway_proxy/support.rs"]

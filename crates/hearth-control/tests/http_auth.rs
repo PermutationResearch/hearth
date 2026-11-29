@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use axum::http::StatusCode;
 use common::harness::{CLI_VERIFIER, Harness, loopback_code};

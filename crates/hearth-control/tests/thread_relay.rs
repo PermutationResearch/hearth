@@ -1,7 +1,7 @@
 //! Two control-plane instances on one database (migration 29): a viewer
 //! attached to one instance sees the run another instance executes, and an
 //! instance shutting down hands its running threads to the others.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

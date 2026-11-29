@@ -2,7 +2,7 @@
 //! what a start sends the host, privilege quarantine, locking, and certificates that name
 //! one person on one machine.
 
-mod common;
+use crate::common;
 
 use common::{FakeRpc, TempDir, World, insert_user, user, user_key};
 use hearth_control::Error;

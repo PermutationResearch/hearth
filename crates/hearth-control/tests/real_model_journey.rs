@@ -9,7 +9,7 @@
 //! HEARTH_REAL_CHAT=qwen2.5:1.5b HEARTH_REAL_SMALL=qwen2.5:1.5b \
 //! HEARTH_JOURNEY_OUT=/tmp/journey.jsonl cargo test ... -- --ignored --nocapture journey
 //! ```
-mod common;
+use crate::common;
 
 use std::io::Write;
 use std::time::{Duration, Instant};

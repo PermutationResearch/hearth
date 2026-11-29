@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use common::{FakeRpc, TempDir, TestDb, World, inspect_certificate, user_key};
 use hearth_control::Error;

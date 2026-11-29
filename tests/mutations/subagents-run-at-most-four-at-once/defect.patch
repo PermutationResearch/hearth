@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/agents.rs b/crates/hearth-control/src/threads/agents.rs
+--- a/crates/hearth-control/src/threads/agents.rs
++++ b/crates/hearth-control/src/threads/agents.rs
+@@ -364,7 +364,7 @@
+                 .await?
+                 .get(0)
+         };
+-        if running >= MAX_RUNNING {
++        if running > MAX_RUNNING {
+             return Ok(Outcome::error(format!(
+                 "{MAX_RUNNING} subagents are already running; wait for one with agent_result"
+             )));

@@ -3,7 +3,7 @@
 //! posts form a hash chain `integrity::verify` recomputes, a recorded
 //! redaction keeps every link, and a board keeps what it was created with.
 //! Real PostgreSQL; no model is called.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

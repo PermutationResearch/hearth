@@ -4,7 +4,7 @@
 //! for the turn to stop. The scheduler drives `drive_native` for real up to
 //! the gateway, which records what the journal held and then refuses, so no
 //! provider runs. The host is hearth-host's FakeSys behind `FakeRpc`.
-mod common;
+use crate::common;
 #[path = "provider_native/common.rs"]
 mod fixture;
 use common::FakeRpc;

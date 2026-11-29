@@ -1,7 +1,7 @@
 #![cfg(feature = "synthetic-provider")]
 //! A checkpoint is published only under a live lease, with the journal head
 //! it was taken under; its bytes stay in the host's ZFS snapshot.
-mod common;
+use crate::common;
 #[path = "provider_native/common.rs"]
 mod fixture;
 use common::FakeRpc;

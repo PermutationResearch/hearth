@@ -2,7 +2,7 @@
 //! journals of the threads its starter may view, as viewing a thread is
 //! decided; excerpts come from the payloads as stored, so a redacted secret
 //! is not found. Real thread runner, PostgreSQL and SSH tools.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

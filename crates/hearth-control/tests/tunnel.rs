@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use common::World;
 use hearth_control::Error;

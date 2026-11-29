@@ -1,5 +1,5 @@
 //! Real router/Postgres against an awaitable external PACT Provider fixture.
-mod common;
+use crate::common;
 
 use std::collections::{HashMap, VecDeque};
 use std::fs;

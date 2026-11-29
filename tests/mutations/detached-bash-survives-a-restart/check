@@ -3,7 +3,7 @@
 # Needs a disposable PostgreSQL; Linux (setsid, util-linux flock).
 set -uo pipefail
 : "${HEARTH_TEST_DATABASE_URL:?set the disposable PostgreSQL test database URL}"
-out=$(cargo test --offline -j1 -p hearth-control --test detached_calls -- --exact a_call_that_finished_while_no_control_plane_ran_is_collected --test-threads=1 2>&1)
+out=$(cargo test --offline -j1 -p hearth-control --test it_threads -- --exact detached_calls::a_call_that_finished_while_no_control_plane_ran_is_collected --test-threads=1 2>&1)
 status=$?
 printf '%s\n' "$out"
 grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }

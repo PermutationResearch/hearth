@@ -1,6 +1,6 @@
 //! Upstream sync grants, syncs and the control-plane fetcher, through their
 //! public seams against real PostgreSQL and real Git repositories.
-mod common;
+use crate::common;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;

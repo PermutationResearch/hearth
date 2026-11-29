@@ -3,7 +3,7 @@
 //! it, and what answers on it is the fixture's own sshd. It used to choose a
 //! free port, let it go, then start sshd there; under a full parallel run
 //! one test's SSH reached another test's sshd.
-mod common;
+use crate::common;
 
 use std::process::Command;
 

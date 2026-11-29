@@ -7,7 +7,7 @@
 //!
 //! Secrets are generated at run time, so no scanner sees a credential-shaped
 //! literal in the source, and no assertion prints one.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

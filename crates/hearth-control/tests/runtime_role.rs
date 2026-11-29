@@ -2,7 +2,7 @@
 //! history, not even by switching a trigger off. Needs the role once per
 //! Postgres cluster (`docs/operations/database-roles.md`):
 //! `CREATE ROLE hearth_app NOLOGIN; GRANT hearth_app TO <test login>;`
-mod common;
+use crate::common;
 
 use common::TestDb;
 use hearth_control::db::{self, RUNTIME_ROLE};

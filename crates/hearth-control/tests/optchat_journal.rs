@@ -7,7 +7,7 @@
 //!
 //! Real PostgreSQL, scripted models, FakeRpc hosts. No guest boots and no
 //! provider is paid.
-mod common;
+use crate::common;
 
 use std::os::unix::process::ExitStatusExt;
 use std::process::{Child, Command, Stdio};

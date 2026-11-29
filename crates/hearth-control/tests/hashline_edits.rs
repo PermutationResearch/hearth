@@ -2,7 +2,7 @@
 //! line, and `edit_file` with `anchors` lands only on lines that still have
 //! the hash the agent read. Real sshd, real agent key and certificate; no
 //! model.
-mod common;
+use crate::common;
 
 use common::{TempDir, sshd::TestSshd};
 use hearth_control::{

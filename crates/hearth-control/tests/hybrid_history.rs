@@ -1,5 +1,5 @@
 //! Selective original-journal retrieval through the built-in agent tool.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

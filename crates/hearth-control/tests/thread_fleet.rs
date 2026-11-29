@@ -1,5 +1,5 @@
 //! Bound workers use the admitted environment and cannot fall back to home SSH.
-mod common;
+use crate::common;
 use common::agent::{World, model, service, world};
 use hearth_control::fleet::store::{Attempt, FleetStore, NewFleet};
 use hearth_control::principal::Principal;

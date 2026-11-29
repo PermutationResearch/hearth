@@ -3,7 +3,7 @@
 //! run and on an editor's request, and worktrees listed and removed. The
 //! "machine" is a local sshd; git is the real one.
 
-mod common;
+use crate::common;
 
 use std::path::Path;
 use std::process::Command;

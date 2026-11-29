@@ -1,7 +1,7 @@
 //! A17: endpoints addressed by email must not tell someone without rights on
 //! the team or machine whether an address belongs to a Hearth user. They
 //! authorize first, then resolve the email. Real routes and PostgreSQL.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

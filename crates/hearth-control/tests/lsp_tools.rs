@@ -3,7 +3,7 @@
 //! A rename changes every file or none: a file changed meanwhile, or a write
 //! that fails, leaves every file as it was. No real rust-analyzer or other
 //! server runs here.
-mod common;
+use crate::common;
 
 use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt;

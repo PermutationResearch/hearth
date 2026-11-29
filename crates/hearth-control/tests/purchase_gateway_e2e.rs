@@ -1,5 +1,5 @@
 //! Real broker, PostgreSQL and SDK clients; merchants, chains and wallet are local fixtures.
-mod common;
+use crate::common;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};

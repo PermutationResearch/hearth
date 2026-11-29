@@ -2,7 +2,7 @@
 //! Real guest acceptance. It is intentionally ignored: the opt-in fixture needs
 //! a live Linux guest, its enrolled root signer, the pinned host RPC binary,
 //! Postgres test-database privileges, and a provisioned person SSH certificate.
-mod common;
+use crate::common;
 #[path = "native_guest_acceptance/support.rs"]
 mod support;
 

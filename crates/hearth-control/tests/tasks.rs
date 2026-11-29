@@ -2,7 +2,7 @@
 //! five tools, what people see and release, and the rules the database
 //! keeps.
 
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

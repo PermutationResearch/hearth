@@ -1,6 +1,6 @@
 //! PostgreSQL OptChat consistency and journal-backed history. Scripted models;
 //! no guest boot, paid model request or production platform claim.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

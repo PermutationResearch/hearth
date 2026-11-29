@@ -7,7 +7,7 @@
 //! Real thread runner, PostgreSQL and SSH tools; scripted model. The runner
 //! moves runs when a test calls it. The last test runs the exit check over
 //! SSH, as loops' tests do, so it needs a Linux host (`setpriv`).
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

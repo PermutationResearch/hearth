@@ -5,7 +5,7 @@
 //!
 //! Real PostgreSQL, scripted models (one answers the threads, one the
 //! evals), FakeRpc hosts.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

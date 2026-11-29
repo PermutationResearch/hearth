@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use common::{FakeRpc, World};
 use hearth_control::authz::TeamRole;

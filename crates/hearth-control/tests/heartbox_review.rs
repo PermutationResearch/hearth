@@ -1,6 +1,6 @@
 //! Selected-file contracts through the shipped capture script and real Git.
 //! The local executor is a test seam, not native VM or UID isolation evidence.
-mod common;
+use crate::common;
 #[path = "fixtures/heartbox_review_db.rs"]
 mod db_fixture;
 #[path = "fixtures/heartbox_publication_support.rs"]

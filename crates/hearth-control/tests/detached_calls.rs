@@ -6,7 +6,7 @@
 //! logging in as the user running the tests, so the call directories are
 //! under that user's home; each test removes its own.
 
-mod common;
+use crate::common;
 
 use std::path::PathBuf;
 use std::sync::Arc;

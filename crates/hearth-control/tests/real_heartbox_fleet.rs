@@ -1,14 +1,14 @@
 //! Opt-in native qualification: real Control/App, PostgreSQL and Firecracker/ZFS.
 //!
 //! Run with HEARTH_REAL_HEARTBOX_CONFIG=/absolute/private/config.json and
-//! `cargo test -p hearth-control --test real_heartbox_fleet -- --ignored`.
+//! `cargo test -p hearth-control --test it_fleet real_heartbox_fleet:: -- --ignored`.
 //! Configuration names an already prepared public image and a genuine enrolled
 //! host RPC key (forced `rpc` plus `connect`), not a lifecycle substitute. It
 //! creates one canonical machine and two disposable workers. PostgreSQL, run
 //! keys and artifacts survive failure. The canonical machine is stopped and
 //! retained after success so its artifact paths remain valid. Only model replies
 //! and the unused OIDC provider are fixtures; native lifecycle/transport is real.
-mod common;
+use crate::common;
 #[path = "fixtures/real_heartbox_model.rs"]
 mod deterministic_model;
 #[path = "fixtures/real_heartbox_evidence.rs"]

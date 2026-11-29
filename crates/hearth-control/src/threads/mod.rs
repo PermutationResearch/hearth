@@ -629,6 +629,8 @@ struct Inner {
     worktree_root: Option<String>,
     /// The shortest time allowed between a routine's firings (T-D16).
     routine_min_interval: Duration,
+    /// Subagents one task may start in all, across its tree.
+    max_spawns: i64,
     /// The language servers machine tools may start (operator config).
     tool_setup: tools::ToolSetup,
     /// Checkpoints kept per machine; `None`: turns take none (`[checkpoints]`).
@@ -751,6 +753,7 @@ impl Threads {
                 extras: Vec::new(),
                 worktree_root: None,
                 routine_min_interval: routines::DEFAULT_MIN_INTERVAL,
+                max_spawns: agents::DEFAULT_MAX_SPAWNS,
                 tool_setup: tools::ToolSetup::default(),
                 checkpoint_keep: None,
                 checkpointed: StdMutex::new(HashMap::new()),
@@ -857,6 +860,11 @@ impl Threads {
     /// minutes).
     pub fn with_routine_min_interval(self, min: Duration) -> Self {
         self.configure(|i| i.routine_min_interval = min)
+    }
+
+    /// The most subagents one task may start across its tree (default 32).
+    pub fn with_max_spawns(self, max: i64) -> Self {
+        self.configure(|i| i.max_spawns = max)
     }
 
     /// Give the runner its way to the machines. Weak: the access owns this

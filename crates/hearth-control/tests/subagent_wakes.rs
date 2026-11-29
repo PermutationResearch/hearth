@@ -3,7 +3,7 @@
 //! turn; a spawn request that starts one child however often it is issued;
 //! and the recovery scan for a control plane that stopped before the wake.
 
-mod common;
+use crate::common;
 
 use std::process::Command;
 use std::time::Duration;

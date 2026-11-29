@@ -2,7 +2,7 @@
 //! its audit row commit together or not at all. Each case makes the audit
 //! insert for one action fail, makes the change through its public entrypoint, and
 //! checks the change did not happen. Real routes and PostgreSQL.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 
