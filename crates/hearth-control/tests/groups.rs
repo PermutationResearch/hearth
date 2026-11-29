@@ -94,8 +94,7 @@ async fn a_message_addressed_to_a_teammate_hands_it_over() {
     let w = world(
         vec![
             Reply::text("The logs show a timeout in the refund path."),
-            Reply::text("Reviewed: the timeout is the retry loop.")
-                .expecting("a timeout in the refund path"),
+            Reply::text("Reviewed: the timeout is the retry loop."),
         ],
         Duration::from_secs(30),
     )
@@ -132,10 +131,8 @@ async fn a_message_addressed_to_a_teammate_hands_it_over() {
     );
     let r = a["thread"].as_str().unwrap();
     let preamble = w.thread(r).await["preamble"].as_str().unwrap().to_owned();
-    assert!(
-        preamble.contains("This ask came from a person in the thread \"look at the logs\". Its latest answer there: The logs show a timeout"),
-        "{preamble}"
-    );
+    assert!(!preamble.contains("look at the logs"), "{preamble}");
+    assert!(!preamble.contains("The logs show a timeout"), "{preamble}");
     let sent = w
         .events(&t)
         .await

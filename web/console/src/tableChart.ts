@@ -53,10 +53,21 @@ const BYTES: Record<string, number> = {
 const SCALE: Record<string, number> = { k: 1e3, m: 1e6, b: 1e9 };
 
 const NUMBER = String.raw`[+-]?\d[\d,]*(?:\.\d+)?|[+-]?\.\d+`;
+const SCORE = new RegExp(`^(${NUMBER})\\s*/\\s*(${NUMBER})$`);
+const PERCENT = new RegExp(`^(${NUMBER})\\s*%$`);
+const MONEY = new RegExp(`^([+-]?)[$€£]\\s*(${NUMBER})\\s*([kmb])?$`, "i");
+const BYTE_VALUE = new RegExp(`^(${NUMBER})\\s*(b|kb|mb|gb|tb|kib|mib|gib|tib)$`, "i");
+const FACTOR = new RegExp(`^(${NUMBER})\\s*[×x]$`, "i");
+const DURATION_PART = new RegExp(`(${NUMBER})\\s*([a-z]+)`, "gi");
+const COUNT = new RegExp(`^(${NUMBER})\\s*([kmb])?$`, "i");
+const NONZERO_DIGIT = /[1-9]/;
+const WHITESPACE = /\s+/g;
+const DATE = /^\d{4}-\d{2}(-\d{2})?$/;
+const VERSION = /^v?\d+(\.\d+)+$/;
 
 function num(text: string): number {
-  const n = Number(text.replace(/,/g, ""));
-  return n === 0 && /[1-9]/.test(text) ? NaN : n;
+  const n = Number(text.replaceAll(",", ""));
+  return n === 0 && NONZERO_DIGIT.test(text) ? NaN : n;
 }
 
 function scaled(n: number, factor: number): number {
@@ -80,29 +91,29 @@ export function readNumber(cell: string): Num | null {
 function parseNumber(cell: string): Num | null {
   const t = cell
     .trim()
-    .replace(/−/g, "-")
-    .replace(/\s+/g, " ");
+    .replaceAll("−", "-")
+    .replace(WHITESPACE, " ");
   if (!t) return null;
-  let m = new RegExp(`^(${NUMBER})\\s*/\\s*(${NUMBER})$`).exec(t);
+  let m = SCORE.exec(t);
   if (m) return { n: num(m[1]), unit: "score", total: num(m[2]) };
-  m = new RegExp(`^(${NUMBER})\\s*%$`).exec(t);
+  m = PERCENT.exec(t);
   if (m) return { n: num(m[1]), unit: "percent" };
-  m = new RegExp(`^([+-]?)[$€£]\\s*(${NUMBER})\\s*([kmb])?$`, "i").exec(t);
+  m = MONEY.exec(t);
   if (m) return { n: scaled((m[1] === "-" ? -1 : 1) * num(m[2]), m[3] ? SCALE[m[3].toLowerCase()] : 1), unit: "money" };
-  m = new RegExp(`^(${NUMBER})\\s*(b|kb|mb|gb|tb|kib|mib|gib|tib)$`, "i").exec(t);
+  m = BYTE_VALUE.exec(t);
   if (m) return { n: scaled(num(m[1]), BYTES[m[2].toLowerCase()]), unit: "bytes" };
-  m = new RegExp(`^(${NUMBER})\\s*[×x]$`, "i").exec(t);
+  m = FACTOR.exec(t);
   if (m) return { n: num(m[1]), unit: "factor" };
   // Durations, alone or compound: "120 ms", "1.2 s", "7m 48s", "1h 2m". A
   // single letter keeps its case: "5m" is minutes, "1.36M" a million.
-  const parts = [...t.matchAll(new RegExp(`(${NUMBER})\\s*([a-z]+)`, "gi"))];
-  if (parts.length > 0 && parts.map((p) => p[0]).join("").replace(/ /g, "") === t.replace(/ /g, "")) {
+  const parts = [...t.matchAll(DURATION_PART)];
+  if (parts.length > 0 && parts.map((p) => p[0]).join("").replaceAll(" ", "") === t.replaceAll(" ", "")) {
     const units = parts.map((p) => (p[2].length === 1 ? DURATION[p[2]] : DURATION[p[2].toLowerCase()]));
     if (units.every((u) => u !== undefined)) {
       return { n: parts.reduce((sum, p, i) => sum + scaled(num(p[1]), units[i] as number), 0), unit: "duration" };
     }
   }
-  m = new RegExp(`^(${NUMBER})\\s*([kmb])?$`, "i").exec(t);
+  m = COUNT.exec(t);
   if (m) return { n: scaled(num(m[1]), m[2] ? SCALE[m[2].toLowerCase()] : 1), unit: "count" };
   return null;
 }
@@ -154,7 +165,7 @@ function isMeasure(c: Column, rows: number): boolean {
 function isOrdered(label: Column, table: Table): boolean {
   if (ORDERED.test(label.name)) return true;
   const cells = table.rows.map((r) => (r[label.index] ?? "").trim());
-  return cells.every((c) => /^\d{4}-\d{2}(-\d{2})?$/.test(c) || /^v?\d+(\.\d+)+$/.test(c));
+  return cells.every((c) => DATE.test(c) || VERSION.test(c));
 }
 
 /** The chart a table asks for, by the job its numbers do. */

@@ -54,7 +54,7 @@ The operator supplies both absolute paths for the installed environment. The hel
 
 The Rust `CommerceLedger` library reserves atomic integer amounts against person/thread-scoped allowances and records submission, uncertainty, settlement and fulfillment separately. It checks existing machine/thread permissions. Retried purchase identities do not produce another execution permit. Submitted or uncertain exposure remains held until trusted settlement accounting; a parsed merchant receipt alone does not establish chain settlement.
 
-`adapters/payments` provides x402 v2 exact and MPP charge clients over HTTP/MCP. Each purchase requires an authorization callback before credential creation and immediately before paid submission. The callback must be composed with Rust's authenticated durable authority; its plain execution-permit fields are not bearer credentials. Never expose this adapter directly as an unauthenticated signing service.
+`adapters/payments` provides x402 v2 exact and MPP charge clients over HTTP/MCP. The adapter's separate purchase library contains an authorization callback, but that callback is not the gate in the shipped helper path. The broker uses Rust's durable dispatch claim before invoking the helper. Fixture evidence does not establish live settlement qualification. Never expose this adapter directly as an unauthenticated signing service.
 
 The broker owns the fixed helper over private stdin/stdout; the helper has no wallet key. Retail commits verified unique settlement before claiming upstream fulfillment. Configured wholesale expense is separate from the customer transfer; quoted margin is not realized profit.
 

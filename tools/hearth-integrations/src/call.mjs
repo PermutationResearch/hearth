@@ -1,10 +1,12 @@
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 import { approvedArtifact, canonical } from './artifact.mjs';
 import { validateData } from './guardian.mjs';
 import { IntegrationError, cancelled, diagnostic, fail } from './errors.mjs';
 
+const FACTORY_CLI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../bin/hearth-integrations.mjs');
 const CALL_TIMEOUT_MS = 45000;
 const MAX_REPLY_BYTES = 16 * 1024 * 1024;
 
@@ -28,8 +30,7 @@ class ServedToolProcess {
     this.serial = 0;
     this.stderr = '';
     this.closed = false;
-    const cli = fileURLToPath(new URL('../bin/hearth-integrations.mjs', import.meta.url));
-    this.child = spawn(process.execPath, [cli, 'serve', '--artifact', directory], {
+    this.child = spawn(process.execPath, [FACTORY_CLI, 'serve', '--artifact', directory], {
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     this.ended = new Promise(resolve => {

@@ -121,6 +121,10 @@ pub enum Request {
     ResourcePresence {
         name: String,
     },
+    /// Atomically fence a name only if no state or dataset exists.
+    RetireAbsentMachine {
+        name: String,
+    },
     // Operations without fields are empty structs, not unit variants: serde
     // ignores unknown fields on a unit variant even with deny_unknown_fields.
     List {},
@@ -133,6 +137,12 @@ pub enum Request {
     Info {},
     /// What each machine uses now, and this host's build.
     Usage {},
+    /// Phase timings of the last create and start of `name`; read-only.
+    Timings {
+        name: String,
+    },
+    /// The drive cache mode this host requests; read-only.
+    CacheMode {},
 }
 
 /// Parse one request, run it, and render the response. Never panics on bad
@@ -230,6 +240,8 @@ pub fn handle<S: Sys>(host: &Host<S>, req: Request) -> Result<Value> {
             host.restore(&name, &id, &guid, &restore, &before)?,
         )?),
         Request::Checkpoints { name } => Ok(serde_json::to_value(host.checkpoints(&name)?)?),
+        Request::Timings { name } => host.timings(&name),
+        Request::CacheMode {} => Ok(json!({ "block_cache": host.block_cache().as_str() })),
         Request::DropKept {
             name,
             restore,
@@ -242,6 +254,7 @@ pub fn handle<S: Sys>(host: &Host<S>, req: Request) -> Result<Value> {
         )?),
         Request::Show { name } => view(&host.show(&name)?),
         Request::ResourcePresence { name } => Ok(json!(host.machine_resource_present(&name)?)),
+        Request::RetireAbsentMachine { name } => Ok(json!(host.retire_absent_machine(&name)?)),
         Request::List {} => {
             let machines = host.list()?;
             Ok(Value::Array(

@@ -5,6 +5,8 @@ import { api } from "../api";
 import type { Wallets } from "./types";
 import { useWalletRuntime } from "./WalletRuntime";
 import { WalletOverview } from "./WalletOverview";
+
+const HEX_PATTERN = /^0x[0-9a-f]+$/i;
 const hexMessage = (text: string) => `0x${[...new TextEncoder().encode(text)].map(byte => byte.toString(16).padStart(2, "0")).join("")}`;
 
 /** A wallet link proves ownership only. Spending requires a separate authorization. */
@@ -27,7 +29,7 @@ export function WalletConnect({ person, spendingAvailable = false, disabled = fa
     try {
       const accounts = await provider.request({ method: "eth_requestAccounts" });
       const chain = await provider.request({ method: "eth_chainId" });
-      if (!Array.isArray(accounts) || typeof accounts[0] !== "string" || typeof chain !== "string" || !/^0x[0-9a-f]+$/i.test(chain)) throw new Error("Wallet returned an unsupported account or network.");
+      if (!Array.isArray(accounts) || typeof accounts[0] !== "string" || typeof chain !== "string" || !HEX_PATTERN.test(chain)) throw new Error("Wallet returned an unsupported account or network.");
       const chainId = Number.parseInt(chain.slice(2), 16);
       if (!Number.isSafeInteger(chainId) || chainId <= 0) throw new Error("Wallet returned an unsupported chain ID.");
       const challenge = await api.post<{ id: string; message: string; expires_at: number }>("/api/v1/wallets/challenges", { address: accounts[0], chain_id: chainId });

@@ -1,5 +1,7 @@
 # Hearth agent instructions
 
+Start Hearth agent sessions in the Hearth checkout or selected Hearth worktree so project hooks use the right repository. On macOS, run development builds and tests through `scripts/lima-dev.sh` in the `fcnest` VM; do not use the Mac shared build queue as the normal edit loop.
+
 ## Rust review guidance
 
 For Hearth Rust implementation and review, load the Codex `rust-best-practices`

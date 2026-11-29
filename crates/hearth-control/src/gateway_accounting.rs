@@ -481,7 +481,7 @@ impl GatewayAccounting {
             });
         tx.execute("INSERT INTO gateway_finalizations(reservation_id,kind,outcome,charged_micros,usage) VALUES($1,$2,$3,$4,$5)",
             &[&reservation.id,&kind,&outcome,&charge,&payload]).await?;
-        crate::ledger::finish(
+        crate::ledger::finish_with_first_delta(
             &tx,
             reservation.model_call,
             match outcome {
@@ -490,6 +490,7 @@ impl GatewayAccounting {
                 _ => crate::ledger::Outcome::Cancelled,
             },
             usage.as_ref(),
+            None,
             None,
         )
         .await?;

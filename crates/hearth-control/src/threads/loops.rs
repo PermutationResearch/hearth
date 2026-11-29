@@ -18,6 +18,7 @@
 
 use std::time::Duration;
 
+use futures_util::{StreamExt, TryStreamExt, stream};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::watch;
@@ -363,13 +364,14 @@ impl Threads {
             .map(|r| r.get(0))
             .collect();
         drop(client);
-        let mut loops = Vec::new();
-        for id in ids {
+        stream::iter(ids.into_iter().map(|id| async move {
             let mut l = self.loop_json(id).await?;
             l.as_object_mut().unwrap().remove("iterations");
-            loops.push(l);
-        }
-        Ok(loops)
+            Ok(l)
+        }))
+        .buffered(4)
+        .try_collect()
+        .await
     }
 
     /// One loop with its iterations, for those who may view the machine.
@@ -905,36 +907,44 @@ impl Threads {
 
     async fn loop_json(&self, id: Uuid) -> Result<Value> {
         let client = self.inner.pool.get().await?;
-        let row = client
-            .query_one(
+        let row = async {
+            client.query_one(
                 "SELECT l.id, l.workdir, l.prompt, l.exit, l.verify, l.max_iterations, l.token_budget,
                         l.no_progress_after, l.carry_exit_output, l.mode, l.model, l.state, l.reason,
                         extract(epoch FROM l.created_at)::bigint, extract(epoch FROM l.ended_at)::bigint,
                         coalesce(u.display_name, u.email), l.started_by
                    FROM loops l JOIN users u ON u.id = l.started_by WHERE l.id = $1",
                 &[&id],
-            )
-            .await?;
-        let used = tokens_used(&*client, id).await?;
-        let current = client
-            .query_opt(
-                "SELECT id, loop_iteration, state FROM threads
+            ).await.map_err(Error::from)
+        };
+        let current = async {
+            client
+                .query_opt(
+                    "SELECT id, loop_iteration, state FROM threads
                   WHERE loop_id = $1 ORDER BY loop_iteration DESC LIMIT 1",
-                &[&id],
-            )
-            .await?
-            .map(|r| {
-                json!({"thread": r.get::<_, Uuid>(0), "number": r.get::<_, i32>(1),
-                       "state": r.get::<_, String>(2)})
-            });
-        let iterations: Vec<Value> = client
-            .query(
-                "SELECT number, thread_id, outcome, exit_status, output, tokens, digest,
+                    &[&id],
+                )
+                .await
+                .map_err(Error::from)
+        };
+        let iterations = async {
+            client
+                .query(
+                    "SELECT number, thread_id, outcome, exit_status, output, tokens, digest,
                         extract(epoch FROM started_at)::bigint, extract(epoch FROM ended_at)::bigint
                    FROM loop_iterations WHERE loop_id = $1 ORDER BY number",
-                &[&id],
-            )
-            .await?
+                    &[&id],
+                )
+                .await
+                .map_err(Error::from)
+        };
+        let (row, used, current, iterations) =
+            tokio::try_join!(row, tokens_used(&*client, id), current, iterations)?;
+        let current = current.map(|r| {
+            json!({"thread": r.get::<_, Uuid>(0), "number": r.get::<_, i32>(1),
+                       "state": r.get::<_, String>(2)})
+        });
+        let iterations: Vec<Value> = iterations
             .iter()
             .map(|r| {
                 json!({

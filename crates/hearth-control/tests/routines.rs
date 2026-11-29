@@ -517,7 +517,7 @@ async fn missed_times_fire_once_and_a_removed_routine_keeps_its_history() {
 }
 
 #[tokio::test]
-async fn a_firing_cut_off_by_a_restart_is_settled() {
+async fn a_firing_cut_off_by_a_restart_is_uncertain() {
     let w = world(vec![], Duration::from_secs(30)).await;
     let r = created(
         &w,
@@ -543,11 +543,8 @@ async fn a_firing_cut_off_by_a_restart_is_settled() {
     );
     assert_eq!(fire(&w, next(&r) - 60).await, 0);
     let last = show(&w, &r["id"]).await["last"].clone();
-    assert_eq!(last["outcome"], "failed", "{last}");
-    assert_eq!(
-        last["detail"],
-        "the control plane stopped while starting it"
-    );
+    assert_eq!(last["outcome"], "uncertain", "{last}");
+    assert!(last["detail"].as_str().unwrap().contains("reconciliation"));
 }
 
 #[tokio::test]
@@ -590,7 +587,7 @@ async fn a_historical_bare_firing_thread_requires_reconciliation_without_replay(
         .find(|f| f["id"] == firing)
         .unwrap();
     assert_eq!(
-        recovered["outcome"], "failed",
+        recovered["outcome"], "uncertain",
         "a bare thread is not a successfully started firing: {recovered}"
     );
     assert!(

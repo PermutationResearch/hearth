@@ -723,6 +723,15 @@ async fn uncommitted_native_create_absence_cannot_retire_the_reserved_catalog() 
         !f.h.app.control.rpc().host_machines().contains(&host_name),
         "the host has no committed machine record for the uncertain create"
     );
+    assert!(
+        f.h.app
+            .control
+            .reconcile_creating_machines()
+            .await
+            .unwrap()
+            .is_empty(),
+        "native Heartbox reservations remain governed by their own lifecycle"
+    );
     f.h.app.control.rpc().set_partial_resource(&host_name, true);
     f.authorize_delete().await;
     let destroyed = f.h.app.destroy(f.user, "heartbox", f.attempt.id).await;

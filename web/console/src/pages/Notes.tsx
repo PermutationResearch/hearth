@@ -11,6 +11,9 @@ import { useMyNotes, useNoteActions, useTeamNotes } from "../notes/queries";
 import { isTeamAdmin } from "../roles";
 import type { NoteProposal, NotesListing } from "../types";
 
+const NOTE_HASH = /^#note-[0-9]+$/;
+const CONTROL_WHITESPACE = /[\n\r\t]/;
+
 /** Characters one entry may hold (the server's limit too). */
 export const ENTRY_MAX = 300;
 
@@ -104,7 +107,7 @@ function NotesList({
   const { remove } = useNoteActions(team);
   const { hash } = useLocation();
   useEffect(() => {
-    if (listing && /^#note-[0-9]+$/.test(hash)) {
+    if (listing && NOTE_HASH.test(hash)) {
       document.getElementById(hash.slice(1))?.scrollIntoView?.({ block: "center" });
     }
   }, [listing, hash]);
@@ -184,7 +187,7 @@ function NotesList({
 /** What is wrong with one line as typed, cap aside. */
 export function lineProblem(text: string): string | null {
   const t = text.trim();
-  if (/[\n\r\t]/.test(t)) return "Keep a note to one line.";
+  if (CONTROL_WHITESPACE.test(t)) return "Keep a note to one line.";
   const length = [...t].length;
   if (length > ENTRY_MAX) return `At most ${ENTRY_MAX} characters (${length} now).`;
   return null;

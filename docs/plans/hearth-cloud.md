@@ -54,9 +54,11 @@ Two rules hold throughout:
 - **The self-hosted product never depends on the cloud.** "No managed cloud
   dependency on the critical path" (`DESIGN.md`). Everything here is an
   operator mode of the same binary, off by default.
-- **No prices.** Pricing, allowances and margins stay out until costs are
-  measured (`ARCHITECTURE.md`, "Scope and release boundaries"). They are the
-  owner's decision, in a separate business document.
+- **No prices here.** Pricing, allowances and margins stay out of this plan and
+  out of the architecture (`ARCHITECTURE.md`, "Scope and release boundaries").
+  The separate economic model is [hosted economics](hosted-economics.md): list
+  prices and the placement model today, measurements once the gates in it
+  pass. The owner sets the final price points.
 
 ## 1. Organisations on one control plane
 

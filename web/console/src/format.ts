@@ -2,11 +2,17 @@ import type { Machine } from "./types";
 
 export const MAX_NAME_LEN = 40;
 
+const NAME_PATTERN = /^[a-z][a-z0-9-]*$/;
+const WHITESPACE = /\s+/;
+const BASE64_PADDING = /=+$/;
+const INTEGER = /^\d+$/;
+const HEARTH_USER_AGENT = /^hearth\/\S+/;
+
 /** The host's name rule (hearth-host `names::validate`); null when valid. */
 export function nameProblem(name: string): string | null {
   if (name === "") return "Enter a name.";
   if (name.length > MAX_NAME_LEN) return `Use at most ${MAX_NAME_LEN} characters.`;
-  if (!/^[a-z][a-z0-9-]*$/.test(name)) return "Use a-z, 0-9 and '-', starting with a letter.";
+  if (!NAME_PATTERN.test(name)) return "Use a-z, 0-9 and '-', starting with a letter.";
   if (name.endsWith("-")) return "Don't end with '-'.";
   return null;
 }
@@ -142,7 +148,7 @@ export function timestamp(unixSeconds: number): string {
  * Null when the key is not a key line, or when the browser offers no SubtleCrypto
  * (it does only on https or localhost). */
 export async function sshFingerprint(publicKey: string): Promise<string | null> {
-  const blob = publicKey.trim().split(/\s+/)[1];
+  const blob = publicKey.trim().split(WHITESPACE)[1];
   if (!blob || !globalThis.crypto?.subtle) return null;
   let bytes: Uint8Array<ArrayBuffer>;
   try {
@@ -151,7 +157,7 @@ export async function sshFingerprint(publicKey: string): Promise<string | null> 
     return null;
   }
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-  return "SHA256:" + btoa(String.fromCharCode(...digest)).replace(/=+$/, "");
+  return "SHA256:" + btoa(String.fromCharCode(...digest)).replace(BASE64_PADDING, "");
 }
 
 /** The ssh host name `hearth config ssh` sets up for a machine. */
@@ -223,33 +229,33 @@ export function createBody(form: CreateForm): { body?: CreateBody; errors: Parti
 }
 
 export function whole(s: string): number | null {
-  return /^\d+$/.test(s.trim()) ? Number(s.trim()) : null;
+  return INTEGER.test(s.trim()) ? Number(s.trim()) : null;
 }
 
 /** A short name for the client behind a session's User-Agent. */
 export function clientName(ua: string | null): string {
   if (!ua) return "Unknown client";
-  const cli = ua.match(/^hearth\/\S+/);
+  const cli = ua.match(HEARTH_USER_AGENT);
   if (cli) return `Hearth CLI (${cli[0]})`;
-  const browser = /Edg\//.test(ua)
+  const browser = ua.includes("Edg/")
     ? "Edge"
-    : /Firefox\//.test(ua)
+    : ua.includes("Firefox/")
       ? "Firefox"
-      : /Chrome\//.test(ua)
+      : ua.includes("Chrome/")
         ? "Chrome"
-        : /Safari\//.test(ua)
+        : ua.includes("Safari/")
           ? "Safari"
           : null;
   // iOS and Android name other systems in their strings, so they go first.
-  const os = /iPhone|iPad/.test(ua)
+  const os = (ua.includes("iPhone") || ua.includes("iPad"))
     ? "iOS"
-    : /Android/.test(ua)
+    : ua.includes("Android")
       ? "Android"
-      : /Mac OS X|Macintosh/.test(ua)
+      : (ua.includes("Mac OS X") || ua.includes("Macintosh"))
         ? "macOS"
-        : /Windows/.test(ua)
+        : ua.includes("Windows")
           ? "Windows"
-          : /Linux/.test(ua)
+          : ua.includes("Linux")
             ? "Linux"
             : null;
   if (browser) return os ? `${browser} on ${os}` : browser;

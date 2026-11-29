@@ -11,6 +11,8 @@ import type { Member, TeamRole } from "../types";
 import { Field } from "../components/Field";
 import { TableWrap } from "../components/TableWrap";
 
+const EMAIL = /^[^\s@]+@[^\s@]+$/;
+
 const ROLE_HELP: Record<TeamRole, string> = {
   member: "creates machines and uses those shared with them",
   admin: "also manages members and every machine, and reads the audit log",
@@ -136,7 +138,7 @@ function AddMember({ team, mine }: { team: string; mine: TeamRole }) {
   const { add } = useMemberActions(team);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<TeamRole>("member");
-  const emailOk = /^[^\s@]+@[^\s@]+$/.test(email.trim());
+  const emailOk = EMAIL.test(email.trim());
   return (
     <section className="card add-member" aria-labelledby="add-member">
       <h2 id="add-member">Add someone</h2>

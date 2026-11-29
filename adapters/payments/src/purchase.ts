@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 
+const UNSIGNED_INTEGER = /^(0|[1-9][0-9]*)$/;
+
 export interface VendorRequest {
   url: string;
   method: string;
@@ -46,7 +48,7 @@ export function requestDigest(request: VendorRequest): string {
 }
 
 export function atomic(value: string): bigint {
-  if (!/^(0|[1-9][0-9]*)$/.test(value)) throw new Error('amount must be an unsigned atomic integer');
+  if (!UNSIGNED_INTEGER.test(value)) throw new Error('amount must be an unsigned atomic integer');
   return BigInt(value);
 }
 

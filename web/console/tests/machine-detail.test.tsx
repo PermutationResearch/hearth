@@ -50,8 +50,9 @@ const machine = (
 let requests: { method: string; url: string; body?: unknown }[];
 
 /** Serve the routes the detail page reads; record every request. */
-function serve(m: Machine, reprovision: () => Promise<string | undefined> = async () => undefined) {
+function serve(m: Machine, reprovision: () => Promise<string | undefined> = async () => undefined, launchBlocked = false, launchRunning = false, options: { launchFails?: boolean; owners?: { email: string | null; display_name: string | null }[]; deleteFails?: boolean } = {}) {
   requests = [];
+  let runningOnHost = launchRunning;
   let roster = accounts.map((a) => ({ ...a }));
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     const method = init.method ?? "GET";
@@ -60,9 +61,18 @@ function serve(m: Machine, reprovision: () => Promise<string | undefined> = asyn
     if (url === "/api/v1/me") return ok(me);
     if (url === "/api/v1/csrf") return ok({ csrf: "t" });
     if (url === "/api/v1/teams/acme/machines/dev" && method === "GET") return ok(m);
-    if (url === "/api/v1/teams/acme/machines/dev" && method === "DELETE") return new Response(null, { status: 204 });
+    if (url === "/api/v1/teams/acme/machines/dev" && method === "DELETE") return options.deleteFails ? ok({ error: "host unavailable" }, 503) : new Response(null, { status: 204 });
     if (url === "/api/v1/teams/acme/machines") return ok([]);
     if (url === "/api/v1/teams/acme/machines/dev/accounts") return ok(roster);
+    if (url === "/api/v1/teams/acme/machines/dev/owners") return ok(options.owners ?? [{ email: "alice@example.test", display_name: "Alice" }]);
+    if (url === "/api/v1/teams/acme/machines/dev/launch-recovery" && method === "GET") return options.launchFails ? ok({ error: "host unavailable" }, 503) : ok({ incomplete: launchBlocked, running: runningOnHost, reason: launchBlocked && !runningOnHost ? "disk remains mounted" : null });
+    if (url === "/api/v1/teams/acme/machines/dev/launch-recovery" && method === "POST") return ok({ error: "disk remains mounted" }, 409);
+    if (url === "/api/v1/teams/acme/machines/dev/creation-recovery") return ok({ status: "resource_present", host: "h1", host_machine_name: "m-0123456789ab" });
+    if (url === "/api/v1/teams/acme/machines/dev/stop" && method === "POST") {
+      m = { ...m, state: "stopped" };
+      runningOnHost = false;
+      return ok(m);
+    }
     if (url === "/api/v1/teams/acme/machines/dev/accounts/reprovision" && method === "POST") {
       const error = await reprovision();
       if (error) return ok({ error }, 409);
@@ -101,6 +111,71 @@ beforeEach(() => vi.unstubAllGlobals());
 afterEach(cleanup);
 
 describe("machine detail", () => {
+  it("gives a quarantined non-owner an owner contact", async () => {
+    serve(machine("viewer", "stopped"));
+    show("/machines/acme/dev#accounts");
+    expect((await screen.findByRole("link", { name: /alice@example.test/i })).getAttribute("href")).toBe("mailto:alice%40example.test");
+  });
+
+  it("shows launch status errors and permits a fresh check", async () => {
+    const options = { launchFails: true };
+    serve(machine("owner"), async () => undefined, false, false, options);
+    const user = userEvent.setup();
+    show("/machines/acme/dev");
+    expect(await screen.findByText(/cannot check launch recovery/i)).toBeTruthy();
+    options.launchFails = false;
+    await user.click(screen.getByRole("button", { name: /check launch recovery again/i }));
+    await waitFor(() => expect(screen.queryByText(/cannot check launch recovery/i)).toBeNull());
+    expect(requests.filter((r) => r.url.endsWith("/launch-recovery")).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it.each([
+    { owners: [] },
+    { owners: [{ email: null, display_name: "Owner" }] },
+  ])("directs a quarantined viewer to an administrator when no owner can be contacted", async ({ owners }) => {
+    serve(machine("viewer"), async () => undefined, false, false, { owners });
+    show("/machines/acme/dev#accounts");
+    expect(await screen.findByText(/contact a team administrator/i)).toBeTruthy();
+  });
+
+  it("explains how to retry an uncertain delete", async () => {
+    serve(machine("owner"), async () => undefined, false, false, { deleteFails: true });
+    const user = userEvent.setup();
+    show("/machines/acme/dev#manage");
+    await user.click(await screen.findByRole("button", { name: "Delete…" }));
+    await user.type(screen.getByLabelText("Type dev to confirm"), "dev");
+    await user.click(screen.getByRole("button", { name: "Delete machine" }));
+    expect(await screen.findByText(/check the machine and retry deletion/i)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Delete machine" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("lets an owner stop a running host even when the cached state is stopped", async () => {
+    serve(machine("owner", "stopped"), async () => undefined, true, true);
+    const user = userEvent.setup();
+    show("/machines/acme/dev");
+    const section = await screen.findByRole("region", { name: "Launch recovery" });
+    await user.click(within(section).getByRole("button", { name: "Stop machine" }));
+    await within(section).findByRole("button", { name: "Retry launch recovery" });
+    expect(requests.filter((r) => r.method === "POST").map((r) => r.url)).toEqual(["/api/v1/teams/acme/machines/dev/stop"]);
+  });
+
+  it("offers guarded launch recovery and shows the host refusal", async () => {
+    serve(machine("owner", "stopped"), async () => undefined, true);
+    const user = userEvent.setup();
+    show("/machines/acme/dev");
+    expect(await screen.findByText(/disk remains mounted/)).toBeTruthy();
+    await user.click(await screen.findByRole("button", { name: "Retry launch recovery" }));
+    expect((await screen.findByText("disk remains mounted")).getAttribute("role")).toBe("alert");
+    expect(requests.some((r) => r.url.endsWith("/stop") && r.method === "POST")).toBe(false);
+  });
+
+  it("shows actionable partial-creation recovery guidance", async () => {
+    serve(machine("owner", "creating"));
+    show("/machines/acme/dev");
+    expect(await screen.findByText(/cannot inspect its host resources/i)).toBeTruthy();
+    expect(screen.getByText(/h1.*m-0123456789ab/)).toBeTruthy();
+  });
+
   it("allows CPU changes without inventing an unknown disk size", async () => {
     serve({ ...machine("owner"), disk_gib: null });
     const user = userEvent.setup();
@@ -259,6 +334,21 @@ describe("machine detail", () => {
     for (const url of ["/api/v1/teams/acme/machines/dev", "/api/v1/teams/acme/machines/dev/accounts"]) {
       expect(refreshed.some((r) => r.method === "GET" && r.url === url), url).toBe(true);
     }
+  });
+
+  it("guides an owner through stopping and reprovisioning quarantined accounts", async () => {
+    serve(machine("owner", "running"));
+    const user = userEvent.setup();
+    show("/machines/acme/dev#accounts");
+    const section = await screen.findByRole("region", { name: "Accounts" });
+    await within(section).findByText("re-provision required (quarantined)");
+    await user.click(within(section).getByRole("button", { name: "Stop machine" }));
+    await waitFor(() => expect((within(section).getByRole("button", { name: "Re-provision accounts and start" }) as HTMLButtonElement).disabled).toBe(false));
+    await user.click(within(section).getByRole("button", { name: "Re-provision accounts and start" }));
+    await waitFor(() => expect(requests.filter((r) => r.method === "POST").map((r) => r.url)).toEqual([
+      "/api/v1/teams/acme/machines/dev/stop",
+      "/api/v1/teams/acme/machines/dev/accounts/reprovision",
+    ]));
   });
 
   it.each(["editor", "viewer", null] as const)("shows quarantine without a re-provision action to %s", async (role) => {

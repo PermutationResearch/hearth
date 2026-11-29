@@ -33,6 +33,9 @@ import type {
   Worktree,
 } from "../types";
 
+const UNCOMMITTED = /uncommitted/;
+const NON_DIGIT = /[^0-9]/g;
+
 /** A machine's agent: its threads, a form to start one, its routines, loops
  * and worktrees, and how many tasks it has open. */
 export function MachineThreads() {
@@ -252,7 +255,7 @@ function RemoveWorktreeDialog({
   const remove = useRemoveWorktree(team, machine);
   // The server says when uncommitted changes would be lost; then the person
   // confirms that too.
-  const dirty = remove.error instanceof ApiError && remove.error.status === 409 && /uncommitted/.test(remove.error.message);
+  const dirty = remove.error instanceof ApiError && remove.error.status === 409 && UNCOMMITTED.test(remove.error.message);
   function close() {
     remove.reset();
     onClose();
@@ -296,6 +299,7 @@ const OUTCOME: Record<FiringOutcome, string> = {
   skipped_busy: "skipped: its last thread was still working",
   skipped_access: "skipped: no access",
   failed: "did not start",
+  uncertain: "start uncertain: reconciliation required",
 };
 
 /** Scheduled prompts (T-D16): each firing starts a fresh thread as the person
@@ -623,7 +627,7 @@ function RoutineForm({
           <input
             inputMode="numeric"
             value={String(f.token_budget)}
-            onChange={(e) => set("token_budget", Number(e.target.value.replace(/[^0-9]/g, "")))}
+            onChange={(e) => set("token_budget", Number(e.target.value.replace(NON_DIGIT, "")))}
           />
         </Field>
       </div>

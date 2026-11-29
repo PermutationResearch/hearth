@@ -138,6 +138,14 @@ fn default_timeout_secs() -> u64 {
     300
 }
 
+/// A provider that accepts the request and then sends nothing is not
+/// distinguished from a slow one by `timeout_secs`, which bounds the whole
+/// request. These two budgets bound the *gap*: dispatch to the first stream
+/// event, then event to event. A reply that legitimately takes longer than
+/// the request timeout is still cut by that timeout, not here.
+const FIRST_EVENT_TIMEOUT: Duration = Duration::from_secs(60);
+const IDLE_TIMEOUT: Duration = Duration::from_secs(120);
+
 /// Token usage of one call as the provider reported it, plus what Hearth
 /// derives from it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -261,6 +269,10 @@ pub struct Reply {
     /// Anthropic signed thinking). Opaque, never shown to a person; replayed
     /// to the provider for the rest of the run (A23).
     pub reasoning: Vec<hearth_agent_transport::ReasoningItem>,
+    /// Time from dispatch to the first streamed text delta, when text ever
+    /// streamed. A reply that produced only tool calls or ended early has
+    /// none. Recorded so a team can separate prefill from decode.
+    pub first_delta_ms: Option<u64>,
 }
 
 pub struct Model {
@@ -615,6 +627,10 @@ impl Model {
         if let Some(first) = first_delta {
             span.record("hearth.gen_ai.first_delta_ms", first.as_millis() as u64);
         }
+        let result = result.map(|mut reply| {
+            reply.first_delta_ms = first_delta.map(|first| first.as_millis() as u64);
+            reply
+        });
         match &result {
             Ok(reply) => record_reply(&span, reply),
             Err(error) => {
@@ -659,14 +675,40 @@ impl Model {
         let mut client = self.client.clone();
         let call = client.call(attempt);
         tokio::pin!(call);
+        let first_budget = FIRST_EVENT_TIMEOUT;
+        let idle_budget = IDLE_TIMEOUT;
         let mut deltas_open = true;
+        let mut first_event = true;
+        let mut delivered = false;
         let result = loop {
+            if !deltas_open {
+                break (&mut call).await;
+            }
+            let budget = if first_event { first_budget } else { idle_budget };
+            let deadline = tokio::time::sleep(budget);
+            tokio::pin!(deadline);
             tokio::select! {
                 result = &mut call => break result,
-                event = stream.recv(), if deltas_open => match event {
-                    Some(event) => deliver(&event, on_delta),
+                event = stream.recv() => match event {
+                    Some(event) => {
+                        first_event = false;
+                        delivered |= deliver(&event, on_delta);
+                    }
                     None => deltas_open = false,
                 },
+                () = &mut deadline, if !budget.is_zero() => {
+                    return Err(ModelError {
+                        message: format!(
+                            "the provider sent no {} within {}s; the request may have been accepted, so it was not retried",
+                            if first_event { "first event" } else if delivered { "further output" } else { "stream activity" },
+                            budget.as_secs()
+                        ),
+                        retryable: false,
+                        server_delay: None,
+                        boundary: hearth_agent_transport::BoundaryOutcome::Ambiguous,
+                        usage: None,
+                    });
+                }
             }
         };
         // The call's sink is gone with it; whatever it buffered still counts.
@@ -683,6 +725,7 @@ impl Model {
             truncated: response.output_truncated,
             stop: response.output_stop,
             reasoning: response.reasoning,
+            first_delta_ms: None,
         })
     }
 
@@ -818,13 +861,15 @@ fn record_reply(span: &tracing::Span, reply: &Reply) {
     crate::otel::record_strings(span, "gen_ai.response.finish_reasons", &[ending]);
 }
 
-fn deliver(event: &hearth_agent_core::AgentEvent, on_delta: &mut (dyn FnMut(&str) + Send)) {
+fn deliver(event: &hearth_agent_core::AgentEvent, on_delta: &mut (dyn FnMut(&str) + Send)) -> bool {
     if event.kind == AgentEventKind::AssistantDelta
         && let Ok(delta) = event.decode_payload::<serde_json::Value>()
         && let Some(text) = delta["content"].as_str()
     {
         on_delta(text);
+        return true;
     }
+    false
 }
 
 /// Every configured model, by name.

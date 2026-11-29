@@ -987,6 +987,23 @@ pub fn builtin() -> Vec<Spec> {
     specs
 }
 
+/// Published default approval metadata for every built-in and optional tool.
+/// Embedder-provided extra tools have their own specifications and are not
+/// part of Hearth's built-in inventory.
+pub fn published_approvals() -> Vec<Spec> {
+    let mut specs = builtin();
+    specs.extend([
+        skill_spec(),
+        html_render_spec(),
+        integration_spec(),
+        expose_port::spec(),
+    ]);
+    specs.extend(desktop::specs());
+    specs.extend(goal_specs(true));
+    specs.sort_by_key(|spec| spec.name);
+    specs
+}
+
 pub fn definitions(specs: &[Spec]) -> Vec<ToolDefinition> {
     specs
         .iter()

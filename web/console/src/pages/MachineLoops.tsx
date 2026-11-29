@@ -11,6 +11,8 @@ import { can } from "../roles";
 import { THREAD_STATE } from "../threads";
 import type { Loop, LoopIteration, Machine, ThreadMode } from "../types";
 
+const NON_DIGIT = /[^0-9]/g;
+
 /** A machine's loops (docs/plans/loops.md, phase 2): one prompt, a fresh
  * thread each time, until a command on the machine passes. Each loop shows
  * its iterations, the check's result after each, tokens and the budget left. */
@@ -231,7 +233,7 @@ const START: Fields = {
   workdir: "~",
 };
 
-const whole = (text: string) => Number(text.replace(/[^0-9]/g, ""));
+const whole = (text: string) => Number(text.replace(NON_DIGIT, ""));
 const within = (n: number, low: number, high: number) => Number.isInteger(n) && n >= low && n <= high;
 
 function NewLoopForm({ team, machine, onDone }: { team: string; machine: string; onDone: () => void }) {

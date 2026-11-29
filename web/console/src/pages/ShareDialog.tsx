@@ -7,6 +7,8 @@ import { MACHINE_ROLES } from "../roles";
 import type { Machine, MachineRole } from "../types";
 import { Field } from "../components/Field";
 
+const EMAIL = /^[^\s@]+@[^\s@]+$/;
+
 const ROLE_HELP: Record<MachineRole, string> = {
   viewer: "sees it",
   editor: "also starts, stops and connects",
@@ -26,7 +28,7 @@ function ShareBody({ team, m, onClose }: { team: string; m: Machine; onClose: ()
   const { put, revoke } = useGrantActions(team, m.name);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<MachineRole>("editor");
-  const emailOk = /^[^\s@]+@[^\s@]+$/.test(email.trim());
+  const emailOk = EMAIL.test(email.trim());
 
   return (
     <>

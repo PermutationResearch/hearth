@@ -416,6 +416,41 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("../migrations/0078_machine_previews.sql"),
     },
     Migration {
+        version: 79,
+        name: "queue_uncertainty",
+        sql: include_str!("../migrations/0079_queue_uncertainty.sql"),
+    },
+    Migration {
+        version: 80,
+        name: "job_reconciliations",
+        sql: include_str!("../migrations/0080_job_reconciliations.sql"),
+    },
+    Migration {
+        version: 81,
+        name: "reconcile_more_jobs",
+        sql: include_str!("../migrations/0081_reconcile_more_jobs.sql"),
+    },
+    Migration {
+        version: 82,
+        name: "compaction_authorizations",
+        sql: include_str!("../migrations/0082_compaction_authorizations.sql"),
+    },
+    Migration {
+        version: 83,
+        name: "thread_triage",
+        sql: include_str!("../migrations/0083_thread_triage.sql"),
+    },
+    Migration {
+        version: 84,
+        name: "github_issue_trigger",
+        sql: include_str!("../migrations/0084_github_issue_trigger.sql"),
+    },
+    Migration {
+        version: 85,
+        name: "model_first_delta",
+        sql: include_str!("../migrations/0085_model_first_delta.sql"),
+    },
+    Migration {
         version: 86,
         name: "comparison_accounting",
         sql: include_str!("../migrations/0086_comparison_accounting.sql"),

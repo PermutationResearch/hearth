@@ -1,6 +1,8 @@
 import { FileText } from "lucide-react";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 
+const TRAILING_SLASHES = /\/+$/;
+
 const SHOWN = 30;
 
 /** Mentions one of the thread's changed files (the latest authorized changes
@@ -77,7 +79,7 @@ export function FilePicker({ files, disabled, onPick, onClose }: {
           {shown.length ? (
             <ul>
               {shown.map((path) => {
-                const trimmed = path.replace(/\/+$/, "");
+                const trimmed = path.replace(TRAILING_SLASHES, "");
                 const cut = trimmed.lastIndexOf("/");
                 return (
                   <li key={path}>

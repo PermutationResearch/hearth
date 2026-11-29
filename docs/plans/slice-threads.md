@@ -1,3 +1,9 @@
+> **2026-11-04 decision:** The original instruction to leave out Code Mode is
+> reversed for the opt-in sans-I/O protocol core only. Runtime, per-call journal,
+> approvals, gateway/egress/budget enforcement and aggregate output limits are
+> future integration work; this protocol does not implement them. See
+> `crates/agent/PROVENANCE.md` for source and evidence details.
+
 # Threads: the built-in agent — plan
 
 Status: **approved 2026-10-17 (T-D1 to T-D5 as written; the revised T-D4, T-D11 and T-D12 with the start of piece 3). T-D13 added in piece 3 from your notes on thin agent definitions. Pieces 0–7 done (piece 7, changes and worktrees, added at your request), and the live run passed with Claude Sonnet 5.5 via OpenRouter (below). T-D15, prompt caching on OpenAI-compatible routes, done after the live run. Piece 8, routines (T-D16), done from your note on persistent teammates. Piece 9, pictures in replies (T-D17: incremental SVG and Pele diagrams), done at your request.**

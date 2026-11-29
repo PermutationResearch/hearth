@@ -183,7 +183,7 @@ pub(super) async fn find(
     }
     // A separate statement after acquiring the lock sees events committed by
     // the previous holder, rather than the snapshot from before the wait.
-    client.query_opt("SELECT p.*, e.payment_state,e.fulfillment_state FROM commerce_purchases p
+    client.query_opt("SELECT p.id,p.allowance_id,p.person_id,p.thread_id,p.quote,e.payment_state,e.fulfillment_state FROM commerce_purchases p
         JOIN LATERAL (SELECT payment_state,fulfillment_state FROM commerce_events WHERE purchase_id=p.id ORDER BY id DESC LIMIT 1) e ON true
         WHERE p.id=$1 AND p.person_id=$2", &[&id,&person]).await?.map(decode).transpose()
 }
@@ -311,7 +311,7 @@ impl CommerceLedger {
         let tx = client.transaction().await?;
         let row = tx
             .query_opt(
-                "SELECT * FROM commerce_allowances WHERE id=$1 AND person_id=$2 FOR UPDATE",
+                "SELECT limit_units,protocol,network,asset,recipient,expires_at,revoked_at FROM commerce_allowances WHERE id=$1 AND person_id=$2 FOR UPDATE",
                 &[&allowance, &person],
             )
             .await?
@@ -475,7 +475,7 @@ impl CommerceLedger {
         let tx = client.transaction().await?;
         let row = tx
             .query_one(
-                "SELECT * FROM commerce_allowances WHERE id=$1 FOR UPDATE",
+                "SELECT protocol,network,asset,recipient,expires_at,revoked_at FROM commerce_allowances WHERE id=$1 FOR UPDATE",
                 &[&purchase.allowance_id],
             )
             .await?;

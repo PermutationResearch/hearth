@@ -12,6 +12,7 @@ license.workspace = true
 disallowed_methods = "allow"
 
 [features]
+enterprise-mcp = []
 synthetic-provider = ["hearth-provider-registry/synthetic"]
 
 [dependencies]

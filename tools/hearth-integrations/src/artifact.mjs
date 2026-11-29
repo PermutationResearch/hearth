@@ -12,6 +12,7 @@ export function canonical(value) {
   return JSON.stringify(value);
 }
 export const json = value => `${canonical(value)}\n`;
+const FACTORY_CLI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../bin/hearth-integrations.mjs');
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const FILES = ['README.md', 'input.schema.json', 'manifest.json', 'mcp.json', 'output.schema.json', 'plan.json', 'provenance.json', 'src/operation.ts'];
 function checkProvenance(provenance, plan) {
@@ -129,5 +130,5 @@ export async function runArtifact(directory, input, options = {}) {
   return executePlan(artifact.plan, input, options);
 }
 export function clientConfig(directory, id) {
-  return { mcpServers: { [id]: { command: process.execPath, args: [fileURLToPath(new URL('../bin/hearth-integrations.mjs', import.meta.url)), 'serve', '--artifact', path.resolve(directory)] } } };
+  return { mcpServers: { [id]: { command: process.execPath, args: [FACTORY_CLI, 'serve', '--artifact', path.resolve(directory)] } } };
 }

@@ -128,12 +128,13 @@ description and parameters.
   cases: candidate passes minus baseline passes greater than the floor. With
   20 or more cases, an exact McNemar test on the per-case results also needs
   p < 0.05.
-- **Two modes.**
+- **Three modes.**
   - **`improve`** applies to prompt and skill changes: it must beat the floor.
   - **`hold`** applies to notes: it may not fall below the baseline by more
     than the floor. A note is about people and projects, so a suite cannot
     show it helps, only that it breaks nothing. A person's acceptance stays
     its main gate.
+  - **`trim`** requires the same no-regression threshold, a minimum number of held-out cases, and a smaller tool block. It does not establish an improvement in quality.
 - **The verdict is a record** (`eval_runs`): pass or fail, per-case reason
   codes, and digests binding it to:
   - the suite version and case set;
@@ -267,6 +268,7 @@ could not work as written.
   - no `must_pass` case fails in any candidate repeat;
   - the floor is |baseline − replica|;
   - **`hold`:** candidate ≥ baseline − floor;
+  - **`trim`:** the hold threshold, minimum held-out count and a smaller tool block;
   - **`improve`:** candidate − baseline > floor and, with 20 or more
     held-out cases, an exact McNemar test on the per-case majority results
     below 0.05.

@@ -155,6 +155,8 @@ impl<R: HostRpc> Control<R> {
 
     /// The team's templates and the hosts each is ready on (its members).
     pub async fn list_templates(&self, who: &Principal, team_slug: &str) -> Result<Vec<Value>> {
+        use futures_util::{StreamExt, TryStreamExt, stream};
+
         let team = self.visible_team(who, team_slug).await?;
         self.require(
             who,
@@ -175,11 +177,14 @@ impl<R: HostRpc> Control<R> {
             .iter()
             .map(|r| r.get(0))
             .collect();
-        let mut templates = Vec::new();
-        for name in names {
-            templates.push(template_json(&*client, &team, &name).await?);
-        }
-        Ok(templates)
+        stream::iter(names.into_iter().map(|name| {
+            let client = &*client;
+            let team = &team;
+            async move { template_json(client, team, &name).await }
+        }))
+        .buffered(4)
+        .try_collect()
+        .await
     }
 
     /// Where `team`'s template `name` is ready, for a machine create in that

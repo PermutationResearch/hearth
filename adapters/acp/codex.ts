@@ -7,6 +7,8 @@ import { NativeProcess } from "./native-process.ts";
 import type { NativeMessage } from "./native-process.ts";
 import type { StopReason } from "@agentclientprotocol/sdk";
 
+const TRAILING_SLASH = /\/$/;
+
 const started = z.object({ thread: z.object({ id: z.string() }) });
 const turnStarted = z.object({ turn: z.object({ id: z.string() }) });
 const scoped = z.object({ threadId: z.string(), turnId: z.string() }).passthrough();
@@ -39,7 +41,7 @@ export class CodexBackend implements Backend {
     const executable = fileURLToPath(new URL("./node_modules/@openai/codex/bin/codex.js", import.meta.url));
     const config = [
       'model_provider="hearth"', `model=${JSON.stringify(launch.model)}`,
-      `model_providers.hearth={name="Hearth",base_url=${JSON.stringify(`${launch.gateway.url.replace(/\/$/, "")}/v1`)},wire_api="responses",env_key="HEARTH_GATEWAY_GRANT",requires_openai_auth=false}`,
+      `model_providers.hearth={name="Hearth",base_url=${JSON.stringify(`${launch.gateway.url.replace(TRAILING_SLASH, "")}/v1`)},wire_api="responses",env_key="HEARTH_GATEWAY_GRANT",requires_openai_auth=false}`,
       'analytics.enabled=false', 'features.multi_agent=false', 'features.shell_snapshot=false',
     ].flatMap((value) => ["-c", value]);
     this.process = new NativeProcess(process.execPath, [executable, ...config, "app-server", "--stdio"], launch.workspace,

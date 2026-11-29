@@ -12,7 +12,8 @@
 # Each hook was enabled only after it passed on every tracked and untracked
 # file of the tree (2026-10-20); see docs/verification/proof-tooling-2026-10-20/.
 # Hook revisions match Company OS's, so pre-commit reuses its cached
-# environments.
+# environments. These caches are shared with Company OS; cleaning or updating
+# them affects both repositories.
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
@@ -42,6 +43,24 @@ repos:
 
   - repo: local
     hooks:
+      - id: nul-byte-guard
+        name: no NUL bytes in changed text files
+        entry: python3 scripts/check_nul_bytes.py
+        language: system
+        types: [text]
+        exclude: ^docs/
+      - id: console-ts-safety
+        name: Console TypeScript safety
+        entry: node scripts/console-ts-safety.mjs
+        language: system
+        files: ^web/console/(.*\.tsx?$|(.*/)?tsconfig(\.[^/]+)?\.json$)
+      - id: async-await-advisory
+        name: sequential await candidates (advisory)
+        entry: node scripts/async-await-advisory.mjs
+        language: system
+        files: \.(rs|ts|tsx)$
+        exclude: ^docs/
+        verbose: true
       - id: gitleaks
         name: gitleaks (staged diff)
         entry: gitleaks git --pre-commit --staged --redact --no-banner
@@ -64,6 +83,12 @@ repos:
         entry: python3 scripts/migration_number_guard.py
         language: system
         files: ^crates/hearth-control/(migrations/.*\.sql|src/db\.rs)$
+        pass_filenames: false
+      - id: subagent-limit-check
+        name: the spawn_agent description states the limits the runner enforces
+        entry: python3 scripts/subagent_limit_check.py
+        language: system
+        files: ^crates/hearth-control/src/(tools\.rs|threads/agents\.rs)$
         pass_filenames: false
       # Before a push, .githooks/pre-push runs the same guard over every pushed
       # commit. It is a plain git hook, not a pre-commit stage: pre-commit's

@@ -1,5 +1,7 @@
 import type { RuleDecision } from "./types";
 
+const JSON_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/;
+
 export type KnowledgeKind = "note" | "skill" | "rule";
 export type KnowledgeDraft = { kind: "note"; text: string }
   | { kind: "skill"; name: string; description: string; body: string }
@@ -25,7 +27,7 @@ ${JSON.stringify(intent)}`;
 /** Generated text is data, never code. Existing save forms enforce limits. */
 export function readKnowledgeDraft(kind: KnowledgeKind, text: string): KnowledgeDraft | null {
   try {
-    const fenced = text.trim().match(/^```(?:json)?\s*([\s\S]*?)\s*```$/);
+    const fenced = text.trim().match(JSON_FENCE);
     const value: unknown = JSON.parse(fenced ? fenced[1] : text);
     if (!value || typeof value !== "object" || Array.isArray(value)) return null;
     const v = value as Record<string, unknown>;

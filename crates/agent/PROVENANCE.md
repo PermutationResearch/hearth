@@ -37,7 +37,7 @@ Twelve files derive from [nanocodex](https://github.com/gakonst/nanocodex) at co
 - **Names.** Package and crate names `hsm-agent-*` / `hsm_agent_*` became `hearth-agent-*` / `hearth_agent_*`; path dependencies point at the new directories. No other identifiers, wire strings or schema names were changed.
 - **TLS.** `provider-http` uses the workspace's `reqwest` 0.13 (rustls without a bundled provider) instead of `reqwest` 0.12 with its default TLS, and `ReqwestTransport::new` installs rustls's `ring` provider if none is installed. The test servers use the workspace's `axum` 0.8 instead of 0.7.
 - **Left out:**
-  - `tools`: the `code-mode` protocol (`code_mode.rs`) and the `web-search` wire (`web_search_wire.rs`), with their features;
+  - `tools`: the `code-mode` protocol (`code_mode.rs`) and the `web-search` wire (`web_search_wire.rs`), with their features (at the original lift; Code Mode adoption is recorded below);
   - `provider-http`: the browser Fetch and WASI transports (`js_fetch.rs`, `wasi_http.rs`), their wasm dependencies and features, the WASI probe example and its live test script;
   - `transport`: the `observation_projection_experiment` example.
 - **Not lifted at all:** `hsm-agent-cli` (its ACP server is agent-side and carries Company OS scopes and handoff), `hsm-agent-adapters`, `-bindings`, `-web`, and `company-os-run-capability`.
@@ -59,3 +59,16 @@ Fixes found later should be made here; nothing syncs these copies with Company O
 - `transport/src/{attempt,executor,replay,lib}.rs`, `provider-http/src/{generic,openai}.rs`: `ChatResponse::output_stop` (`OutputStop::Interrupted(reason)` or `Filtered`), carried through replays. The OpenAI-compatible codec maps `finish_reason` `insufficient_system_resource` and `aborted` (as DeepSeek documents them) to an interrupted reply and `content_filter` to a filtered one, buffered and streamed. The executor fails the turn on an interrupted reply, using nothing it returned; it marks a filtered answer (`FILTERED_RESPONSE_MARKER`) and never admits a filtered reply's tool calls (`filtered_call`), as it already does for the token limit. Before this, all three passed as complete replies (Hearth finding from the DeepInfer review, 2026-10-20).
 - `provider-http/src/generic.rs`: an empty completed reply that the content filter withheld, or that hit the output-token limit before any content, is refused as permanent (`ProviderRejected { permanent: true }`), since asking again would pay for the same result; an empty reply with no stop reason, or one the provider interrupted, stays retryable (`empty_reply_is_final`). Hearth's turn loop now retries what the transport's retry policy allows (Hearth real-model journey, 2026-10-20).
 - `provider-http/src/{lib,fuzzing,generic,openai,anthropic,responses}.rs`, `Cargo.toml`: a hidden `fuzzing` module and per-codec `fuzz_codec` constructors, compiled only under `--cfg fuzzing` (cargo-fuzz; declared in `unexpected_cfgs`), for the fuzz targets in the repository's `fuzz/`; `SseDecoder` and its frame are `pub(crate)`; SSE chunking properties (proptest) in `generic.rs` tests (Hearth properties-and-fuzz, 2026-10-20).
+
+## Code Mode protocol adoption (2026-11-04)
+
+The earlier decision to omit Code Mode is reversed for its sans-I/O protocol core only.
+The source is adapted from Company OS `crates/hsm-agent-tools/src/code_mode.rs`
+and retains its nanocodex provenance. The `code-mode` feature is opt-in and
+included in `full`; no JavaScript host, sandbox, tool execution, journal, gateway,
+egress or budget integration is provided by this change. Nested call admission
+returns a distinct action for allow versus prompt/deny, and the v3 result wire
+adds policy, projection and reconciliation evidence beyond Company OS v2. The
+future executor must journal each call, enforce approvals and drafts-only policy,
+route allowed effects through Hearth's applicable gateway and egress/budget
+controls, enforce an aggregate output cap, and stop on unresolved effects.

@@ -48,6 +48,11 @@ instance admins). `GET /api/v1/billing?month=YYYY-MM` returns every team's
   Amounts are exact integer micros, rounded once per line. Without prices,
   quantities are reported at zero amounts.
 
+A hosted price card, and the rate set that expresses it here, is in
+[hosted economics](../plans/hosted-economics.md). Note its idle-machine hole:
+vCPU-hours accrue only while a machine runs, so a machine that idles for a
+month pays disk and costs more than disk.
+
 ## Not built
 
 - Invoices, payment, tax, and credits or discounts.

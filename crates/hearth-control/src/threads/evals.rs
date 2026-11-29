@@ -5,7 +5,7 @@
 //! A person runs evals through the API: the local admin may not view
 //! threads. A run is a row advanced on a tick ([`Threads::advance_evals`]) by
 //! the control plane holding its lease; each result is stored as it lands,
-//! so a restarted control plane carries on from what is recorded.
+//! interrupted runs remain uncertain for reconciliation.
 
 use std::collections::hash_map::Entry;
 
@@ -440,6 +440,7 @@ fn load_request(messages: &[ChatMessage], name: &str, body: Option<&str>) -> Vec
         truncated: false,
         stop: None,
         reasoning: Vec::new(),
+        first_delta_ms: None,
     };
     after_load(
         messages,
@@ -1288,13 +1289,17 @@ impl Threads {
         })
     }
 
-    /// Advance one run this control plane may hold: a queued one, its own,
-    /// or one whose holder let its lease lapse. It records at most
+    /// Advance a queued run or this control plane's live run. Expired runs
+    /// remain uncertain and are not reclaimed. It records at most
     /// [`CALLS_PER_TICK`] results and settles the run once all are in.
     /// Returns how many results it recorded; 0 when nothing was due.
     pub async fn advance_evals<R: HostRpc>(&self, control: &Control<R>) -> Result<usize> {
         let owner = self.inner.instance.clone();
         let client = self.inner.pool.get().await?;
+        client.execute(
+            "UPDATE eval_runs SET state = 'uncertain', reason = 'run lease expired; model outcome is uncertain and requires reconciliation', finished_at = clock_timestamp(), lease_owner = NULL, lease_expires_at = NULL WHERE state = 'running' AND (lease_expires_at IS NULL OR lease_expires_at < clock_timestamp())",
+            &[],
+        ).await?;
         let claimed: Option<Uuid> = client
             .query_opt(
                 "UPDATE eval_runs SET state = 'running', lease_owner = $1,
@@ -1302,7 +1307,7 @@ impl Threads {
                   WHERE id = (SELECT id FROM eval_runs
                                WHERE state = 'queued'
                                   OR (state = 'running'
-                                      AND (lease_owner = $1 OR lease_expires_at < clock_timestamp()))
+                                      AND lease_owner = $1 AND lease_expires_at >= clock_timestamp())
                                ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED)
                   RETURNING id",
                 &[&owner, &LEASE_SECS],
@@ -1375,35 +1380,45 @@ impl Threads {
                         Some(hearth_agent_transport::OutputStop::Interrupted(_))
                     ) =>
                 {
-                    ledger::finish(
+                    ledger::finish_with_first_delta(
                         &*client,
                         call,
                         ledger::Outcome::Ok,
                         Some(&reply.usage),
                         None,
+                        reply.first_delta_ms,
                     )
                     .await?;
                     return Ok(Some((Some(reply), call)));
                 }
                 Ok(reply) => {
-                    ledger::finish(
+                    ledger::finish_with_first_delta(
                         &*client,
                         call,
                         ledger::Outcome::Error,
                         Some(&reply.usage),
                         Some("the provider interrupted the call"),
+                        reply.first_delta_ms,
                     )
                     .await?;
                 }
                 Err(error) => {
-                    ledger::finish(
+                    ledger::finish_with_first_delta(
                         &*client,
                         call,
                         ledger::Outcome::Error,
                         error.usage.as_deref(),
                         Some(&error.message),
+                        None,
                     )
                     .await?;
+                    if error.boundary == hearth_agent_transport::BoundaryOutcome::Ambiguous {
+                        client.execute(
+                            "UPDATE eval_runs SET state = 'uncertain', reason = 'model outcome is uncertain and requires reconciliation', finished_at = clock_timestamp(), lease_owner = NULL, lease_expires_at = NULL WHERE id = $1 AND state = 'running' AND lease_owner = $2",
+                            &[&run.id, &owner],
+                        ).await?;
+                        return Ok(None);
+                    }
                     if self.inner.models.evaluation_grants_required() && !error.retryable {
                         return Ok(Some((None, call)));
                     }
@@ -1421,7 +1436,7 @@ impl Threads {
         let held = client
             .execute(
                 "UPDATE eval_runs SET lease_expires_at = clock_timestamp() + make_interval(secs => $3)
-                  WHERE id = $1 AND lease_owner = $2 AND state = 'running'",
+                  WHERE id = $1 AND lease_owner = $2 AND state = 'running' AND lease_expires_at >= clock_timestamp()",
                 &[&run, &owner, &secs],
             )
             .await?;
@@ -1614,13 +1629,17 @@ impl Threads {
             // A reason can carry a name the model chose, of any length.
             let reason = reason.map(|r| stored_reason(&r));
             let client = self.inner.pool.get().await?;
-            client
+            let inserted = client
                 .execute(
-                    "INSERT INTO eval_results (run_id, case_id, arm, repeat, pass, reason, model_call)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING",
-                    &[&run.id, &case.id, &arm.as_str(), &(*repeat as i32), &pass, &reason, &call],
+                    "WITH held AS (SELECT id FROM eval_runs WHERE id = $1 AND state = 'running' AND lease_owner = $8 AND lease_expires_at >= clock_timestamp() FOR UPDATE)
+                     INSERT INTO eval_results (run_id, case_id, arm, repeat, pass, reason, model_call)
+                     SELECT $1, $2, $3, $4, $5, $6, $7 FROM held ON CONFLICT DO NOTHING",
+                    &[&run.id, &case.id, &arm.as_str(), &(*repeat as i32), &pass, &reason, &call, &owner],
                 )
                 .await?;
+            if inserted == 0 {
+                return Ok(made);
+            }
             made += 1;
             drop(client);
             if !self.hold_eval_run(run.id, owner, LEASE_SECS).await? {

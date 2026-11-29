@@ -1,8 +1,10 @@
 import type { Purchase } from "./types";
 
+const HASH_PATTERN = /^0x[0-9a-f]{64}$/i;
+
 /** A public on-chain reference, never an authorization signature or wallet command. */
 export interface KnownTransfer { transaction_hash: string }
-const validHash = (hash: unknown): hash is string => typeof hash === "string" && /^0x[0-9a-f]{64}$/i.test(hash);
+const validHash = (hash: unknown): hash is string => typeof hash === "string" && HASH_PATTERN.test(hash);
 const key = (person: string, thread: string, purchase: string) => `hearth.mpp-transfer.v1:${JSON.stringify([person, thread, purchase])}`;
 
 /** Refuse a new broadcasting action if its public result cannot survive a reload. */

@@ -14,3 +14,7 @@
 ._*
 
 .omp/
+
+# Python interpreter caches.
+__pycache__/
+*.pyc

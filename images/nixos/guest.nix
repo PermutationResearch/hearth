@@ -135,10 +135,21 @@
   users.users.root.hashedPassword = "!";
   security.sudo.enable = false;
 
-  # A development machine: the agent's worktrees and its changes snapshots
-  # need git (docs/plans/slice-threads.md T-D7, T-D14).
-  # Fleet artifact receipts and Git quarantine validation require Python.
-  environment.systemPackages = [ pkgs.git pkgs.bash pkgs.coreutils pkgs.util-linux pkgs.python3 ];
+  # Provide a Rust and TypeScript development baseline on the non-login PATH.
+  # Guest egress remains disabled; dependencies must already be available locally.
+  environment.systemPackages = with pkgs; [
+    git
+    bash
+    coreutils
+    util-linux
+    python3
+    rustc
+    cargo
+    rust-analyzer
+    nodejs
+    typescript
+    typescript-language-server
+  ];
 
   nix.settings.experimental-features = [
     "nix-command"

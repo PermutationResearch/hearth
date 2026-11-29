@@ -6,12 +6,14 @@ import { Dialog } from "./Dialog";
 import { ErrorNote } from "./ErrorNote";
 import { Field } from "./Field";
 
+const TEAM_NAME = /^[a-z](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
+
 export function CreateTeam({ open, close }: { open: boolean; close: () => void }) {
   const client = useQueryClient();
   const me = useMe();
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
-  const valid = !!name.trim() && /^[a-z](?:[a-z0-9-]{0,38}[a-z0-9])?$/.test(slug);
+  const valid = !!name.trim() && TEAM_NAME.test(slug);
   const create = useMutation({ mutationFn: (body: { name: string; slug: string }) => api.post("/api/v1/teams", body),
     onSuccess: async () => { await client.invalidateQueries({ queryKey: keys.me }); setName(""); setSlug(""); close(); } });
   return <Dialog open={open && !!me.data?.user.instance_admin} onClose={close} title="Create a team"><form noValidate onSubmit={event => { event.preventDefault(); if (valid && !create.isPending) create.mutate({ name: name.trim(), slug }); }}>

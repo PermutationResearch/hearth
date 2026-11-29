@@ -4,6 +4,8 @@
 import { heldRule } from "./rules";
 import type { ChangesSnapshot, HeldRule, ThreadEvent, ThreadState } from "./types";
 
+const COMMAND_INPUT = /^\s*!([\s\S]*)$/;
+
 export type CallStatus =
   | "queued"
   | "pending"
@@ -160,7 +162,7 @@ export type CommandState = "asked" | "running" | "ended" | "cancelled" | "uncert
 
 /** A composer text that asks to run a command: `!` and the command. */
 export function commandOf(text: string): string | null {
-  const m = /^\s*!([\s\S]*)$/.exec(text);
+  const m = COMMAND_INPUT.exec(text);
   return m && m[1].trim() ? m[1].trim() : null;
 }
 

@@ -88,9 +88,9 @@ impl GatewayAccounting {
             .ok_or_else(|| Error::Denied("gateway session does not exist".into()))?
             .get(0);
         lock_threads(client, thread).await?;
-        let s=client.query_one("SELECT *,state='active' AND expires_at>clock_timestamp() AS live FROM provider_runtime_sessions WHERE id=$1 FOR UPDATE",&[&session]).await?;
+        let s=client.query_one("SELECT owner,expires_at,team_id,machine_id,person_id,provider,model_route,workspace,login,uid,binding_snapshot,binding_digest,run_id,run_seq,epoch,state='active' AND expires_at>clock_timestamp() AS live FROM provider_runtime_sessions WHERE id=$1 FOR UPDATE",&[&session]).await?;
         let run_owner: String = s.get("owner");
-        let t=client.query_opt("SELECT t.*,u.unix_name,u.unix_uid,m.team_id AS machine_team,m.state AS machine_state,
+        let t=client.query_opt("SELECT t.team_id,t.machine_id,t.started_by,t.provider,t.model,t.workdir,t.provider_binding,t.requires_workspace_migration,t.requires_verify_review,u.unix_name,u.unix_uid,m.team_id AS machine_team,m.state AS machine_state,
             coalesce(t.state='running' AND t.lease_owner=$2 AND t.lease_expires_at>clock_timestamp(),false) AS parent_live,
             floor(extract(epoch FROM LEAST(t.lease_expires_at,$3::timestamptz)))::bigint AS expires
             FROM threads t JOIN users u ON u.id=t.started_by JOIN machines m ON m.id=t.machine_id WHERE t.id=$1",

@@ -80,6 +80,8 @@ pub async fn start_at(
     Ok(row.get(0))
 }
 
+/// Settle a call with no first-delta measurement. Kept as the stable entry
+/// point for callers that never see provider stream timing.
 pub async fn finish(
     client: &impl GenericClient,
     id: i64,
@@ -87,11 +89,23 @@ pub async fn finish(
     usage: Option<&Usage>,
     error: Option<&str>,
 ) -> Result<()> {
+    finish_with_first_delta(client, id, outcome, usage, error, None).await
+}
+
+pub async fn finish_with_first_delta(
+    client: &impl GenericClient,
+    id: i64,
+    outcome: Outcome,
+    usage: Option<&Usage>,
+    error: Option<&str>,
+    first_delta_ms: Option<u64>,
+) -> Result<()> {
     client
         .execute(
             "UPDATE model_calls SET outcome = $2, finished_at = clock_timestamp(),
                     input_tokens = $3, output_tokens = $4, cache_read_tokens = $5,
-                    cache_write_tokens = $6, cost_micros = $7, error = $8
+                    cache_write_tokens = $6, cost_micros = $7, error = $8,
+                    first_delta_ms = $9
               WHERE id = $1",
             &[
                 &id,
@@ -102,6 +116,7 @@ pub async fn finish(
                 &usage.and_then(|u| u.cache_write_tokens),
                 &usage.and_then(|u| u.cost_micros),
                 &error,
+                &first_delta_ms.map(|ms| ms as i64),
             ],
         )
         .await?;

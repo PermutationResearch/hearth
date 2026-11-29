@@ -98,6 +98,47 @@ class MigrationNumberGuardTests(unittest.TestCase):
         )
         self.assertRefused("update this guard if the format changed")
 
+    def test_a_registered_provisional_migration_is_refused(self):
+        self.setup(
+            ["0001_registry.sql", "0002_critic.sql"],
+            [entry(1, "registry", "0001_registry.sql"), entry(2, "critic", "0002_critic.sql")],
+        )
+        (self.dir / "0002_critic.sql").write_text(
+            "-- The self-improvement critic on parked Fleet proposals\n"
+            "--\n"
+            "-- PROVISIONAL NUMBER, not for a shared or production database. It follows\n"
+            "-- the candidate's provisional 0085-0087.\n"
+            "\n"
+            "SELECT 1;\n",
+            encoding="utf-8",
+        )
+        self.assertRefused("0002_critic.sql: header says PROVISIONAL NUMBER", "would be applied")
+
+    def test_a_provisional_marker_below_the_header_is_ignored(self):
+        self.setup(
+            ["0001_registry.sql", "0002_critic.sql"],
+            [entry(1, "registry", "0001_registry.sql"), entry(2, "critic", "0002_critic.sql")],
+        )
+        body = "".join(f"-- line {n}\n" for n in range(60))
+        (self.dir / "0002_critic.sql").write_text(
+            body + "-- a provisional number may still be discussed here\nSELECT 1;\n", encoding="utf-8"
+        )
+        result = self.run_guard()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_an_unregistered_provisional_migration_is_refused_for_being_unlisted(self):
+        self.setup(
+            ["0001_registry.sql", "0002_critic.sql"],
+            [entry(1, "registry", "0001_registry.sql")],
+        )
+        (self.dir / "0002_critic.sql").write_text(
+            "-- PROVISIONAL NUMBER, not for a shared or production database.\nSELECT 1;\n", encoding="utf-8"
+        )
+        result = self.run_guard()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("0002_critic.sql is not listed", result.stdout)
+        self.assertNotIn("would be applied", result.stdout)
+
     def test_the_repository_is_consistent(self):
         result = subprocess.run([sys.executable, str(GUARD)], capture_output=True, text=True, check=False)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

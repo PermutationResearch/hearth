@@ -8,11 +8,16 @@ import type { Thread, ThreadMode } from "../types";
 import { ExecutionContext } from "./ExecutionContext";
 import { FilePicker } from "./FilePicker";
 
+const MENTION_QUERY = /(?:^|\s)@([a-z0-9-]*)$/;
+const MENTION_PREFIX = /^\s*@[a-z]/;
+const TRAILING_MENTION = /@[a-z0-9-]*$/;
+const TRAILING_WHITESPACE = /\s$/;
+
 /** The handle being typed at the end of the message: `rev` of "ask @rev".
  * Handles that open a message address it to teammates; one in passing asks
  * them too (TM-D8). */
 function typingMention(text: string): string | null {
-  const m = /(?:^|\s)@([a-z0-9-]*)$/.exec(text);
+  const m = MENTION_QUERY.exec(text);
   return m ? m[1] : null;
 }
 
@@ -51,7 +56,7 @@ export function Composer({
   const box = useRef<HTMLTextAreaElement>(null);
   const field = useId();
   const mates = useTeammates(t.team);
-  const addressed = /^\s*@[a-z]/.test(text);
+  const addressed = MENTION_PREFIX.test(text);
   const busy = t.state === "running" || t.state === "waiting_approval";
   const localUsage = text.trim() === "/usage";
   const command = onCommand ? commandOf(text) : null;
@@ -66,7 +71,7 @@ export function Composer({
           .slice(0, 5);
 
   function complete(handle: string) {
-    setText(text.replace(/@[a-z0-9-]*$/, `@${handle} `));
+    setText(text.replace(TRAILING_MENTION, `@${handle} `));
     box.current?.focus();
   }
   async function send() {
@@ -95,7 +100,7 @@ export function Composer({
     // and turn an @ in a filename into a teammate mention.
     const token = `\`file:${JSON.stringify(path).replaceAll("`", "\\u0060")}\` `;
     const before = text.slice(0, start);
-    const inserted = `${before && !/\s$/.test(before) ? " " : ""}${token}`;
+    const inserted = `${before && !TRAILING_WHITESPACE.test(before) ? " " : ""}${token}`;
     setText(`${before}${inserted}${text.slice(end)}`);
     requestAnimationFrame(() => { box.current?.focus(); box.current?.setSelectionRange(start + inserted.length, start + inserted.length); });
   }

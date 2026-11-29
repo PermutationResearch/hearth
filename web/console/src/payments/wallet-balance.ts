@@ -1,5 +1,10 @@
 import type { WalletProvider } from "./types";
 
+const ADDRESS_PATTERN = /^0x[0-9a-f]{40}$/i;
+const TRAILING_ZEROES = /0+$/;
+const HEX_PATTERN = /^0x[0-9a-f]+$/i;
+const BALANCE_PATTERN = /^0x[0-9a-f]{1,64}$/i;
+
 export const BALANCE_NETWORKS = [
   { id: 8453, rpc: "https://mainnet.base.org", asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", symbol: "USDC" },
   { id: 4217, rpc: "https://rpc.tempo.xyz", asset: "0x20c000000000000000000000b9537d11c60e8b50", symbol: "USDC.e" },
@@ -7,13 +12,13 @@ export const BALANCE_NETWORKS = [
 
 export interface TokenBalance { amount: string; symbol: string }
 export function balanceNetwork(chainId: number | null) { return BALANCE_NETWORKS.find(network => network.id === chainId); }
-export function isWalletAddress(address: string | null): address is string { return typeof address === "string" && /^0x[0-9a-f]{40}$/i.test(address); }
+export function isWalletAddress(address: string | null): address is string { return typeof address === "string" && ADDRESS_PATTERN.test(address); }
 
 /** Both supported tokens have six decimals. Preserve small balances and never imply a fiat valuation. */
 export function formatTokenBalance(atoms: bigint): string {
   if (atoms < 0n) throw new Error("Invalid token balance.");
   const whole = atoms / 1_000_000n;
-  const fraction = (atoms % 1_000_000n).toString().padStart(6, "0").replace(/0+$/, "").padEnd(2, "0");
+  const fraction = (atoms % 1_000_000n).toString().padStart(6, "0").replace(TRAILING_ZEROES, "").padEnd(2, "0");
   return `${whole.toLocaleString("en-US")}.${fraction}`;
 }
 
@@ -55,12 +60,12 @@ export async function readWalletBalance(address: string, chainId: number, option
     return body.result;
   }
   const remoteChain = await rpc("eth_chainId", []);
-  if (typeof remoteChain !== "string" || !/^0x[0-9a-f]+$/i.test(remoteChain) || BigInt(remoteChain) !== BigInt(chainId)) throw new Error("Balance network does not match the selected wallet.");
+  if (typeof remoteChain !== "string" || !HEX_PATTERN.test(remoteChain) || BigInt(remoteChain) !== BigInt(chainId)) throw new Error("Balance network does not match the selected wallet.");
   const result = await rpc("eth_call", [{ to: network.asset, data: `0x70a08231${address.slice(2).toLowerCase().padStart(64, "0")}` }, "latest"]);
   if (options.provider) {
     const currentChain = await rpc("eth_chainId", []);
-    if (typeof currentChain !== "string" || !/^0x[0-9a-f]+$/i.test(currentChain) || BigInt(currentChain) !== BigInt(chainId)) throw new Error("Balance network changed during the read.");
+    if (typeof currentChain !== "string" || !HEX_PATTERN.test(currentChain) || BigInt(currentChain) !== BigInt(chainId)) throw new Error("Balance network changed during the read.");
   }
-  if (typeof result !== "string" || !/^0x[0-9a-f]{1,64}$/i.test(result)) throw new Error("Invalid token balance response.");
+  if (typeof result !== "string" || !BALANCE_PATTERN.test(result)) throw new Error("Invalid token balance response.");
   return { amount: formatTokenBalance(BigInt(result)), symbol: network.symbol };
 }

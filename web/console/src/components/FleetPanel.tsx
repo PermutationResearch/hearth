@@ -4,6 +4,11 @@ import { api, p } from "../api";
 import { ErrorNote } from "./ErrorNote";
 import { Field } from "./Field";
 
+const BRANCH_PREFIX = /^refs\/heads\//;
+const RELATIVE_PREFIX = /^(\.\/)+/;
+const TRAILING_SLASHES = /\/+$/;
+const CONTROL_CHARACTER = /[\x00-\x1f\x7f]/;
+
 interface FleetAttempt {
   id: string;
   epoch: number;
@@ -81,7 +86,7 @@ function RunCard({ run, canEdit, onChange }: { run: FleetRun; canEdit: boolean; 
   const cancel = useMutation({ mutationFn: () => api.post<FleetRun>(`/api/v1/fleets/${p(run.id)}/cancel`), onSuccess: onChange });
   return <article className="card" aria-label={`Fleet ${run.id.slice(0, 8)}`}>
     <div className="card-head">
-      <h3><span className="tag">{fleetName(run.state)}</span> <span className="mono small">{run.target_ref.replace(/^refs\/heads\//, "")}</span></h3>
+      <h3><span className="tag">{fleetName(run.state)}</span> <span className="mono small">{run.target_ref.replace(BRANCH_PREFIX, "")}</span></h3>
       {canEdit && run.state === "active" && run.items.length > 0 && run.items.every(item => item.state === "integrated") && <button type="button" className="secondary small" disabled={complete.isPending || cancel.isPending} onClick={() => complete.mutate()}>
         {complete.isPending ? "Completing fleet…" : "Complete fleet"}
       </button>}
@@ -114,6 +119,8 @@ function Attempt({ attempt, runId, canEdit, onChange }: { attempt: FleetAttempt;
   const error = attempt.error ?? attempt.integration?.error ?? environment?.error;
   return <div className="small">
     <p>Attempt {attempt.epoch} · {stateName(attempt.state)}</p>
+    {attempt.state === "uncertain" && <p className="state-warn">Worker outcome is unknown. Inspect the attempt and its evidence before requesting new work.</p>}
+    {cleanup === "uncertain" && <p className="state-warn">Worker cleanup is uncertain. Inspect the worker before taking further action.</p>}
     <dl className="telemetry-facts">
       <dt>Worker</dt><dd className="mono">{environment?.resource_id ?? "Not assigned"}</dd>
       <dt>Proposal</dt><dd>{attempt.proposal_head ? <code title={attempt.proposal_head}>{attempt.proposal_head.slice(0, 12)}</code> : "Not submitted"}</dd>
@@ -240,9 +247,9 @@ function QueueTask({ runId, onQueued }: { runId: string; onQueued: (run: FleetRu
   function submit(event: FormEvent) {
     event.preventDefault();
     const id = Number(task);
-    const paths = [...new Set(scope.split("\n").map((line) => line.trim().replace(/^(\.\/)+/, "").replace(/\/+$/, "")).filter(Boolean))];
+    const paths = [...new Set(scope.split("\n").map((line) => line.trim().replace(RELATIVE_PREFIX, "").replace(TRAILING_SLASHES, "")).filter(Boolean))];
     if (!Number.isSafeInteger(id) || id < 1 || !paths.length || paths.length > 100
-      || paths.some((path) => path !== "*" && (path.startsWith("/") || path.includes("\\") || /[\x00-\x1f\x7f]/.test(path)
+      || paths.some((path) => path !== "*" && (path.startsWith("/") || path.includes("\\") || CONTROL_CHARACTER.test(path)
         || path.length > 4096 || path.split("/").some((part) => !part || part === "." || part === ".." || part === ".git")))) {
       setProblem("Choose an existing task number and repository-relative paths that stay inside the repository."); return;
     }

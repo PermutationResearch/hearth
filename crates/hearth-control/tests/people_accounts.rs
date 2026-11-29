@@ -1094,3 +1094,67 @@ async fn a_written_legacy_account_without_sudo_history_needs_an_explicit_owner_p
         .await
         .unwrap();
 }
+
+#[tokio::test]
+async fn reprovision_refreshes_stale_stopped_state_when_host_is_running() {
+    let (w, id) = quarantined_world().await;
+    w.db.connect()
+        .await
+        .execute("UPDATE machines SET state='stopped' WHERE id=$1", &[&id])
+        .await
+        .unwrap();
+    assert!(
+        w.control
+            .reprovision_accounts(&w.alice, "acme", "dev")
+            .await
+            .is_err()
+    );
+    assert_eq!(
+        w.control
+            .show_machine(&w.alice, "acme", "dev")
+            .await
+            .unwrap()
+            .state,
+        "running"
+    );
+    still_quarantined(&w, id).await;
+    w.control
+        .stop_machine(&w.alice, "acme", "dev")
+        .await
+        .unwrap();
+    assert_eq!(
+        w.control
+            .reprovision_accounts(&w.alice, "acme", "dev")
+            .await
+            .unwrap()
+            .state,
+        "running"
+    );
+}
+
+#[tokio::test]
+async fn viewers_can_contact_current_owners_without_access_to_grants() {
+    let w = World::new().await;
+    w.control
+        .create_machine(&w.alice, "acme", &dev("dev"))
+        .await
+        .unwrap();
+    w.control
+        .grant(&w.alice, "acme", "dev", w.bob_id, MachineRole::Viewer)
+        .await
+        .unwrap();
+    let owners = w
+        .control
+        .machine_owner_contacts(&w.bob, "acme", "dev")
+        .await
+        .unwrap();
+    assert_eq!(owners.len(), 1);
+    assert_eq!(owners[0]["email"], "alice@test");
+    assert!(w.control.list_grants(&w.bob, "acme", "dev").await.is_err());
+    assert!(
+        w.control
+            .machine_owner_contacts(&w.carol, "acme", "dev")
+            .await
+            .is_err()
+    );
+}

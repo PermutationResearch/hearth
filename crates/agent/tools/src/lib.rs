@@ -45,6 +45,10 @@ pub const MAX_MODEL_VISIBLE_TOOLS: usize = 40;
 #[cfg(feature = "schema")]
 pub use hearth_agent_tools_macros::tool;
 
+/// Governed sans-I/O Code Mode protocol; no runtime or tool execution.
+#[cfg(feature = "code-mode")]
+pub mod code_mode;
+
 mod execution;
 pub mod skills;
 mod tool_policy;

@@ -13,7 +13,8 @@ path = "src/lib.rs"
 # the capability modules they actually compose; Company OS requests `full`
 # explicitly during its migration from the monolith facade.
 default = []
-full = ["tool-search", "mcp", "schema"]
+full = ["tool-search", "mcp", "schema", "code-mode"]
+code-mode = []
 tool-search = []
 mcp = ["tool-search"]
 schema = ["dep:hearth-agent-tools-macros", "dep:schemars"]

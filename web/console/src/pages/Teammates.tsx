@@ -10,6 +10,9 @@ import { useCreateTeammate, useMachines, useTeammates } from "../queries";
 import { can } from "../roles";
 import type { Machine, Teammate, TeammateFields, ThreadMode } from "../types";
 
+const TEAMMATE_NAME = /^[a-z][a-z0-9-]{0,30}$/;
+const NON_DIGIT = /[^0-9]/g;
+
 /** A team's teammates: named agents with a machine of their own, each
  * taking the work people hand it one ask at a time. */
 export function Teammates() {
@@ -162,7 +165,7 @@ export function TeammateForm({
   const [tried, setTried] = useState(false);
   const set = <K extends keyof TeammateFields>(k: K, v: TeammateFields[K]) => setF((old) => ({ ...old, [k]: v }));
   const problems = {
-    handle: machines && !/^[a-z][a-z0-9-]{0,30}$/.test(f.handle) && "a-z, 0-9 and '-', starting with a letter.",
+    handle: machines && !TEAMMATE_NAME.test(f.handle) && "a-z, 0-9 and '-', starting with a letter.",
     brief: f.brief.trim() === "" && "Say what it is for.",
     workdir: !isWorkdir(f.workdir) && WORKDIR_HINT,
     token_budget: !(Number.isInteger(f.token_budget) && f.token_budget > 0) && "A whole number of tokens.",
@@ -216,7 +219,7 @@ export function TeammateForm({
           <input
             inputMode="numeric"
             value={String(f.token_budget)}
-            onChange={(e) => set("token_budget", Number(e.target.value.replace(/[^0-9]/g, "")))}
+            onChange={(e) => set("token_budget", Number(e.target.value.replace(NON_DIGIT, "")))}
           />
         </Field>
       </div>

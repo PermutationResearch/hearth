@@ -294,7 +294,7 @@ impl Threads {
             let reply = tokio::select! {
                 reply = model.converse(messages, definitions.clone(), &key, &mut on_delta) => reply,
                 by = wait_cancelled(cancelled) => {
-                    self.ledger_finish(call, ledger::Outcome::Cancelled, None, None).await?;
+                    self.ledger_finish(call, ledger::Outcome::Cancelled, None, None, None).await?;
                     return Ok(Ending::Cancelled(by));
                 }
             };
@@ -304,7 +304,13 @@ impl Threads {
                     reply
                 }
                 Err(error) => {
-                    self.ledger_finish(call, ledger::Outcome::Error, None, Some(&error.message))
+                    self.ledger_finish(
+                        call,
+                        ledger::Outcome::Error,
+                        None,
+                        Some(&error.message),
+                        None,
+                    )
                         .await?;
                     // Nothing it returned was used, so a failure the provider
                     // may get past is asked again, after a pause.
@@ -362,6 +368,7 @@ impl Threads {
                     ledger::Outcome::Error,
                     Some(&reply.usage),
                     Some(&error),
+                    reply.first_delta_ms,
                 )
                 .await?;
                 self.friction_now(
@@ -432,6 +439,7 @@ impl Threads {
             &reply.usage,
             &published,
             ledger::Outcome::Ok,
+            reply.first_delta_ms,
         )
         .await?;
         tx.commit().await?;
@@ -637,6 +645,7 @@ impl Threads {
                 &reply.usage,
                 &published,
                 outcome,
+                reply.first_delta_ms,
             )
             .await?;
         } else if published.is_err() {
@@ -685,7 +694,7 @@ impl Threads {
             insert_event(&tx, id, &Principal::System, "context.compaction", json!({
                 "state": "failed", "model_call": call, "scope": "memory_part",
                 "background": background, "error": tools::cut(&error.message, 1500),
-                "reconciliation_required": !background && error.boundary == hearth_agent_transport::BoundaryOutcome::Ambiguous,
+                "reconciliation_required": error.boundary == hearth_agent_transport::BoundaryOutcome::Ambiguous,
             })).await
         }.await;
         if let Some(usage) = &error.usage {
@@ -698,6 +707,7 @@ impl Threads {
                     usage,
                     &published,
                     ledger::Outcome::Error,
+                    None,
                 )
                 .await?;
             } else {
@@ -709,6 +719,7 @@ impl Threads {
                     usage,
                     ledger::Outcome::Error,
                     Some(&error.message),
+                    None,
                 )
                 .await?;
             }
@@ -753,6 +764,19 @@ impl Threads {
                 let mut client = self.inner.pool.get().await?;
                 let tx = client.transaction().await?;
                 lock(&tx, thread.id).await?;
+                // A local live background pass can be superseded. An open
+                // remote or abandoned call may have survived a crash.
+                let local_live = self
+                    .inner
+                    .compactions
+                    .lock()
+                    .unwrap()
+                    .get(&thread.id)
+                    .is_some_and(|task| !task.is_finished());
+                let live_owner = local_live.then_some(self.inner.instance.as_str());
+                if compaction::unresolved(&tx, thread.id, live_owner).await? {
+                    return Ok(Some(Ending::Failed(RECONCILIATION.into())));
+                }
                 for resolved in &plan.verbatim {
                     memory::save_node(&tx, thread.id, tree, resolved, None).await?;
                 }
@@ -800,7 +824,7 @@ impl Threads {
                         compressor.complete(request.system, &request.user, &key, &mut ignore),
                     ) => reply,
                     by = wait_cancelled(cancelled) => {
-                        self.ledger_finish(call, ledger::Outcome::Cancelled, None, None).await?;
+                        self.ledger_finish(call, ledger::Outcome::Cancelled, None, None, None).await?;
                         self.append_run_event(thread.id, "context.compaction", json!({"state":"cancelled","model_call":call,"scope":"memory_part"})).await?;
                         return Ok(Some(Ending::Cancelled(by)));
                     }
@@ -874,6 +898,7 @@ impl Threads {
                         &usage,
                         &published,
                         ledger::Outcome::Ok,
+                        None,
                     )
                     .await?;
                 } else if published.is_err() {
@@ -1269,6 +1294,7 @@ impl Threads {
         outcome: ledger::Outcome,
         usage: Option<&crate::models::Usage>,
         error: Option<&str>,
+        first_delta_ms: Option<u64>,
     ) -> Result<()> {
         let mut client = self.inner.pool.get().await?;
         let tx = client.transaction().await?;
@@ -1278,10 +1304,21 @@ impl Threads {
                 .await?
                 .get(0);
             lock_ancestry(&tx, id).await?;
-            settle_observed(&tx, id, call, &self.run_owner(), usage, outcome, error).await?;
+            settle_observed(
+                &tx,
+                id,
+                call,
+                &self.run_owner(),
+                usage,
+                outcome,
+                error,
+                first_delta_ms,
+            )
+            .await?;
         } else {
             lock_current_run(&tx).await?;
-            ledger::finish(&tx, call, outcome, None, error).await?;
+            ledger::finish_with_first_delta(&tx, call, outcome, None, error, first_delta_ms)
+                .await?;
         }
         tx.commit().await?;
         Ok(())
@@ -1298,6 +1335,7 @@ pub(super) async fn settle_publication<T>(
     usage: &crate::models::Usage,
     published: &Result<T>,
     outcome: ledger::Outcome,
+    first_delta_ms: Option<u64>,
 ) -> Result<()> {
     let error = published.as_ref().err().map(ToString::to_string);
     if error.is_some() {
@@ -1316,6 +1354,7 @@ pub(super) async fn settle_publication<T>(
             outcome
         },
         error.as_deref(),
+        first_delta_ms,
     )
     .await
 }
@@ -1330,6 +1369,7 @@ pub(super) async fn settle_observed(
     usage: &crate::models::Usage,
     outcome: ledger::Outcome,
     error: Option<&str>,
+    first_delta_ms: Option<u64>,
 ) -> Result<()> {
     // Accounting may outlive publication authority, but never the exact
     // admitted call's attribution. Terminal outcomes remain immutable.
@@ -1364,7 +1404,7 @@ pub(super) async fn settle_observed(
     if settled.is_some() {
         return Err(Error::Conflict("the model call is already settled".into()));
     }
-    ledger::finish(tx, call, outcome, Some(usage), error).await?;
+    ledger::finish_with_first_delta(tx, call, outcome, Some(usage), error, first_delta_ms).await?;
     add_usage(tx, id, usage.total_tokens).await
 }
 

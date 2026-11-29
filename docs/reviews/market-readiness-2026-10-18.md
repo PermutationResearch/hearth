@@ -1,3 +1,5 @@
+**Archive location:** The snapshot originally recorded below at `docs/.review-gaeD85/` was moved intact to `/Users/cno/hearth-wt/review-gaeD85/`. Historical paths in this report and raw logs identify its original location.
+
 # Hearth: security, correctness, fuzzing, and market-readiness review
 
 ## Decision

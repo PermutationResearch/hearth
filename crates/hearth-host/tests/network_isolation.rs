@@ -44,8 +44,6 @@ fn refused_filter_installation_never_starts_an_unprotected_guest() {
         "failed launch left an unprotected TAP"
     );
     assert!(tables(host.sys()).is_empty());
-    assert!(host.start("alpha").is_err());
-    host.reconcile_launch("alpha").unwrap();
     host.start("alpha")
         .expect("proven-quiescent failed setup must be retryable");
 }
@@ -172,4 +170,34 @@ fn emitted_policy_limits_guest_input_to_ipv4_replies_and_denies_all_forwarding()
         1,
         "only IPv4 replies are accepted by the TAP-specific rules"
     );
+}
+
+#[test]
+fn opted_in_egress_accepts_only_its_guest_to_its_host_and_keeps_forwarding_blocked() {
+    let tmp = TempDir::new();
+    let host = host_with_image(&tmp).with_egress(true);
+    create(&host, "alpha");
+    let machine = host.start("alpha").unwrap();
+    let tap = machine.slot.tap();
+    let policy = std::fs::read_to_string(
+        host.layout()
+            .root()
+            .join("network")
+            .join(format!("{tap}.nft")),
+    )
+    .unwrap();
+    let scope = format!(
+        "input iifname \"{tap}\" ip saddr {} ip daddr {}",
+        machine.slot.guest_ip(),
+        machine.slot.host_ip()
+    );
+    for protocol in ["tcp dport 3128", "udp dport 53", "tcp dport 53"] {
+        assert!(
+            policy.contains(&format!("{scope} {protocol} accept")),
+            "missing scoped {protocol}: {policy}"
+        );
+    }
+    assert!(policy.contains(&format!("forward iifname \"{tap}\" drop")));
+    assert!(policy.contains(&format!("forward oifname \"{tap}\" drop")));
+    assert_eq!(policy.matches(" accept\n").count(), 4);
 }

@@ -1,3 +1,5 @@
+import { closesFence } from "./markdownFence";
+
 /**
  * Pictures in the agent's replies: fenced ```svg blocks are drawn, and drawn
  * as they stream (the T3 Chat idea): the source written so far is closed into
@@ -17,6 +19,16 @@ export type Segment =
 /** The longest SVG source drawn; anything bigger is shown as code. */
 export const MAX_SVG_BYTES = 200_000;
 
+const OPEN_FENCE = /^ {0,3}(`{3,}|~{3,})\s*([\w+-]*)[^`]*$/;
+const SVG_PREFIX = /^\s*<svg[\s>]/;
+const SVG_START = /<svg[\s>]/i;
+const TAG_NAME = /^([\w:.-]+)/;
+const PARTIAL_ENTITY = /&[#\w]*$/;
+const SVG_NAMESPACE = /^<svg[^>]*\sxmlns=/i;
+const SVG_OPEN = /^<svg/i;
+const SVG_MARK = /<(rect|circle|ellipse|line|polyline|polygon|path|text|image|use)[\s/>]/i;
+const SVG_TITLE = /<title[^>]*>([^<]{1,300})<\/title>/i;
+
 /** Split a reply into text and fenced code blocks. A block still open at the
  * end (the model is writing it) has `closed: false`. */
 export function segments(text: string): Segment[] {
@@ -29,7 +41,7 @@ export function segments(text: string): Segment[] {
     prose = [];
   };
   while (i < lines.length) {
-    const open = /^ {0,3}(`{3,}|~{3,})\s*([\w+-]*)[^`]*$/.exec(lines[i]);
+    const open = OPEN_FENCE.exec(lines[i]);
     if (!open) {
       prose.push(lines[i]);
       i += 1;
@@ -42,8 +54,7 @@ export function segments(text: string): Segment[] {
     i += 1;
     let closed = false;
     while (i < lines.length) {
-      const close = new RegExp(`^ {0,3}${fence[0] === "`" ? "`" : "~"}{${fence.length},}\\s*$`);
-      if (close.test(lines[i])) {
+      if (closesFence(lines[i], fence)) {
         closed = true;
         i += 1;
         break;
@@ -61,7 +72,7 @@ export function segments(text: string): Segment[] {
 export function isSvg(seg: Segment): boolean {
   if (seg.kind !== "code") return false;
   if (seg.lang === "svg") return true;
-  return (seg.lang === "" || seg.lang === "xml") && /^\s*<svg[\s>]/.test(seg.code);
+  return (seg.lang === "" || seg.lang === "xml") && SVG_PREFIX.test(seg.code);
 }
 
 /**
@@ -72,7 +83,7 @@ export function isSvg(seg: Segment): boolean {
  */
 export function drawable(source: string): string | null {
   if (source.length > MAX_SVG_BYTES) return null;
-  const start = source.search(/<svg[\s>]/i);
+  const start = source.search(SVG_START);
   if (start < 0) return null;
   const src = source.slice(start);
   const stack: string[] = [];
@@ -114,7 +125,7 @@ export function drawable(source: string): string | null {
       if (stack.length === 0) break; // the root closed: the picture is done
       continue;
     }
-    const name = /^([\w:.-]+)/.exec(tag)?.[1];
+    const name = TAG_NAME.exec(tag)?.[1];
     if (!name) break;
     if (!tag.trimEnd().endsWith("/")) stack.push(name);
     end = i;
@@ -122,9 +133,9 @@ export function drawable(source: string): string | null {
   if (stack.length === 0 && end === 0) return null;
   let doc = src.slice(0, end);
   // Text cut inside an entity (`&am`) would make the document invalid.
-  doc = doc.replace(/&[#\w]*$/, "");
+  doc = doc.replace(PARTIAL_ENTITY, "");
   for (let k = stack.length - 1; k >= 0; k--) doc += `</${stack[k]}>`;
-  if (!/^<svg[^>]*\sxmlns=/i.test(doc)) doc = doc.replace(/^<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+  if (!SVG_NAMESPACE.test(doc)) doc = doc.replace(SVG_OPEN, '<svg xmlns="http://www.w3.org/2000/svg"');
   return doc;
 }
 
@@ -148,7 +159,7 @@ function tagEnd(src: string, from: number): number {
 /** Whether a version has something to see yet: a shape, a line or text,
  * not only the root and its title. */
 export function hasMarks(svg: string): boolean {
-  return /<(rect|circle|ellipse|line|polyline|polygon|path|text|image|use)[\s/>]/i.test(svg);
+  return SVG_MARK.test(svg);
 }
 
 /** The picture as an image source. */
@@ -158,6 +169,6 @@ export function svgDataUrl(svg: string): string {
 
 /** A text alternative: the drawing's own <title>, if it has one. */
 export function svgTitle(svg: string): string | null {
-  const m = /<title[^>]*>([^<]{1,300})<\/title>/i.exec(svg);
+  const m = SVG_TITLE.exec(svg);
   return m ? m[1].trim() || null : null;
 }

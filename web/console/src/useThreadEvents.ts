@@ -1,4 +1,5 @@
 import { useEffect, useReducer } from "react";
+import { createDeltaBuffer } from "./live-stream";
 import { type Live, addDelta, addEvent, emptyLive, setStreaming } from "./threads";
 import type { ThreadEvent } from "./types";
 
@@ -41,6 +42,16 @@ export function useThreadEvents(id: string): State {
     let failed = false;
     let disposed = false;
     const lost = (reason: string) => dispatch({ type: "lost", reason });
+    // One render per frame, not per token: a fast model must not turn the
+    // thread into a render storm. Stored events drain it first, so the
+    // journal, not the stream, still decides what the reply said.
+    const deltas = createDeltaBuffer(
+      (flush) => {
+        if (typeof requestAnimationFrame === "function") requestAnimationFrame(flush);
+        else setTimeout(flush, 16);
+      },
+      (text) => dispatch({ type: "delta", text }),
+    );
 
     function connect() {
       if (source || offline || failed || disposed) return;
@@ -65,6 +76,7 @@ export function useThreadEvents(id: string): State {
           if (!Number.isSafeInteger(event.seq) || typeof event.kind !== "string" || !event.payload || typeof event.payload !== "object") {
             throw new Error("invalid journal event");
           }
+          deltas.flush();
           cursor = Math.max(cursor, event.seq);
           dispatch({ type: "event", event });
         } catch {
@@ -72,19 +84,41 @@ export function useThreadEvents(id: string): State {
         }
       });
       // `partial` is the reply so far, sent once on (re)connecting mid-reply;
-      // each `delta` adds to it.
-      for (const type of ["delta", "partial"] as const) {
-        stream.addEventListener(type, (m) => {
-          if (!current()) return;
-          try {
-            const { text } = JSON.parse((m as MessageEvent<string>).data) as { text: string };
-            if (typeof text !== "string") throw new Error("invalid streamed text");
-            dispatch({ type, text });
-          } catch {
-            invalid("Could not read the live reply. Reload this thread to retry.");
-          }
-        });
-      }
+      // it replaces anything the previous connection streamed, so buffered
+      // deltas from that connection are dropped rather than replayed.
+      stream.addEventListener("partial", (m) => {
+        if (!current()) return;
+        try {
+          const { text } = JSON.parse((m as MessageEvent<string>).data) as { text: string };
+          if (typeof text !== "string") throw new Error("invalid streamed text");
+          deltas.drop();
+          dispatch({ type: "partial", text });
+        } catch {
+          invalid("Could not read the live reply. Reload this thread to retry.");
+        }
+      });
+      stream.addEventListener("delta", (m) => {
+        if (!current()) return;
+        try {
+          const { text } = JSON.parse((m as MessageEvent<string>).data) as { text: string };
+          if (typeof text !== "string") throw new Error("invalid streamed text");
+          deltas.push(text);
+        } catch {
+          invalid("Could not read the live reply. Reload this thread to retry.");
+        }
+      });
+      // The server fell too far behind the live broadcast: it sends the last
+      // sequence it delivered and expects a fresh connection from there.
+      // Without this the view silently stops at the lag point.
+      stream.addEventListener("resync", (m) => {
+        if (!current()) return;
+        const last = Number((m as MessageEvent<string>).data);
+        if (Number.isSafeInteger(last)) cursor = Math.max(cursor, last);
+        deltas.drop();
+        stream.close();
+        source = null;
+        connect();
+      });
     }
     function disconnected() {
       offline = true;
@@ -102,6 +136,7 @@ export function useThreadEvents(id: string): State {
     if (offline) disconnected(); else connect();
     return () => {
       disposed = true;
+      deltas.dispose();
       window.removeEventListener("offline", disconnected);
       window.removeEventListener("online", online);
       source?.close();

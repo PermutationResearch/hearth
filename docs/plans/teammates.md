@@ -1,5 +1,7 @@
 # Teammates: named agents with their own machine, memory and inbox — plan
 
+**Current boundary change (2026-11-04):** New teammate prompts no longer automatically include prior thread titles or answers, including the source thread of a mention. The ask message remains explicit. Existing thread snapshots are not rewritten. Historical design and verification below describe the earlier behavior. In the temporary Linux build VM, the teammate and group suites passed (15 and 10 tests); restoring each removed automatic context path made its targeted regression fail.
+
 Status: **written and built 2026-10-17, at your request ("write that plan and implement it"). All four pieces are done; phase 2 (mentions, agents asking teammates, notifications) done the same day.** It follows the Threads slice ([slice-threads.md](slice-threads.md), pieces 0–8) and refines the "Bots" row of the console table in [DESIGN.md](../DESIGN.md).
 
 Evidence (2026-10-17):

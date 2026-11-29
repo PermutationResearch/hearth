@@ -364,8 +364,9 @@ mod tests {
     /// The pattern `hearth-agent-context` inventories as a hashline anchor
     /// (`semantic_quality.rs`, `hashline_anchor_pattern`). A copy, so this
     /// format can't drift from it without a red test.
-    fn detector() -> regex::Regex {
-        regex::Regex::new(r"^\d+:[0-9a-f]{4,64}(?:\s|$)").unwrap()
+    fn detector() -> &'static regex::Regex {
+        static DETECTOR: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+        DETECTOR.get_or_init(|| regex::Regex::new(r"^\d+:[0-9a-f]{4,64}(?:\s|$)").unwrap())
     }
 
     #[test]

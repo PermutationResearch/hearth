@@ -13,6 +13,9 @@ checks, from the files alone:
 * no two files share a number;
 * `db.rs` lists every file exactly once, and every listed file exists;
 * each entry's `version` and `name` match its file name, and versions are unique.
+* a listed migration's header does not call its number provisional: registering
+  one applies it, and a provisional number collides when another session takes
+  the same number.
 
 Ordering and gaps are not checked here; the migration runner owns those.
 
@@ -39,6 +42,11 @@ ENTRY = re.compile(
     r"sql:\s*include_str!\(\s*\"\.\./migrations/([^\"]+)\"\s*\)\s*,?\s*\}",
     re.S,
 )
+# A migration whose number is not settled says so in its header (0088 on
+# `claude/self-improvement-pr2-restored` does). Only the header is read: a body
+# may legitimately discuss provisional behavior.
+PROVISIONAL = re.compile(r"(?i)provisional\s+(?:migration\s+)?number")
+HEADER_LINES = 40
 
 
 def problems(directory: Path, registry: Path) -> list[str]:
@@ -74,6 +82,15 @@ def problems(directory: Path, registry: Path) -> list[str]:
     for f in files:
         if f not in listed and FILE_NAME.match(f):
             found.append(f"{f} is not listed in {registry.name}, so it is never applied")
+    for f in files:
+        if f not in listed or not FILE_NAME.match(f):
+            continue
+        header = (directory / f).read_text(encoding="utf-8", errors="replace").splitlines()[:HEADER_LINES]
+        if any(PROVISIONAL.search(line) for line in header):
+            found.append(
+                f"{f}: header says PROVISIONAL NUMBER and {registry.name} registers it, "
+                "so it would be applied; settle the number and its registration together"
+            )
     for version, count in sorted(versions.items()):
         if count > 1:
             found.append(f"{registry.name} has {count} entries with version {version}")

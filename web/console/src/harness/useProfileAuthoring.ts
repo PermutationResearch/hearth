@@ -3,6 +3,8 @@ import type { ThreadEvent } from "../types";
 import { exportProfile, parseProfile, type UiProfile } from "./profile";
 import type { DescribeWorkspace } from "./ProfileEditor";
 
+const JSON_FENCE = /^```(?:json)?\s*\n([\s\S]*?)\n```$/;
+
 interface Pending {
   id: string;
   text: string;
@@ -27,7 +29,7 @@ function candidate(events: ThreadEvent[], pending: Pending): UiProfile | Error |
     if (["turn.failed", "turn.cancelled", "turn.stopped"].includes(event.kind)) return new Error("The layout request did not complete. Its recorded result remains in the conversation.");
     if (event.kind === "turn.completed") {
       if (!started || !reply.trim()) return new Error("The completed turn did not contain a recorded layout response.");
-      const source = reply.trim().replace(/^```(?:json)?\s*\n([\s\S]*?)\n```$/, "$1");
+      const source = reply.trim().replace(JSON_FENCE, "$1");
       try {
         const envelope: unknown = JSON.parse(source);
         if (!envelope || typeof envelope !== "object" || Array.isArray(envelope) || Object.keys(envelope).sort().join(",") !== "profile,requestId") throw new Error("Expected exactly one layout response envelope.");

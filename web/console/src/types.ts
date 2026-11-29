@@ -425,7 +425,7 @@ export interface Worktree {
   checked_at_unix: number | null;
 }
 
-export type FiringOutcome = "started" | "skipped_busy" | "skipped_access" | "failed";
+export type FiringOutcome = "started" | "skipped_busy" | "skipped_access" | "failed" | "uncertain";
 
 /** One firing of a routine: the thread it started, or why it did not. */
 export interface RoutineFiring {
@@ -566,7 +566,7 @@ export interface Teammate {
   waiting: number;
 }
 
-export type AskState = "queued" | "starting" | "started" | "cancelled" | "failed";
+export type AskState = "queued" | "starting" | "started" | "cancelled" | "failed" | "uncertain";
 
 export interface TeammateAsk {
   id: number;
@@ -761,7 +761,7 @@ export interface RedactionRun {
   finished_at_unix: number | null;
   /** Where the WAL stood when the run finished. */
   finished_lsn: string | null;
-  shards: { total: number; queued: number; running: number; completed: number; failed: number; cancelled: number };
+  shards: { total: number; queued: number; running: number; completed: number; failed: number; cancelled: number; uncertain?: number };
   /** Threads still left for later. */
   deferred: number;
 }
@@ -771,7 +771,7 @@ export interface RedactionShard {
   idx: number;
   kind: "threads" | "store";
   table_name: string | null;
-  state: "queued" | "running" | "completed" | "failed" | "cancelled";
+  state: "queued" | "running" | "completed" | "failed" | "cancelled" | "uncertain";
   failures: number;
   error: string | null;
   counts: RedactionCounts;
@@ -779,7 +779,7 @@ export interface RedactionShard {
 
 export interface RedactionRunDetail extends RedactionRun {
   shard_list: RedactionShard[];
-  deferred_threads: { thread_id: string; deferred_at_unix: number; swept_at_unix: number | null }[];
+  deferred_threads: { thread_id: string; deferred_at_unix: number; swept_at_unix: number | null; state?: "pending" | "running" | "completed" | "uncertain" }[];
 }
 
 export interface RedactionOverview {

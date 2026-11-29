@@ -7,6 +7,8 @@ import type { Table } from "../tableChart";
 import { Diagram, Drawing } from "./Pictures";
 import { TableChart } from "./TableChart";
 
+const TRAILING_NEWLINE = /\n$/;
+
 /**
  * An agent's reply as Markdown (docs/plans/console-c2-chat.md C2-D2), as
  * T3 Code renders its chat: react-markdown with GitHub's extensions (tables,
@@ -49,7 +51,7 @@ function Pre({ node }: ExtraProps) {
       .find((c) => c.startsWith("language-"))
       ?.slice("language-".length)
       .toLowerCase() ?? "";
-  const source = textOf(code).replace(/\n$/, "");
+  const source = textOf(code).replace(TRAILING_NEWLINE, "");
   const done = !(tail.open && (node?.position?.end.offset ?? 0) >= tail.end);
   if (isSvg({ kind: "code", lang, code: source, closed: done })) {
     return <Drawing source={source} done={done} />;

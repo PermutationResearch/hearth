@@ -161,6 +161,8 @@ impl<R: HostRpc> Control<R> {
     /// sampled for ten minutes. Each is claimed first, so another instance
     /// running the sampler at the same time samples none of them.
     pub async fn sample_usage(&self) -> Result<Sampled> {
+        use futures_util::{StreamExt, stream};
+
         let every = self.usage_every.as_secs_f64();
         let client = self.pool.get().await?;
         let claimed: Vec<Uuid> = client
@@ -181,18 +183,26 @@ impl<R: HostRpc> Control<R> {
             .collect();
         drop(client);
         let mut sampled = Sampled::default();
-        for id in claimed {
+        let mut reads = stream::iter(claimed.into_iter().map(|id| async move {
             let client = self.pool.get().await?;
             let Some(host) = registry::host_by_id(&*client, id).await? else {
-                continue;
+                return Ok::<_, crate::Error>(None);
             };
             drop(client);
-            match self.rpc.call(&host, &json!({"op": "usage"})).await {
+            let report = self.rpc.call(&host, &json!({"op": "usage"})).await;
+            Ok(Some((id, host.name, report)))
+        }))
+        .buffered(4);
+        while let Some(read) = reads.next().await {
+            let Some((id, name, report)) = read? else {
+                continue;
+            };
+            match report {
                 Ok(report) => {
                     self.store_usage(id, &report).await?;
                     sampled.hosts += 1;
                 }
-                Err(e) => sampled.failed.push((host.name.clone(), e.to_string())),
+                Err(e) => sampled.failed.push((name, e.to_string())),
             }
         }
         Ok(sampled)
@@ -471,5 +481,166 @@ impl<R: HostRpc> Control<R> {
                 })
             })
             .collect())
+    }
+
+    /// Aggregate operational benchmarks for a team: tool and model latency,
+    /// outcomes and approvals over a window. No per-person detail crosses this
+    /// boundary; the caller has team view access.
+    pub async fn benchmarks(&self, who: &Principal, team_slug: &str, days: u32) -> Result<Value> {
+        let team = self.team_for(who, team_slug, Action::ViewTeam).await?;
+        let days = days.clamp(1, 90) as i32;
+        let client = self.pool.get().await?;
+
+        let tools = client
+            .query(
+                "SELECT c.tool,
+                        count(*)::bigint,
+                        count(*) FILTER (WHERE c.state = 'done'),
+                        count(*) FILTER (WHERE c.state = 'failed'),
+                        count(*) FILTER (WHERE c.state = 'uncertain'),
+                        count(*) FILTER (WHERE c.state = 'denied'),
+                        count(*) FILTER (WHERE c.state = 'pending_approval'),
+                        count(*) FILTER (WHERE c.decided_at IS NOT NULL AND c.state <> 'denied'),
+                        percentile_cont(0.5) WITHIN GROUP (
+                            ORDER BY extract(epoch FROM (c.finished_at - c.started_at)) * 1000)
+                            FILTER (WHERE c.started_at IS NOT NULL AND c.finished_at IS NOT NULL),
+                        percentile_cont(0.95) WITHIN GROUP (
+                            ORDER BY extract(epoch FROM (c.finished_at - c.started_at)) * 1000)
+                            FILTER (WHERE c.started_at IS NOT NULL AND c.finished_at IS NOT NULL)
+                   FROM thread_tool_calls c
+                   JOIN threads t ON t.id = c.thread_id
+                  WHERE t.team_id = $1
+                    AND c.created_at >= clock_timestamp() - make_interval(days => $2::int)
+                  GROUP BY c.tool
+                  ORDER BY count(*) DESC, c.tool",
+                &[&team.id, &days],
+            )
+            .await?;
+
+        let totals = client
+            .query_one(
+                "SELECT count(*)::bigint,
+                        count(*) FILTER (WHERE c.state = 'denied'),
+                        count(*) FILTER (WHERE c.decided_at IS NOT NULL AND c.state <> 'denied'),
+                        count(*) FILTER (WHERE c.state = 'pending_approval'),
+                        percentile_cont(0.5) WITHIN GROUP (
+                            ORDER BY extract(epoch FROM (c.finished_at - c.started_at)) * 1000)
+                            FILTER (WHERE c.started_at IS NOT NULL AND c.finished_at IS NOT NULL),
+                        percentile_cont(0.95) WITHIN GROUP (
+                            ORDER BY extract(epoch FROM (c.finished_at - c.started_at)) * 1000)
+                            FILTER (WHERE c.started_at IS NOT NULL AND c.finished_at IS NOT NULL)
+                   FROM thread_tool_calls c
+                   JOIN threads t ON t.id = c.thread_id
+                  WHERE t.team_id = $1
+                    AND c.created_at >= clock_timestamp() - make_interval(days => $2::int)",
+                &[&team.id, &days],
+            )
+            .await?;
+
+        let models = client
+            .query(
+                "SELECT model,
+                        count(*)::bigint,
+                        count(*) FILTER (WHERE outcome = 'ok'),
+                        count(*) FILTER (WHERE outcome = 'error'),
+                        coalesce(sum(input_tokens), 0)::bigint,
+                        coalesce(sum(output_tokens), 0)::bigint,
+                        coalesce(sum(cache_read_tokens), 0)::bigint,
+                        coalesce(sum(cache_write_tokens), 0)::bigint,
+                        coalesce(sum(cost_micros), 0)::bigint,
+                        percentile_cont(0.5) WITHIN GROUP (
+                            ORDER BY extract(epoch FROM (finished_at - started_at)) * 1000)
+                            FILTER (WHERE finished_at IS NOT NULL),
+                        percentile_cont(0.95) WITHIN GROUP (
+                            ORDER BY extract(epoch FROM (finished_at - started_at)) * 1000)
+                            FILTER (WHERE finished_at IS NOT NULL),
+                        percentile_cont(0.99) WITHIN GROUP (
+                            ORDER BY extract(epoch FROM (finished_at - started_at)) * 1000)
+                            FILTER (WHERE finished_at IS NOT NULL),
+                        percentile_cont(0.5) WITHIN GROUP (ORDER BY first_delta_ms)
+                            FILTER (WHERE first_delta_ms IS NOT NULL),
+                        percentile_cont(0.95) WITHIN GROUP (ORDER BY first_delta_ms)
+                            FILTER (WHERE first_delta_ms IS NOT NULL)
+                   FROM model_calls
+                  WHERE team_id = $1
+                    AND started_at >= clock_timestamp() - make_interval(days => $2::int)
+                  GROUP BY model
+                  ORDER BY count(*) DESC, model",
+                &[&team.id, &days],
+            )
+            .await?;
+
+        let model_totals = client
+            .query_one(
+                "SELECT count(*)::bigint,
+                        coalesce(sum(cost_micros), 0)::bigint,
+                        percentile_cont(0.5) WITHIN GROUP (
+                            ORDER BY extract(epoch FROM (finished_at - started_at)) * 1000)
+                            FILTER (WHERE finished_at IS NOT NULL),
+                        percentile_cont(0.95) WITHIN GROUP (
+                            ORDER BY extract(epoch FROM (finished_at - started_at)) * 1000)
+                            FILTER (WHERE finished_at IS NOT NULL),
+                        percentile_cont(0.99) WITHIN GROUP (
+                            ORDER BY extract(epoch FROM (finished_at - started_at)) * 1000)
+                            FILTER (WHERE finished_at IS NOT NULL),
+                        percentile_cont(0.5) WITHIN GROUP (ORDER BY first_delta_ms)
+                            FILTER (WHERE first_delta_ms IS NOT NULL),
+                        percentile_cont(0.95) WITHIN GROUP (ORDER BY first_delta_ms)
+                            FILTER (WHERE first_delta_ms IS NOT NULL)
+                   FROM model_calls
+                  WHERE team_id = $1
+                    AND started_at >= clock_timestamp() - make_interval(days => $2::int)",
+                &[&team.id, &days],
+            )
+            .await?;
+
+        Ok(json!({
+            "window_days": days,
+            "tools": tools.iter().map(|row| json!({
+                "tool": row.get::<_, String>(0),
+                "calls": row.get::<_, i64>(1),
+                "ok": row.get::<_, i64>(2),
+                "failed": row.get::<_, i64>(3),
+                "uncertain": row.get::<_, i64>(4),
+                "denied": row.get::<_, i64>(5),
+                "pending": row.get::<_, i64>(6),
+                "approved": row.get::<_, i64>(7),
+                "p50_ms": row.get::<_, Option<f64>>(8),
+                "p95_ms": row.get::<_, Option<f64>>(9),
+            })).collect::<Vec<_>>(),
+            "models": models.iter().map(|row| json!({
+                "model": row.get::<_, String>(0),
+                "calls": row.get::<_, i64>(1),
+                "ok": row.get::<_, i64>(2),
+                "errors": row.get::<_, i64>(3),
+                "input_tokens": row.get::<_, i64>(4),
+                "output_tokens": row.get::<_, i64>(5),
+                "cache_read_tokens": row.get::<_, i64>(6),
+                "cache_write_tokens": row.get::<_, i64>(7),
+                "cost_micros": row.get::<_, i64>(8),
+                "p50_ms": row.get::<_, Option<f64>>(9),
+                "p95_ms": row.get::<_, Option<f64>>(10),
+                "p99_ms": row.get::<_, Option<f64>>(11),
+                "first_delta_p50_ms": row.get::<_, Option<f64>>(12),
+                "first_delta_p95_ms": row.get::<_, Option<f64>>(13),
+            })).collect::<Vec<_>>(),
+            "tool_totals": {
+                "calls": totals.get::<_, i64>(0),
+                "denied": totals.get::<_, i64>(1),
+                "approved": totals.get::<_, i64>(2),
+                "pending": totals.get::<_, i64>(3),
+                "p50_ms": totals.get::<_, Option<f64>>(4),
+                "p95_ms": totals.get::<_, Option<f64>>(5),
+            },
+            "model_totals": {
+                "calls": model_totals.get::<_, i64>(0),
+                "cost_micros": model_totals.get::<_, i64>(1),
+                "p50_ms": model_totals.get::<_, Option<f64>>(2),
+                "p95_ms": model_totals.get::<_, Option<f64>>(3),
+                "p99_ms": model_totals.get::<_, Option<f64>>(4),
+                "first_delta_p50_ms": model_totals.get::<_, Option<f64>>(5),
+                "first_delta_p95_ms": model_totals.get::<_, Option<f64>>(6),
+            }
+        }))
     }
 }

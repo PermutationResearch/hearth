@@ -1,3 +1,5 @@
+const PROFILE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
 /** Portable presentation configuration. Runtime selection and authority are separate. */
 export const SLOTS = ["conversation", "composer", "artifacts", "changes", "usage", "tool-details"] as const;
 export type HarnessSlot = (typeof SLOTS)[number];
@@ -18,7 +20,7 @@ const choice = (v: unknown, values: readonly string[]) => typeof v === "string" 
 /** Unknown fields cannot introduce runtime or payment policy into an imported profile. */
 export function parseProfile(value: unknown): UiProfile {
   if (!object(value) || !exact(value, ["schemaVersion", "id", "name", "layout", "appearance", "renderers"]) || value.schemaVersion !== 1 ||
-    typeof value.id !== "string" || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(value.id) || typeof value.name !== "string" || !value.name.trim() || value.name.length > 100) {
+    typeof value.id !== "string" || !PROFILE_ID.test(value.id) || typeof value.name !== "string" || !value.name.trim() || value.name.length > 100) {
     throw new Error("Expected a version 1 UI profile with an ID, name and presentation configuration.");
   }
   const seen = new Set<string>();

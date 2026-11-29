@@ -64,7 +64,7 @@ pub(super) async fn submit(
 ) -> Result<()> {
     let row = client
         .query_one(
-            "SELECT * FROM commerce_allowances WHERE id=$1 FOR UPDATE",
+            "SELECT protocol,network,asset,recipient,expires_at,revoked_at FROM commerce_allowances WHERE id=$1 FOR UPDATE",
             &[&id],
         )
         .await?;

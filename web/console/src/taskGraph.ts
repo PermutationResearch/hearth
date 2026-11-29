@@ -5,6 +5,8 @@ import type { Task, TaskState } from "./types";
 export const GRAPH_CAP = 150;
 
 const OPEN_STATES: TaskState[] = ["ready", "claimed", "stale", "blocked"];
+const LABEL_UNSAFE = /[^\p{L}\p{N} .,:'/_-]/gu;
+const WHITESPACE = /\s+/g;
 
 /** A Mermaid flowchart of a machine's open tasks and what blocks them
  * (docs/plans/tasks-surface.md TS-D5): each open blocker points at the task
@@ -38,8 +40,8 @@ const STYLE: Record<string, string> = {
  * at most 60 characters. */
 export function label(title: string): string {
   const plain = title
-    .replace(/[^\p{L}\p{N} .,:'/_-]/gu, " ")
-    .replace(/\s+/g, " ")
+    .replace(LABEL_UNSAFE, " ")
+    .replace(WHITESPACE, " ")
     .trim();
   return plain.length > 60 ? `${plain.slice(0, 59)}…` : plain;
 }

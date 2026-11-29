@@ -1,3 +1,5 @@
+import { closesFence } from "./markdownFence";
+
 /**
  * A reply while it streams (docs/plans/console-c2-chat.md C2-D4). Like T3
  * Code's default mode, finished blocks (paragraphs, headings, lists, closed
@@ -19,11 +21,12 @@ export interface Split {
 }
 
 const OPEN = /^ {0,3}(`{3,}|~{3,})\s*([\w+#.-]*)[^`]*$/;
+const SVG_PREFIX = /^\s*<svg[\s>]/;
 const HEADING = /^ {0,3}#{1,6}(\s|$)/;
 
 function picture(lang: string, body: string): boolean {
   if (lang === "svg" || lang === "mermaid") return true;
-  return (lang === "" || lang === "xml") && /^\s*<svg[\s>]/.test(body);
+  return (lang === "" || lang === "xml") && SVG_PREFIX.test(body);
 }
 
 export function splitReady(text: string): Split {
@@ -41,8 +44,7 @@ export function splitReady(text: string): Split {
     const whole = i < lines.length - 1;
     const next = offset + line.length + 1;
     if (fence) {
-      const close = new RegExp(`^ {0,3}${fence.mark[0] === "`" ? "`" : "~"}{${fence.mark.length},}\\s*$`);
-      if (whole && close.test(line)) {
+      if (whole && closesFence(line, fence.mark)) {
         fence = null;
         boundary = next;
       }

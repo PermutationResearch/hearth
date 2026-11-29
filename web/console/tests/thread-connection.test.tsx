@@ -57,6 +57,35 @@ it("marks an idle stream offline immediately and resumes durable history after i
   expect(Source.opened).toHaveLength(2);
 });
 
+it("coalesces a burst of deltas into one frame and reconnects on resync", () => {
+  vi.useFakeTimers();
+  try {
+    const view = renderHook(() => useThreadEvents("thread-1"));
+    const source = Source.opened[0];
+    act(() => {
+      source.emit("open");
+      source.emit("delta", { text: "a" });
+      source.emit("delta", { text: "b" });
+    });
+    expect(view.result.current.live.streaming, "no render before the frame").toBe("");
+    act(() => { vi.advanceTimersByTime(32); });
+    expect(view.result.current.live.streaming).toBe("ab");
+
+    act(() => { source.emit("resync", 7); });
+    expect(source.closed).toBe(true);
+    const resumed = Source.opened[1];
+    expect(resumed.url).toBe("/api/v1/threads/thread-1/events?after=7");
+    act(() => {
+      resumed.emit("delta", { text: "c" });
+      vi.advanceTimersByTime(32);
+    });
+    expect(view.result.current.live.streaming, "resync keeps text already shown").toBe("abc");
+    view.unmount();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("keeps malformed journal failures reload-only across a network transition", () => {
   const view = renderHook(() => useThreadEvents("thread-1"));
   const source = Source.opened[0];
@@ -94,12 +123,15 @@ it("resets history, pending approvals and deltas when a cached thread identity c
 });
 
 it("shows the whole reply after reconnecting mid-reply, without a gap or a repeat", () => {
+  vi.useFakeTimers();
+  try {
   const view = renderHook(() => useThreadEvents("thread-1"));
   const source = Source.opened[0];
   act(() => {
     source.emit("open");
     source.emit("event", { seq: 7, kind: "turn.started", payload: {}, at_unix: 10, actor_kind: "system", actor_user: null });
     source.emit("delta", { text: "Hel" });
+    vi.advanceTimersByTime(32);
   });
   expect(view.result.current.live.streaming).toBe("Hel");
   // "lo wor" streams while this client is offline.
@@ -109,6 +141,10 @@ it("shows the whole reply after reconnecting mid-reply, without a gap or a repea
     resumed.emit("open");
     resumed.emit("partial", { text: "Hello wor" });
     resumed.emit("delta", { text: "ld" });
+    vi.advanceTimersByTime(32);
   });
   expect(view.result.current.live.streaming).toBe("Hello world");
+  } finally {
+    vi.useRealTimers();
+  }
 });

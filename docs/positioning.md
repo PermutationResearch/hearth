@@ -66,6 +66,14 @@ claim about production track record.
 - Do not say "serverless" (the managed tier is Firecracker guests on hosts you
   run) or "zero VM management" (say "you don't operate it").
 - Do not lead with "AI agent platform" — table stakes, buries the wedge.
+- Do not say "open source". The licence is MIT with an OpenAI/Anthropic rider
+  and is not OSI-approved (`plans/hearth-cloud.md`). Say "auditable
+  source" or "source-available". If the licence ever changes, change it here
+  in the same commit.
+- Do not say "all software" or "your models at full speed". Say "any Linux
+  software that fits a machine" and "your endpoint, your key, your hardware".
+- Do not say "host your apps publicly" until permanent hosting ships. Today
+  `expose_port` is minutes, signed-in and revocable.
 
 ## Who it's for
 
@@ -73,6 +81,48 @@ Teams that have real state to protect, multiple people on shared machines (so
 per-person isolation is felt), and a need for a provable audit trail. Lead
 with them in their words: the agent does real work, you can prove what it did,
 and it can't bleed into the next person's account.
+
+## What you run on it
+
+The machine is the product; the software is the customer's to choose. Any
+Linux software that fits a VM runs in its own machine — a forge, a photo
+library, a document archive, a password manager, a dev box — with its own
+disk, its own address and its own snapshot history. Models are chosen the same
+way: `[[models]]` points at any Anthropic-, OpenAI-compatible or
+Responses-shaped endpoint, so a vLLM or Ollama box in the customer's own rack
+is a config line. Model calls leave from the control plane, never from the
+guest, so a guest holds no provider key.
+
+**The objection this answers.** Self-hosting does not fail for lack of
+software. It fails on maintenance: an upgrade breaks the database, and nobody
+remembers the state before it. Hearth makes the upgrade reversible — check
+point, upgrade, restore if it breaks — and the agent that did it is the same
+agent that wrote every command into the journal. The claim is not "we can run
+your software". It is "you can undo the day it broke".
+
+**Vision and revenue are different sentences.**
+
+| Layer | Sentence | Who |
+|---|---|---|
+| Vision | One person, one box, their software, their models, their keys | The crowd that repeats it |
+| Revenue | A team with real state, one machine per person, per-person isolation, a provable trail | The person who signs |
+| Proof | Checkpoint, upgrade, break, restore, read the journal entry | The reviewer who has to say yes |
+
+Sell the vision to the people who will repeat it and isolation plus audit to
+the people who sign. Never merge them into one sentence: "personal software
+for everyone" prices the product against free container managers.
+
+**The proof is a catalogue, not a paragraph.** Ten recipes, each a tested file
+with the machine size, the install command, the port and the
+checkpoint-then-upgrade line, generated into one page: Nextcloud, Gitea,
+Immich, Paperless-ngx, Home Assistant, Uptime Kuma, Grafana, Vaultwarden,
+PostgreSQL, a plain dev box. Each one is the same three moves, which is the
+whole pitch.
+
+**What has to be true before any of this is said.** Guests have no outbound
+network today, so nothing can be installed or upgraded: guest egress is the
+next PR (`plans/guest-egress.md`). Permanent hosting is the one after
+that. The catalogue is written against both, not before them.
 
 ## Structure
 

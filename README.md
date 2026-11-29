@@ -45,24 +45,12 @@ The [local integration factory](tools/hearth-integrations/README.md) lets an exi
 
 On a Linux host: `cargo test`. Every host side effect goes through the `Sys` trait, and `FakeSys` simulates it, so the unit tests need no root, KVM or ZFS.
 
-For a local ra-jit edit loop, use `bash scripts/ra-jit.sh test -p hearth-optchat --lib`.
-`bash scripts/ra-jit.sh gc --dry-run` inspects its function store; `gc` collects
-old packs while retaining Cargo artifacts and the running daemon. See the
-[ra-jit and disk GC guide](docs/operations/ra-jit.md) for cache scope, budgets,
-maintenance output and warm-cache limits.
-
-From a Mac, build and test inside a Lima VM, which is also where the smoke test runs:
+From a Mac, run Hearth builds and tests inside the Lima VM `fcnest` using `scripts/lima-dev.sh`. Direct Mac Cargo builds inherit machine-wide compiler wrappers and the shared build queue; the external `target` symlink is a disk-pressure workaround, not the development build path. Start an agent session in the Hearth checkout or its selected worktree so project hooks use the right repository. The smoke test also runs in the VM:
 
 ```bash
 scripts/lima-dev.sh cargo test          # sync the working tree into the VM, then cargo there
 scripts/lima-dev.sh cargo clippy --all-targets -- -D warnings
 scripts/lima-dev.sh install             # release build, installs hearth-host in the VM
-```
-
-A static Linux binary for another host, built on the Mac without a cross toolchain:
-
-```bash
-scripts/build-linux.sh aarch64
 ```
 
 Real lifecycle test, as root on a Linux KVM host (or a Lima VM with `--nested-virt` on Apple Silicon M3+). It uses its own state root and a file-backed pool:
@@ -80,6 +68,8 @@ sudo scripts/smoke-slice1.sh --hearth-host ./hearth-host --kernel vmlinux --root
 nix build ./images/nixos#rootfs ./images/nixos#kernel
 hearth-host image import nixos --os nixos --kernel result-1 --rootfs-ext4 result --size-gib 4
 ```
+
+The guest module specifies Git, Python, Rust (compiler, Cargo and rust-analyzer), Node, the TypeScript compiler and the TypeScript language server. This toolchain change has not yet been built or boot-qualified. Guest outbound networking is disabled, so repositories and dependencies cannot be fetched directly.
 
 The in-guest firewall is off. Its unit failed to start under the CI kernel, most likely for lack of netfilter support (not investigated further), and filtering belongs on the host's TAP device anyway. To change the guest, import `nixosModules.guest` into your own configuration.
 

@@ -10,6 +10,9 @@ import { ago, timestamp } from "../format";
 import { useMe, useSkillActions, useTeamSkills } from "../queries";
 import type { SkillsListing, SkillVersion } from "../types";
 
+const SKILL_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const CONTROL_WHITESPACE = /[\n\r\t]/;
+
 /** The server's limits (migration 46). */
 export const NAME_MAX = 64;
 export const DESCRIPTION_MAX = 200;
@@ -18,11 +21,11 @@ export const BODY_MAX = 20_000;
 /** What is wrong with a draft as typed, if anything. */
 export function draftProblem(name: string, description: string, body: string): string | null {
   const n = name.trim();
-  if (n.length > NAME_MAX || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(n))
+  if (n.length > NAME_MAX || !SKILL_NAME.test(n))
     return `A name is lower case letters and digits joined by single hyphens, at most ${NAME_MAX} characters.`;
   const d = description.trim();
   if ([...d].length > DESCRIPTION_MAX) return `A description has at most ${DESCRIPTION_MAX} characters.`;
-  if (/[\n\r\t]/.test(d)) return "Keep the description to one line.";
+  if (CONTROL_WHITESPACE.test(d)) return "Keep the description to one line.";
   if (d === "") return "Say when to use it, in one line.";
   if (body.trim() === "") return "Write the procedure.";
   if ([...body].length > BODY_MAX) return `A body has at most ${BODY_MAX.toLocaleString()} characters.`;

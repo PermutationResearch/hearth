@@ -98,11 +98,20 @@ impl<S: Sys> Host<S> {
         if existing {
             policy.push_str(&format!("delete table inet {table}\n"));
         }
+        let host = slot.host_ip();
+        let mut egress_rules = String::new();
+        if self.egress {
+            for (protocol, port) in [("tcp", 3128), ("udp", 53), ("tcp", 53)] {
+                egress_rules.push_str(&format!(
+                    "add rule inet {table} input iifname \"{tap}\" ip saddr {guest} ip daddr {host} {protocol} dport {port} accept\n"
+                ));
+            }
+        }
         policy.push_str(&format!(
             "add table inet {table}\n\
 add chain inet {table} input {{ type filter hook input priority -10; policy accept; }}\n\
 add rule inet {table} input iifname \"{tap}\" ip saddr {guest} ct direction reply ct state established,related accept\n\
-add rule inet {table} input iifname \"{tap}\" drop\n\
+{egress_rules}add rule inet {table} input iifname \"{tap}\" drop\n\
 add chain inet {table} forward {{ type filter hook forward priority -10; policy accept; }}\n\
 add rule inet {table} forward iifname \"{tap}\" drop\n\
 add rule inet {table} forward oifname \"{tap}\" drop\n"

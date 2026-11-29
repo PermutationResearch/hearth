@@ -768,3 +768,66 @@ async fn privilege_cutover_quarantines_all_written_legacy_accounts_and_historica
         .get(0);
     assert_eq!(quarantined, 4);
 }
+
+#[tokio::test]
+async fn upgrade_keeps_interrupted_starts_uncertain() {
+    let before = MIGRATIONS.iter().position(|m| m.version == 79).unwrap();
+    let db = TestDb::with_migrations(&MIGRATIONS[..before]).await;
+    let mut client = db.connect().await;
+    let (user, team, machine, mate, routine) = (
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+    );
+    client
+        .execute(
+            "INSERT INTO users(id, oidc_issuer, oidc_subject) VALUES ($1, 'test', 'queue-upgrade')",
+            &[&user],
+        )
+        .await
+        .unwrap();
+    client
+        .execute(
+            "INSERT INTO teams(id, slug, name) VALUES ($1, 'queue-upgrade', 'Queue upgrade')",
+            &[&team],
+        )
+        .await
+        .unwrap();
+    client.execute("INSERT INTO teammates(id, team_id, handle, name, machine_id, brief, mode, workdir, token_budget, created_by) VALUES ($1, $2, 'mate', 'Mate', $3, 'brief', 'ask', '~', 100, $4)", &[&mate, &team, &machine, &user]).await.unwrap();
+    client.execute("INSERT INTO routines(id, team_id, machine_id, name, schedule, time_zone, message, mode, workdir, token_budget, runs_as, created_by) VALUES ($1, $2, $3, 'routine', '@daily', 'UTC', 'work', 'ask', '~', 100, $4, $4)", &[&routine, &team, &machine, &user]).await.unwrap();
+    client.execute("INSERT INTO teammate_asks(teammate_id, asked_by, message, state, started_at) VALUES ($1, $2, 'work', 'starting', now())", &[&mate, &user]).await.unwrap();
+    client
+        .execute(
+            "INSERT INTO routine_firings(routine_id, due_at) VALUES ($1, now())",
+            &[&routine],
+        )
+        .await
+        .unwrap();
+    migrate_with(&mut client, MIGRATIONS).await.unwrap();
+    let ask: String = client
+        .query_one(
+            "SELECT state FROM teammate_asks WHERE teammate_id = $1",
+            &[&mate],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    let firing: Option<String> = client
+        .query_one(
+            "SELECT outcome FROM routine_firings WHERE routine_id = $1",
+            &[&routine],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(ask, "uncertain", "a pre-upgrade start must not be reissued");
+    assert_eq!(
+        firing.as_deref(),
+        Some("uncertain"),
+        "a pre-upgrade firing needs reconciliation"
+    );
+    drop(client);
+    db.drop_db().await;
+}

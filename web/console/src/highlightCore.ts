@@ -63,9 +63,11 @@ function start(): Promise<HighlighterCore> {
 export async function highlightNow(code: string, lang: string): Promise<Lines | null> {
   const name = language(lang);
   if (!name) return null;
-  const h = await start();
+  const [h, mod] = await Promise.all([
+    start(),
+    GRAMMARS[name]() as Promise<{ default: Parameters<HighlighterCore["loadLanguage"]>[0] }>,
+  ]);
   if (!h.getLoadedLanguages().includes(name)) {
-    const mod = (await GRAMMARS[name]()) as { default: Parameters<HighlighterCore["loadLanguage"]>[0] };
     await h.loadLanguage(mod.default);
   }
   const lines = h.codeToTokensWithThemes(code, { lang: name, themes: THEMES });

@@ -210,12 +210,12 @@ async fn a_teammate_lives_on_one_machine_under_a_unique_handle() {
 }
 
 #[tokio::test]
-async fn asks_wait_their_turn_and_each_thread_is_told_where_it_left_off() {
+async fn asks_wait_their_turn_and_do_not_import_prior_threads() {
     let w = world(
         vec![
             Reply::tool("d1", "deploy", json!({"env": "prod"})),
             Reply::text("Reviewed: the refund path double-charges.").expecting("Denied"),
-            Reply::text("Checked the fix.").expecting("the refund path double-charges"),
+            Reply::text("Checked the fix."),
         ],
         Duration::from_secs(30),
     )
@@ -266,22 +266,13 @@ async fn asks_wait_their_turn_and_each_thread_is_told_where_it_left_off() {
         "{preamble}"
     );
     assert!(preamble.contains(BRIEF), "{preamble}");
+    assert!(!preamble.contains("review the refund change"), "{preamble}");
     assert!(
-        preamble.contains(
-            "\"review the refund change\" (idle): Reviewed: the refund path double-charges."
-        ),
-        "the first thread's conclusion: {preamble}"
+        !preamble.contains("the refund path double-charges"),
+        "{preamble}"
     );
     let sent = systems(&w);
-    assert!(
-        sent[2].contains("the refund path double-charges"),
-        "it reached the model"
-    );
-    assert!(
-        sent[0].contains("Where you left off") && sent[0].contains("- none yet"),
-        "{}",
-        sent[0]
-    );
+    assert!(!sent[2].contains("the refund path double-charges"));
     let work: Vec<&Value> = m["work"].as_array().unwrap().iter().collect();
     assert_eq!(work.len(), 2);
     assert_eq!(work[0]["for"], "bob@example.test");
@@ -524,7 +515,7 @@ async fn a_routine_can_be_a_teammates_work() {
 }
 
 #[tokio::test]
-async fn a_start_cut_off_by_a_restart_goes_back_in_the_queue() {
+async fn a_start_cut_off_by_a_restart_is_uncertain_and_not_replayed() {
     let w = world(
         vec![Reply::text("picked it up").expecting("survive")],
         Duration::from_secs(30),
@@ -542,14 +533,18 @@ async fn a_start_cut_off_by_a_restart_goes_back_in_the_queue() {
         .await
         .unwrap();
     assert_eq!(show(&w).await["status"], "idle");
-    assert_eq!(dispatch(&w).await, 1, "requeued, then started");
+    assert_eq!(
+        dispatch(&w).await,
+        0,
+        "an interrupted start must not be replayed"
+    );
     let a = &show(&w).await["asks"][0];
-    assert_eq!(a["state"], "started", "{a}");
-    assert_eq!(w.thread(&thread_of(a)).await["state"], "idle");
+    assert_eq!(a["state"], "uncertain", "{a}");
+    assert_eq!(dispatch(&w).await, 0, "uncertainty survives later dispatch");
 }
 
 #[tokio::test]
-async fn the_memory_is_bounded() {
+async fn the_open_task_list_is_bounded() {
     let long = "x".repeat(500);
     let mut script: Vec<Reply> = (1..=6)
         .map(|i| Reply::text(format!("answer {i} {long}")))
@@ -585,19 +580,8 @@ async fn the_memory_is_bounded() {
     let t = thread_of(&ask(&w, &w.alice, "job 7").await);
     w.h.app.threads.idle_for_tests().await;
     let preamble = w.thread(&t).await["preamble"].as_str().unwrap().to_owned();
-    let threads: Vec<&str> = preamble.lines().filter(|l| l.contains("\"job ")).collect();
-    assert_eq!(threads.len(), 5, "the last five: {preamble}");
-    assert!(
-        threads[0].contains("\"job 6\"") && !preamble.contains("\"job 1\""),
-        "{preamble}"
-    );
-    let answer = threads[0].split(": ").nth(1).unwrap();
-    assert_eq!(
-        answer.chars().count(),
-        401,
-        "400 characters and an ellipsis"
-    );
-    assert!(answer.ends_with('…'));
+    assert!(!preamble.contains("job 6"), "{preamble}");
+    assert!(!preamble.contains("answer 6"), "{preamble}");
     assert_eq!(
         preamble.lines().filter(|l| l.starts_with("- #")).count(),
         20
@@ -836,7 +820,7 @@ async fn a_historical_bare_ask_thread_requires_reconciliation_without_replay() {
         .find(|a| a["id"] == ask)
         .unwrap();
     assert_eq!(
-        recovered["state"], "failed",
+        recovered["state"], "uncertain",
         "a bare thread is not evidence that accepted work started: {recovered}"
     );
     assert!(
@@ -956,4 +940,31 @@ async fn failed_remove_teammate_audit_leaves_teammate_and_asks_unchanged() {
     let row = client.query_one("SELECT t.removed_at IS NULL, a.state FROM teammate_asks a JOIN teammates t ON t.id=a.teammate_id WHERE a.id=$1", &[&id]).await.unwrap();
     assert!(row.get::<_, bool>(0), "teammate must stay active");
     assert_eq!(row.get::<_, String>(1), "queued");
+}
+
+#[tokio::test]
+async fn teammate_prompt_does_not_import_another_persons_thread() {
+    let w = world(
+        vec![Reply::text("alice-private-answer"), Reply::text("done")],
+        Duration::from_secs(30),
+    )
+    .await;
+    reviewer(&w).await;
+    ask(&w, &w.alice, "alice-private-task").await;
+    w.h.app.threads.idle_for_tests().await;
+    w.grant("bob", "editor").await;
+    let bob = ask(&w, &w.bob, "bob-task").await;
+    w.h.app.threads.idle_for_tests().await;
+    let thread = w.thread(&thread_of(&bob)).await;
+    let prompt = thread["preamble"].as_str().unwrap();
+    assert!(
+        !prompt.contains("alice-private-task"),
+        "prior title leaked: {prompt}"
+    );
+    assert!(
+        !prompt.contains("alice-private-answer"),
+        "prior answer leaked: {prompt}"
+    );
+    let sent = systems(&w);
+    assert!(!sent.last().unwrap().contains("alice-private-answer"));
 }

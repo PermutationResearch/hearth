@@ -1,3 +1,5 @@
+> **Current limitation (2026-11-01):** The local approval receipt is not a security boundary against an agent with the same OS access: it can be forged, and the agent chooses the artifact path. The qualified guest network policy drops egress, so the public-site example requires separately provisioned connectivity. Treat origin restrictions here as workflow controls, not operator-enforced isolation.
+
 # Local browser integration factory
 
 Hearth owns the factory in `tools/hearth-integrations`. An existing MCP-capable coding agent, such as Codex, Claude Code or Cursor, mints integrations using local stdio MCP browser/draft tools. The factory does not start a second model runtime, select a provider, request model credentials or spend inference API funds.

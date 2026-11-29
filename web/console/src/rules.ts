@@ -27,12 +27,14 @@ export function ruleSummary(rule: Pick<HeldRule, "decision" | "tool" | "command"
 /** A word `sh` takes literally outside quotes, as `hearth rules add` and the
  * server's allow matcher have it. */
 const PLAIN = /^[\p{L}\p{N}\-_./:,=+@%]+$/u;
+const WHITESPACE = /\s+/;
+const CONTROL_WHITESPACE = /[\n\r\t]/;
 
 /** The words of a rule's command, split as `sh` splits plain words, or what
  * is wrong with them. Quotes, globs, operators and variables are refused, so
  * a rule never holds words the person did not mean. */
 export function commandWords(text: string): { words: string[] } | { problem: string } {
-  const words = text.trim().split(/\s+/).filter(Boolean);
+  const words = text.trim().split(WHITESPACE).filter(Boolean);
   if (words.length === 0) return { problem: "Name at least one word, or leave the command empty." };
   if (words.length > WORDS_MAX) return { problem: `At most ${WORDS_MAX} words.` };
   const odd = words.find((w) => !PLAIN.test(w));
@@ -44,7 +46,7 @@ export function commandWords(text: string): { words: string[] } | { problem: str
 /** What is wrong with a reason as typed, if anything. */
 export function reasonProblem(text: string): string | null {
   const t = text.trim();
-  if (/[\n\r\t]/.test(t)) return "Keep the reason to one line.";
+  if (CONTROL_WHITESPACE.test(t)) return "Keep the reason to one line.";
   const length = [...t].length;
   if (length > REASON_MAX) return `At most ${REASON_MAX} characters (${length} now).`;
   return null;

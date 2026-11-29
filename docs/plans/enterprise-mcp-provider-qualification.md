@@ -1,0 +1,191 @@
+# Hearth enterprise MCP provider qualification
+
+Status: **not qualified**. A disposable Janssen instance was tested on
+2026-11-04. Both exchanges succeeded, but the observed access token did not
+meet the resource-audience qualification gate in this configuration.
+
+## Cross-issuer resource-server experiment — 2026-11-04
+
+Janssen AIO 2.5.0-1 was used as the test IdP and FastMCP 4.0.0 as a distinct
+resource authorization server and MCP server, with both running only in the
+isolated VM. FastMCP listened at `http://127.0.0.1:8008`; loopback HTTP is a
+test arrangement, not a production transport. Its issuer was
+`http://127.0.0.1:8008/` and its MCP resource was
+`http://127.0.0.1:8008/mcp`. Its explicitly configured trusted issuer was
+`https://jans.hearth.test`. For strict TLS verification, a test CA certificate
+with key usage was reissued from the disposable Janssen CA key and used only
+inside the test VM. `openssl verify` and Python's strict TLS client accepted
+the server certificate.
+
+The test client was registered with Janssen. FastMCP's upstream-client
+compatibility path synthesized a matching public client for the token
+endpoint. This is not evidence of production client enrollment. The IdP login
+still used PKCE and confidential client authentication. The test fixture and
+probe were run from `/home/cno.guest/qualification-jans/` and are also saved
+in the Hearth verification directory.
+
+Observed over HTTP through the real provider processes:
+
+- FastMCP metadata advertised the ID-JAG grant profile; Janssen issued an
+  ID-JAG for the FastMCP issuer and resource.
+- FastMCP accepted the ID-JAG and issued a token whose decoded audience was the
+  MCP resource and whose subject matched the signed-in test identity. The
+  authenticated MCP `initialize` and `tools/call` returned HTTP 200 and the
+  fixture result. This successful call exercised FastMCP's token verification.
+- Replaying that ID-JAG, presenting a grant for a different resource, presenting
+  one for a different authorization-server audience, and tampering with the
+  signature each returned HTTP 401. An unauthenticated MCP call returned 401.
+- When the client requested a scope absent from the signed grant, FastMCP
+  returned a token without that scope; the request itself returned HTTP 200.
+- This is a single-process fixture, not production qualification. Denied-user
+  policy, IdP offboarding, key rotation, expired assertion, broader scope policies,
+  resource policy changes, multi-process replay/revocation, restart, and
+  independently operated enterprise IdP interoperability were not tested.
+  FastMCP's published documentation labels identity assertion beta and states
+  that replay and token revocation tracking are per-process.
+
+Another Janssen configuration was tested: `access_token_as_jwt: true` with
+`additional_audience` set to the MCP resource. Its JWT signature verified and
+the intended resource appeared in `aud`. However, an ID-JAG for a *different*
+resource was accepted on an exchange requesting the original resource, and
+the resulting token again named the original resource. The negative test
+therefore failed; static additional audience does not establish the required
+grant-to-resource binding. Source inspection of release tag v2.5.0,
+commit `fa0b797d777d05745158deb19ec37a21830ba4d5`, also found that
+`IdJagValidatorService.verifySignature` uses local signing keys and describes
+cross-instance JWKS fetching as future work. The tested Janssen default issued
+ID-JAGs for arbitrary test resources, so no enterprise policy enforcement is
+established. Do not deploy this configuration as the resource AS.
+
+Next gate: demonstrate a configured IdP denies a prohibited employee/resource
+and measure offboarding, then qualify FastMCP's production topology and its
+key-rotation, expiry, policy and replay boundaries before enabling it in
+Hearth. No Hearth runtime authorization path has been added or enabled.
+
+## Disposable provider result — 2026-11-04
+
+The `hearth-janssen` Lima VM uses 8 GiB RAM and a 60 GiB virtual disk on the
+80 GiB APFS sparse bundle
+`/Volumes/LaCie/HearthJanssenQualification-20261103.sparsebundle`, mounted at
+`/Volumes/HearthJanssenTest`. Its Lima home is
+`/Volumes/HearthJanssenTest/lima`. The VM has no host-directory mounts; Lima
+plain mode disables dynamic forwarding. The test deployment uses a local-only
+hostname and demo credentials. It is **not** a production deployment.
+
+Janssen AIO image: `ghcr.io/janssenproject/jans/all-in-one:2.5.0-1`, arm64,
+digest `sha256:c9ff004db6d4368d948dbfac002bb8ecf8c8ee7eb9ea11d88b8525107464f4c5`.
+The instance was healthy and discovery advertised both ID-JAG issuance and
+the ID-JAG grant profile. PostgreSQL's initial startup timed out on the slow
+disk before creating the `jans` database; it was restarted and the missing
+database was created with the configured owner. Vault's first initialization
+attempt timed out; restarting its disposable container initialized and
+unsealed it. Janssen was restarted after Vault's role files were populated.
+
+The probe is retained at
+`/home/cno.guest/qualification-jans/discovery-probe.py` inside the VM. It
+uses the instance's demo test user and CA, registers a disposable confidential
+client, and keeps credentials and tokens inside the VM. Python 3.14 rejects
+the demo CA under strict X.509 validation because it lacks a key-usage
+extension; the test-only adapter clears that strict flag while retaining chain
+and hostname verification. This is not a production trust configuration.
+The retained probe's SHA-256 is
+`1280222510e28dc0e81902ec985acc14bf8f2af305a06f7edacf8b74f4720954`.
+The variant `/home/cno.guest/qualification-jans/discovery-probe-resource.py`
+also supplies the resource on the JWT bearer request; its SHA-256 is
+`ab42281c9a2dae42ce6b2817a17a5f754f388a9a7445609c0421c406ccdda356`.
+
+Observed through a single provider instance acting in both roles:
+
+- PKCE was required. OIDC authorization code exchange returned an ID token.
+- IdP token exchange returned an ID-JAG. Its decoded, unverified claims had
+  the expected issuer, authorization-server audience, and requested MCP
+  resource. The resource authorization server then accepted the ID-JAG.
+- The resulting bearer access token was opaque, had a 300-second reported
+  lifetime, and introspected as active. Its `aud` was the OAuth client ID,
+  not the requested MCP resource; introspection exposed no `resource` field.
+  This does not prove all Janssen configurations are incapable of binding a
+  resource, but it does not establish the required resource-audience binding.
+  Including the resource parameter in the JWT bearer request did not change
+  the observed access-token audience or expose a resource claim.
+- An ID-JAG requested for a different authorization-server audience was
+  issued but rejected at the resource authorization server with HTTP 400.
+
+**Gate failed / unresolved:** do not enable enterprise MCP on this evidence.
+Investigate whether a supported Janssen resource-server configuration can
+make the access token audience equal the resource named in the ID-JAG, then
+repeat the test with a real MCP resource that validates the audience. The
+denied-user policy test, separate IdP/resource-AS issuer test, resource-server
+wrong-resource refusal, key rotation, and offboarding-window measurements
+have not run. No Hearth runtime code was changed.
+
+## Candidate
+
+Janssen Authorization Server is a candidate for both the enterprise IdP and
+resource authorization server roles. Its published Cross-App Access guide says
+it implements identity-assertion authorization grant draft 04, with both roles
+behind the `identity_assertion_authz_grant` feature flag. It documents OIDC ID
+tokens as exchange inputs, ID-JAG issuance, and JWT bearer exchange.
+
+Source: https://docs.jans.io/stable/janssen-server/auth-server/endpoints/identity-assertion-authz-grant/
+
+The guide says an empty `idJagTrustedIdpIssuers` map accepts any issuer. A
+qualification instance must configure an explicit trusted issuer. The guide
+also does not establish that the MCP resource identifier is carried through
+the ID-JAG and bound to the resulting token. That must be demonstrated before
+this candidate can be selected. Match exact release and draft revisions to the
+MCP extension in effect for the intended deployment.
+
+## Evidence observed
+
+- Hearth checkout: `/Users/cno/hearth`, HEAD
+  `96164af90ef3d8604bc3520803d97caed405afa5`, with substantial unrelated
+  working-tree edits. No checkout files were edited.
+- Hearth's `crates/hearth-control/src/oidc.rs` verifies an ID token and returns
+  an identity; it does not establish a retained exchangeable assertion.
+- Hearth's `docs/ARCHITECTURE.md` defines the existing MCP authority, guest
+  credential, journal, lease, budget, and uncertain-call boundaries.
+- On 2026-11-03 `fcnest` was started at the user's request. Inside it,
+  `free -h` reported 3.8 GiB RAM, no swap, and 3.5 GiB available; no Docker,
+  Podman, nerdctl, or Java executable was present. A GitHub HTTPS request
+  succeeded. The VM reports 55 GiB filesystem free, but its sparse disk is
+  backed by the Mac's data volume, which reported only 3.4 GiB available.
+- Janssen's current Docker all-in-one quick start specifies 8 GB RAM and 20 GB
+  disk for one instance. Two instances therefore cannot safely be provisioned
+  on the present VM and host capacity. No packages or provider instances were
+  installed; the VM was left running as requested.
+- The external `/Volumes/LaCie` reports 620 GiB free, so storage may be
+  available for a separately provisioned test environment. The Mac has 16 GiB
+  physical RAM; the feasibility and isolation of running two Janssen instances
+  there alongside `fcnest` have not been established. No external-volume data
+  was changed.
+
+Source: https://docs.jans.io/stable/janssen-server/install/docker-install/quick-start/
+
+## Required qualification
+
+Use disposable IdP and resource-AS instances, test users, and a test resource.
+Record versions, image digests, draft revisions, endpoint identities, clock
+settings, provider configuration with secrets removed, and results. Never save
+assertions, access tokens, authentication headers, or private keys in evidence.
+
+1. Verify discovery advertises the expected ID-JAG profile and that IdP and
+   resource-AS client registrations support the same profile and credentials.
+2. OIDC-login as an allowed user; exchange the resulting ID token for an ID-JAG
+   with the resource-AS issuer as audience and the test MCP resource identifier
+   as resource. Exchange the ID-JAG for a resource access token.
+3. Verify the test resource accepts the token only for the intended issuer,
+   audience/resource, subject, and granted scopes. Repeat with wrong audience,
+   resource, issuer, client, expired grant, and an untrusted signing key.
+4. Deny a second user in enterprise policy and establish that the provider
+   rejects the exchange. Check what the IdP actually logs; do not assume it
+   records downstream MCP requests.
+5. Remove access for the allowed user; measure when new exchanges fail and when
+   an already-issued token stops working. Record token TTL and the observed
+   residual window, including any introspection or cache behavior.
+6. Test key rotation, provider unavailability, reauthentication after login
+   assertion expiry, and resource-AS refusal of refresh tokens if disabled.
+
+Gate: each expected acceptance and refusal is observed against real provider
+instances, the MCP resource-binding behavior is established, and the measured
+offboarding window meets the deployment's stated requirement. A mock provider
+or documentation review alone does not pass the gate.

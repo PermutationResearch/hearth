@@ -42,6 +42,7 @@ import { ReviewWorkbench } from "../components/ReviewFeedback";
 import { ProjectSpecs } from "../components/ProjectSpecs";
 import { appendReviewContext } from "../workbench";
 import { FleetPanel } from "../components/FleetPanel";
+import { MissionBoard } from "../components/MissionBoard";
 import { ContextUsage, ThreadProgress } from "../components/ThreadTelemetry";
 import { providerLabel } from "../components/ProviderField";
 import { ErrorNote } from "../components/ErrorNote";
@@ -98,6 +99,8 @@ import { useProfileAuthoring } from "../harness/useProfileAuthoring";
 import { Composer } from "../harness/Composer";
 import { ExecutionContext } from "../harness/ExecutionContext";
 import "../harness/styles.css";
+
+const EXIT_LINE = /^exit (\d+)\n/;
 
 /** One thread, live, as a chat (docs/plans/console-c2-chat.md C2-D5): what
  * was said, what the agent ran and showed, how each turn ended; a composer
@@ -377,7 +380,10 @@ function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: { 
           </div>
         </header>
         {presentation.error && <p role="alert" className="harness-notice">{presentation.error}</p>}
-        {fleetOpen && <section aria-label="Fleet controls"><FleetPanel threadId={t.id} canEdit={steer} /></section>}
+        {fleetOpen && <section aria-label="Fleet controls">
+          {t.machine && <MissionBoard team={t.team} machine={t.machine} threadId={t.id} />}
+          <FleetPanel threadId={t.id} canEdit={steer} />
+        </section>}
         <div className="harness-approval-dock" role="region" aria-label="Thread approvals">
           {isNative(t.provider) && (
             <NativeApprovals
@@ -702,7 +708,7 @@ function PreviewRow({ item }: { item: Extract<Item, { kind: "preview" }> }) {
 
 /** A command the person ran themselves: theirs, never one of the agent's calls. */
 function CommandRow({ item }: { item: Extract<Item, { kind: "command" }> }) {
-  const exit = /^exit (\d+)\n/.exec(item.output)?.[1];
+  const exit = EXIT_LINE.exec(item.output)?.[1];
   const bad = item.state === "uncertain" || item.state === "failed" || item.state === "not_run" || (exit !== undefined && exit !== "0");
   return (
     <li className={`j-note j-command${bad ? " error" : ""}`} data-search-key={itemKey(item)}>

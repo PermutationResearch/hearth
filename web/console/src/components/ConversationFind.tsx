@@ -3,6 +3,8 @@ import { type RefObject, useEffect, useMemo, useState } from "react";
 import { conversationMatches, type Item } from "../threads";
 import { STROKE } from "./Glyphs";
 
+const WHITESPACE = /\s+/g;
+
 /** One matching journal entry per result. Live text joins the same search;
  * counts are explicitly partial until the stored replay has caught up. */
 export function ConversationFind({ items, streaming, list, complete, error, query, onQuery, onClose }: {
@@ -73,5 +75,5 @@ export function ConversationFind({ items, streaming, list, complete, error, quer
 function excerpt(text: string, query: string): string {
   const at = Math.max(0, text.toLocaleLowerCase().indexOf(query.toLocaleLowerCase()));
   const start = Math.max(0, at - 35);
-  return `${start ? "…" : ""}${text.slice(start, start + 150).replace(/\s+/g, " ")}${text.length > start + 150 ? "…" : ""}`;
+  return `${start ? "…" : ""}${text.slice(start, start + 150).replace(WHITESPACE, " ")}${text.length > start + 150 ? "…" : ""}`;
 }

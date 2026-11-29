@@ -377,6 +377,14 @@ impl HostRpc for FakeRpc {
         if let Some(error) = self.fail_next.lock().unwrap().take() {
             return Err(Error::Host(error));
         }
+        if request["op"] == "retire_absent_machine" {
+            let name = request["name"]
+                .as_str()
+                .ok_or_else(|| Error::Host("retirement needs a native name".into()))?;
+            if self.partial_resources.lock().unwrap().contains(name) {
+                return Ok(Value::Bool(false));
+            }
+        }
         if request["op"] == "resource_presence" {
             let name = request["name"]
                 .as_str()
