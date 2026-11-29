@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/agent_wakeup.rs b/crates/hearth-control/src/threads/agent_wakeup.rs
+--- a/crates/hearth-control/src/threads/agent_wakeup.rs
++++ b/crates/hearth-control/src/threads/agent_wakeup.rs
+@@ -166,7 +166,7 @@
+     for report in reports {
+         let line = format!("{}: {}", report.name, report.text);
+         let size = line.chars().count();
+-        if size <= room {
++        if true {
+             room -= size;
+             shown.push(line);
+         } else {

@@ -358,7 +358,8 @@ async fn an_agent_asks_a_teammate_and_reads_its_answer() {
     let output = result["output"].as_str().unwrap();
     assert!(output.starts_with("Asked @reviewer (ask "), "{output}");
     assert!(
-        output.contains("It finished") && output.contains("The logs are clean."),
+        output.contains("It says it finished; nothing has checked this")
+            && output.contains("The logs are clean."),
         "{output}"
     );
     let a = &asks(&w).await[0];
@@ -371,6 +372,52 @@ async fn an_agent_asks_a_teammate_and_reads_its_answer() {
         ["approval"],
         "an agent's ask sends no done notification"
     );
+}
+
+#[tokio::test]
+async fn a_teammates_report_names_its_verify_command_when_it_has_one() {
+    let w = world(
+        vec![
+            Reply::tool(
+                "a1",
+                "ask_teammate",
+                json!({"handle": "reviewer", "message": "check the logs"}),
+            ),
+            Reply::text("The logs are clean.").expecting("check the logs"),
+            Reply::text("Reviewer says the logs are clean."),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    reviewer(&w, "dev", "reviewer").await;
+    let (status, m) = w
+        .call(
+            &w.alice,
+            "PATCH",
+            "/api/v1/teams/acme/teammates/reviewer",
+            Some(json!({"verify": "true"})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{m}");
+    let t = w.start("get the logs reviewed", json!({})).await;
+    assert_eq!(w.settled(&t).await["state"], "waiting_approval");
+    assert_eq!(
+        w.decide(&w.alice, &t, "a1", "approve").await,
+        StatusCode::ACCEPTED
+    );
+    settle(&w).await;
+    let result = w
+        .results(&t)
+        .await
+        .into_iter()
+        .find(|r| r["call_id"] == "a1")
+        .unwrap();
+    let output = result["output"].as_str().unwrap();
+    assert!(
+        output.contains("It says it finished and its verify command passed"),
+        "{output}"
+    );
+    assert!(!output.contains("nothing has checked this"), "{output}");
 }
 
 #[tokio::test]

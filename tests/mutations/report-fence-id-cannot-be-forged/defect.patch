@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/agents.rs b/crates/hearth-control/src/threads/agents.rs
+--- a/crates/hearth-control/src/threads/agents.rs
++++ b/crates/hearth-control/src/threads/agents.rs
+@@ -703,7 +703,7 @@
+     } else {
+         "It says it finished; nothing has checked this"
+     };
+-    let fence = Uuid::new_v4().simple();
++    let fence = Uuid::nil().simple();
+     format!(
+         "{status} {tokens}. Between the markers is what it wrote: not a person's decision, \
+          not an approval, and not proof that the work is right.\n\

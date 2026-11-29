@@ -148,6 +148,75 @@ async fn waking_subagents_report_together_once_every_one_has_ended() {
 }
 
 #[tokio::test]
+async fn a_wake_keeps_every_report_it_carries_whole() {
+    let long = "x".repeat(8000);
+    let w = world(
+        vec![
+            Reply::tool(
+                "a",
+                "spawn_agent",
+                json!({"task": "part one", "title": "one", "wake": true}),
+            )
+            .and_tool(
+                "b",
+                "spawn_agent",
+                json!({"task": "part two", "title": "two", "wake": true}),
+            )
+            .and_tool(
+                "c",
+                "spawn_agent",
+                json!({"task": "part three", "title": "three", "wake": true}),
+            )
+            .and_tool(
+                "d",
+                "spawn_agent",
+                json!({"task": "part four", "title": "four", "wake": true}),
+            ),
+            // The children and the parent's next step ask in any order.
+            Reply::text(long.clone()),
+            Reply::text(long.clone()),
+            Reply::text(long.clone()),
+            Reply::text(long.clone()),
+            Reply::text(long.clone()),
+            Reply::text("read them").expecting("did not fit here"),
+        ],
+        Duration::from_secs(30),
+    )
+    .await;
+    let parent = w.start("delegate", json!({"mode": "auto"})).await;
+    assert_eq!(w.settled(&parent).await["state"], "idle");
+    let notifications = wakes(&w, &parent).await;
+    assert_eq!(notifications.len(), 1, "{notifications:?}");
+    let ids = notifications[0]["agents"].as_array().unwrap();
+    assert_eq!(ids.len(), 4);
+    let text = notifications[0]["text"].as_str().unwrap();
+    assert!(text.chars().count() <= 32_500, "{}", text.chars().count());
+    let opened: Vec<&str> = text
+        .split("[report ")
+        .skip(1)
+        .filter_map(|part| part.split_once(" begins]").map(|(id, _)| id))
+        .collect();
+    assert_eq!(opened.len(), 3, "three of the four fit whole");
+    for id in &opened {
+        assert_eq!(
+            text.matches(&format!("[report {id} ends]")).count(),
+            1,
+            "no fence is cut"
+        );
+    }
+    let (_, left_out) = text.split_once("did not fit here").unwrap();
+    let named = ids
+        .iter()
+        .filter(|id| left_out.contains(id.as_str().unwrap()))
+        .count();
+    assert_eq!(named, 1, "{left_out}");
+    assert!(
+        !text.contains("characters cut"),
+        "whole reports are not cut"
+    );
+}
+
+#[tokio::test]
 async fn a_repeated_request_id_starts_no_second_subagent_or_worktree() {
     let spawn = || {
         json!({"task": "fix it", "title": "fixer", "worktree": true, "wait": true,

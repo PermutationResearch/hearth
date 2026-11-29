@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/agents.rs b/crates/hearth-control/src/threads/agents.rs
+--- a/crates/hearth-control/src/threads/agents.rs
++++ b/crates/hearth-control/src/threads/agents.rs
+@@ -701,7 +701,7 @@
+     let status = if verified {
+         "It says it finished and its verify command passed"
+     } else {
+-        "It says it finished; nothing has checked this"
++        "It finished"
+     };
+     let fence = Uuid::new_v4().simple();
+     format!(

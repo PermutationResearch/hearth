@@ -13,8 +13,11 @@
 //! failed) is not woken; its children are reported after its next turn.
 use super::*;
 
-/// The reports, all together, are cut to this many characters.
-const MAX_TEXT: usize = 32_000;
+/// The whole reports one wake carries, in characters. A report is never cut:
+/// that could cut the markers around what its agent wrote.
+const MAX_REPORTS: usize = 30_000;
+/// The list of reports that did not fit, in characters.
+const MAX_LEFT_OUT: usize = 2_000;
 
 impl Threads {
     /// After a run of `id` ends: its parent may have been waiting only for
@@ -118,17 +121,12 @@ impl Threads {
         for child in &ids {
             let thread = self.thread_in(&tx, *child).await?;
             let report = self.report_in(&tx, &thread).await?;
-            reports.push(format!("Subagent {child} ({}): {report}", thread.title));
+            reports.push(Report {
+                name: format!("Subagent {child} ({})", thread.title),
+                text: report,
+            });
         }
-        let text = hearth_optchat::cap_text(
-            &format!(
-                "System subagent notification: every subagent you started with wake has ended \
-                 its turn ({} in all).\n\n{}",
-                ids.len(),
-                reports.join("\n\n")
-            ),
-            MAX_TEXT,
-        );
+        let text = notification(&reports);
         let owner = match self.claim(&tx, parent).await {
             Ok(owner) => owner,
             Err(Error::Conflict(_)) => return Ok(false),
@@ -153,4 +151,42 @@ impl Threads {
         self.spawn_run(parent, owner).await?;
         Ok(true)
     }
+}
+
+struct Report {
+    name: String,
+    text: String,
+}
+
+/// The wake's text: as many whole reports as fit, and which ones did not.
+fn notification(reports: &[Report]) -> String {
+    let mut room = MAX_REPORTS;
+    let mut shown = Vec::with_capacity(reports.len());
+    let mut left_out = Vec::new();
+    for report in reports {
+        let line = format!("{}: {}", report.name, report.text);
+        let size = line.chars().count();
+        if size <= room {
+            room -= size;
+            shown.push(line);
+        } else {
+            left_out.push(report.name.as_str());
+        }
+    }
+    let mut text = format!(
+        "System subagent notification: every subagent you started with wake has ended \
+         its turn ({} in all).\n\n{}",
+        reports.len(),
+        shown.join("\n\n")
+    );
+    if !left_out.is_empty() {
+        text.push_str(&hearth_optchat::cap_text(
+            &format!(
+                "\n\nThese reports did not fit here; agent_result reads each one:\n{}",
+                left_out.join("\n")
+            ),
+            MAX_LEFT_OUT,
+        ));
+    }
+    text
 }

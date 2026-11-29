@@ -1,0 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/agents.rs b/crates/hearth-control/src/threads/agents.rs
+--- a/crates/hearth-control/src/threads/agents.rs
++++ b/crates/hearth-control/src/threads/agents.rs
+@@ -698,7 +698,7 @@
+ /// is a claim: the words around it are Hearth's, and the answer sits between
+ /// markers it cannot forge, because their id is made after it was written.
+ fn finished_report(verified: bool, tokens: &str, answer: &str) -> String {
+-    let status = if verified {
++    let status = if false {
+         "It says it finished and its verify command passed"
+     } else {
+         "It says it finished; nothing has checked this"
