@@ -1,4 +1,6 @@
 //! Bounded public CLI fixtures; every child and server is joined.
+// Shared by several test binaries; not every one uses every fixture.
+#![allow(dead_code)]
 use serde_json::{Value, json};
 use std::fs;
 use std::io::{Read, Write};

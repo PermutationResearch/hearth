@@ -13,41 +13,6 @@ struct Pending {
     login: PendingLogin,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::os::unix::fs::PermissionsExt;
-
-    #[test]
-    fn another_person_cannot_consume_a_sign_in_attempt() {
-        let root = std::env::temp_dir().join(format!("hearth-plan-attempt-{}", Uuid::new_v4()));
-        std::fs::create_dir(&root).unwrap();
-        std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o700)).unwrap();
-        let plans = Plans::new(
-            PlanStore::open(&root).unwrap(),
-            Uuid::new_v4(),
-            Uuid::new_v4(),
-            vec!["route".into()],
-        )
-        .unwrap();
-        let person = Uuid::new_v4();
-        let (attempt, _) = plans
-            .start(person, "http://127.0.0.1:31415/auth/callback")
-            .unwrap();
-        assert!(plans.take_login(Uuid::new_v4(), attempt).is_err());
-        assert!(plans.pending.lock().unwrap().contains_key(&attempt));
-        assert!(
-            plans
-                .take_login(person, attempt)
-                .unwrap()
-                .accept("bad")
-                .is_err()
-        );
-        assert!(!plans.pending.lock().unwrap().contains_key(&attempt));
-        std::fs::remove_dir_all(root).unwrap();
-    }
-}
-
 /// One configured account slot per person, shared only by the selected routes.
 pub struct Plans {
     pub(crate) store: PlanStore,
@@ -126,5 +91,40 @@ impl Plans {
         let login = self.take_login(person, attempt)?;
         let grant = login.accept(callback)?.exchange().await?;
         self.store.save(pool, person, self.slot, grant).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn another_person_cannot_consume_a_sign_in_attempt() {
+        let root = std::env::temp_dir().join(format!("hearth-plan-attempt-{}", Uuid::new_v4()));
+        std::fs::create_dir(&root).unwrap();
+        std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let plans = Plans::new(
+            PlanStore::open(&root).unwrap(),
+            Uuid::new_v4(),
+            Uuid::new_v4(),
+            vec!["route".into()],
+        )
+        .unwrap();
+        let person = Uuid::new_v4();
+        let (attempt, _) = plans
+            .start(person, "http://127.0.0.1:31415/auth/callback")
+            .unwrap();
+        assert!(plans.take_login(Uuid::new_v4(), attempt).is_err());
+        assert!(plans.pending.lock().unwrap().contains_key(&attempt));
+        assert!(
+            plans
+                .take_login(person, attempt)
+                .unwrap()
+                .accept("bad")
+                .is_err()
+        );
+        assert!(!plans.pending.lock().unwrap().contains_key(&attempt));
+        std::fs::remove_dir_all(root).unwrap();
     }
 }
