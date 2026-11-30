@@ -1,0 +1,79 @@
+name: ci
+
+# The repository is private, so every runner minute is billed. Formatting runs
+# on every push and pull request because it costs seconds. Everything that
+# compiles runs on pull requests only, once per PR head, through one cache and
+# one runner: clippy and the test suite share the target directory they build.
+#
+# Property tests need no separate job and no database: proptest lives inside
+# the workspace test targets (crates/hearth-control/tests/properties.rs,
+# crates/hearth-control/tests/thread_properties.rs,
+# crates/hearth-render-sanitize/tests/properties.rs) and `cargo test` runs them
+# with proptest's default 256 cases.
+on:
+  pull_request:
+  push:
+    branches: [slice-2/control-plane]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  # Debuginfo is what makes a cold target directory gigabytes wide; no test
+  # here reads it.
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  RUST_BACKTRACE: "1"
+
+jobs:
+  fmt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo fmt --all --check
+
+  test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      postgres:
+        # crates/hearth-control/tests/common/mod.rs creates and drops a
+        # database per test, so the login needs CREATEDB, which POSTGRES_USER
+        # postgres has.
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      HEARTH_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      # crates/hearth-control/tests/common/sshd.rs runs `sshd -i` per
+      # connection; the runner image ships only the client.
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq openssh-server
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-
+      - name: clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: tests (includes proptest properties)
+        run: cargo test --workspace --no-fail-fast
