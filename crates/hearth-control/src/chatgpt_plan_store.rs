@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::chatgpt_plan_auth::PlanGrant;
+use crate::db::GenericClient;
 use crate::{Error, Result};
 
 /// A private local directory controlled by the Hearth process.
@@ -379,6 +380,9 @@ fn apply_refresh(record: &mut StoredPlan, body: &[u8], now: u64) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    // The trait, not tokio-postgres' inherent method: it prepares once and
+    // keeps the statement (clippy.toml disallows the inherent one).
+    use crate::db::GenericClient;
     use std::os::unix::fs::PermissionsExt;
 
     #[test]
