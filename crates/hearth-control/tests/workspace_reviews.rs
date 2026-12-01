@@ -336,12 +336,15 @@ impl Fixture {
     fn route(&self, suffix: &str) -> String {
         format!("/api/v1/threads/{}/review{suffix}", self.thread)
     }
+    /// Sharing a machine needs a recent browser sign-in, so this goes through
+    /// `Harness::call` with Alice's browser session, as the setup above does.
     async fn grant(&self, role: &str) {
-        let (status, body) = self
+        let (status, body, _) = self
+            .h
             .call(
-                &self.alice,
                 "PUT",
                 "/api/v1/teams/acme/machines/dev/grants/bob@example.test",
+                Some(&self.alice),
                 Some(json!({"role":role})),
             )
             .await;

@@ -5,11 +5,12 @@ name: ci
 # packages the diff touches, and a package whose own test files change gets its
 # integration suite too; any file outside a package widens the scope to the
 # whole workspace. Pushes to the base branch always run the full suite. A new
-# push to the same PR cancels the running one. The cargo cache is saved once the
-# test binaries have built, before they run, so failing tests still leave the
-# next attempt warm. A pull request restores only its own earlier caches, its
-# base branch's and the default branch's, so a new pull request starts cold
-# until a push to slice-2/control-plane has saved one.
+# push to the same PR cancels the running one. The cargo cache holds third-party
+# dependencies only, and is saved after the tests whenever the test binaries
+# built, so failing tests still leave the next attempt warm. A pull request
+# restores only its own earlier caches, its base branch's and the default
+# branch's, so a new pull request starts cold until a push to
+# slice-2/control-plane has saved one.
 on:
   pull_request:
   push:
@@ -69,18 +70,14 @@ jobs:
       # crates/hearth-control/tests/common/sshd.rs runs `sshd -i` per
       # connection; the runner image ships only the client.
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq openssh-server
-      # A cache entry cannot be replaced, and an exact hit skips the save, so a
-      # half-built target saved under this key would be restored and never
-      # superseded until Cargo.lock changes. Bump the version to retire one.
-      - id: cache
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-v2-${{ hashFiles('Cargo.lock') }}
-          restore-keys: ${{ runner.os }}-cargo-v2-
+      # The restricted serving role, created once per cluster as a superuser
+      # (docs/operations/database-roles.md). Tests switch to it with SET ROLE.
+      - name: create the hearth_app role
+        run: >-
+          docker exec ${{ job.services.postgres.id }}
+          psql -U postgres -v ON_ERROR_STOP=1
+          -c "CREATE ROLE hearth_app NOLOGIN"
+          -c "GRANT hearth_app TO postgres"
       - id: scope
         name: packages this change touches
         env:
@@ -141,12 +138,52 @@ jobs:
           }
           echo "unit=$(flags "$unit_names")" >> "$GITHUB_OUTPUT"
           echo "integration=$(flags "$integration_names")" >> "$GITHUB_OUTPUT"
+      # The cache is keyed by Cargo.lock and by what this run builds. A cache
+      # saved by a run of narrower scope is a partial target for this one: an
+      # exact hit on it skipped the save, so every whole-workspace run rebuilt
+      # most crates. A new scope now restores the newest cache for the same
+      # Cargo.lock and saves its own.
+      - id: cache-scope
+        name: cache key for this scope
+        env:
+          UNIT: ${{ steps.scope.outputs.unit }}
+          INTEGRATION: ${{ steps.scope.outputs.integration }}
+        run: echo "hash=$(printf 'unit=%s\nintegration=%s\n' "$UNIT" "$INTEGRATION" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      # A cache entry cannot be replaced, and an exact hit skips the save, so a
+      # half-built target saved under this key would be restored and never
+      # superseded until Cargo.lock or the scope changes. Bump the version to
+      # retire one.
+      - id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-v3-${{ hashFiles('Cargo.lock') }}-${{ steps.cache-scope.outputs.hash }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-v3-${{ hashFiles('Cargo.lock') }}
+            ${{ runner.os }}-cargo-v3-
+      # crates/hearth-control/tests/purchase_gateway_e2e.rs drives the payments
+      # adapter's SDK peer under Node 24+ with its production dependencies.
+      - if: steps.scope.outputs.integration != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: payments adapter dependencies
+        if: steps.scope.outputs.integration != ''
+        working-directory: adapters/payments
+        run: |
+          npm ci --omit=dev
+          echo "HEARTH_TEST_NODE=$(command -v node)" >> "$GITHUB_ENV"
       - name: clippy
         run: cargo clippy ${{ steps.scope.outputs.unit }} ${{ steps.scope.outputs.integration }} --all-targets -- -D warnings
       # Same arguments as the test steps below, so they only execute. Clippy
-      # alone leaves check metadata, not test binaries; saving after it is what
-      # left 172 MB entries that every later run restored and rebuilt over.
-      - name: build the test binaries
+      # alone leaves check metadata, not compiled dependencies; saving after it
+      # is what left 172 MB entries that every later run restored and rebuilt
+      # over.
+      - id: build
+        name: build the test binaries
         run: |
           if [ -n "${{ steps.scope.outputs.unit }}" ]; then
             cargo test ${{ steps.scope.outputs.unit }} --lib --no-run
@@ -154,10 +191,28 @@ jobs:
           if [ -n "${{ steps.scope.outputs.integration }}" ]; then
             cargo test ${{ steps.scope.outputs.integration }} --no-run
           fi
-      # No always(): a clippy failure, a build failure or a cancelled run saves
-      # nothing rather than a partial target.
+      - name: unit tests
+        if: steps.scope.outputs.unit != ''
+        run: cargo test ${{ steps.scope.outputs.unit }} --lib --no-fail-fast
+      - name: integration tests (includes proptest properties)
+        if: steps.scope.outputs.integration != ''
+        run: cargo test ${{ steps.scope.outputs.integration }} --no-fail-fast
+      # Checkout gives workspace sources new timestamps, so Cargo rebuilds every
+      # workspace crate on every run and never reuses their cached artifacts;
+      # keeping them only made the entry larger and slower to restore. The test
+      # binaries are workspace artifacts, so this runs after the tests. Failing
+      # tests still save, because the build finished; a clippy or build failure,
+      # a cancelled run or a timeout saves nothing rather than a partial target.
+      - name: drop workspace artifacts before saving
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.cache.outputs.cache-hit != 'true' }}
+        run: |
+          set -euo pipefail
+          du -sh target
+          cargo metadata --no-deps --format-version 1 --offline \
+            | jq -r '.packages[].name' | sed 's/^/-p /' | xargs cargo clean
+          du -sh target
       - name: save cargo cache
-        if: steps.cache.outputs.cache-hit != 'true'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v4
         with:
           path: |
@@ -165,9 +220,3 @@ jobs:
             ~/.cargo/git
             target
           key: ${{ steps.cache.outputs.cache-primary-key }}
-      - name: unit tests
-        if: steps.scope.outputs.unit != ''
-        run: cargo test ${{ steps.scope.outputs.unit }} --lib --no-fail-fast
-      - name: integration tests (includes proptest properties)
-        if: steps.scope.outputs.integration != ''
-        run: cargo test ${{ steps.scope.outputs.integration }} --no-fail-fast

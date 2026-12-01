@@ -176,7 +176,9 @@ async fn the_api_needs_a_live_session() {
         StatusCode::UNAUTHORIZED
     );
 
-    let token = h.login("alice").await;
+    // `/auth/logout` ends a CLI session, which only a bearer presents. A token
+    // from `login` has a browser behind it, so `call` would send its cookie.
+    let token = h.login_cli("alice").await;
     assert_eq!(
         h.call("GET", "/api/v1/teams", Some(&token), None).await.0,
         StatusCode::OK

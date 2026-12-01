@@ -298,10 +298,12 @@ type StoreRow = (
 async fn the_scanner_knows_the_stores_the_database_lets_it_redact() {
     let db = TestDb::new().await;
     let client = db.connect().await;
+    // Byte order, as `known.sort()` below: the cluster's default collation
+    // (en_US.utf8 in CI) puts `thread_renders` before `thread_render_snapshots`.
     let stored: Vec<StoreRow> = client
         .query(
             "SELECT table_name, key_columns, key_types, text_columns, text_types, thread_column
-                   FROM redaction_stores ORDER BY table_name",
+                   FROM redaction_stores ORDER BY table_name COLLATE \"C\"",
             &[],
         )
         .await

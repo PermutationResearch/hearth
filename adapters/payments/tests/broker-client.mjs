@@ -17,13 +17,17 @@ const snapshot = () => structuredClone(fixture.counts);
 const reply = value => process.stdout.write(JSON.stringify(value) + '\n');
 reply({ ready: true, address: fixture.address, services, environment: fixture.environment });
 
-async function api(context, method, path, body) {
+async function api(context, method, path, body, credentials = { authorization: `Bearer ${context.token}` }) {
   const response = await fetch(`${context.control_url}${path}`, {
-    method, headers: { authorization: `Bearer ${context.token}`, 'content-type': 'application/json' },
+    method, headers: { ...credentials, 'content-type': 'application/json' },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(75_000),
   });
   return { status: response.status, value: await response.json() };
 }
+// Approving is the person's decision, which control takes only from their
+// browser session: its cookie, Origin and CSRF headers, from the Rust side.
+const approve = (context, id) =>
+  api(context, 'POST', `/api/v1/purchases/${id}/approve`, {}, Object.fromEntries(context.browser_headers));
 function wallet(context, service) {
   const id = context.wallets[service.network.slice(7)];
   assert.ok(id, `missing linked fixture wallet for ${service.network}`);
@@ -47,7 +51,7 @@ async function browserPurchases(context) {
     assert.equal(repeated.status, 200);
     assert.equal(repeated.value.id, quoted.value.id);
     assert.deepEqual(snapshot(), beforeRetry, 'quote retries must not probe the vendor again');
-    const approved = await api(context, 'POST', `/api/v1/purchases/${request.id}/approve`, {});
+    const approved = await approve(context, request.id);
     assert.equal(approved.status, 200, JSON.stringify(approved.value));
     assert.deepEqual(approved.value.quote, quoted.value.quote, 'consent is for the immutable quote');
     const instruction = approved.value.signing;
@@ -61,7 +65,7 @@ async function browserPurchases(context) {
       assert.equal(instruction.method, 'eth_sendTransaction');
       assert.equal(instruction.broadcasts, true);
       assert.equal(approved.value.state, 'submitted', 'broadcast must be armed before the wallet opens');
-      const retried = await api(context, 'POST', `/api/v1/purchases/${request.id}/approve`, {});
+      const retried = await approve(context, request.id);
       assert.equal(retried.value.signing, null, 'an armed wallet action cannot be offered twice');
       proof = { transaction_hash: await fixture.broadcast(instruction.params[0]) };
     }
@@ -105,7 +109,7 @@ async function publicMcp(context) {
       const awaiting = await client.callTool({ name: service.id, arguments: args });
       assert.equal(awaiting.isError, true, 'no payment challenge before the person approves');
       assert.equal(awaiting._meta?.['hearth/purchase_state'], 'quoted', JSON.stringify(awaiting));
-      const approved = await api(context, 'POST', `/api/v1/purchases/${args.purchase_id}/approve`, {});
+      const approved = await approve(context, args.purchase_id);
       assert.equal(approved.status, 200, JSON.stringify(approved.value));
       let unpaid;
       try { unpaid = { result: await client.callTool({ name: service.id, arguments: args }) }; }
