@@ -1,0 +1,154 @@
+name: ci
+
+# The repository is public, so minutes are free; wall-clock is not. Formatting
+# runs on every event. On a pull request, clippy and the unit tests cover the
+# packages the diff touches, and a package whose own test files change gets its
+# integration suite too; any file outside a package widens the scope to the
+# whole workspace. Pushes to the base branch always run the full suite. A new
+# push to the same PR cancels the running one, and the cargo cache is saved even
+# when the run fails, so the next attempt starts warm.
+on:
+  pull_request:
+  push:
+    branches: [slice-2/control-plane]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  # Debuginfo is what makes a cold target directory gigabytes wide; no test
+  # here reads it.
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  RUST_BACKTRACE: "1"
+
+jobs:
+  fmt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo fmt --all --check
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      postgres:
+        # crates/hearth-control/tests/common/mod.rs creates and drops a
+        # database per test, so the login needs CREATEDB, which POSTGRES_USER
+        # postgres has.
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      # crates/hearth-control/tests/common/mod.rs appends ` dbname=<name>` to this
+      # value, so it must be a libpq keyword string, not a URI.
+      HEARTH_TEST_DATABASE_URL: host=localhost port=5432 user=postgres password=postgres dbname=postgres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The scope step diffs against the pull request's merge base.
+          fetch-depth: 0
+      # crates/hearth-control/tests/common/sshd.rs runs `sshd -i` per
+      # connection; the runner image ships only the client.
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq openssh-server
+      - id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-
+      - id: scope
+        name: packages this change touches
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          whole_workspace() {
+            echo "unit=" >> "$GITHUB_OUTPUT"
+            echo "integration=--workspace" >> "$GITHUB_OUTPUT"
+          }
+          if [ "$EVENT" != "pull_request" ]; then
+            whole_workspace
+            exit 0
+          fi
+          files=$(git diff --name-only "$BASE_SHA...HEAD" | sort -u)
+          if [ -z "$files" ]; then
+            whole_workspace
+            exit 0
+          fi
+          map=()
+          while IFS= read -r entry; do
+            map+=("$entry")
+          done < <(cargo metadata --no-deps --format-version 1 --offline \
+            | jq -r '.packages[] | "\(.name)\t\(.manifest_path | sub("/Cargo.toml$"; ""))"')
+          unit_names=" "
+          integration_names=" "
+          while IFS= read -r file; do
+            [ -n "$file" ] || continue
+            best=-1
+            hit=""
+            for entry in "${map[@]}"; do
+              name=${entry%%$'\t'*}
+              dir=${entry#*$'\t'}
+              dir=${dir#"$PWD"/}
+              case "$file" in
+                "$dir"/*)
+                  if [ "${#dir}" -gt "$best" ]; then
+                    best=${#dir}
+                    hit=$name
+                  fi
+                  ;;
+              esac
+            done
+            if [ -z "$hit" ]; then
+              # A root file (Cargo.toml, a script, docs) can affect any crate.
+              whole_workspace
+              exit 0
+            fi
+            unit_names="$unit_names$hit "
+            # Its own tests changed: run that package's integration targets too.
+            case "$file" in
+              */tests/* | tests/*) integration_names="$integration_names$hit " ;;
+            esac
+          done <<< "$files"
+          flags() {
+            printf '%s\n' $1 | sed '/^$/d' | sort -u | sed 's/^/-p /' | paste -sd' ' -
+          }
+          echo "unit=$(flags "$unit_names")" >> "$GITHUB_OUTPUT"
+          echo "integration=$(flags "$integration_names")" >> "$GITHUB_OUTPUT"
+      - name: clippy
+        run: cargo clippy ${{ steps.scope.outputs.unit }} ${{ steps.scope.outputs.integration }} --all-targets -- -D warnings
+      - name: unit tests
+        if: steps.scope.outputs.unit != ''
+        run: cargo test ${{ steps.scope.outputs.unit }} --lib --no-fail-fast
+      - name: integration tests (includes proptest properties)
+        if: steps.scope.outputs.integration != ''
+        run: cargo test ${{ steps.scope.outputs.integration }} --no-fail-fast
+      - name: save cargo cache
+        if: always() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
