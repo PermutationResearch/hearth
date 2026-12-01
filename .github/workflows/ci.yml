@@ -77,18 +77,6 @@ jobs:
           psql -U postgres -v ON_ERROR_STOP=1
           -c "CREATE ROLE hearth_app NOLOGIN"
           -c "GRANT hearth_app TO postgres"
-      # A cache entry cannot be replaced, and an exact hit skips the save, so a
-      # half-built target saved under this key would be restored and never
-      # superseded until Cargo.lock changes. Bump the version to retire one.
-      - id: cache
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-v2-${{ hashFiles('Cargo.lock') }}
-          restore-keys: ${{ runner.os }}-cargo-v2-
       - id: scope
         name: packages this change touches
         env:
@@ -149,6 +137,32 @@ jobs:
           }
           echo "unit=$(flags "$unit_names")" >> "$GITHUB_OUTPUT"
           echo "integration=$(flags "$integration_names")" >> "$GITHUB_OUTPUT"
+      # The cache is keyed by Cargo.lock and by what this run builds. A cache
+      # saved by a run of narrower scope is a partial target for this one: an
+      # exact hit on it skipped the save, so every whole-workspace run rebuilt
+      # most crates. A new scope now restores the newest cache for the same
+      # Cargo.lock and saves its own.
+      - id: cache-scope
+        name: cache key for this scope
+        env:
+          UNIT: ${{ steps.scope.outputs.unit }}
+          INTEGRATION: ${{ steps.scope.outputs.integration }}
+        run: echo "hash=$(printf 'unit=%s\nintegration=%s\n' "$UNIT" "$INTEGRATION" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      # A cache entry cannot be replaced, and an exact hit skips the save, so a
+      # half-built target saved under this key would be restored and never
+      # superseded until Cargo.lock or the scope changes. Bump the version to
+      # retire one.
+      - id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-v2-${{ hashFiles('Cargo.lock') }}-${{ steps.cache-scope.outputs.hash }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-v2-${{ hashFiles('Cargo.lock') }}
+            ${{ runner.os }}-cargo-v2-
       # crates/hearth-control/tests/purchase_gateway_e2e.rs drives the payments
       # adapter's SDK peer under Node 24+ with its production dependencies.
       - if: steps.scope.outputs.integration != ''
