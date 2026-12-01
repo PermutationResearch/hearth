@@ -1,4 +1,3 @@
-#[allow(dead_code)]
 mod common;
 
 use serde_json::json;
