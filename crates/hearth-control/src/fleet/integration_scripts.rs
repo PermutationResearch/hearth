@@ -66,7 +66,10 @@ cp -- "$meta/HEAD" "$view/HEAD"
 for part in packed-refs shallow; do
   if [ -f "$common/$part" ]; then cp -- "$common/$part" "$view/$part"; fi
 done
-g() { command git --no-replace-objects --git-dir="$view" --work-tree="$REPO" -c core.bare=false -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.attributesFile=/dev/null "$@"; }
+# No automatic maintenance: after `merge`, Git detaches it into the background,
+# where it can still be writing in this throwaway directory when the EXIT trap
+# removes it; under `set -e` that failed removal fails a completed publication.
+g() { command git --no-replace-objects --git-dir="$view" --work-tree="$REPO" -c core.bare=false -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.attributesFile=/dev/null -c maintenance.auto=false "$@"; }
 private_bundle() {
   [ -f "$BUNDLE" ] && [ ! -L "$BUNDLE" ] || exit 42
   local bytes
