@@ -188,7 +188,10 @@ async fn exercise(
             .await
     });
     let result=async {
-        let context=json!({"control_url":format!("http://{address}"),"token":alice,"thread":thread,"wallets":wallets});
+        // Approving a purchase is the person's decision: control takes it only
+        // from their browser session, whose headers the peer sends to approve.
+        let browser_headers=h.browser_headers(&alice).expect("alice signed in");
+        let context=json!({"control_url":format!("http://{address}"),"token":alice,"browser_headers":browser_headers,"thread":thread,"wallets":wallets});
         let mut browser=context.clone(); browser["op"]=json!("browser");
         let browser=peer.call(browser).await?;
         let mut mcp=context; mcp["op"]=json!("mcp");
