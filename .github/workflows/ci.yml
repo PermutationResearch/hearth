@@ -5,8 +5,11 @@ name: ci
 # packages the diff touches, and a package whose own test files change gets its
 # integration suite too; any file outside a package widens the scope to the
 # whole workspace. Pushes to the base branch always run the full suite. A new
-# push to the same PR cancels the running one, and the cargo cache is saved even
-# when the run fails, so the next attempt starts warm.
+# push to the same PR cancels the running one. The cargo cache is saved once the
+# test binaries have built, before they run, so failing tests still leave the
+# next attempt warm. A pull request restores only its own earlier caches, its
+# base branch's and the default branch's, so a new pull request starts cold
+# until a push to slice-2/control-plane has saved one.
 on:
   pull_request:
   push:
@@ -66,6 +69,9 @@ jobs:
       # crates/hearth-control/tests/common/sshd.rs runs `sshd -i` per
       # connection; the runner image ships only the client.
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq openssh-server
+      # A cache entry cannot be replaced, and an exact hit skips the save, so a
+      # half-built target saved under this key would be restored and never
+      # superseded until Cargo.lock changes. Bump the version to retire one.
       - id: cache
         uses: actions/cache/restore@v4
         with:
@@ -73,8 +79,8 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
-          restore-keys: ${{ runner.os }}-cargo-
+          key: ${{ runner.os }}-cargo-v2-${{ hashFiles('Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-v2-
       - id: scope
         name: packages this change touches
         env:
@@ -137,18 +143,31 @@ jobs:
           echo "integration=$(flags "$integration_names")" >> "$GITHUB_OUTPUT"
       - name: clippy
         run: cargo clippy ${{ steps.scope.outputs.unit }} ${{ steps.scope.outputs.integration }} --all-targets -- -D warnings
-      - name: unit tests
-        if: steps.scope.outputs.unit != ''
-        run: cargo test ${{ steps.scope.outputs.unit }} --lib --no-fail-fast
-      - name: integration tests (includes proptest properties)
-        if: steps.scope.outputs.integration != ''
-        run: cargo test ${{ steps.scope.outputs.integration }} --no-fail-fast
+      # Same arguments as the test steps below, so they only execute. Clippy
+      # alone leaves check metadata, not test binaries; saving after it is what
+      # left 172 MB entries that every later run restored and rebuilt over.
+      - name: build the test binaries
+        run: |
+          if [ -n "${{ steps.scope.outputs.unit }}" ]; then
+            cargo test ${{ steps.scope.outputs.unit }} --lib --no-run
+          fi
+          if [ -n "${{ steps.scope.outputs.integration }}" ]; then
+            cargo test ${{ steps.scope.outputs.integration }} --no-run
+          fi
+      # No always(): a clippy failure, a build failure or a cancelled run saves
+      # nothing rather than a partial target.
       - name: save cargo cache
-        if: always() && steps.cache.outputs.cache-hit != 'true'
+        if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: unit tests
+        if: steps.scope.outputs.unit != ''
+        run: cargo test ${{ steps.scope.outputs.unit }} --lib --no-fail-fast
+      - name: integration tests (includes proptest properties)
+        if: steps.scope.outputs.integration != ''
+        run: cargo test ${{ steps.scope.outputs.integration }} --no-fail-fast
