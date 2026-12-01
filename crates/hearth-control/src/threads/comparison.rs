@@ -368,22 +368,21 @@ impl Threads {
         } else {
             None
         };
-        if plan_model.is_some() {
-            if let Err(error) = self
+        if plan_model.is_some()
+            && let Err(error) = self
                 .authorize_comparison(approved.thread, approved.call_id, approved.arguments)
                 .await
-            {
-                self.settle_comparison(
-                    approved.thread.id,
-                    call,
-                    &owner,
-                    model.bound,
-                    None,
-                    Some("comparison authorization changed"),
-                )
-                .await?;
-                return Err(error);
-            }
+        {
+            self.settle_comparison(
+                approved.thread.id,
+                call,
+                &owner,
+                model.bound,
+                None,
+                Some("comparison authorization changed"),
+            )
+            .await?;
+            return Err(error);
         }
         let dispatch = plan_model.as_ref().unwrap_or(&model.model);
         let key = format!("thread-{}:{call}", approved.thread.id);
