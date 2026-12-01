@@ -49,6 +49,61 @@ fn admin_url() -> String {
          e.g. `host=/var/run/postgresql dbname=postgres` (scripts/lima-dev.sh does this)",
     )
 }
+/// Serialises template creation across test processes.
+const TEMPLATE_LOCK: i64 = 731_108_489_500_001;
+
+/// One migrated template per migration cut, reused by every test that asks for
+/// that cut. A test then pays `CREATE DATABASE … TEMPLATE` (a file copy) rather
+/// than replaying migrations; the template is migrated once.
+///
+/// The name comes from the cut, so an unchanged schema reuses the template of an
+/// earlier run and a changed one builds a new template beside it. Old templates
+/// are left in place: dropping one would race another test binary of the same run.
+async fn template_for(admin_url: &str, migrations: &[db::Migration]) -> String {
+    let (version, digest) = migrations
+        .last()
+        .map(|last| (last.version, last.sha256()))
+        .unwrap_or((0, "empty".to_string()));
+    let template = format!("hearth_tpl_{version}_{}", &digest[..8]);
+    let (admin, conn) = tokio_postgres::connect(admin_url, NoTls)
+        .await
+        .expect("connect to test Postgres");
+    tokio::spawn(conn);
+    admin
+        .batch_execute(&format!("SELECT pg_advisory_lock({TEMPLATE_LOCK})"))
+        .await
+        .expect("template lock");
+    let exists: bool = admin
+        .query_one(
+            "SELECT EXISTS(SELECT 1 FROM pg_database WHERE datname = $1)",
+            &[&template],
+        )
+        .await
+        .expect("template lookup")
+        .get(0);
+    if !exists {
+        admin
+            .batch_execute(&format!("CREATE DATABASE {template}"))
+            .await
+            .expect("create template database");
+        let url = format!("{admin_url} dbname={template}");
+        let (mut client, conn) = tokio_postgres::connect(&url, NoTls)
+            .await
+            .expect("connect to template database");
+        let task = tokio::spawn(conn);
+        db::migrate_with(&mut client, migrations)
+            .await
+            .expect("migrate template");
+        // `CREATE DATABASE … TEMPLATE` refuses a source with live connections.
+        drop(client);
+        let _ = task.await;
+    }
+    admin
+        .batch_execute(&format!("SELECT pg_advisory_unlock({TEMPLATE_LOCK})"))
+        .await
+        .expect("template unlock");
+    template
+}
 
 impl TestDb {
     pub async fn new() -> TestDb {
@@ -63,15 +118,27 @@ impl TestDb {
             .await
             .expect("connect to test Postgres");
         tokio::spawn(conn);
-        admin
-            .batch_execute(&format!("CREATE DATABASE {name}"))
-            .await
-            .unwrap();
+        let template = template_for(&admin_url, migrations).await;
+        let mut attempt = 0;
+        loop {
+            match admin
+                .batch_execute(&format!("CREATE DATABASE {name} TEMPLATE {template}"))
+                .await
+            {
+                Ok(()) => break,
+                Err(error)
+                    if attempt < 20
+                        && error
+                            .to_string()
+                            .contains("is being accessed by other users") =>
+                {
+                    attempt += 1;
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                }
+                Err(error) => panic!("create test database: {error}"),
+            }
+        }
         let url = format!("{admin_url} dbname={name}");
-        let mut client = Self::connect_url(&url).await;
-        db::migrate_with(&mut client, migrations)
-            .await
-            .expect("migrate");
         // HEARTH_TEST_DATABASE_ROLE=hearth_app runs the application side of
         // every test as the restricted serving role (database-roles.md).
         let role = std::env::var("HEARTH_TEST_DATABASE_ROLE").ok();
