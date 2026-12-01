@@ -1,15 +1,10 @@
 name: ci
 
-# The repository is private, so every runner minute is billed. Formatting runs
-# on every push and pull request because it costs seconds. Everything that
-# compiles runs on pull requests only, once per PR head, through one cache and
-# one runner: clippy and the test suite share the target directory they build.
-#
-# Property tests need no separate job and no database: proptest lives inside
-# the workspace test targets (crates/hearth-control/tests/properties.rs,
-# crates/hearth-control/tests/thread_properties.rs,
-# crates/hearth-render-sanitize/tests/properties.rs) and `cargo test` runs them
-# with proptest's default 256 cases.
+# The repository is public, so minutes are free; wall-clock is not. Formatting
+# runs on every event. Clippy and tests on a pull request cover only the
+# packages the diff touches, and the full workspace suite runs on pushes to the
+# base branch. A new push to the same PR cancels the running one, and the cargo
+# cache is saved even when the run fails, so the next attempt starts warm.
 on:
   pull_request:
   push:
@@ -40,7 +35,6 @@ jobs:
       - run: cargo fmt --all --check
 
   test:
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     services:
@@ -64,10 +58,14 @@ jobs:
       HEARTH_TEST_DATABASE_URL: host=localhost port=5432 user=postgres password=postgres dbname=postgres
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The scope step diffs against the pull request's merge base.
+          fetch-depth: 0
       # crates/hearth-control/tests/common/sshd.rs runs `sshd -i` per
       # connection; the runner image ships only the client.
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq openssh-server
-      - uses: actions/cache@v4
+      - id: cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
@@ -75,7 +73,64 @@ jobs:
             target
           key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
           restore-keys: ${{ runner.os }}-cargo-
+      - id: scope
+        name: packages this change touches
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "args=--workspace" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(git diff --name-only "$BASE_SHA...HEAD" | sort -u)
+          if [ -z "$files" ]; then
+            echo "args=--workspace" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          map=()
+          while IFS= read -r entry; do
+            map+=("$entry")
+          done < <(cargo metadata --no-deps --format-version 1 --offline \
+            | jq -r '.packages[] | "\(.name)\t\(.manifest_path | sub("/Cargo.toml$"; ""))"')
+          chosen=()
+          while IFS= read -r file; do
+            [ -n "$file" ] || continue
+            best=-1
+            hit=""
+            for entry in "${map[@]}"; do
+              name=${entry%%$'\t'*}
+              dir=${entry#*$'\t'}
+              dir=${dir#"$PWD"/}
+              case "$file" in
+                "$dir"/*)
+                  if [ "${#dir}" -gt "$best" ]; then
+                    best=${#dir}
+                    hit=$name
+                  fi
+                  ;;
+              esac
+            done
+            if [ -z "$hit" ]; then
+              # A root file (Cargo.toml, a script, docs) can affect any crate.
+              echo "args=--workspace" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            chosen+=("$hit")
+          done <<< "$files"
+          args=$(printf '%s\n' "${chosen[@]}" | sort -u | sed 's/^/-p /' | paste -sd' ' -)
+          echo "args=$args" >> "$GITHUB_OUTPUT"
       - name: clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy ${{ steps.scope.outputs.args }} --all-targets -- -D warnings
       - name: tests (includes proptest properties)
-        run: cargo test --workspace --no-fail-fast
+        run: cargo test ${{ steps.scope.outputs.args }} --no-fail-fast
+      - name: save cargo cache
+        if: always() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
