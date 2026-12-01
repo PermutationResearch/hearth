@@ -59,17 +59,30 @@ const TEMPLATE_LOCK: i64 = 731_108_489_500_001;
 /// The name comes from the cut, so an unchanged schema reuses the template of an
 /// earlier run and a changed one builds a new template beside it. Old templates
 /// are left in place: dropping one would race another test binary of the same run.
+///
+/// The name also records whether [`db::RUNTIME_ROLE`] exists: `migrate` grants
+/// it rights only then, so a template built before the role was created would
+/// otherwise keep serving copies without those grants.
 async fn template_for(admin_url: &str, migrations: &[db::Migration]) -> String {
     let (version, digest) = migrations
         .last()
         .map(|last| (last.version, last.sha256()))
         .unwrap_or((0, "empty".to_string()));
     let tag = &digest[..digest.len().min(8)];
-    let template = format!("hearth_tpl_{version}_{tag}");
     let (admin, conn) = tokio_postgres::connect(admin_url, NoTls)
         .await
         .expect("connect to test Postgres");
     tokio::spawn(conn);
+    let role: bool = admin
+        .query_one(
+            "SELECT EXISTS(SELECT 1 FROM pg_roles WHERE rolname = $1)",
+            &[&db::RUNTIME_ROLE],
+        )
+        .await
+        .expect("serving role lookup")
+        .get(0);
+    let grants = if role { "role" } else { "norole" };
+    let template = format!("hearth_tpl_{version}_{tag}_{grants}");
     admin
         .batch_execute(&format!("SELECT pg_advisory_lock({TEMPLATE_LOCK})"))
         .await
