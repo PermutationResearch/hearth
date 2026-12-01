@@ -69,6 +69,14 @@ jobs:
       # crates/hearth-control/tests/common/sshd.rs runs `sshd -i` per
       # connection; the runner image ships only the client.
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq openssh-server
+      # The restricted serving role, created once per cluster as a superuser
+      # (docs/operations/database-roles.md). Tests switch to it with SET ROLE.
+      - name: create the hearth_app role
+        run: >-
+          docker exec ${{ job.services.postgres.id }}
+          psql -U postgres -v ON_ERROR_STOP=1
+          -c "CREATE ROLE hearth_app NOLOGIN"
+          -c "GRANT hearth_app TO postgres"
       # A cache entry cannot be replaced, and an exact hit skips the save, so a
       # half-built target saved under this key would be restored and never
       # superseded until Cargo.lock changes. Bump the version to retire one.
@@ -141,6 +149,18 @@ jobs:
           }
           echo "unit=$(flags "$unit_names")" >> "$GITHUB_OUTPUT"
           echo "integration=$(flags "$integration_names")" >> "$GITHUB_OUTPUT"
+      # crates/hearth-control/tests/purchase_gateway_e2e.rs drives the payments
+      # adapter's SDK peer under Node 24+ with its production dependencies.
+      - if: steps.scope.outputs.integration != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: payments adapter dependencies
+        if: steps.scope.outputs.integration != ''
+        working-directory: adapters/payments
+        run: |
+          npm ci --omit=dev
+          echo "HEARTH_TEST_NODE=$(command -v node)" >> "$GITHUB_ENV"
       - name: clippy
         run: cargo clippy ${{ steps.scope.outputs.unit }} ${{ steps.scope.outputs.integration }} --all-targets -- -D warnings
       # Same arguments as the test steps below, so they only execute. Clippy
