@@ -5,9 +5,8 @@
 # list with --files. Every other pre-commit mode stashes unstaged edits, which
 # other sessions sharing this working tree may be writing at that moment.
 #
-# Nothing installs these as a git hook yet; that is the owner's decision
-# (for example `git config core.hooksPath .githooks` with a hook that calls
-# scripts/check-before-commit.sh).
+# Run scripts/install-git-hooks.sh once per checkout to install them; it writes
+# the two shims scripts/check-git-hooks.sh expects.
 #
 # Each hook was enabled only after it passed on every tracked and untracked
 # file of the tree (2026-10-20); see docs/verification/proof-tooling-2026-10-20/.
