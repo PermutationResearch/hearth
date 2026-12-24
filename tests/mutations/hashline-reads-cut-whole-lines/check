@@ -4,7 +4,7 @@
 # A run that executes zero tests is refused, so a filter typo cannot pass.
 set -uo pipefail
 out=$(bash scripts/lima-dev.sh cargo test --locked --offline -j 1 \
-  -p hearth-control --test hashline_edits -- --exact long_reads_are_cut_on_whole_lines 2>&1)
+  -p hearth-control --test it_tools -- --exact hashline_edits::long_reads_are_cut_on_whole_lines 2>&1)
 status=$?
 printf '%s\n' "$out"
 grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }

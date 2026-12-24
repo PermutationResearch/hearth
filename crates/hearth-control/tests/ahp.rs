@@ -3,7 +3,7 @@
 //! read back through `ahp-types`, and chats are folded with the protocol's
 //! reference reducers, so "conformant" means what AHP clients compute.
 
-mod common;
+use crate::common;
 
 use std::collections::VecDeque;
 use std::sync::atomic::Ordering;

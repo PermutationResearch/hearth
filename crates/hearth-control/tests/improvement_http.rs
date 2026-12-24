@@ -2,7 +2,7 @@
 //! association, and the weekly report, through the real router with
 //! authorization, cross-team, and per-machine-visibility checks.
 
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

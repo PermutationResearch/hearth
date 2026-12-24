@@ -1,1 +1,1 @@
-test integration_run_is_offered_only_with_a_factory \.\.\. FAILED
+test integration_tools::integration_run_is_offered_only_with_a_factory \.\.\. FAILED

@@ -1,7 +1,7 @@
 //! Billing records end to end (migration 31): minute samples that count once,
 //! a month's statement from samples and the model ledger, prices applied
 //! exactly, and who may read statements.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

@@ -1,5 +1,5 @@
 //! Known failures release ownership; unknown external effects retain it.
-mod common;
+use crate::common;
 use common::TestDb;
 use hearth_control::fleet::integration::{
     ArtifactReceipt, CommandResult, IntegrationExecutor, IntegrationTarget, Integrator, Proposal,

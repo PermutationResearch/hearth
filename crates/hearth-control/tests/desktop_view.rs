@@ -1,7 +1,7 @@
 //! Watching a thread's desktop (docs/plans/in-machine-desktop.md, phase 3):
 //! the relay is view-only whatever the browser sends, only people who may
 //! view the thread get a picture, and a machine without a desktop says so.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

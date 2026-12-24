@@ -3,7 +3,7 @@
 //! forced removal then discards. The removal must reserve the thread against
 //! new turns until git is done. The "machine" is a local sshd whose git step
 //! is held open by a ForceCommand wrapper; git is the real one.
-mod common;
+use crate::common;
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;

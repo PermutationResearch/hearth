@@ -39,6 +39,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cargo fmt --all --check
+      - name: mutation proofs still apply
+        run: python3 scripts/mutation_patch_guard.py
 
   test:
     runs-on: ubuntu-latest
@@ -78,6 +80,14 @@ jobs:
           psql -U postgres -v ON_ERROR_STOP=1
           -c "CREATE ROLE hearth_app NOLOGIN"
           -c "GRANT hearth_app TO postgres"
+      # Each test creates and drops a database that nobody needs after the run,
+      # so nothing in this cluster has to survive a crash.
+      - name: do not flush the test database to disk
+        run: >-
+          docker exec ${{ job.services.postgres.id }}
+          psql -U postgres -v ON_ERROR_STOP=1
+          -c "ALTER SYSTEM SET fsync = off"
+          -c "SELECT pg_reload_conf()"
       - id: scope
         name: packages this change touches
         env:
@@ -197,6 +207,11 @@ jobs:
       - name: integration tests (includes proptest properties)
         if: steps.scope.outputs.integration != ''
         run: cargo test ${{ steps.scope.outputs.integration }} --no-fail-fast
+      # They are ignored by default because they bind loopback sockets, which a
+      # build sandbox may refuse; this runner allows it.
+      - name: egress proxy and DNS tests on loopback
+        if: contains(steps.scope.outputs.unit, 'hearth-egress') || steps.scope.outputs.integration == '--workspace'
+        run: cargo test -p hearth-egress --lib -- --ignored
       # Checkout gives workspace sources new timestamps, so Cargo rebuilds every
       # workspace crate on every run and never reuses their cached artifacts;
       # keeping them only made the entry larger and slower to restore. The test

@@ -120,7 +120,7 @@ Kani once: `cargo install --locked kani-verifier && cargo kani setup`. The crate
 dependencies, so the gate needs no VM.
 
 ```sh
-scripts/lima-dev.sh cargo test -p hearth-control --test approval_path
+scripts/lima-dev.sh cargo test -p hearth-control --test it_access approval_path::
 scripts/lima-dev.sh cargo test -p hearth-control --lib gateway_proxy::pricing
 scripts/lima-dev.sh cargo test -p hearth-egress --lib allowlist
 ```

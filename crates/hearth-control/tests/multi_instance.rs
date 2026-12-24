@@ -2,7 +2,7 @@
 //! keeps every instance's idle sweep away; wake and stop are serialized by
 //! the machine's advisory lock; all instances must share the user CA; and
 //! each serving instance is counted.
-mod common;
+use crate::common;
 
 use std::time::{Duration, Instant};
 

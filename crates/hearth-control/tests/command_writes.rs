@@ -1,7 +1,7 @@
 //! What a `bash` call wrote, as its `tool.result` records it: each file under
 //! the working directory modified during the call, with its SHA-256, and
 //! nothing else. Real sshd, real agent key and certificate; no model.
-mod common;
+use crate::common;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;

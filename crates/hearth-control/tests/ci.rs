@@ -1,7 +1,7 @@
 //! The GitHub Actions runner's machines and storage in the control plane
 //! (docs/plans/github-actions-runner.md). Real PostgreSQL; the host's replies are
 //! given. The lifecycle itself is tested in `hearth-actions`.
-mod common;
+use crate::common;
 
 use common::World;
 use hearth_actions::RequestId;

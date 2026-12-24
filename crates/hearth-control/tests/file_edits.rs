@@ -1,7 +1,7 @@
 //! A03: `edit_file` is read, then replace, over separate SSH commands. Edits
 //! racing on one file must refuse rather than silently overwrite each other.
 //! Real sshd, real agent key and certificate; no model.
-mod common;
+use crate::common;
 
 use common::TempDir;
 use common::sshd::TestSshd;

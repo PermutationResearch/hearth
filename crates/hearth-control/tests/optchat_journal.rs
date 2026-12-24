@@ -7,7 +7,7 @@
 //!
 //! Real PostgreSQL, scripted models, FakeRpc hosts. No guest boots and no
 //! provider is paid.
-mod common;
+use crate::common;
 
 use std::os::unix::process::ExitStatusExt;
 use std::process::{Child, Command, Stdio};
@@ -342,7 +342,8 @@ impl World {
             "limits": [self.limits.node_bytes, self.limits.view_bytes, self.limits.context_bytes],
         });
         let mut child = Command::new(std::env::current_exe().unwrap())
-            .args(["child_control_plane", "--exact", "--ignored", "--nocapture"])
+            .args(common::only(module_path!(), "child_control_plane"))
+            .arg("--ignored")
             .env(CHILD, spec.to_string())
             .stdout(Stdio::null())
             .stderr(Stdio::inherit())

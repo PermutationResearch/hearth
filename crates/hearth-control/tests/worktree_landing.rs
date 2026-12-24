@@ -2,7 +2,7 @@
 //! parent was on, after a check they confirmed. The "machine" is a local sshd and
 //! git is the real one. Publication's fixed scripts use `flock`, `du -b` and
 //! `ulimit -v`, so these run on Linux.
-mod common;
+use crate::common;
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};

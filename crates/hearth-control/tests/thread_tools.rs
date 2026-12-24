@@ -6,7 +6,7 @@
 //! runs again, a bounded number of times); papercuts are captured. The
 //! "machine" is a local sshd that trusts the harness CA.
 
-mod common;
+use crate::common;
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};

@@ -1,6 +1,8 @@
+diff --git a/web/console/src/pages/ThreadView.tsx b/web/console/src/pages/ThreadView.tsx
+index 0256d700..6db55482 100644
 --- a/web/console/src/pages/ThreadView.tsx
 +++ b/web/console/src/pages/ThreadView.tsx
-@@ -278,7 +278,7 @@
+@@ -300,7 +300,7 @@ function Loaded({ t, secondary, draft, onDraft, onCompare, onReviewContext }: {
    const liveCall = all.some((i) => i.kind === "call" && (i.status === "running" || i.status === "approved"));
    const failed = [actions.approve, actions.deny, actions.answer, actions.cancel, actions.mode, actions.send].find((a) => a.error);
    // A question the agent asked (the `ask` tool) is answered, not approved.
@@ -8,4 +10,4 @@
 +  const questions = null;
    const files = changes?.snapshot.repo ? (changes.snapshot.status ?? []).length : 0;
    const renders = all.filter((item): item is Extract<Item, { kind: "render" }> => item.kind === "render");
-   const hasProgress = useMemo(() => { const r = progressFrom(live.events); return !!(r.progress || r.error); }, [live.events]);
+   const machineThreads = useThreads(t.team, t.machine ?? "");

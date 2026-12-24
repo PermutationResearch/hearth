@@ -1,5 +1,5 @@
 //! Warfare public inventory, ownership and certificate revocation through public APIs.
-mod common;
+use crate::common;
 
 use axum::http::StatusCode;
 use common::harness::Harness;

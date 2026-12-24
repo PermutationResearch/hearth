@@ -1,12 +1,12 @@
 diff --git a/crates/hearth-control/src/threads/calls.rs b/crates/hearth-control/src/threads/calls.rs
-index 4b6c761..85f1404 100644
+index 1958d312..e36a3225 100644
 --- a/crates/hearth-control/src/threads/calls.rs
 +++ b/crates/hearth-control/src/threads/calls.rs
-@@ -558,7 +558,6 @@ impl Threads {
-             "done"
-         };
+@@ -947,7 +947,6 @@ impl Threads {
+         let call_id = call.key().clone();
+         let step = call.end(ended);
          let span = tracing::Span::current();
--        span.record("hearth.tool.outcome", state);
+-        span.record("hearth.tool.outcome", step.to().as_str());
          if outcome.is_error {
              span.record("otel.status_code", "ERROR");
          }

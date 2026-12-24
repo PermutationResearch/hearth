@@ -1,5 +1,5 @@
 //! Fleet outcomes resume their coordinator through durable system inputs.
-mod common;
+use crate::common;
 
 use common::agent::{World, model, service, world};
 use hearth_control::fleet::integration::{ArtifactReceipt, Proposal, manifest_digest};

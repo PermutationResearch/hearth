@@ -3,7 +3,7 @@
 //! database owner, who can disable the append-only triggers, are found; a
 //! rewrite that recomputes every later hash is found by an anchor kept outside
 //! the database or, for a thread, by an audit checkpoint. Real PostgreSQL.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

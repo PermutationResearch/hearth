@@ -2,7 +2,7 @@
 //! asks about a name their machine was refused, only an instance admin decides,
 //! and Postgres stays the truth for what the host holds. Real PostgreSQL; the
 //! host's replies are given, so each call is exact.
-mod common;
+use crate::common;
 
 use common::World;
 use hearth_control::Error;

@@ -1,5 +1,5 @@
 //! Actual producer -> journal/ledger -> authorized HTTP contracts on PostgreSQL.
-mod common;
+use crate::common;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use common::agent::world;

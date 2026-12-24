@@ -3,7 +3,7 @@
 //! sample, and the team view shows only fresh figures, to people who may see
 //! the machine. Real PostgreSQL; an in-process host (FakeRpc over FakeSys),
 //! whose replies some tests set so the clock and counters are exact.
-mod common;
+use crate::common;
 
 use common::{FakeRpc, World};
 use hearth_control::Error;

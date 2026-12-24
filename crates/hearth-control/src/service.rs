@@ -317,6 +317,7 @@ async fn forward_to_guest<R: HostRpc + 'static>(
             tokio::select! {
                 accepted = listener.accept() => {
                     let Ok((mut local, _)) = accepted else { break };
+                    crate::without_delay(&local);
                     let (rpc, host, machine) = (rpc.clone(), host.clone(), machine.clone());
                     connections.spawn(async move {
                         if let Ok(mut guest) = rpc.connect(&host, &machine, 22).await {

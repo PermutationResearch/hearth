@@ -1,7 +1,7 @@
 //! C13: the console reads and decides native permission requests through
 //! their own routes, never the tool-call ones. Wiring and refusals here; the
 //! decision rules themselves are in provider_native_permissions.rs.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

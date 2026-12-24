@@ -1,12 +1,13 @@
 diff --git a/crates/hearth-control/src/threads/calls.rs b/crates/hearth-control/src/threads/calls.rs
+index 1958d312..f8bf5528 100644
 --- a/crates/hearth-control/src/threads/calls.rs
 +++ b/crates/hearth-control/src/threads/calls.rs
-@@ -431,7 +431,7 @@
-                 && matches!(admission, tools::Admission::Run)
-                 && tools::changes(spec, arguments)
-                 && repeats_uncertain(&tx, thread.id, call_id, tool, arguments).await?;
--            let admission = if repeats_uncertain {
-+            let admission = if false {
-                 tools::Admission::Wait(None)
-             } else {
-                 admission
+@@ -528,7 +528,7 @@ impl Threads {
+                         && tools::changes(spec, arguments)
+                         && repeats_uncertain(&tx, thread.id, call_id, tool, arguments).await?;
+                     match admission {
+-                        tools::Admission::Run(grant) if !repeats_uncertain => {
++                        tools::Admission::Run(grant) => {
+                             (Ok(call.admit(grant)), false)
+                         }
+                         tools::Admission::Wait(held_by) => {

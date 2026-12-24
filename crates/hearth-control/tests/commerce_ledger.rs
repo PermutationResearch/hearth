@@ -1,5 +1,5 @@
 //! Public PostgreSQL reservation behavior; no wallet or external payment calls.
-mod common;
+use crate::common;
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 

@@ -1,5 +1,5 @@
 //! Scheduled and named agents use the same closed provider selection as threads.
-mod common;
+use crate::common;
 
 use axum::http::StatusCode;
 use common::agent::world;

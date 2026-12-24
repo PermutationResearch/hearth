@@ -2,7 +2,7 @@
 //! routine firing and a routine run by hand must share one reservation, so
 //! two of them never both find the teammate free. Real routes, PostgreSQL and
 //! the thread runner; model replies are scripted.
-mod common;
+use crate::common;
 
 use std::time::{Duration, Instant};
 

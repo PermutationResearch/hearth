@@ -1,5 +1,5 @@
 //! Public fleet behavior against real PostgreSQL.
-mod common;
+use crate::common;
 use common::TestDb;
 use hearth_control::fleet::integration::{ArtifactReceipt, Proposal, manifest_digest};
 use hearth_control::fleet::store::{Attempt, FleetStore, NewFleet};

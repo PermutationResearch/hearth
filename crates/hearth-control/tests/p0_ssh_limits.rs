@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use common::{TempDir, sshd::TestSshd};
 use hearth_control::{

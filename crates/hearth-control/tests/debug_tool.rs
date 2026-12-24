@@ -3,7 +3,7 @@
 //! breakpoints and reports the stack and locals, ends with the call, opens
 //! no port, and leaves nothing running. No real debugger (gdb, lldb-dap)
 //! runs here.
-mod common;
+use crate::common;
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};

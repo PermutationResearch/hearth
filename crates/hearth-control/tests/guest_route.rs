@@ -2,7 +2,7 @@
 //! "host"`): every consumer of a tunnel ticket (WebSocket tunnel, terminal,
 //! agent, durable checks) dials the ticket's address, which then leads through
 //! the host instead of to the guest's network address.
-mod common;
+use crate::common;
 
 use std::net::SocketAddr;
 

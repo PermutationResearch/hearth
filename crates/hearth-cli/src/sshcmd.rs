@@ -251,6 +251,9 @@ pub async fn websocket(
     let tcp = TcpStream::connect((host.as_str(), port))
         .await
         .map_err(|e| format!("{host}:{port}: {e}"))?;
+    // ssh sends small packets and has already decided when: do not hold them
+    // back until the server acknowledges the last one.
+    tcp.set_nodelay(true).ok();
     let stream: Box<dyn Io> = if tls {
         crate::session::client()?; // installs the ring crypto provider
         let config =

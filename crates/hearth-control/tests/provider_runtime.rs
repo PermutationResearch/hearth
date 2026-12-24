@@ -1,6 +1,6 @@
 #![cfg(feature = "synthetic-provider")]
 //! Real Hearth HTTP, journal, approvals and verification around a synthetic loop.
-mod common;
+use crate::common;
 
 use axum::http::StatusCode;
 use common::agent::{self, World};

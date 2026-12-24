@@ -80,7 +80,7 @@ need `/usr/sbin/sshd`.
 
 Host tests use `FakeSys` and need no root, KVM, or ZFS: `cargo test -p hearth-host`.
 Control-plane tests need the database URL above, for example
-`cargo test -p hearth-control --test service`. From `web/console`, `npm test`,
+`cargo test -p hearth-control --test it_platform service::`. From `web/console`, `npm test`,
 `npm run typecheck`, and `npm run build` are the console checks. `cargo fmt --all -- --check`
 is the formatting check.
 

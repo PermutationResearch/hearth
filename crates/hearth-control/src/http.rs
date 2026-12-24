@@ -1713,6 +1713,7 @@ async fn tunnel<R: HostRpc + 'static, P: IdentityProvider + 'static>(
         .await
         .map_err(|_| Error::Host(format!("{addr} did not answer")))?
         .map_err(|e| Error::Host(format!("{addr}: {e}")))?;
+    crate::without_delay(&tcp);
     // Waking and dialing may have awaited another service; the upgrade itself
     // still needs a live session and current machine authority.
     let who = principal(&app, &headers).await?;

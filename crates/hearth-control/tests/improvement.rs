@@ -2,7 +2,7 @@
 //! thread-to-repository association, and the weekly report, against real
 //! PostgreSQL through the control plane's authorization.
 
-mod common;
+use crate::common;
 
 use common::World;
 use serde_json::json;

@@ -5,7 +5,7 @@
 //! a real run recorded replays to the same decisions, each one re-derived
 //! from what the journal says went in.
 
-mod common;
+use crate::common;
 
 use std::collections::BTreeMap;
 use std::path::Path;

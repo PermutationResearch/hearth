@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use common::{FakeRpc, World};
 use hearth_control::hostrpc::HostRpc;
 use hearth_control::registry::Host;

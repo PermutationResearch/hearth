@@ -1,8 +1,57 @@
-mod common;
+use crate::common;
 
 use common::TestDb;
 use hearth_control::db::{MIGRATIONS, Migration, migrate, migrate_with};
 use uuid::Uuid;
+
+/// Tests copy a migrated template, and a cached one must match every migration
+/// it was built from, not only the last.
+#[tokio::test]
+async fn an_edited_earlier_migration_is_not_served_from_a_cached_template() {
+    let cut = |first| {
+        [
+            Migration {
+                version: 1,
+                name: "first",
+                sql: first,
+            },
+            Migration {
+                version: 2,
+                name: "second",
+                sql: "CREATE TABLE unchanged (id integer)",
+            },
+        ]
+    };
+    TestDb::with_migrations(&cut("CREATE TABLE before_edit (id integer)")).await;
+    let db = TestDb::with_migrations(&cut("CREATE TABLE after_edit (id integer)")).await;
+    let edited: bool = db
+        .connect()
+        .await
+        .query_one("SELECT to_regclass('after_edit') IS NOT NULL", &[])
+        .await
+        .unwrap()
+        .get(0);
+    assert!(edited, "the copy has the schema from before the edit");
+}
+
+/// A template that never finished migrating is not kept for the next test.
+#[tokio::test]
+async fn a_template_that_failed_to_migrate_is_not_reused() {
+    for attempt in ["first", "second"] {
+        let copy = tokio::spawn(async {
+            TestDb::with_migrations(&[Migration {
+                version: 1,
+                name: "broken",
+                sql: "this is not SQL",
+            }])
+            .await
+        });
+        assert!(
+            copy.await.is_err(),
+            "the {attempt} attempt got a database that was never migrated"
+        );
+    }
+}
 
 #[tokio::test]
 async fn comparison_migration_preserves_existing_gateway_budgets() {

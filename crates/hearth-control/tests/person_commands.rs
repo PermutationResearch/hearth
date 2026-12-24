@@ -5,7 +5,7 @@
 //! restart never runs it twice, nor late. The "machine" is a local sshd that
 //! trusts the harness CA.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 use std::time::Duration;

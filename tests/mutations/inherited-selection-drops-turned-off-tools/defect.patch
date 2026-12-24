@@ -1,10 +1,12 @@
+diff --git a/crates/hearth-control/src/threads/configuration.rs b/crates/hearth-control/src/threads/configuration.rs
+index ad8421d5..f5000d8b 100644
 --- a/crates/hearth-control/src/threads/configuration.rs
 +++ b/crates/hearth-control/src/threads/configuration.rs
-@@ -68,7 +68,6 @@
+@@ -68,7 +68,6 @@ impl Threads {
                      // An inherited selection only narrows: a tool the operator
                      // has since turned off (`integration_run` without a factory)
                      // drops out instead of refusing the successor.
 -                    names.retain(|name| registered.contains(&name.as_str()));
                      names
                  }
-                 None => registered.iter().map(|name| (*name).to_owned()).collect(),
+                 // A Router's tools are never part of an ordinary thread's selection.

@@ -1,5 +1,5 @@
 //! GitHub issue deliveries are authenticated, deduplicated, and queued as a person.
-mod common;
+use crate::common;
 
 use axum::http::StatusCode;
 use common::agent::world;

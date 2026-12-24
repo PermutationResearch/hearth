@@ -1,14 +1,14 @@
 diff --git a/crates/hearth-control/src/preview_proxy.rs b/crates/hearth-control/src/preview_proxy.rs
+index edce0531..ff246dbc 100644
 --- a/crates/hearth-control/src/preview_proxy.rs
 +++ b/crates/hearth-control/src/preview_proxy.rs
-@@ -164,9 +164,7 @@
+@@ -182,9 +182,6 @@ async fn serve<R: HostRpc + 'static, P: IdentityProvider + 'static>(
          Ok(None) => return to_console(&app, &token, request.method(), request.uri()),
          Err(err) => return failed(&err),
      };
 -    if let Err(why) = allowed(&app, &preview, session).await {
 -        return text(StatusCode::FORBIDDEN, why);
 -    }
-+    let _ = session;
-     forward(app, site, preview, session, request).await
- }
- 
+     let front = Front::Preview {
+         session,
+         scheme: site.scheme().to_owned(),

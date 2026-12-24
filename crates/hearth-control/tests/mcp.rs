@@ -1,6 +1,6 @@
 //! Hearth's MCP server (docs/plans/mcp-cards.md, acceptance). Real PostgreSQL and the
 //! real router.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

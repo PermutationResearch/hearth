@@ -1,6 +1,6 @@
 #![cfg(feature = "synthetic-provider")]
 //! Public managed-session accounting behavior on PostgreSQL; no provider calls.
-mod common;
+use crate::common;
 use common::TestDb;
 use hearth_control::gateway_accounting::{
     AccountingScope, Admission, BudgetRefusal, CallOutcome, FinalizationKind, GatewayAccounting,

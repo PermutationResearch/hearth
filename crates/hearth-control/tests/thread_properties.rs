@@ -17,7 +17,7 @@
 //!   a thread's `tokens_used` is its own calls plus its successors', and a
 //!   budget is passed by no more than its last call's output plus the part of
 //!   that call's prompt it had not reserved.
-mod common;
+use crate::common;
 
 use std::collections::HashMap;
 use std::time::Duration;

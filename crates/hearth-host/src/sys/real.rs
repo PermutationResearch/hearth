@@ -9,6 +9,15 @@ use std::time::{Duration, Instant};
 use super::{Output, Sys};
 use crate::{Error, Result, bail};
 
+/// How often a wait looks again. One look is a `stat` or a connection to a
+/// machine's own TAP device, so looking often costs less than reporting a
+/// ready machine late.
+const POLL: Duration = Duration::from_millis(10);
+/// How long one connection attempt may stay unanswered. A guest is one
+/// virtual cable away, so an attempt this old was sent before the guest had
+/// its address, and the kernel would only repeat it after a second.
+const CONNECT_TIMEOUT: Duration = Duration::from_millis(250);
+
 #[derive(Clone, Copy, Debug, Default)]
 pub struct RealSys;
 
@@ -190,7 +199,7 @@ impl Sys for RealSys {
                     timeout.as_secs()
                 );
             }
-            std::thread::sleep(Duration::from_millis(100));
+            std::thread::sleep(POLL);
         }
         Ok(())
     }
@@ -198,7 +207,7 @@ impl Sys for RealSys {
     fn wait_for_tcp(&self, addr: SocketAddr, timeout: Duration) -> Result<()> {
         let deadline = Instant::now() + timeout;
         loop {
-            if TcpStream::connect_timeout(&addr, Duration::from_secs(1)).is_ok() {
+            if TcpStream::connect_timeout(&addr, CONNECT_TIMEOUT).is_ok() {
                 return Ok(());
             }
             if Instant::now() >= deadline {
@@ -207,7 +216,7 @@ impl Sys for RealSys {
                     timeout.as_secs()
                 );
             }
-            std::thread::sleep(Duration::from_millis(500));
+            std::thread::sleep(POLL);
         }
     }
 

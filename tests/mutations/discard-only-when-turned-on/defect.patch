@@ -1,11 +1,11 @@
 diff --git a/crates/hearth-host/src/firecracker.rs b/crates/hearth-host/src/firecracker.rs
-index 2001842..7b4cc7f 100644
+index 09c1d99b..edcae6a2 100644
 --- a/crates/hearth-host/src/firecracker.rs
 +++ b/crates/hearth-host/src/firecracker.rs
-@@ -47,7 +47,7 @@ pub fn vm_config(
-         "is_root_device": true,
-         "is_read_only": false,
-     });
+@@ -98,7 +98,7 @@ pub fn vm_config(
+     // Stated explicitly, so a Firecracker default change cannot move the
+     // durability semantics without this file changing too.
+     drive["cache_type"] = json!(cache.as_str());
 -    if discard == BlockDiscard::On {
 +    if discard == BlockDiscard::On || discard == BlockDiscard::Off {
          // Discard needs the Sync engine, which is Firecracker's default.

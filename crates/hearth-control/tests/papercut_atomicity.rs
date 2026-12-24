@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use common::TestDb;
 use hearth_control::papercuts::{self, Sighting};

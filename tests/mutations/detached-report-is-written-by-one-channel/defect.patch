@@ -1,0 +1,11 @@
+--- a/crates/hearth-control/src/sshexec.rs
++++ b/crates/hearth-control/src/sshexec.rs
+@@ -354,7 +354,7 @@
+ [ -s "$d/pgid" ] && printf 'hearth-pgid=%s\n' "$(cat "$d/pgid")" >&2
+ r="$d/report"
+ {
+-  flock 9 2>/dev/null
++  flock -s 9 2>/dev/null
+   if [ ! -s "$r" ]; then
+     {
+       printf 'hearth-report 1\n'

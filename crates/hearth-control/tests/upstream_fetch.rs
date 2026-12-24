@@ -1,5 +1,5 @@
 //! Public fetch behavior against local repositories; no remote network is used.
-mod common;
+use crate::common;
 
 use std::path::Path;
 use std::process::Command;
@@ -155,11 +155,10 @@ exit 0
         let path = format!("{}:/usr/bin:/bin", root.0.display());
         let mut child = tokio::process::Command::new(std::env::current_exe().unwrap());
         child
-            .args([
-                "--exact",
+            .args(common::only(
+                module_path!(),
                 "oversized_bundle_reader_stops_before_the_stream_ends",
-                "--nocapture",
-            ])
+            ))
             .env(CHILD, "1")
             .env(MARKER, root.0.join("marker"))
             .env("PATH", path)
@@ -169,7 +168,7 @@ exit 0
             .expect("bundle limit subprocess did not stop")
             .unwrap();
         assert!(
-            output.status.success(),
+            common::ran_one(&output),
             "bundle limit subprocess failed: {} {}",
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)

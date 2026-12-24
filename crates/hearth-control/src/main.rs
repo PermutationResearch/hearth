@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 
+use axum::serve::ListenerExt;
 use hearth_control::auth::Auth;
 use hearth_control::console::Console;
 use hearth_control::http::{self, App, Web};
@@ -1112,7 +1113,11 @@ async fn serve(config: &Config) -> Result<()> {
             }
         }));
     }
-    let listener = tokio::net::TcpListener::bind(config.listen).await?;
+    // Terminal output, tunnels and event streams are many small writes; see
+    // `without_delay`.
+    let listener = tokio::net::TcpListener::bind(config.listen)
+        .await?
+        .tap_io(|browser| hearth_control::without_delay(browser));
     println!(
         "hearth-control listening on {} as {public_url} (instance {})",
         config.listen,

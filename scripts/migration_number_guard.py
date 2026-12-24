@@ -58,9 +58,10 @@ def problems(directory: Path, registry: Path) -> list[str]:
 
     text = registry.read_text(encoding="utf-8")
     entries = ENTRY.findall(text)
-    if text.count("include_str!(\"../migrations/") != len(entries):
+    includes = text.count('include_str!("../migrations/')
+    if includes != len(entries):
         found.append(
-            f"{registry.name}: {text.count('include_str!(\"../migrations/')} migration includes, "
+            f"{registry.name}: {includes} migration includes, "
             f"but only {len(entries)} read as `Migration {{ version, name, sql }}`; "
             "update this guard if the format changed"
         )

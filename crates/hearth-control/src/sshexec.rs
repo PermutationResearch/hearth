@@ -343,30 +343,36 @@ pub fn call_marker(key: &str) -> String {
 
 /// Waits for a call's group to report, reports it as [`group_script`] does,
 /// waits for the group leader to end (its `flock`), then writes the call's
-/// report once and prints it. `$d` is the call's directory.
+/// report once and prints it. `$d` is the call's directory. A channel cut off
+/// by a restart may still be waiting beside the one that replaced it, so they
+/// take turns: the lock is held from the check for a report until the full
+/// output is deleted. Printing needs no lock, and may block on its channel.
 const WAIT_AND_REPORT: &str = r#"i=0
 while [ ! -s "$d/pgid" ] && [ ! -e "$d/status" ] && [ "$i" -lt 500 ]; do
   i=$((i + 1)); sleep 0.01 2>/dev/null || sleep 1
 done
 [ -s "$d/pgid" ] && printf 'hearth-pgid=%s\n' "$(cat "$d/pgid")" >&2
-flock -s "$d/lock" true 2>/dev/null
 r="$d/report"
-if [ ! -s "$r" ]; then
-  {
-    printf 'hearth-report 1\n'
-    if [ -s "$d/status" ]; then printf 'status %s\n' "$(cat "$d/status")"; else printf 'status none\n'; fi
-    for f in out err; do
-      n=$(wc -c < "$d/$f" 2>/dev/null) || n=0
-      n=$((n + 0))
-      h=$n; [ "$h" -gt @END@ ] && h=@END@
-      t=$((n - h)); [ "$t" -gt @END@ ] && t=@END@
-      printf '%s %s %s %s\n' "$f" "$n" "$h" "$t"
-      if [ "$h" -gt 0 ]; then head -c "$h" "$d/$f"; fi
-      if [ "$t" -gt 0 ]; then tail -c "$t" "$d/$f"; fi
-    done
-  } > "$r.t" && mv -f "$r.t" "$r"
-fi
-if [ -s "$r" ]; then rm -f "$d/out" "$d/err"; cat "$r"; else printf 'hearth-report-missing\n'; fi"#;
+{
+  flock 9 2>/dev/null
+  if [ ! -s "$r" ]; then
+    {
+      printf 'hearth-report 1\n'
+      if [ -s "$d/status" ]; then printf 'status %s\n' "$(cat "$d/status")"; else printf 'status none\n'; fi
+      for f in out err; do
+        n=$(wc -c < "$d/$f" 2>/dev/null) || n=0
+        n=$((n + 0))
+        h=$n; [ "$h" -gt @END@ ] && h=@END@
+        t=$((n - h)); [ "$t" -gt @END@ ] && t=@END@
+        printf '%s %s %s %s\n' "$f" "$n" "$h" "$t"
+        if [ "$h" -gt 0 ]; then head -c "$h" "$d/$f"; fi
+        if [ "$t" -gt 0 ]; then tail -c "$t" "$d/$f"; fi
+      done
+    } > "$r.t" && mv -f "$r.t" "$r"
+  fi
+  if [ -s "$r" ]; then rm -f "$d/out" "$d/err"; fi
+} 9>>"$d/lock"
+if [ -s "$r" ]; then cat "$r"; else printf 'hearth-report-missing\n'; fi"#;
 
 /// Starts `$2` detached in the call directory `$1`, unless that directory
 /// already exists (`mkdir` is the once-only guard), then waits and reports.
@@ -1050,11 +1056,19 @@ mod detached_script_tests {
         ));
         let again = home.ended(&reattach_script("k2"));
         assert_eq!((first.status, &first.stdout), (again.status, &again.stdout));
+        // A launch leaves its marker before the command starts, so it shows at
+        // once; what a second run would write to the log may come later.
+        let marker = home.0.join(call_marker("k2"));
+        std::fs::remove_file(&marker).unwrap();
         let relaunch = home.ended(&detached_script(
             &home.work(),
             "echo ran >> runs.log; echo twice",
             "k2",
         ));
+        assert!(
+            !marker.exists(),
+            "an existing directory is never launched again"
+        );
         assert_eq!(
             relaunch.stdout, b"once\n",
             "an existing directory is never launched again"
@@ -1099,6 +1113,60 @@ mod detached_script_tests {
         let output = home.ended(&reattach_script("k3"));
         assert_eq!(output.status, Some(0));
         assert_eq!(output.stdout, b"finished\n");
+    }
+
+    /// The channel a restart cut off may still wait on the machine beside the
+    /// one that replaced it. Here the first stops halfway through the report
+    /// (its `wc` waits), and the second must neither spoil nor lose it.
+    #[test]
+    fn two_channels_collecting_one_call_get_the_same_report() {
+        use std::os::unix::fs::PermissionsExt;
+        let home = Home::new();
+        // A finished call that nobody has collected yet.
+        let dir = home.call("k7");
+        std::fs::create_dir_all(&dir).unwrap();
+        for (file, text) in [
+            ("pgid", "1"),
+            ("status", "0"),
+            ("out", "finished\n"),
+            ("err", ""),
+        ] {
+            std::fs::write(dir.join(file), text).unwrap();
+        }
+        let bin = home.0.join("bin");
+        std::fs::create_dir(&bin).unwrap();
+        let wc = bin.join("wc");
+        std::fs::write(
+            &wc,
+            "#!/bin/sh\n: > \"$HOME/halfway\"\nsleep 0.5\nPATH=${PATH#*:}\nexec wc \"$@\"\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&wc, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let path = std::env::var("PATH").unwrap();
+        let first = Command::new("sh")
+            .arg("-c")
+            .arg(reattach_script("k7"))
+            .env("HOME", &home.0)
+            .env("PATH", format!("{}:{path}", bin.display()))
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        until("one channel is halfway", || home.0.join("halfway").exists());
+        let second = home.run(&reattach_script("k7")).stdout;
+        let first = first.wait_with_output().unwrap().stdout;
+        let report = "hearth-report 1\nstatus 0\nout 9 9 0\nfinished\nerr 0 0 0\n";
+        assert_eq!(
+            String::from_utf8_lossy(&second),
+            report,
+            "the second channel"
+        );
+        assert_eq!(String::from_utf8_lossy(&first), report, "the first channel");
+        assert_eq!(
+            std::fs::read_to_string(dir.join("report")).unwrap(),
+            report,
+            "the report kept for later"
+        );
     }
 
     #[test]
