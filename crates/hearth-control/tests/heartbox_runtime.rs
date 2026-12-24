@@ -1,6 +1,6 @@
 //! Standalone runtime ownership with real PostgreSQL and native FakeSys lifecycle.
 //! Guest execution is the external fixture seam; these are not VM qualification.
-mod common;
+use crate::common;
 #[path = "fixtures/heartbox_frontdoors.rs"]
 mod frontdoors;
 #[path = "fixtures/heartbox_guest.rs"]

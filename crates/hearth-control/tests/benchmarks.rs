@@ -1,7 +1,7 @@
 //! Aggregate team benchmarks: latency and outcomes from the journal, no
 //! per-person detail.
 
-mod common;
+use crate::common;
 
 use axum::http::StatusCode;
 use common::agent::world;

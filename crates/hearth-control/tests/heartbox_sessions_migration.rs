@@ -1,5 +1,5 @@
 //! Standalone schema installs forward without rewriting fleet or identity history.
-mod common;
+use crate::common;
 use common::TestDb;
 use hearth_control::db::{MIGRATIONS, migrate_with};
 use uuid::Uuid;

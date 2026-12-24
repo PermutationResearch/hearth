@@ -1,6 +1,6 @@
 //! A host's egress request log into PostgreSQL (docs/plans/guest-egress.md,
 //! PR 2c). Real PostgreSQL; the host's replies are given, so each read is exact.
-mod common;
+use crate::common;
 
 use common::World;
 use hearth_control::registry::{self, Host};

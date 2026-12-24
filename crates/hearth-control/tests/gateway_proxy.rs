@@ -1,5 +1,5 @@
 #![cfg(feature = "synthetic-provider")]
-mod common;
+use crate::common;
 #[path = "gateway_proxy/recovery.rs"]
 mod recovery;
 #[path = "gateway_proxy/support.rs"]
@@ -640,11 +640,10 @@ async fn redirects_and_ambient_proxy_settings_cannot_leak_an_upstream_key() {
     // process-global mutation while other tests run.
     if std::env::var_os("HEARTH_PROXY_ENV_CHILD").is_none() {
         let result = Command::new(std::env::current_exe().unwrap())
-            .args([
-                "--exact",
+            .args(common::only(
+                module_path!(),
                 "redirects_and_ambient_proxy_settings_cannot_leak_an_upstream_key",
-                "--nocapture",
-            ])
+            ))
             .env("HEARTH_PROXY_ENV_CHILD", "1")
             .env("HTTP_PROXY", "http://127.0.0.1:9")
             .env("HTTPS_PROXY", "http://127.0.0.1:9")
@@ -653,7 +652,7 @@ async fn redirects_and_ambient_proxy_settings_cannot_leak_an_upstream_key() {
             .output()
             .unwrap();
         assert!(
-            result.status.success(),
+            common::ran_one(&result),
             "isolated proxy-environment regression failed: {}",
             String::from_utf8_lossy(&result.stderr)
         );
@@ -696,11 +695,11 @@ async fn compressed_request_copy_is_bounded_and_original_bytes_are_forwarded_wit
         let result = Command::new("/usr/bin/prlimit")
             .args(["--as=1073741824", "--"])
             .arg(std::env::current_exe().unwrap())
-            .args(["--exact", "compressed_request_copy_is_bounded_and_original_bytes_are_forwarded_with_strict_frame_consumption", "--nocapture"])
+            .args(common::only(module_path!(), "compressed_request_copy_is_bounded_and_original_bytes_are_forwarded_with_strict_frame_consumption"))
             .env("HEARTH_ZSTD_BOUND_CHILD", "1")
             .output().unwrap();
         assert!(
-            result.status.success(),
+            common::ran_one(&result),
             "isolated bounded decoder regression failed: {}",
             String::from_utf8_lossy(&result.stderr)
         );

@@ -7,7 +7,7 @@ if [[ "$(uname -s)" == Darwin && "${HEARTH_ALLOW_MAC_COMPONENT_TESTS:-}" != 1 ]]
   exit 2
 fi
 : "${HEARTH_TEST_DATABASE_URL:?set a disposable test cluster connection}"
-out=$(cargo test --locked --offline -j 1 -p hearth-control --test evaluation_funding -- --exact the_grant_total_is_shared_by_independent_threads --test-threads=1 2>&1)
+out=$(cargo test --locked --offline -j 1 -p hearth-control --test it_providers -- --exact evaluation_funding::the_grant_total_is_shared_by_independent_threads --test-threads=1 2>&1)
 status=$?
 printf '%s\n' "$out"
 grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }

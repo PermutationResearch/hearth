@@ -2,7 +2,7 @@
 //! only with a configured driver and only to the machine owner's threads;
 //! every agent value reaches the driver as one quoted argument; an action
 //! whose reply is lost or uncertain needs reconciliation, never a retry.
-mod common;
+use crate::common;
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;

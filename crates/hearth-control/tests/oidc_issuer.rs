@@ -3,7 +3,7 @@
 //! ends in a slash must be able to sign people in; only the discovery URL is
 //! built without a doubled slash. A real HTTP provider on loopback, signing
 //! with the test key.
-mod common;
+use crate::common;
 
 use axum::routing::{get, post};
 use axum::{Json, Router};

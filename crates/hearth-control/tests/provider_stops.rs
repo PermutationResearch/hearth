@@ -4,7 +4,7 @@
 //! nothing it returned is journaled, kept in memory or run; `content_filter`
 //! leaves a partial answer, marked as such, whose tool calls never run. Real
 //! thread runner, PostgreSQL and SSH tools; model replies are scripted.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

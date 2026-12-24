@@ -2,7 +2,7 @@
 //! OptChat memory, the ledger, cancel, the token budget and recovery after
 //! the control plane stops. Models are scripted servers (hearth-testmodel).
 
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

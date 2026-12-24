@@ -614,9 +614,7 @@ mod tests {
 
     impl Upstream {
         async fn start(udp_reply: fn(&[u8]) -> Vec<u8>, tcp_reply: fn(&[u8]) -> Vec<u8>) -> Self {
-            let udp = UdpSocket::bind("127.0.0.1:0").await.expect("upstream udp");
-            let address = udp.local_addr().expect("address");
-            let tcp = TcpListener::bind(address).await.expect("upstream tcp");
+            let (udp, tcp, address) = Self::one_port().await;
             let udp_queries = Arc::new(std::sync::atomic::AtomicUsize::new(0));
             let counted = Arc::clone(&udp_queries);
             let udp_task = tokio::spawn(async move {
@@ -644,6 +642,21 @@ mod tests {
                 udp_queries,
                 tasks: vec![udp_task, tcp_task],
             }
+        }
+
+        /// One port number for both transports. A number that is free for UDP
+        /// may be taken for TCP, so a taken one is given back and another drawn.
+        async fn one_port() -> (UdpSocket, TcpListener, SocketAddr) {
+            for _ in 0..50 {
+                let udp = UdpSocket::bind("127.0.0.1:0").await.expect("upstream udp");
+                let address = udp.local_addr().expect("address");
+                match TcpListener::bind(address).await {
+                    Ok(tcp) => return (udp, tcp, address),
+                    Err(e) if e.kind() == io::ErrorKind::AddrInUse => {}
+                    Err(e) => panic!("upstream tcp: {e}"),
+                }
+            }
+            panic!("no port was free for both UDP and TCP in 50 draws");
         }
     }
 
@@ -842,6 +855,9 @@ mod tests {
         let (udp, _, tasks) = forwarder(upstream.address, ledger.clone(), limits).await;
 
         let unlisted = ask_udp(udp, &query(1, "evil.example")).await;
+        // A row is written after its reply is sent, so wait for this one: the
+        // next query's row could otherwise come first.
+        rows(&ledger, 1).await;
         let listed = ask_udp(udp, &query(2, "crates.io")).await;
         let rows = rows(&ledger, 2).await;
         for task in tasks {

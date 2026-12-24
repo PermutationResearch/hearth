@@ -1,7 +1,7 @@
 //! A checkpoint at the start of every built-in turn when the operator keeps
 //! them, and retention (docs/plans/turn-checkpoints.md). The host is the
 //! in-process `hearth-host` behind `FakeRpc`.
-mod common;
+use crate::common;
 
 use axum::http::StatusCode;
 use common::agent::{World, world, world_checkpointed};

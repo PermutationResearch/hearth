@@ -2,7 +2,7 @@
 //! (docs/decisions/decisions-need-a-browser.md). `call` is the person in a
 //! browser, `call_cli` is anything holding their token file.
 
-mod common;
+use crate::common;
 
 use std::sync::atomic::Ordering;
 use std::time::Duration;

@@ -99,3 +99,11 @@ pub mod wallets;
 pub mod warfare;
 
 pub use error::{Error, Result};
+
+/// Sends small writes at once. By default a connection holds one back until
+/// the peer acknowledges the last, and Linux may take 40 ms to do so: a stall
+/// a person sees in a terminal, and a tunnelled protocol pays per exchange.
+/// The setting is an optimisation, so failing to set it is not an error.
+pub fn without_delay(stream: &tokio::net::TcpStream) {
+    let _ = stream.set_nodelay(true);
+}

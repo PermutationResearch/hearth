@@ -59,10 +59,10 @@ rows' `seq`, kind and writer, and only the payload fields the check reads, never
 outputs or texts. To write them again (fcnest):
 
 ```sh
-bash scripts/lima-dev.sh shell env HEARTH_APPROVAL_JOURNALS=/home/cno.guest/approval-journals cargo test --locked --offline -j 1 -p hearth-control --test thread_tools -- --test-threads=1
+bash scripts/lima-dev.sh shell env HEARTH_APPROVAL_JOURNALS=/home/cno.guest/approval-journals cargo test --locked --offline -j 1 -p hearth-control --test it_threads thread_tools:: -- --test-threads=1
 ```
 
-and the same with `--test detached_calls`, then copy the files out with `limactl copy`.
+and the same with `detached_calls::`, then copy the files out with `limactl copy`.
 
 When the fixture changes, the journals made from it change with it. Only the call
 each one alters differs from the fixture.

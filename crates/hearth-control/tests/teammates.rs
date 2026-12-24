@@ -2,7 +2,7 @@
 //! a memory built from Hearth's records, and an inbox worked one ask at a
 //! time. Every thread acts as the person who asked (TM-D1).
 
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

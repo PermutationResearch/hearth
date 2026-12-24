@@ -1,5 +1,5 @@
 //! Native Heartbox behavior through the application lifecycle seam and real PostgreSQL.
-mod common;
+use crate::common;
 
 use common::harness::Harness;
 use hearth_control::fleet::heartbox::{HeartboxConfig, HeartboxCreate, HeartboxHost, Ownership};

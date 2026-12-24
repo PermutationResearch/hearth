@@ -1,6 +1,6 @@
 //! `GET .../machines/{machine}/egress`: who may see a machine's outbound list,
 //! and what the query asks for. Real HTTP, real PostgreSQL.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

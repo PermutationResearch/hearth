@@ -2,7 +2,7 @@
 //! real sshd standing for the machine, a login with a per-session key and a
 //! recorded five-minute certificate, window resizes reaching the shell, and
 //! the session ending when access does.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

@@ -3,7 +3,7 @@
 //! scripts run locally. Those scripts need GNU coreutils (`du -sb`) and
 //! `flock`, so like the fleet integration suites this runs on Linux only.
 #![cfg(target_os = "linux")]
-mod common;
+use crate::common;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;

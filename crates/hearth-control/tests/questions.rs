@@ -1,7 +1,7 @@
 //! The `ask` tool through the real producer, journal and HTTP routes: a
 //! question waits for a person in every mode, only an offered option or
 //! Other answers it, and the answer is the call's result.
-mod common;
+use crate::common;
 use axum::http::StatusCode;
 use common::agent::world;
 use hearth_testmodel::Reply;

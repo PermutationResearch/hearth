@@ -5,7 +5,7 @@
 //! can rebuild it.
 //!
 //! Real PostgreSQL, scripted models, FakeRpc hosts. No provider is paid.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

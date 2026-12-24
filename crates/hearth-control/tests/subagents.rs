@@ -3,7 +3,7 @@
 //! budget, approvals that show in the parent, and optional git worktrees.
 //! Scripts stay deterministic by having the parent wait on its child.
 
-mod common;
+use crate::common;
 
 use std::process::Command;
 use std::time::Duration;

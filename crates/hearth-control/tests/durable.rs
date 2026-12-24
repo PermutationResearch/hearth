@@ -1,6 +1,6 @@
 //! pi-durable references end to end (migration 30): references only, checks
 //! that log in as the owner against a real sshd, and who may do what.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

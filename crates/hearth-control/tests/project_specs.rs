@@ -255,7 +255,7 @@ fn incomplete_command_receipts_never_become_snapshots() {
     }
 }
 
-mod common;
+use crate::common;
 
 #[tokio::test]
 async fn http_viewer_reads_retained_specs_without_machine_calls_and_cannot_refresh() {

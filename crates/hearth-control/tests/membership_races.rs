@@ -2,7 +2,7 @@
 //! not interleave into a grant for someone who is no longer a member (it would
 //! quietly restore their access if they were ever added back). Real HTTP
 //! routes and PostgreSQL; the removal is held open at its commit point.
-mod common;
+use crate::common;
 
 use std::time::{Duration, Instant};
 

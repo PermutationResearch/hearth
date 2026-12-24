@@ -4,7 +4,7 @@
 //! usage report, so the sparkline needs no history the machines no longer
 //! have. Real PostgreSQL; an in-process host (FakeRpc over FakeSys) whose
 //! usage replies the tests set.
-mod common;
+use crate::common;
 
 use common::World;
 use hearth_control::Error;

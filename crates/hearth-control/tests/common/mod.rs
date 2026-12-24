@@ -26,6 +26,7 @@ use hearth_control::{Error, Result, db};
 use hearth_host::host::{Host, HostConfig, RootfsSource};
 use hearth_host::sys::FakeSys;
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use tokio_postgres::NoTls;
 use uuid::Uuid;
 
@@ -33,6 +34,25 @@ use uuid::Uuid;
 /// behind it: the test stands for the person, as a person's own command does.
 pub fn permit() -> hearth_control::tools::Permit {
     hearth_control::tools::Permit::persons_own("test".to_owned())
+}
+
+/// The arguments that make this test binary run exactly `test` of the calling
+/// file (`module_path!()`), as the tests that need a process of their own do.
+/// Check the child with [`ran_one`]: a name that matches nothing runs zero
+/// tests and still succeeds.
+pub fn only(module: &str, test: &str) -> [String; 3] {
+    // libtest leaves the crate's own name out.
+    let name = match module.split_once("::") {
+        Some((_, module)) => format!("{module}::{test}"),
+        None => test.to_owned(),
+    };
+    ["--exact".to_owned(), name, "--nocapture".to_owned()]
+}
+
+/// Whether a child test process ran one test and it passed.
+pub fn ran_one(child: &std::process::Output) -> bool {
+    child.status.success()
+        && String::from_utf8_lossy(&child.stdout).contains("test result: ok. 1 passed;")
 }
 
 pub struct TestDb {
@@ -56,19 +76,24 @@ const TEMPLATE_LOCK: i64 = 731_108_489_500_001;
 /// that cut. A test then pays `CREATE DATABASE … TEMPLATE` (a file copy) rather
 /// than replaying migrations; the template is migrated once.
 ///
-/// The name comes from the cut, so an unchanged schema reuses the template of an
-/// earlier run and a changed one builds a new template beside it. Old templates
-/// are left in place: dropping one would race another test binary of the same run.
+/// The name comes from every migration in the cut, so an unchanged schema reuses
+/// the template of an earlier run and an edit to any of them builds a new one
+/// beside it. Old templates are left in place: dropping one would race another
+/// test binary of the same run.
 ///
 /// The name also records whether [`db::RUNTIME_ROLE`] exists: `migrate` grants
 /// it rights only then, so a template built before the role was created would
 /// otherwise keep serving copies without those grants.
 async fn template_for(admin_url: &str, migrations: &[db::Migration]) -> String {
-    let (version, digest) = migrations
-        .last()
-        .map(|last| (last.version, last.sha256()))
-        .unwrap_or((0, "empty".to_string()));
-    let tag = &digest[..digest.len().min(8)];
+    let version = migrations.last().map_or(0, |last| last.version);
+    let mut digest = Sha256::new();
+    for migration in migrations {
+        digest.update(migration.sha256());
+    }
+    let tag: String = digest.finalize()[..8]
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
     let (admin, conn) = tokio_postgres::connect(admin_url, NoTls)
         .await
         .expect("connect to test Postgres");
@@ -96,11 +121,19 @@ async fn template_for(admin_url: &str, migrations: &[db::Migration]) -> String {
         .expect("template lookup")
         .get(0);
     if !exists {
-        admin
-            .batch_execute(&format!("CREATE DATABASE {template}"))
-            .await
-            .expect("create template database");
-        let url = format!("{admin_url} dbname={template}");
+        // It gets its name only once migrated: a run stopped before that would
+        // otherwise leave an empty template that every later run copies.
+        let building = format!("{template}_new");
+        for sql in [
+            format!("DROP DATABASE IF EXISTS {building} WITH (FORCE)"),
+            format!("CREATE DATABASE {building}"),
+        ] {
+            admin
+                .batch_execute(&sql)
+                .await
+                .expect("create template database");
+        }
+        let url = format!("{admin_url} dbname={building}");
         let (mut client, conn) = tokio_postgres::connect(&url, NoTls)
             .await
             .expect("connect to template database");
@@ -111,6 +144,10 @@ async fn template_for(admin_url: &str, migrations: &[db::Migration]) -> String {
         // `CREATE DATABASE … TEMPLATE` refuses a source with live connections.
         drop(client);
         let _ = task.await;
+        admin
+            .batch_execute(&format!("ALTER DATABASE {building} RENAME TO {template}"))
+            .await
+            .expect("name the migrated template");
     }
     admin
         .batch_execute(&format!("SELECT pg_advisory_unlock({TEMPLATE_LOCK})"))

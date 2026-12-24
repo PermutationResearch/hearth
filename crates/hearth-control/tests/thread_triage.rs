@@ -1,5 +1,5 @@
 //! Observable behavior of the post-turn scanner and its weekly report.
-mod common;
+use crate::common;
 
 use common::TestDb;
 use hearth_control::thread_triage::{scan_batch, weekly_report};

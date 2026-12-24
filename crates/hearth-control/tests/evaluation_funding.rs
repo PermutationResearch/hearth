@@ -1,7 +1,7 @@
 //! Evaluation-only funding through real HTTP/thread/model entrypoints and a
 //! scripted upstream. Each test owns a disposable PostgreSQL database; no paid
 //! provider, production team, VM, or credential is used.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

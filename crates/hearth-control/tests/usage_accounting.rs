@@ -1,6 +1,6 @@
 //! Usage must be valid before a provider reply can authorize tools or billing.
 //! Real HTTP model transports and PostgreSQL; model responses are scripted.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

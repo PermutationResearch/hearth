@@ -3,9 +3,7 @@
 //! Only the model and unused identity provider are local deterministic fixtures.
 #[path = "fixtures/real_workbench_browser.rs"]
 mod browser;
-mod common;
-#[path = "fixtures/real_heartbox_evidence.rs"]
-mod evidence;
+use crate::common;
 #[path = "fixtures/real_workbench_lab.rs"]
 mod lab;
 #[path = "fixtures/real_workbench_model.rs"]

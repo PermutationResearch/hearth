@@ -2,7 +2,7 @@
 //! a (scripted) model, run on the machine with the configured servers
 //! (`fixtures/fake_lsp.py`, `fixtures/fake_dap.py`), journaled, held for
 //! approval in `ask` mode, and checked by the drift check before verify.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

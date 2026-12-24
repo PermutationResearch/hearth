@@ -1,5 +1,5 @@
 //! Native client ownership behavior through real PostgreSQL and the external host seam.
-mod common;
+use crate::common;
 
 use common::World;
 use hearth_control::fleet::heartbox::{

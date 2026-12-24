@@ -1,5 +1,5 @@
 //! Creation/reconciliation races over real PostgreSQL and a simulated host RPC.
-mod common;
+use crate::common;
 
 use common::{FakeRpc, World};
 use hearth_control::hostrpc::HostRpc;

@@ -53,9 +53,9 @@ step "egress tests" "${cargo[@]}" test --locked --offline -p hearth-egress -- --
 step "host network tests" "${cargo[@]}" test --locked --offline -p hearth-host --test network_isolation
 step "dispatcher proxy tests" "${cargo[@]}" test --locked --offline -p hearth-host --test egress_env
 step "host log tests" "${cargo[@]}" test --locked --offline -p hearth-host --test egress_log
-step "control ingest tests" "${cargo[@]}" test --locked --offline -p hearth-control --test egress_ingest
-step "control route tests" "${cargo[@]}" test --locked --offline -p hearth-control --test egress_api
-step "control approval tests" "${cargo[@]}" test --locked --offline -p hearth-control --test egress_allow
+step "control ingest tests" "${cargo[@]}" test --locked --offline -p hearth-control --test it_platform egress_ingest::
+step "control route tests" "${cargo[@]}" test --locked --offline -p hearth-control --test it_platform egress_api::
+step "control approval tests" "${cargo[@]}" test --locked --offline -p hearth-control --test it_platform egress_allow::
 step "session proxy tests" "${cargo[@]}" test --locked --offline -p hearth-guest-session --test proxy_env
 
 if [[ -d web/console/node_modules/.bin ]]; then

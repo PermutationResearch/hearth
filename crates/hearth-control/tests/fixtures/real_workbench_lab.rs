@@ -1,8 +1,8 @@
 //! Genuine native composition and owned cleanup for the opt-in workbench gate.
 use super::common::TestDb;
 use super::common::idp::FakeIdp;
-use super::evidence::Evidence;
 use super::model::Model;
+use crate::real_heartbox_evidence::Evidence;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use hearth_control::auth::Auth;

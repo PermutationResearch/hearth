@@ -5,6 +5,34 @@ edition.workspace = true
 version.workspace = true
 publish.workspace = true
 license.workspace = true
+# Test files are modules of a few binaries (tests/it_*.rs): every test binary
+# links the whole control plane again.
+autotests = false
+
+[[test]]
+name = "it_access"
+
+[[test]]
+name = "it_evals"
+
+[[test]]
+name = "it_fleet"
+
+[[test]]
+name = "it_platform"
+
+[[test]]
+name = "it_providers"
+
+[[test]]
+name = "it_threads"
+
+[[test]]
+name = "it_tools"
+
+# Alone, because it records every span of its process.
+[[test]]
+name = "otel_traces"
 
 # `clippy.toml`'s disallowed methods are denied in the library (lib.rs)
 # only: tests and the binary may query a connection directly.

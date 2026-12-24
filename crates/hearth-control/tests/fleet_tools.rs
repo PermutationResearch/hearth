@@ -1,5 +1,5 @@
 //! Built-in coordinator tools exercise the actual model loop and task ledger.
-mod common;
+use crate::common;
 use common::agent::{World, model, service, world};
 use hearth_control::Result;
 use hearth_control::fleet::store::{FleetStore, NewFleet};

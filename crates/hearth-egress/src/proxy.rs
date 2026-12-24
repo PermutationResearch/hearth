@@ -467,6 +467,9 @@ impl<R: Resolve + 'static> Proxy<R> {
 
     /// Answers one connection and writes exactly one log line.
     pub async fn serve_one(&self, mut stream: TcpStream, slot: u16) {
+        // Without it, a small write waits until the guest acknowledges the one
+        // before it: about 40 ms on Linux, for each streamed answer.
+        stream.set_nodelay(true).ok();
         let started = Instant::now();
         let mut outcome = Outcome::default();
         let _ = self.exchange(&mut stream, &mut outcome).await;
@@ -773,12 +776,16 @@ mod tests {
             tokio::time::timeout(Duration::from_secs(2), second.read_to_string(&mut response))
                 .await;
         first_task.abort();
-        second_task.abort();
         let _ = first_task.await;
-        let _ = second_task.await;
+        // Not aborted: it still writes its log line after the answer, and the
+        // directory cannot be removed under that write.
+        let logged = tokio::time::timeout(Duration::from_secs(2), second_task).await;
         std::fs::remove_dir_all(&dir).expect("cleanup");
         read.expect("second request must be refused promptly")
             .expect("read response");
+        logged
+            .expect("the refusal is logged promptly")
+            .expect("second task");
         assert!(response.starts_with("HTTP/1.1 503"), "{response}");
     }
 
@@ -1070,6 +1077,63 @@ mod tests {
             (row["up"].as_u64(), row["down"].as_u64()),
             (Some(4), Some(4)),
             "{row}"
+        );
+    }
+
+    /// An origin that answers in two small writes, as a streaming API does.
+    #[ignore = "binds a loopback socket; run with --ignored on a host"]
+    #[tokio::test]
+    async fn a_reply_in_two_small_writes_is_not_held_back() {
+        let dir = std::env::temp_dir().join(format!("hearth-egress-nagle-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let allowlist = SharedAllowlist::from(Allowlist::parse(&["example.test"]).expect("list"));
+        let (mut proxy, echo) = tunnelling_proxy(&dir, allowlist).await;
+        echo.abort();
+        let origin = TcpListener::bind("127.0.0.1:0").await.expect("origin");
+        proxy.origin_for_tests = Some(origin.local_addr().expect("origin address"));
+        let answering = tokio::spawn(async move {
+            let (mut peer, _) = origin.accept().await.expect("origin peer");
+            peer.set_nodelay(true).expect("nodelay");
+            let mut ask = [0_u8; 1];
+            while peer.read_exact(&mut ask).await.is_ok() {
+                peer.write_all(b"head").await.expect("first write");
+                tokio::time::sleep(Duration::from_millis(1)).await;
+                peer.write_all(b"tail").await.expect("second write");
+            }
+        });
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let address = listener.local_addr().expect("address");
+        let served = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.expect("accept");
+            proxy.serve_one(stream, 3).await;
+        });
+
+        let mut client = TcpStream::connect(address).await.expect("connect");
+        client.set_nodelay(true).expect("nodelay");
+        client
+            .write_all(b"CONNECT example.test:443 HTTP/1.1\r\n\r\n")
+            .await
+            .expect("request");
+        let mut established = vec![0_u8; b"HTTP/1.1 200 Connection Established\r\n\r\n".len()];
+        client.read_exact(&mut established).await.expect("200");
+        let mut took = Vec::new();
+        for _ in 0..21 {
+            let asked = Instant::now();
+            client.write_all(b"?").await.expect("ask");
+            let mut reply = [0_u8; 8];
+            client.read_exact(&mut reply).await.expect("reply");
+            assert_eq!(&reply, b"headtail");
+            took.push(asked.elapsed());
+        }
+        drop(client);
+        served.await.expect("task");
+        answering.await.expect("origin");
+        std::fs::remove_dir_all(&dir).ok();
+        took.sort();
+        assert!(
+            took[10] < Duration::from_millis(20),
+            "the second write waited for an acknowledgement: median {:?}",
+            took[10]
         );
     }
 

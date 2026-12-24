@@ -1,5 +1,5 @@
 //! Task evidence is independently source-authorized and only explicit receipts verify claims.
-mod common;
+use crate::common;
 
 use axum::http::StatusCode;
 use common::agent::world;

@@ -3,14 +3,14 @@
 //!
 //! ```text
 //! HEARTH_EVAL_REAL_URL=http://host.lima.internal:8089/v1 HEARTH_EVAL_REAL_ID=qwen2.5-1.5b \
-//!   cargo test -p hearth-control --test eval_real_model -- --ignored --nocapture
+//!   cargo test -p hearth-control --test it_evals eval_real_model:: -- --ignored --nocapture
 //! ```
 //!
 //! The threads are recorded with a scripted model, so their journals are the
 //! same every time; only the run's calls go to the real model. A 1.5B model
 //! cannot judge a prompt change. This proves the harness end to end: cases
 //! rebuilt from journals, three arms, results on the ledger, a verdict.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

@@ -1,5 +1,5 @@
 //! Bounded diagnostic retention through the public store, against PostgreSQL.
-mod common;
+use crate::common;
 use common::TestDb;
 use hearth_control::fleet::store::{Attempt, FleetStore, NewFleet};
 use hearth_control::principal::Principal;

@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 use axum::http::StatusCode;
 use common::agent::world;
 use hearth_testmodel::Reply;

@@ -1,5 +1,5 @@
 //! Wallet CSP is an explicit console option, separate from API/render policy.
-mod common;
+use crate::common;
 
 use std::collections::BTreeMap;
 

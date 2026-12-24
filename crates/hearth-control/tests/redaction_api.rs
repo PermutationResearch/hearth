@@ -3,7 +3,7 @@
 //! publishes and retires profiles, and starts, pauses, resumes and cancels
 //! runs; anyone else is refused, and every change is audited. Real
 //! PostgreSQL, through the HTTP router.
-mod common;
+use crate::common;
 
 use axum::http::StatusCode;
 use common::harness::Harness;

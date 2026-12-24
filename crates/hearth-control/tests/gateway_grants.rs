@@ -1,5 +1,5 @@
 #![cfg(feature = "synthetic-provider")]
-mod common;
+use crate::common;
 use common::{TempDir, TestDb};
 use hearth_control::gateway_accounting::GatewayAccounting;
 use hearth_control::gateway_grants::{GATEWAY_AUDIENCE, GATEWAY_ISSUER, GatewayGrants};

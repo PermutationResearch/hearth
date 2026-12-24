@@ -7,8 +7,8 @@
 # typo cannot pass.
 set -uo pipefail
 out=$(bash scripts/lima-dev.sh cargo test --locked --offline -j 1 \
-  -p hearth-control --test machine_command \
-  a_debug_session_finishes_by_killing_its_own_group -- --exact 2>&1)
+  -p hearth-control --test it_tools \
+  machine_command::a_debug_session_finishes_by_killing_its_own_group -- --exact 2>&1)
 status=$?
 printf '%s\n' "$out"
 grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }

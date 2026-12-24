@@ -1,7 +1,7 @@
 //! Published apps (docs/plans/permanent-hosting.md, acceptance). Real PostgreSQL, the
 //! real router and a real sshd: the "guest" server is a listener on this host's
 //! loopback, reached through `ssh -W` as a guest's would be.
-mod common;
+use crate::common;
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;

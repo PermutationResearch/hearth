@@ -2,7 +2,7 @@
 //! time, until a command on the machine passes. Real thread runner,
 //! PostgreSQL and SSH tools; scripted model. The runner moves loops when a
 //! test calls it, so each step is deterministic.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

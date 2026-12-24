@@ -239,10 +239,12 @@ fn height(dom: &str) -> Option<u32> {
     digits.parse().ok()
 }
 
+/// Stops the process group `pid` leads. Without the `--`, the `kill` of
+/// procps-ng 4.0.2 (Debian 12) reads `-12345` as the options `-1`, `-2`, and
+/// signals every process this account may signal.
 fn stop_group(pid: u32) {
     let _ = Command::new("kill")
-        .arg("-KILL")
-        .arg(format!("-{pid}"))
+        .args(["-KILL", "--", &format!("-{pid}")])
         .status();
 }
 

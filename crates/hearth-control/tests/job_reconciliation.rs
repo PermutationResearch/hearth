@@ -1,5 +1,5 @@
 //! Reconciliation records a human decision without dispatching the old work.
-mod common;
+use crate::common;
 
 use axum::http::StatusCode;
 use common::agent::world;

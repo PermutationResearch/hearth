@@ -2,7 +2,7 @@
 //! function and both matchers (pure), then rules in real threads (real
 //! PostgreSQL and the test sshd), their API and their storage.
 
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

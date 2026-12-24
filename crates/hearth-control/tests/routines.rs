@@ -3,7 +3,7 @@
 //! times fire once; a lost permission pauses the routine. The clock is the
 //! test's: it calls the scheduler with the time it wants.
 
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

@@ -85,8 +85,9 @@ In disposable Linux, install the pinned production SDK dependencies, set `HEARTH
 
 ```sh
 cargo test --offline --release -j1 --config profile.release.package.hearth-control.opt-level=0 -p hearth-control \
-  --test ui_profiles --test commerce_policy --test commerce_ledger --test wallet_links \
-  --test purchase_broker --test purchase_gateway_e2e
+  --test it_access --test it_providers -- \
+  ui_profiles:: commerce_policy:: commerce_ledger:: wallet_links:: \
+  purchase_broker:: purchase_gateway_e2e::
 cargo clippy --offline --release -j1 --config profile.release.package.hearth-control.opt-level=0 -p hearth-control --all-targets -- -D warnings
 ```
 

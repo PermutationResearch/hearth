@@ -2,7 +2,7 @@
 //! `@handle` hands a teammate an ask, agents ask teammates with a tool, and
 //! people get notifications for what needs or concerns them.
 
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

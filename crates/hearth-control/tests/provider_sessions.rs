@@ -1,5 +1,5 @@
 #![cfg(feature = "synthetic-provider")]
-mod common;
+use crate::common;
 use common::TestDb;
 use hearth_control::models::Models;
 use hearth_control::principal::Principal;

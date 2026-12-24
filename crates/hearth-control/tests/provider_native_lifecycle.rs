@@ -1,5 +1,5 @@
 #![cfg(feature = "synthetic-provider")]
-mod common;
+use crate::common;
 #[path = "provider_native/common.rs"]
 mod fixture;
 use ed25519_dalek::SigningKey;

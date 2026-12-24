@@ -2,7 +2,7 @@
 //! calls never reach admission (their arguments may be incomplete), and a
 //! cut-off answer is never presented as a complete one. Real thread runner,
 //! PostgreSQL and SSH tools; model replies are scripted.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

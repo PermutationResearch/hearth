@@ -1,6 +1,6 @@
 //! A Router, recall and subscriptions (docs/plans/router-workers.md). Real
 //! PostgreSQL, the real router and a scripted model.
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

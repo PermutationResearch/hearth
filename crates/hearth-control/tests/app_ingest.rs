@@ -1,5 +1,5 @@
 //! App ingest authorizes the grant and appends to the thread journal.
-mod common;
+use crate::common;
 
 use axum::http::StatusCode;
 use common::harness::Harness;
