@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Guard: two channels collecting one detached call take turns writing its report
+# Needs a disposable PostgreSQL (unused by this unit test); Linux (setsid, util-linux flock).
+set -uo pipefail
+: "${HEARTH_TEST_DATABASE_URL:?set the disposable PostgreSQL test database URL}"
+out=$(cargo test --offline -j1 -p hearth-control --lib -- --exact sshexec::detached_script_tests::two_channels_collecting_one_call_get_the_same_report --test-threads=1 2>&1)
+status=$?
+printf '%s\n' "$out"
+grep -Eq 'running [1-9][0-9]* tests?' <<<"$out" || { echo 'check: zero tests ran' >&2; exit 3; }
+exit "$status"

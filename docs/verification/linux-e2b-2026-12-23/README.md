@@ -145,14 +145,32 @@ it failed once in 61 loaded runs of `it_threads`. With it, 600 of 600 runs pass 
 40 at once on 8 CPUs, against 131 of 200 without. The test still fails when a
 stale runner may publish or when the usage of a refused reply is dropped.
 
+## A finished command reported `uncertain` after a restart
+
+`detached_calls::a_call_still_running_after_a_restart_is_waited_for` failed in 4 of
+67 loaded runs. This one was a fault in the product. After a restart, the channel
+that was cut off can still be waiting on the machine beside the one that replaced
+it. Both waited with a shared lock, so both woke when the command ended, and both
+wrote the report through the same temporary file and deleted the output. One could
+read a report the other had half written, or write one after the output was gone.
+The call was then `uncertain` ("its result could not be read from the machine"),
+although the command had ended with status 0. The machine was left with reports that
+gave an empty output for a command that had printed 9 bytes.
+
+The lock is now exclusive while a report is written and the output deleted. With 16
+copies of the test at once, 361 of 400 runs passed before and 400 of 400 after; with
+40 at once, 395 and 400. An earlier race of two copies of the script, 2,000 trials,
+had shown nothing, and was wrongly taken as evidence against this cause.
+
+`two_channels_collecting_one_call_get_the_same_report` stops one channel halfway, so
+it needs no load, and the proof `detached-report-is-written-by-one-channel` puts the
+shared lock back. The proof `detached-launch-runs-once` had relied on slow timing: it
+caught its defect in 2 of 60 runs of the old script and 0 of 60 of the new. Its test
+now looks for the marker a launch leaves first, and caught it 5 times out of 5.
+
 ## Still open
 
-- Three other tests in `it_threads` fail now and then with 32 test threads on 8 CPUs:
-  - `detached_calls::a_call_still_running_after_a_restart_is_waited_for`, 4 of 67
-    runs, none of them among the 25 set up to record why. A command that was still
-    running was reported `uncertain`, so this may be a fault in the product. Two
-    copies of the waiting script racing for one report was tried as the cause:
-    2,000 trials, 1,000 of them under load, gave no wrong report.
+- Two other tests in `it_threads` fail now and then with 32 test threads on 8 CPUs:
   - `thread_tools::language_server_startup_waits_for_approval_and_is_not_replayed`,
     once, at its first read of the server's log. Not investigated.
   - `subagents::at_most_four_run_at_once`, once. Not investigated.

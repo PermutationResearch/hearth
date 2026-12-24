@@ -54,7 +54,7 @@ journal.
 
 | File | Written by | Meaning |
 | --- | --- | --- |
-| `lock` | wrapper, `flock` held for its lifetime | the group leader is alive |
+| `lock` | wrapper, `flock` held for its lifetime; then each script while it writes the report | the group leader is alive, or a report is being written |
 | `pgid` | wrapper, after taking the lock (tmp + `mv`) | the group to signal for a cancel or timeout |
 | `out`, `err` | the command | its stdout and stderr, removed once the report is written |
 | `status` | wrapper, after the command exits (tmp + `mv`) | exit status. Absent with a free lock means the group was killed |
@@ -82,13 +82,15 @@ phases:
    `setsid`, stdin `/dev/null`, in the background. Wait for `pgid`, then
    print `hearth-pgid=<n>` on stderr, as `group_script` does now, so
    cancel and timeout work unchanged.
-2. **Wait.** `flock -s lock true`. This blocks until the wrapper exits, with
-   no polling.
+2. **Wait.** `flock lock`. This blocks until the wrapper exits, with no
+   polling.
 3. **Report.** Unless `report` exists, write it: the status, the byte sizes
    of `out` and `err`, and at most 64 KiB from each end of each (read with
    `head -c` and `tail -c`, so a large output never crosses the wire in
    full; the 30,000-character cap applies after). Then remove `out` and
-   `err`, and print the report.
+   `err`, release the lock, and print the report. The lock is exclusive for
+   this step: after a restart, the channel that was cut off may still be
+   waiting on the machine beside the one that replaced it.
 
 *Changed in building:* the plan had the script wait for an `ack` on stdin
 before removing the directory. `sshexec::run` writes stdin and closes it
