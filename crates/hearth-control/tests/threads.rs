@@ -1220,6 +1220,21 @@ async fn initial_message_failure_rolls_back_the_entire_thread() {
     );
 }
 
+/// How many sessions wait to lock this database's `fleet_attempts`. `pg_locks`
+/// covers the whole server, and databases copied from one template give the
+/// table the same oid, so other tests' waiters must be left out.
+async fn fleet_attempts_waiters(db: &tokio_postgres::Client) -> i64 {
+    db.query_one(
+        "SELECT count(*) FROM pg_locks
+          WHERE relation = 'fleet_attempts'::regclass AND NOT granted
+            AND database = (SELECT oid FROM pg_database WHERE datname = current_database())",
+        &[],
+    )
+    .await
+    .unwrap()
+    .get(0)
+}
+
 #[tokio::test]
 async fn a_live_runner_losing_ownership_cannot_publish_or_finish_replacement_work() {
     let w = world(
@@ -1233,16 +1248,37 @@ async fn a_live_runner_losing_ownership_cannot_publish_or_finish_replacement_wor
     )
     .await;
     let id = w.start("old work", json!({})).await;
-    for _ in 0..100 {
-        if !w.chat.requests().is_empty() {
-            break;
-        }
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
+    while w.chat.requests().is_empty() {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "the runner must call the model"
+        );
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     assert_eq!(w.chat.requests().len(), 1);
-    let db = w.h.db.connect().await;
-    db.execute("UPDATE threads SET lease_owner = 'replacement-generation', lease_expires_at = clock_timestamp() + interval '1 minute' WHERE id = $1::text::uuid", &[&id]).await.unwrap();
     let before = w.kinds(&id).await;
+    // The runner reads `fleet_attempts` between receiving its answer and
+    // publishing it. Held there, it loses its lease with the answer in hand.
+    // Taken any earlier, its next renewal can notice first and cancel the
+    // model call, which then has no usage to keep.
+    let mut blocker = w.h.db.connect().await;
+    let barrier = blocker.transaction().await.unwrap();
+    barrier
+        .batch_execute("LOCK TABLE fleet_attempts IN ACCESS EXCLUSIVE MODE")
+        .await
+        .unwrap();
+    let db = w.h.db.connect().await;
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
+    while fleet_attempts_waiters(&db).await == 0 {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "the runner must receive its answer and go on to publish it"
+        );
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    db.execute("UPDATE threads SET lease_owner = 'replacement-generation', lease_expires_at = clock_timestamp() + interval '1 minute' WHERE id = $1::text::uuid", &[&id]).await.unwrap();
+    barrier.commit().await.unwrap();
     w.h.app.threads.idle_for_tests().await;
     assert_eq!(
         w.kinds(&id).await,
@@ -1419,15 +1455,7 @@ async fn a_late_spawn_cannot_replace_the_recovered_generations_handle() {
         .unwrap()
         .get::<_, bool>(0)
     };
-    let fleet_waiters = move || async move {
-        db.query_one(
-            "SELECT count(*) FROM pg_locks WHERE relation = 'fleet_attempts'::regclass AND NOT granted",
-            &[],
-        )
-        .await
-        .unwrap()
-        .get::<_, i64>(0)
-    };
+    let fleet_waiters = move || fleet_attempts_waiters(db);
     let create = w.call(
         &w.alice,
         "POST",

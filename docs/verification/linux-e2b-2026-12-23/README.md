@@ -122,12 +122,43 @@ hook and a CI step, now refuses a change that stops a patch from applying:
 | `scripts/test_*.py` | All pass with the guard fixed; `test_gitleaks_config.py` skipped its 2 tests |
 | `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --check` | Clean |
 
+## A test that failed only under load
+
+`threads::a_live_runner_losing_ownership_cannot_publish_or_finish_replacement_work`
+failed in both runs with 32 test threads on 8 CPUs. The fault was in the test. It
+took the lease with an `UPDATE` while a 420 ms reply was still streaming. A
+runner renews its lease every second; on a loaded machine that renewal came
+before the reply's end, saw the lease gone and cancelled the call, whose outcome
+then stayed empty. Lengthening the reply to 2.8 s made it fail 5 of 5 times
+without load.
+
+A real takeover goes through `recover()`, which marks the call `abandoned` in the
+transaction that takes the lease. A temporary test confirmed that for a reply cut
+off halfway, 3 of 3 times. The usage of such a call is unknown: the provider
+reports it at the end of a reply.
+
+The test now takes the lease while the runner holds its finished reply, so it no
+longer races the renewal. It waits for the runner in `pg_locks`, which covers the
+whole server; databases copied from one template give a table the same oid, so the
+query must name its database. Without that, another test's waiter set it off, and
+it failed once in 61 loaded runs of `it_threads`. With it, 600 of 600 runs pass at
+40 at once on 8 CPUs, against 131 of 200 without. The test still fails when a
+stale runner may publish or when the usage of a refused reply is dropped.
+
 ## Still open
 
-- `threads::a_live_runner_losing_ownership_cannot_publish_or_finish_replacement_work`
-  failed in both runs with 32 test threads on 8 CPUs, and never with 8 or 16.
-  The replaced runner's model call kept no outcome. The cause was not found: it
-  may be the test's timing, or usage that is lost when a runner loses its lease.
+- Three other tests in `it_threads` fail now and then with 32 test threads on 8 CPUs:
+  - `detached_calls::a_call_still_running_after_a_restart_is_waited_for`, 4 of 67
+    runs, none of them among the 25 set up to record why. A command that was still
+    running was reported `uncertain`, so this may be a fault in the product. Two
+    copies of the waiting script racing for one report was tried as the cause:
+    2,000 trials, 1,000 of them under load, gave no wrong report.
+  - `thread_tools::language_server_startup_waits_for_approval_and_is_not_replayed`,
+    once, at its first read of the server's log. Not investigated.
+  - `subagents::at_most_four_run_at_once`, once. Not investigated.
+- `threads::a_late_spawn_cannot_replace_the_recovered_generations_handle` fails about
+  one time in four when 8 copies of it share a server, before and after this
+  change. The suite runs one copy, and there it passed.
 - Two property tests, `memory_is_a_function_of_the_journal` (35 s) and
   `budget_admission_is_the_reference_model_and_its_bound_holds` (33 s), set the
   floor for how fast `it_threads` can finish.
