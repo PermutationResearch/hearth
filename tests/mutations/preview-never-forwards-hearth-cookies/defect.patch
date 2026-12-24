@@ -1,12 +1,16 @@
 diff --git a/crates/hearth-control/src/preview_proxy.rs b/crates/hearth-control/src/preview_proxy.rs
+index edce0531..6148e7a4 100644
 --- a/crates/hearth-control/src/preview_proxy.rs
 +++ b/crates/hearth-control/src/preview_proxy.rs
-@@ -669,7 +669,8 @@
+@@ -1053,10 +1053,8 @@ async fn scrub_request<R: HostRpc, P: IdentityProvider>(
          .filter(|pair| !pair.is_empty())
          .filter(|pair| {
              let name = pair.split_once('=').map_or(*pair, |(name, _)| name);
--            name != COOKIE && name != SESSION_COOKIE && name != LOGIN_STATE_COOKIE
-+            let _ = (name, COOKIE, SESSION_COOKIE, LOGIN_STATE_COOKIE);
+-            name != COOKIE
+-                && name != hosting::LINK_COOKIE
+-                && name != SESSION_COOKIE
+-                && name != LOGIN_STATE_COOKIE
++            let _ = (name, COOKIE, hosting::LINK_COOKIE, SESSION_COOKIE, LOGIN_STATE_COOKIE);
 +            true
          })
          .map(str::to_owned)

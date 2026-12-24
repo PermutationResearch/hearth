@@ -1,13 +1,17 @@
 diff --git a/crates/hearth-control/src/threads/calls.rs b/crates/hearth-control/src/threads/calls.rs
-index 2bee743..2af2767 100644
+index 1958d312..501c8f7f 100644
 --- a/crates/hearth-control/src/threads/calls.rs
 +++ b/crates/hearth-control/src/threads/calls.rs
-@@ -98,7 +98,7 @@ impl Threads {
-             let cut_off: bool = row.get(4);
-             let filtered: bool = row.get(5);
-             match state.as_str() {
--                "running" => {
-+                "running" if false => {
-                     // Its control plane stopped mid-call. A detached one is
-                     // collected from the machine; one that only reads runs
-                     // again (tools::Replay); any other never does.
+@@ -789,7 +789,11 @@ impl Threads {
+             .iter()
+             .find(|s| s.name == tool)
+             .map(Spec::replay_on_restart);
+-        Ok(tools::interrupted(recorded.as_deref(), now, replayed))
++        Ok(tools::interrupted(
++            recorded.as_deref().map(|_| "safe"),
++            now.map(|_| tools::Replay::Safe),
++            replayed,
++        ))
+     }
+ 
+     /// Run the call `permit` admits, which is journaled as started, and

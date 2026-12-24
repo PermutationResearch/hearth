@@ -1,9 +1,11 @@
+diff --git a/crates/hearth-control/src/threads/mod.rs b/crates/hearth-control/src/threads/mod.rs
+index 2db221b3..53e85ab7 100644
 --- a/crates/hearth-control/src/threads/mod.rs
 +++ b/crates/hearth-control/src/threads/mod.rs
-@@ -904,7 +904,7 @@
-     /// to a goal run. Any other thread is offered exactly what it was before.
-     fn specs_for(&self, thread: &Thread) -> Vec<Spec> {
-         let mut specs = self.specs();
+@@ -1104,7 +1104,7 @@ impl Threads {
+             })
+         };
+         specs.retain(|s| !tools::router::ROUTER_ONLY.contains(&s.name) || selected(s.name));
 -        if !thread.starter_owns_machine {
 +        if !thread.starter_owns_machine && false {
              // The desktop belongs to the machine's owner: another person's

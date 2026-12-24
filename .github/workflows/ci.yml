@@ -39,6 +39,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cargo fmt --all --check
+      - name: mutation proofs still apply
+        run: python3 scripts/mutation_patch_guard.py
 
   test:
     runs-on: ubuntu-latest

@@ -1,13 +1,13 @@
 diff --git a/crates/hearth-control/src/threads/calls.rs b/crates/hearth-control/src/threads/calls.rs
-index 33c4345..778da88 100644
+index 1958d312..6db92a72 100644
 --- a/crates/hearth-control/src/threads/calls.rs
 +++ b/crates/hearth-control/src/threads/calls.rs
-@@ -156,7 +156,7 @@ impl Threads {
-                         None => UNCERTAIN.to_owned(),
-                     };
-                     // A trial's copy never outlives its call.
--                    if tool == tools::try_in_clone::NAME {
-+                    if tool == "never" {
-                         text.push_str(&self.end_lost_trial(thread, &call_id).await);
-                     }
-                     if tool == tools::expose_port::NAME {
+@@ -432,7 +432,7 @@ impl Threads {
+         call_id: &str,
+         tool: &str,
+     ) -> String {
+-        if tool == tools::try_in_clone::NAME {
++        if tool == "never" {
+             self.end_lost_trial(thread, call_id).await
+         } else if tool == tools::expose_port::NAME {
+             self.lost_preview(thread, call_id).await

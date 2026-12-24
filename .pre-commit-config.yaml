@@ -64,6 +64,11 @@ repos:
         language: system
         files: ^crates/hearth-control/(migrations/.*\.sql|src/db\.rs)$
         pass_filenames: false
+      - id: mutation-patch-guard
+        name: mutation proofs still apply to the code they guard
+        entry: python3 scripts/mutation_patch_guard.py
+        language: system
+        require_serial: true
       # Before a push, .githooks/pre-push runs the same guard over every pushed
       # commit. It is a plain git hook, not a pre-commit stage: pre-commit's
       # pre-push mode passes no --files, so it stashes unstaged edits.

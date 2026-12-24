@@ -1,8 +1,9 @@
 diff --git a/crates/hearth-control/src/service.rs b/crates/hearth-control/src/service.rs
+index d265cfb8..0c0c2bd8 100644
 --- a/crates/hearth-control/src/service.rs
 +++ b/crates/hearth-control/src/service.rs
-@@ -2063,7 +2063,7 @@
-                 )));
+@@ -2290,7 +2290,7 @@ impl<R: HostRpc> Control<R> {
+                 return Err(Error::Conflict(format!("{team}/{name} is not running")));
              }
              _ => {
 -                let (request, owners) = self.start_request_in(&guard, &current, false).await?;

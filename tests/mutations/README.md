@@ -18,6 +18,10 @@ bash scripts/regression-mutation-check.sh NAME...   # selected mutations
 bash scripts/regression-mutation-check.sh           # all; the Rust ones take one VM build each way
 ```
 
+A change that moves the guarded code can stop a patch from applying, and then the
+proof protects nothing. `scripts/mutation_patch_guard.py` refuses such a commit
+and CI checks every patch; plant the same defect in the new code and replay it.
+
 The script refuses to patch a file with uncommitted changes. While Hearth's work
 is uncommitted, replay the mutations in a committed snapshot of the working tree
 instead; `docs/verification/proof-tooling-2026-10-20/` records how.
